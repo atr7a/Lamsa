@@ -222,6 +222,7 @@ class ToolExecutor(
     private val modules: List<ToolModule> = registry(
         ToolDeps(
             device, gate, confirming, files, memory, phone, messaging, routines, connectors,
+            coding = coding,
             runTainted = { runThirdParty }, historyTainted = historyTainted, screen = ScreenModule(), context = appContext,
             userFixedSend = ::userFixedSend, userAskedDelete = ::userAskedDelete,
             userAskedCall = ::userAskedCall, userAskedAlarm = ::userAskedAlarm, userAskedTimer = ::userAskedTimer,
