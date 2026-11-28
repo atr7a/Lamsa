@@ -6,6 +6,7 @@ import com.phoneuse.coding.SandboxTerminal
 import com.phoneuse.coding.TaskQueueManager
 import com.phoneuse.coding.WorkspaceManager
 import com.phoneuse.screen.ScreenSnapshot
+import com.phoneuse.model.InputItem
 import com.phoneuse.security.NetworkAllowlist
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
@@ -38,11 +39,15 @@ class CodingModuleTest {
         assertTrue("artifact_build_zip" in names)
 
         val createRes = exec.execute(
-            "workspace_create_project",
-            buildJsonObject {
-                put("name", "hello-lamsa")
-                put("template", "kotlin")
-            },
+            InputItem.FunctionCall(
+                "test-create-project",
+                "workspace_create_project",
+                buildJsonObject {
+                    put("name", "hello-lamsa")
+                    put("template", "kotlin")
+                }.toString(),
+            ),
+            null,
         )
         assertTrue(createRes.output.contains("Created project 'hello-lamsa'"))
     }
