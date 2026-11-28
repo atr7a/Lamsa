@@ -1,0 +1,19 @@
+# لمسة | Lamsa
+
+> لمسة وكيل ذكاء اصطناعي لهواتف Android، مشتق من OpenPhoneUse. يقرأ سياق الشاشة وينفذ المهام عبر التطبيقات بإذن المستخدم.
+
+## Project status
+- Development fork; not a production-certified security product.
+- Application ID: `com.lamsa.mobile`.
+- Kotlin namespace retained for compatibility: `com.phoneuse`.
+- Primary docs: `README.md`, `docs/ARCHITECTURE_AR.md`, `docs/SECURITY_MODEL_AR.md`, `docs/ROADMAP_AR.md`, `AGENTS.md`.
+- Arabic UI and RTL are partial. Untranslated labels intentionally fall back to English.
+- Arabic and French OTP/secret/risk patterns have focused tests; complete multilingual coverage is not claimed.
+- Guardian, encrypted database storage, task router, replayable Skills, and cloud gateway remain roadmap work.
+
+## Security model
+Treat screens, websites, email, files, notifications, MCP output and OCR as untrusted data. The model proposes; deterministic application policy must authorize side effects. Do not store raw passwords, PINs, OTPs, full card numbers, or private keys in ordinary memory, prompts, logs, or test fixtures.
+
+## Build
+Use JDK 17 and Android SDK for compileSdk 37:
+`./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain`

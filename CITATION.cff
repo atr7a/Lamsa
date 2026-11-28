@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use Lamsa in research or a product, cite this development fork and acknowledge its upstream project."
+title: "Lamsa: an Android personal AI agent"
+abstract: >-
+  Lamsa is an Android-first personal AI agent derived from OpenPhoneUse. It operates a phone through
+  Android accessibility and app tools, under user authorization. This development fork adds an initial
+  Arabic app locale and RTL support, Arabic and French secret/OTP handling and safety patterns, and an
+  architecture roadmap for independent policy enforcement, task routing, memory, and reusable skills.
+  Full Arabic localization, a central Guardian policy engine, encrypted SQLite storage, and a production
+  security assessment are not yet complete.
+type: software
+version: "0.1.0"
+license: MIT
+keywords:
+  - Lamsa
+  - phone use
+  - mobile agent
+  - android agent
+  - GUI agent
+  - accessibility service
+  - LLM
+  - Arabic
+  - RTL
+  - AI agent

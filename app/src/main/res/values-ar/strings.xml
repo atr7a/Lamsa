@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">لمسة</string>
+    <string name="accessibility_service_description">تقرأ لمسة محتوى الشاشة وتنفّذ الإجراءات التي تطلبها بعد التحقق من الصلاحيات.</string>
+    <string name="widget_ask_label">اسأل لمسة</string>
+    <string name="widget_ask_description">اكتب مهمة أو أمْلِها صوتيًا لبدء التنفيذ</string>
+    <string name="widget_ask_preview">ماذا تريد من لمسة؟</string>
+    <string name="widget_live_label">المهمة الجارية</string>
+    <string name="widget_live_description">تابع خطوات المهمة وأوقفها من الشاشة الرئيسية</string>
+    <string name="widget_live_preview">جارٍ تنفيذ المهمة · الخطوة 2</string>
+    <string name="widget_brief_label">ملخص اليوم</string>
+    <string name="widget_brief_description">ملخص ذكي لبقية يومك</string>
+    <string name="widget_brief_preview">الموعد التالي: 15:00</string>
+    <string name="widget_actions_label">إجراءات سريعة</string>
+    <string name="widget_actions_description">اختصارات لتنفيذ أوامرك المحفوظة</string>
+    <string name="widget_actions_preview">الوضع الصامت · فتح الخرائط</string>
+    <string name="widget_routines_label">الروتينات</string>
+    <string name="widget_routines_description">روتيناتك وموعد تشغيلها التالي</string>
+    <string name="widget_routines_preview">ملخص الصباح · اليوم 07:00</string>
+    <string name="widget_memory_label">تذكّر هذا</string>
+    <string name="widget_memory_description">احفظ معلومة لتتذكرها لمسة</string>
+    <string name="widget_memory_preview">تذكّر هذا</string>
+    <string name="widget_actions_preview_1">صامت لمدة ساعة</string>
+    <string name="widget_actions_preview_2">الانتقال إلى المنزل</string>
+    <string name="widget_actions_preview_3">التنبيهات</string>
+    <string name="widget_actions_preview_4">مواعيد الغد</string>
+    <string name="widget_actions_preview_5">منبه 07:00</string>
+    <string name="widget_actions_preview_6">توفير البطارية</string>
+    <string name="widget_live_preview_title">توفير البطارية</string>
+    <string name="widget_live_preview_stop">إيقاف</string>
+    <string name="widget_brief_preview_date">اليوم · منذ 5 دقائق</string>
+    <string name="widget_brief_preview_source">ملخص من معلومات هاتفك</string>
+    <string name="widget_brief_preview_more">المزيد</string>
+    <string name="widget_routines_preview_count">2 مفعّلان</string>
+    <string name="widget_routines_preview_1_title">ملخص الصباح</string>
+    <string name="widget_routines_preview_1_when">اليوم 07:00 · يوميًا 07:00</string>
+    <string name="widget_routines_preview_2_title">الاستعداد للنوم</string>
+    <string name="widget_routines_preview_2_when">اليوم 23:00 · يوميًا 23:00</string>
+    <string name="widget_memory_preview_title">الذاكرة</string>
+    <string name="widget_memory_preview_1">موعد مهم: 12 مارس</string>
+    <string name="widget_memory_preview_2">مكان العمل</string>
+    <string name="widget_memory_preview_count">24 معلومة محفوظة</string>
+</resources>
