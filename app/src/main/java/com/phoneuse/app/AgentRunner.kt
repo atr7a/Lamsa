@@ -140,6 +140,8 @@ class AgentRunner(
     private val conversationSearch: ConversationSearch,
     /** Connected MCP servers and Google; their tools are added to each run. */
     private val connectors: Connectors? = null,
+    /** Optional local coding workspace, terminal and Git tools. */
+    private val coding: CodingAccess? = null,
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
