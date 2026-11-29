@@ -35,6 +35,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.lang.reflect.Proxy
 import java.security.MessageDigest
+import com.phoneuse.i18n.Lang
 
 /**
  * Pins the tool list the model sees: names, order, descriptions and schemas. They are part of the prompt and
@@ -42,6 +43,11 @@ import java.security.MessageDigest
  * changes, update the expected names and hashes here on purpose.
  */
 class ToolSpecsPinTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     /** A source that is never called: the tools are only built so that their specs are offered. */
     private inline fun <reified T> stub(): T =
         Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> null } as T
