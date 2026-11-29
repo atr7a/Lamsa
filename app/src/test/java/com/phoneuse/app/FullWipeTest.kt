@@ -3,8 +3,14 @@ package com.phoneuse.app
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class FullWipeTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test fun everyPartRunsAndFailuresAreReported() = runTest {
         // One broken store never keeps the rest, and the result says what could not be wiped.
         val ran = mutableListOf<String>()
