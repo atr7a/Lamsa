@@ -17,6 +17,11 @@ import java.time.Instant
 import java.time.ZoneId
 
 class PhotosToolTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun uri(n: Int) = "content://media/external/images/media/$n"
 
     private class Source(var read: Boolean = true, var location: Boolean = true) : PhotoSource {
