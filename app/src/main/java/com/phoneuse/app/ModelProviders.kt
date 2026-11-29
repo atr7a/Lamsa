@@ -19,6 +19,8 @@ object ModelProviders {
 
     const val XAI_BASE_URL = "https://api.x.ai/v1/"
     const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    /** OpenRouter's OpenAI-compatible API; its OAuth key is kept in the existing encrypted compatible-provider slot. */
+    const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1/"
 
     /** The Chat Completions backend of Grok and Gemini; null for the others. */
     fun endpoint(mode: AuthMode): ChatCompletionsClient.Endpoint? = when (mode) {
