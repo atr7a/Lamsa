@@ -670,6 +670,13 @@ private fun AppRoot(
                 scope.launch { drawerState.close() }
             },
             routinesOn = routineList.count { it.enabled },
+            // Keep the coding workspace reachable from the project drawer; every screen has a real callback.
+            onWorkspace = { screen = Screen.WORKSPACE; scope.launch { drawerState.close() } },
+            onTerminal = { screen = Screen.TERMINAL; scope.launch { drawerState.close() } },
+            onDiffReview = { screen = Screen.DIFF_REVIEW; scope.launch { drawerState.close() } },
+            onTaskQueue = { screen = Screen.TASK_QUEUE; scope.launch { drawerState.close() } },
+            onArtifacts = { screen = Screen.ARTIFACTS; scope.launch { drawerState.close() } },
+            onAuditLog = { screen = Screen.AUDIT_LOG; scope.launch { drawerState.close() } },
         )
 
         @Composable
