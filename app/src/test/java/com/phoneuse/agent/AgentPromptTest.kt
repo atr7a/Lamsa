@@ -67,7 +67,7 @@ class AgentPromptTest {
         val plain = AgentPrompt.build(Personalization(), memoryOn = true, autoRemember = true)
         assertTrue("존댓말" in plain)
         assertTrue("detailed enough, key point first" in plain)
-        assertTrue("App language: Korean" in plain)
+        assertTrue("App language: English" in plain)
         assertTrue(plain.contains(AgentPrompt.INSTRUCTIONS))
     }
 
