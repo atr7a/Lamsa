@@ -19,8 +19,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class FoldLayoutPolicyTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun decide(
         width: Int,
         posture: Posture = Posture.FLAT,
