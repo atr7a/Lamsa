@@ -18,8 +18,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class McpClientTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private lateinit var server: MockWebServer
 
     @Before fun setUp() {
