@@ -193,14 +193,14 @@ class ProactiveEngineTest {
         val settings = settings.copy(enabled = NudgeKind.entries.toSet() - NudgeKind.BRIEFING)
         val before = ProactiveEngine.plan(at(17, 9, 30), sources, settings, emptyList()).single()
         assertEquals(NudgeKind.ANNIVERSARY, before.kind)
-        assertEquals("3 days to go · Fri, Nov 20", before.title)
-        assertEquals(listOf("Pick a gift", "Later"), before.actions.map { it.label })
+        assertEquals("기념일이 3일 남았어요 · Fri, Nov 20", before.title)
+        assertEquals(listOf("선물 고르기", "나중에"), before.actions.map { it.label })
         // Not yet at 08:00, and nothing on other days.
         assertTrue(ProactiveEngine.plan(at(17, 8), sources, settings, emptyList()).none { it.kind == NudgeKind.ANNIVERSARY })
         assertTrue(ProactiveEngine.plan(at(16, 10), sources, settings, emptyList()).none { it.kind == NudgeKind.ANNIVERSARY })
         // The day itself, in the morning.
         val day = ProactiveEngine.plan(at(20, 8), sources, settings, emptyList()).single { it.kind == NudgeKind.ANNIVERSARY }
-        assertEquals("Draft greeting", day.actions.first().label)
+        assertEquals("축하 문자 초안", day.actions.first().label)
         // A guess (maybe from someone else's text) is never used; the date may also be only in the text.
         assertTrue(ProactiveEngine.plan(at(17, 9, 30), NudgeSources(memories = listOf(memory(Confidence.GUESS))), settings, emptyList()).isEmpty())
         assertEquals(1, ProactiveEngine.plan(at(17, 9, 30), NudgeSources(memories = listOf(memory(date = null))), settings, emptyList()).size)
