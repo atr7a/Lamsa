@@ -69,10 +69,6 @@ object RoutinePrompt {
         if (fixedSend != null) {
             append(tr(" In this routine the user approved in advance only sending '", " 사용자가 이 루틴에서 '"))
             when {
-                Lang.korean -> {
-                    append(quote(fixedSend.to)).append("'에게 '").append(quote(fixedSend.body))
-                    append("'를 보내는 것만 미리 허락했어요. 받는 사람과 내용이 정확히 이것일 때만 user_authorized=true를 쓰세요.")
-                }
                 Lang.arabic -> {
                     append(quote(fixedSend.to)).append("' بالنص '").append(quote(fixedSend.body))
                     append("' فقط. لا تستخدم user_authorized=true إلا إذا تطابق المستلم والنص حرفيًا مع هذين القيمتين.")
