@@ -36,10 +36,10 @@ class ChatFormatTest {
 
     @Test
     fun homeDateLine() {
-        assertEquals("11.01 일 · 저녁 7:40", homeDateLine(now, zone))
-        assertEquals("11.02 월 · 오전 9:05", homeDateLine(at(2026, 11, 2, 9, 5), zone))
-        assertEquals("11.02 월 · 새벽 12:30", homeDateLine(at(2026, 11, 2, 0, 30), zone))
-        assertEquals("11.02 월 · 오후 12:00", homeDateLine(at(2026, 11, 2, 12, 0), zone))
+        assertEquals("Sun, Nov 1 · 7:40 PM", homeDateLine(now, zone))
+        assertEquals("Mon, Nov 2 · 9:05 AM", homeDateLine(at(2026, 11, 2, 9, 5), zone))
+        assertEquals("Mon, Nov 2 · 12:30 AM", homeDateLine(at(2026, 11, 2, 0, 30), zone))
+        assertEquals("Mon, Nov 2 · 12:00 PM", homeDateLine(at(2026, 11, 2, 12, 0), zone))
     }
 
     @Test
@@ -52,7 +52,7 @@ class ChatFormatTest {
 
         val groups = groupConversations(listOf(today, todayEarly, yesterday, week, older), now, zone)
 
-        assertEquals(listOf("오늘", "어제", "지난 7일", "이전"), groups.map { it.first })
+        assertEquals(listOf("Today", "Yesterday", "Previous 7 days", "Older"), groups.map { it.first })
         assertEquals(listOf(listOf(1L, 2L), listOf(3L), listOf(4L), listOf(5L)), groups.map { g -> g.second.map { it.id } })
         assertEquals(emptyList<Any>(), groupConversations(emptyList(), now, zone))
     }
@@ -60,13 +60,13 @@ class ChatFormatTest {
     @Test
     fun rowTimes() {
         assertEquals("19:20", conversationTime(at(2026, 11, 1, 19, 20), now, zone))
-        assertEquals("토", conversationTime(at(2026, 10, 31, 9, 0), now, zone))
-        assertEquals("월", conversationTime(at(2026, 10, 26, 9, 0), now, zone))
+        assertEquals("Sat", conversationTime(at(2026, 10, 31, 9, 0), now, zone))
+        assertEquals("Mon", conversationTime(at(2026, 10, 26, 9, 0), now, zone))
         assertEquals("10.25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
 
         assertEquals("19:20", relativeDay(at(2026, 11, 1, 19, 20), now, zone))
-        assertEquals("어제", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
-        assertEquals("6일 전", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
+        assertEquals("Yesterday", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
+        assertEquals("6d ago", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
         assertEquals("10.25", relativeDay(at(2026, 10, 25, 9, 0), now, zone))
     }
 
