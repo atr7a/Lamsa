@@ -22,18 +22,34 @@ The project has its own product identity, interface direction and development ro
 
 ## Core capabilities
 
-- **Multi-provider models:** ChatGPT sign-in, OpenAI API, Claude, Gemini, Grok and OpenAI-compatible endpoints.
+- **Multi-provider models:** ChatGPT sign-in, OpenAI API, Claude, Gemini, Grok, OpenRouter OAuth PKCE and OpenAI-compatible endpoints. OpenRouter's key is stored separately in the app's encrypted local secret store.
 - **Android agent:** screen-aware actions, app launching, file operations and device workflows, subject to Android permissions and confirmation policies.
 - **Coding workspace:** project files, sandboxed terminal, Git operations, task queue, diff review and build artifacts.
-- **Conversation and memory:** local conversation storage, configurable memory and explicit controls.
+- **Skills library:** searchable built-in workflows plus locally imported or authored `SKILL.md` skills. ZIP imports are bounded, path-checked, and never execute imported scripts.\n- **Conversation and memory:** local conversation storage, configurable memory and explicit controls.
 - **Connectors:** optional integrations configured by the user.
-- **Arabic and English foundations:** RTL-aware layout with translation coverage still being expanded.
+- **Arabic and English UI policy:** Arabic RTL and English LTR are the only selectable interface languages; unsupported device locales fall back to English.
 
 Provider access is not interchangeable. ChatGPT subscription sign-in uses its own account flow; Gemini currently uses a Gemini API key. A Google account sign-in for other Google services does not automatically authenticate Gemini API access.
 
 ## Design direction
 
-The Lamsa interface uses a dark-first graphite canvas, violet and lavender accents, restrained borders and compact surfaces. The Skills library groups common workflows without claiming that a tool or permission is available when it is not.
+The Lamsa interface uses an obsidian canvas (`#0B0914`), deep-violet surfaces (`#141022` / `#1C1630`), violet accents (`#7C3AED`) and lavender glow (`#C084FC`), with IBM Plex Sans Arabic and IBM Plex Mono. The Skills library groups common workflows without claiming that a tool or permission is available when it is not.
+
+
+## Skills
+
+The project includes two Lamsa-specific Agent Skills under `.agents/skills/`:
+
+- `lamsa-android-kotlin-ui` — Kotlin, Compose, Arabic RTL, accessibility and tests.
+- `lamsa-production-data-continuity` — local persistence, safe release practices and truthful recovery guarantees.
+
+The eight upstream skill collections and installation scripts are documented in [docs/SKILL_SOURCES.md](docs/SKILL_SOURCES.md). From the repository root, run `scripts/install-lamsa-skills.sh` (or `scripts/install-lamsa-skills.ps1` on Windows). Review upstream skill content before granting tools or permissions.
+
+## Provider credentials
+
+OpenRouter can be connected from Settings using its browser-based OAuth PKCE flow. Its user key is kept in the existing encrypted local secret store, separate from custom OpenAI-compatible endpoint credentials. Gemini, Claude and other provider credentials remain provider-specific; a Google sign-in is not a substitute for a Gemini API key. OpenRouter's free-model catalog and quotas are controlled by OpenRouter and may change.
+
+The current branch does not claim Supabase Auth, cloud conversation sync, or restore-after-reinstall to be enabled. Those require an active backend project and provider credentials. Local-only data that was never exported or synced cannot be promised recoverable after uninstall.
 
 ## Device action integrity
 
