@@ -5,8 +5,14 @@ import com.phoneuse.usage.RequestKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
+import com.phoneuse.i18n.Lang
 
 class UsageTextTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test fun dayLabels() {
         val sunday = DayUsage(LocalDate.of(2026, 11, 1), emptyMap())
         assertEquals("일", UsageText.dayLabel(sunday, isToday = false))
