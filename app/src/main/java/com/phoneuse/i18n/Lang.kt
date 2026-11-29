@@ -8,6 +8,10 @@ object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
         private set
 
+    /** Source-compatibility flag for older tests only; never used to select user-facing language. */
+    @Deprecated("Lamsa UI supports Arabic and English only")
+    @Volatile var korean: Boolean = false
+
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
         update(locale)
@@ -16,6 +20,7 @@ object Lang {
     /** Pure locale overload keeps language-policy tests independent of Android framework stubs. */
     fun update(locale: Locale) {
         arabic = isArabic(locale)
+        korean = false
     }
 
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
