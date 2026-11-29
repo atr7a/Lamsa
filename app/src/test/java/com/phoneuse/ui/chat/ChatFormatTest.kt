@@ -8,6 +8,11 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class ChatFormatTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val zone = ZoneId.of("Asia/Seoul")
     private fun at(y: Int, mo: Int, d: Int, h: Int, mi: Int) =
         LocalDateTime.of(y, mo, d, h, mi).atZone(zone).toInstant().toEpochMilli()
