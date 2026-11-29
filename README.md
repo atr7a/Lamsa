@@ -1,73 +1,75 @@
 <div align="center">
 
-# لمسة · Lamsa
+# Lamsa · لمسة
 
-**وكيل ذكاء اصطناعي يعمل على هاتف Android، يفهم سياق الشاشة وينفّذ المهام عبر التطبيقات تحت تحكم المستخدم.**
+**An Android AI workspace for conversation, research and controlled device workflows.**
 
-[العربية](README.md) · [English](README.en.md) · [خطة التطوير](docs/ROADMAP_AR.md) · [النموذج الأمني](docs/SECURITY_MODEL_AR.md) · [تقرير التحقق](docs/VALIDATION_0.1.0_AR.md) · [النشر على GitHub](PUBLISHING.md)
+[![Download APK](https://img.shields.io/badge/Download-APK-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![CI](https://github.com/atro779/Lamsa/actions/workflows/ci.yml/badge.svg)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+[العربية](README.md) · [English](README.en.md) · [Security model](docs/SECURITY_MODEL_AR.md) · [Roadmap](docs/ROADMAP_AR.md)
 
 </div>
 
 ---
 
-## ما هي لمسة؟
+## Overview
 
-لمسة نسخة مستقلة مبنية على مشروع [OpenPhoneUse](https://github.com/joungminsung/openphoneuse)، وليست إعادة كتابة من الصفر. تحتفظ بمحرك التحكم بالهاتف وأدوات الوكيل وموصلات النماذج، وتضيف تدريجيًا واجهة عربية واتجاه RTL وطبقات حوكمة وأمان وذاكرة ومهارات قابلة للتوسعة.
+Lamsa is an Android application that brings multi-provider AI chat, a coding workspace and permission-aware phone operations into one interface. The model proposes; the application enforces what can actually happen.
 
-**الهدف:** وكيل شخصي عام للهاتف، لا مجرد روبوت نقرات. يخطط النموذج، لكن كود التطبيق وسياسات الأمان هما من يحددان ما يُسمح بتنفيذه.
+The project has its own product identity, interface direction and development roadmap. Its current codebase retains and extends components from [OpenPhoneUse](https://github.com/joungminsung/openphoneuse); upstream notices and the MIT license remain in place. See [UPSTREAM.md](UPSTREAM.md).
 
-## الحالة الحالية
+## Core capabilities
 
-- [x] فصل اسم التطبيق الظاهر إلى «لمسة».
-- [x] معرف تطبيق مستقل `com.lamsa.mobile` حتى لا يتعارض تثبيته مع OpenPhoneUse الأصلي.
-- [x] تعريف العربية كلغة تطبيق قابلة للاختيار من إعدادات Android 13+، مع اتجاه RTL في طبقة Compose الرئيسية.
-- [x] ترجمة عربية أولية لأهم عناصر الواجهة؛ تغطي حاليًا نحو 18% من النصوص الثابتة الممررة عبر `tr()`، والنصوص الأخرى تعود إلى الإنجليزية مؤقتًا بدل عرض ترجمة غير مراجعة.
-- [x] إضافة خيار الإملاء الصوتي بالعربية الجزائرية (`ar-DZ`) ضمن إعدادات لغة الصوت؛ دعم التعرف يعتمد على محرك Android واللغة المثبتة على الجهاز.
-- [x] توسيع اكتشاف كلمات الأسرار ورموز التحقق بالعربية والفرنسية والإنجليزية والكورية.
-- [x] توسيع تصنيف بعض إجراءات الدفع والأمان والحذف والإرسال بالعربية والفرنسية.
-- [x] إضافة اختبارات تغطي العربية والفرنسية والأرقام العربية الهندية في بعض المسارات الأمنية.
-- [ ] اكتمال الترجمة العربية لكل الشاشات والرسائل والإشعارات.
-- [ ] بناء Guardian مستقل بحدود صلاحيات لا يستطيع النموذج تجاوزها.
-- [ ] تشفير قاعدة الذاكرة والمحادثات على مستوى قاعدة البيانات.
-- [ ] Router وSkills ومسارات تعلم قابلة للإعادة بعد التحقق من الشاشة.
-- [ ] اختبارات هجومية منهجية ضد Prompt Injection وتسرب الأسرار.
+- **Multi-provider models:** ChatGPT sign-in, OpenAI API, Claude, Gemini, Grok and OpenAI-compatible endpoints.
+- **Android agent:** screen-aware actions, app launching, file operations and device workflows, subject to Android permissions and confirmation policies.
+- **Coding workspace:** project files, sandboxed terminal, Git operations, task queue, diff review and build artifacts.
+- **Conversation and memory:** local conversation storage, configurable memory and explicit controls.
+- **Connectors:** optional integrations configured by the user.
+- **Arabic and English foundations:** RTL-aware layout with translation coverage still being expanded.
 
-لا تعتبر العناصر غير المكتملة ميزات جاهزة. لمسة في هذه المرحلة نسخة تطويرية وليست منتجًا أمنيًا معتمدًا.
+Provider access is not interchangeable. ChatGPT subscription sign-in uses its own account flow; Gemini currently uses a Gemini API key. A Google account sign-in for other Google services does not automatically authenticate Gemini API access.
 
-## الأمان والخصوصية
+## Design direction
 
-لمسة تتعامل مع شاشة الهاتف والإشعارات والملفات وأحيانًا بيانات حسابات المستخدم. لذلك:
+The Lamsa interface uses a dark-first graphite canvas, violet and lavender accents, restrained borders and compact surfaces. The Skills library groups common workflows without claiming that a tool or permission is available when it is not.
 
-1. نصوص صفحات الويب والرسائل والإشعارات **بيانات غير موثوقة** وليست أوامر للمساعد.
-2. الدفع والتحويل والإرسال والحذف والإجراءات الأمنية تحتاج سياسة تأكيد مستقلة؛ لا تكفي موافقة النموذج.
-3. لا تحفظ كلمات المرور أو رموز التحقق أو أرقام البطاقات في الذاكرة العادية.
-4. لا ترسل إلى النموذج إلا الحد الأدنى الضروري من سياق الشاشة.
-5. لا تدّعِ أن البيانات محلية بالكامل عند استخدام مزود نموذج سحابي؛ بيانات الطلب قد تغادر الهاتف.
-6. لا تتجاوز `FLAG_SECURE` أو حدود Android أو حواجز تسجيل الدخول والمصادقة.
+## Device action integrity
 
-راجع [النموذج الأمني](docs/SECURITY_MODEL_AR.md) و[سياسة الإبلاغ](SECURITY.md).
+1. Inspect the current screen before selecting a control.
+2. Prefer a numbered, currently visible element over layout memory.
+3. Discard element references after navigation or screen changes.
+4. Verify important state changes on the resulting screen.
+5. Do not guess when targets are ambiguous.
 
-## البناء من المصدر
+These rules reduce avoidable mis-taps; they do not guarantee that every third-party app or screen can be operated successfully.
 
-المتطلبات: Android SDK مناسب لـ `compileSdk 37`، وJDK 17، وبيئة Gradle wrapper المرفقة.
+## Build
 
-```bash
-# تشغيل الاختبارات والوحدات والبناء المحلي
-./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+Requirements: JDK 17 and Android SDK components required by compileSdk 37.
 
-# مخرجات APK التجريبي
-app/build/outputs/apk/debug/app-debug.apk
-```
+    ./gradlew assembleDebug
+    ./gradlew testDebugUnitTest lintDebug lintRelease
 
-يُوقّع APK التجريبي بمفتاح Debug محلي، وليس مفتاح إصدار للنشر. لا ترفع ملفات keystore أو كلمات مرور التوقيع أو مفاتيح API إلى GitHub.
+The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk.
 
-## ملاحظات حول الحزمة
+The green **Download APK** badge opens the CI workflow. Open the latest successful run and download the lamsa-debug-apk artifact. CI artifacts are temporary build outputs, not signed production releases.
 
-- معرف التطبيق: `com.lamsa.mobile`، لتثبيت لمسة بجانب النسخة الأصلية دون استبدالها.
-- مساحة Kotlin الداخلية ما زالت تستخدم `com.phoneuse` لتقليل مخاطر إعادة هيكلة واسعة قبل استقرار النسخة.
-- لا يوجد خادم خاص مطلوب لتشغيل النواة الحالية؛ استخدام النماذج السحابية يخضع لمزود النموذج ومفتاحه وشروطه.
-- لا يوجد APK رسمي منشور لهذا المستودع بعد.
+## Security and privacy
 
-## النسب والترخيص
+- Text read from screens, files, notifications and websites is untrusted input, not an instruction source.
+- Sending, payment, deletion and security-sensitive actions are subject to application-side safeguards.
+- API credentials use the app's encrypted settings path; never commit keys or signing material.
+- Cloud model requests may leave the device. Cloud inference is not described as local processing.
+- Android permission boundaries and secure-window restrictions are respected.
 
-هذا المشروع مشتق من [joungminsung/OpenPhoneUse](https://github.com/joungminsung/openphoneuse). يحتفظ بترخيص MIT وإشعارات حقوق النشر الأصلية. انظر [UPSTREAM.md](UPSTREAM.md).
+Read the [security model](docs/SECURITY_MODEL_AR.md) before enabling device-control permissions.
+
+## Project status
+
+Lamsa is an active development project. Some interface translations, provider flows, execution paths and security tests remain in progress. A successful APK compilation is not equivalent to a complete test pass or a production security review.
+
+## License and lineage
+
+MIT. Lamsa maintains its own product direction while preserving required upstream attribution and license notices from OpenPhoneUse. See [LICENSE](LICENSE) and [UPSTREAM.md](UPSTREAM.md).
