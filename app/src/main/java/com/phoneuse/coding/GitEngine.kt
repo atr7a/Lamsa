@@ -58,10 +58,12 @@ class GitEngine(
         val remote = readRemoteUrl(projectDir)
         if (hasNativeGit(projectDir) && File(projectDir, ".git").isDirectory) {
             val branchRes = terminal.execute(projectDir, "git rev-parse --abbrev-ref HEAD", timeoutSeconds = 5)
-            val statusRes = terminal.execute(projectDir, "git status --short", timeoutSeconds = 5)
-            val branch = branchRes.output.trim().ifBlank { "main" }
-            val changed = statusRes.output.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            return GitStatusSummary(branch, initialized = true, usingNativeGit = true, changedFiles = changed, remoteUrl = remote)
+            val statusRes = terminal.execute(projectDir, "git status --short --untracked-files=all", timeoutSeconds = 5)
+            if (branchRes.exitCode == 0 && statusRes.exitCode == 0) {
+                val branch = branchRes.output.trim().ifBlank { "main" }
+                val changed = statusRes.output.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                return GitStatusSummary(branch, initialized = true, usingNativeGit = true, changedFiles = changed, remoteUrl = remote)
+            }
         }
         val vcsDir = File(projectDir, ".lamsa/vcs")
         if (!vcsDir.isDirectory) {
