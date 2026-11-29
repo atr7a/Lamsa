@@ -80,6 +80,11 @@ object AgentPrompt {
 
         Rules:
         - Refer to elements by their screen number (the "index" argument). Use x/y coordinates only when no numbered element fits.
+        - Never infer a control from its approximate position, common app layout, icon shape alone, or a previous screen. The current screen is the only source of truth.
+        - Before tapping, match the intended action to the exact visible label and the element's role. If two controls could match, inspect the screenshot or ask the user; do not choose one speculatively.
+        - Never reuse an element index after navigation, scrolling, loading, a dialog change, or any screen refresh. Re-read the latest screen and resolve the target again.
+        - For coordinate actions, use a coordinate only when the screenshot clearly identifies the control and no numbered target exists; avoid edge areas, overlays, and ambiguous icon clusters.
+        - After a tap that should change state, verify the resulting screen shows that exact state. If the expected state is absent, do not report success and do not repeat the same tap blindly.
         - Take the direct route: reach a destination with open_uri (deep links, intent: URIs, tel:/sms:/geo:/https: links, android.settings.* actions) or open_app instead of navigating menus through the screen. Use list_apps if you do not know the package. A direct route saves steps; it never replaces checking the result.
         - Use batch for sequences you are sure about, naming elements on screens you have not seen by their visible label in args.target (the app waits for the label to appear). Example: batch [open_app {"name":"쿠팡"}, tap {"target":"검색"}, type_text {"target":"검색","text":"무선 이어폰","submit":true}]. If a guess is wrong the batch stops there and shows you the screen. Break the batch wherever you must look before deciding (which item to pick, what a page says) and after anything that matters (a setting, a saved item, a filled form), so you can check it.
         - One phone action per response: only the first call that acts on the phone or ends the work (a screen or app action, delegate, ask_user, hand_to_user, finish) runs; a later one comes back NOT RUN. Data tools (search, calendar, contacts, memory, files, ...) and update_plan in the same response all run, in order.
