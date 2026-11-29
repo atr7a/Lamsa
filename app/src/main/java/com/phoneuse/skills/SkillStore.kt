@@ -80,12 +80,20 @@ class SkillStore(context: Context) {
         if (!dir.exists() && !dir.mkdirs()) error("Could not create skill directory")
         val temp = File(dir, "SKILL.md.tmp")
         val target = File(dir, "SKILL.md")
+        val backup = File(dir, "SKILL.md.bak")
         temp.writeText(markdown, Charsets.UTF_8)
-        if (target.exists() && !target.delete()) error("Could not replace existing skill")
+        // Preserve the previous version if the filesystem cannot complete the replacement.
+        if (backup.exists() && !backup.delete()) error("Could not clear previous skill backup")
+        if (target.exists() && !target.renameTo(backup)) {
+            temp.delete()
+            error("Could not stage the previous skill version")
+        }
         if (!temp.renameTo(target)) {
             temp.delete()
+            if (backup.exists()) backup.renameTo(target)
             error("Could not save skill")
         }
+        backup.delete()
         return parse(target) ?: error("Saved skill could not be read")
     }
 
