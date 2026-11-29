@@ -289,6 +289,22 @@ object RiskGuard {
         return pay || transferContext.containsMatchIn(text) || amount.containsMatchIn(text)
     }
 
+    private fun isArabicChar(char: Char): Boolean =
+        char in '\\u0600'..'\\u06FF' || char in '\\u0750'..'\\u077F' || char in '\\u08A0'..'\\u08FF'
+
+    private fun arabicPhrase(value: String): Regex {
+        val body = value.split('|').joinToString("|") { phrase ->
+            val words = phrase.trim().split(Regex("""\\s+""")).joinToString("""\\s+""") { Regex.escape(it) }
+            if (phrase.startsWith("ال")) words else """(?:ال)?$words"""
+        }
+        return Regex("""(?<![\\p{L}\\p{M}])(?:$body)(?![\\p{L}\\p{M}])""")
+    }
+
+    private fun normalizeArabic(value: String): String =
+        value.replace(Regex("""[\\u064B-\\u065F\\u0670\\u0640]"""), "")
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            .replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
+
     /**
      * [allowFieldClear] false (the caller classifies a dialog's surrounding text, not a button's own label)
      * keeps "삭제" a deletion even when that text also mentions 검색/입력.
