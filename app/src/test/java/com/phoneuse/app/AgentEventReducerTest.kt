@@ -5,8 +5,14 @@ import com.phoneuse.overlay.AgentPhase
 import com.phoneuse.overlay.AgentUiState
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class AgentEventReducerTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val start = AgentUiState(AgentPhase.IDLE, listOf("시작"), null)
 
     @Test fun thinkingSetsPhase() {
