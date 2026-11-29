@@ -31,5 +31,9 @@ object Lang {
 }
 
 /** Legacy second arguments remain in older call sites but are never shown: only Arabic and English are supported. */
-fun tr(en: String, @Suppress("UNUSED_PARAMETER") legacyKo: String): String =
-    if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
+fun tr(en: String, legacyKo: String): String = when {
+    Lang.arabic -> ArabicStrings.translate(en) ?: en
+    // Deprecated compatibility path is only used by legacy JVM tests. Lang.update never enables Korean in the app.
+    Lang.korean -> legacyKo
+    else -> en
+}
