@@ -104,7 +104,14 @@ class SettingsStore internal constructor(
     /** The API key of [mode] (Claude, Grok, Gemini or OpenAI); empty when none is saved. */
     fun providerKey(mode: AuthMode): Flow<String> {
         val name = ModelProviders.secretName(mode) ?: return flowOf("")
-        return if (name == KEY_API) apiKey else store.data.map { prefs -> prefs[secretKey(name)]?.let { secrets.open(it) } ?: "" }
+        if (name == KEY_API) return apiKey
+        return store.data.map { prefs ->
+            val selectedSecret = if (
+                mode == AuthMode.COMPATIBLE &&
+                prefs[COMPATIBLE_BASE_URL] == ModelProviders.OPENROUTER_BASE_URL
+            ) KEY_OPENROUTER else name
+            prefs[secretKey(selectedSecret)]?.let { secrets.open(it) } ?: ""
+        }
     }
 
     /** [AuthMode.COMPATIBLE]'s server, a base URL ending with a slash; empty until one is saved. */
@@ -126,7 +133,15 @@ class SettingsStore internal constructor(
 
     suspend fun setProviderKey(mode: AuthMode, v: String) {
         val name = ModelProviders.secretName(mode) ?: return
-        if (name == KEY_API) setApiKey(v) else writeSecret(name, v.trim().ifEmpty { null })
+        if (name == KEY_API) {
+            setApiKey(v)
+            return
+        }
+        val selectedSecret = if (
+            mode == AuthMode.COMPATIBLE &&
+            store.data.first()[COMPATIBLE_BASE_URL] == ModelProviders.OPENROUTER_BASE_URL
+        ) KEY_OPENROUTER else name
+        writeSecret(selectedSecret, v.trim().ifEmpty { null })
     }
 
     /** Board Memory "기억 끄기": memories are neither put into the prompt nor saved; on by default. */
@@ -426,6 +441,7 @@ class SettingsStore internal constructor(
         /** The fast helper's model: quick, with a large quota. */
         const val HELPER_MODEL = ROUTINE_LIGHT_MODEL
         const val KEY_API = "api_key"
+        const val KEY_OPENROUTER = "openrouter_oauth_api_key"
         /** Sign in with ChatGPT plan usage: the sign-in, each account's registration and this install's host id. */
         const val KEY_PLAN_TOKENS = "chatgpt_plan_tokens"
         const val KEY_PLAN_REGISTRATIONS = "chatgpt_plan_registrations"
