@@ -5,8 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class ContactAdderTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private class Writer(var writable: Boolean = true, var saves: Boolean = true, var failure: Exception? = null) : ContactWriter {
         val inserted = mutableListOf<Triple<String, String, String?>>()
         override fun canWrite() = writable
