@@ -36,9 +36,15 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 /** Contacts, calendar, alarm and photo tools through the executor: permission cards, confirmations and taint. */
 class PersonalToolsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private var contactsAllowed = false
     private val contacts = object : ContactsSource {
         override fun hasPermission() = contactsAllowed
