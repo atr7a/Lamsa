@@ -3,8 +3,14 @@ package com.phoneuse.phone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class MapsIntentsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test
     fun prefersNaverThenKakaoThenGoogle() {
         val both = MapsIntents.routeTarget(37.5, 127.0, "강남역 11번 출구") { true }
