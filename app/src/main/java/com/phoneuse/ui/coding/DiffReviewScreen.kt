@@ -15,11 +15,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,12 +44,15 @@ import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.flow.update
+import java.io.FileInputStream
+import java.security.MessageDigest
 
 @Composable
 fun DiffReviewScreen(onBack: () -> Unit) {
     val c = pu
     val diffs by AppGraph.pendingDiffs.collectAsState()
     val workspace = AppGraph.coding.workspace
+    var conflictMessage by remember { mutableStateOf<String?>(null) }
 
     Column(
         Modifier
@@ -108,9 +116,25 @@ fun DiffReviewScreen(onBack: () -> Unit) {
                         if (diff.status == DiffStatus.PENDING) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
-                                    workspace.writeFile(diff.projectId, diff.relativePath, diff.proposedContent)
-                                    AppGraph.pendingDiffs.update { list ->
-                                        list.map { if (it.id == diff.id) it.copy(status = DiffStatus.APPLIED) else it }
+                                    runCatching {
+                                        val target = workspace.resolveInProject(diff.projectId, diff.relativePath)
+                                        val currentHash = sha256File(target)
+                                        if (currentHash != diff.baseSha256) {
+                                            conflictMessage = tr(
+                                                "The file changed after this proposal was created. Nothing was written. Rebuild the diff against the current file or cancel this proposal.",
+                                                "تغير الملف بعد إنشاء هذا الاقتراح. لم تتم الكتابة. أعد إنشاء الفرق اعتمادًا على الملف الحالي أو ألغِ الاقتراح.",
+                                            )
+                                        } else {
+                                            workspace.writeFile(diff.projectId, diff.relativePath, diff.proposedContent)
+                                            AppGraph.pendingDiffs.update { list ->
+                                                list.map { if (it.id == diff.id) it.copy(status = DiffStatus.APPLIED) else it }
+                                            }
+                                        }
+                                    }.onFailure { error ->
+                                        conflictMessage = tr(
+                                            "Could not verify the original file. The proposal was not applied: ${error.message ?: "unknown error"}",
+                                            "تعذر التحقق من الملف الأصلي. لم يُطبّق الاقتراح: ${error.message ?: "خطأ غير معروف"}",
+                                        )
                                     }
                                 }) { Text(tr("Approve & Apply", "موافقة وتطبيق")) }
                                 OutlinedButton(onClick = {
@@ -127,4 +151,30 @@ fun DiffReviewScreen(onBack: () -> Unit) {
             }
         }
     }
+
+    conflictMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { conflictMessage = null },
+            title = { Text(tr("Conflict detected", "تم اكتشاف تعارض"), color = c.text) },
+            text = { Text(message, color = c.text2) },
+            confirmButton = {
+                TextButton(onClick = { conflictMessage = null }) {
+                    Text(tr("Close", "إغلاق"), color = c.accent)
+                }
+            },
+        )
+    }
+}
+
+private fun sha256File(file: java.io.File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    FileInputStream(file).use { input ->
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }
