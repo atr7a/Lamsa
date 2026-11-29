@@ -17,8 +17,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class RoutineToolTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private class Search : PlaceSearch {
         val queries = mutableListOf<String>()
         override suspend fun search(query: String, nearLat: Double?, nearLng: Double?): List<GeoPlace> {
