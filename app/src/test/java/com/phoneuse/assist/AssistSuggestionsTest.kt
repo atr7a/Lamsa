@@ -130,7 +130,8 @@ class AssistSuggestionsTest {
             assertFalse(AssistSuggester.INSTRUCTIONS.contains("Korean"))
             assertFalse(HANGUL.containsMatchIn((AssistSuggester.input("x").single() as InputItem.UserText).text.substringAfter("</screen>")))
             Lang.korean = true
-            assertTrue(AssistSuggester.INSTRUCTIONS.contains("Korean"))
+            assertTrue(AssistSuggester.INSTRUCTIONS.contains("English"))
+            assertFalse(AssistSuggester.INSTRUCTIONS.contains("Korean"))
         } finally {
             Lang.korean = saved
         }
