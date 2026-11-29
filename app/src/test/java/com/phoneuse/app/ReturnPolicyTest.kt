@@ -5,8 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.phoneuse.routine.RoutineRun
+import com.phoneuse.i18n.Lang
 
 class ReturnPolicyTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test fun appRunThatUsedTheDeviceReturnsOnEveryEnding() {
         for (source in listOf(Source.APP, Source.CARD)) {
             for (outcome in RunOutcome.entries) {
