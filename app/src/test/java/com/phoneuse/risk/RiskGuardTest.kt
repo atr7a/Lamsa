@@ -252,4 +252,39 @@ class RiskGuardTest {
         assertEquals(RiskCategory.MONEY, RiskGuard.classify("주문하기 19,900원", pkg))
         assertEquals(RiskCategory.MONEY, RiskGuard.classify("1만명 이상 구매 · 결제하기", pkg))
     }
+    @Test fun arabicUiGestureLabelsAreNotFinancialActions() {
+        for (label in listOf(
+            "اسحب للتحديث",
+            "اسحب للأسفل",
+            "اسحب للأعلى",
+            "سحب للفتح",
+            "حول التطبيق",
+            "معلومات حول",
+            "دفع الإشعارات",
+        )) {
+            assertNull("UI label must not be classified as payment: $label", RiskGuard.classify(label, null))
+        }
+    }
+
+    @Test fun algerianDarijaFinancialActionsRequireMoneyContextAndConfirmStrongly() {
+        val strongCases = listOf(
+            "سحب 5000 دج",
+            "تأكيد الدفع",
+            "تحويل بنكي",
+            "نخلص ببريدي موب",
+            "ابعت دراهم",
+            "حول دراهم",
+            "سحب رصيد",
+            "سحب مبلغ",
+            "خلاص 5000 DA",
+        )
+        for (label in strongCases) {
+            val match = RiskGuard.match(label, null)
+            assertEquals(label, RiskCategory.MONEY, match?.category)
+            assertEquals("$label should be a strong financial action", true, match?.strong)
+        }
+        assertNull(RiskGuard.classify("حول التطبيق", null))
+        assertNull(RiskGuard.classify("سحب للأسفل", null))
+    }
+
 }
