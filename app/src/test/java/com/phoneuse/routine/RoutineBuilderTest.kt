@@ -10,9 +10,15 @@ import org.junit.Test
 import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 /** The builder's draft, templates, wording, permissions and routine-run prompt. */
 class RoutineBuilderTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun ok(p: RoutineParse): Routine {
         assertTrue("$p", p is RoutineParse.Ok)
         return (p as RoutineParse.Ok).routine
