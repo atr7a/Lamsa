@@ -47,18 +47,13 @@ class GitEngine(
         if (hasNativeGit(projectDir)) {
             val res = terminal.execute(projectDir, "git init")
             auditLog?.record(AuditCategory.GIT, "init", projectDir.name, "exit=${res.exitCode}")
-            return res.output.ifBlank { "Initialized Git repository" }
+            if (res.exitCode == 0 && File(projectDir, ".git").isDirectory) {
+                // Keep a local snapshot too, so status/history still work if native Git later becomes unavailable.
+                return initLocalVcs(projectDir).let { res.output.ifBlank { "Initialized Git repository" } }
+            }
         }
-        val vcsDir = File(projectDir, ".lamsa/vcs").apply { mkdirs() }
-        val headFile = File(vcsDir, "HEAD")
-        if (!headFile.exists()) headFile.writeText("main")
-        val logFile = File(vcsDir, "commits.json")
-        if (!logFile.exists()) logFile.writeText("[]")
-        saveSnapshot(projectDir, File(vcsDir, "snapshot"))
-        auditLog?.record(AuditCategory.GIT, "init_local_vcs", projectDir.name, "ok")
-        return "Initialized local Lamsa VCS (branch: main)"
+        return initLocalVcs(projectDir)
     }
-
     fun status(projectDir: File): GitStatusSummary {
         val remote = readRemoteUrl(projectDir)
         if (hasNativeGit(projectDir) && File(projectDir, ".git").isDirectory) {
@@ -149,6 +144,18 @@ class GitEngine(
 
     private fun readRemoteUrl(projectDir: File): String? =
         File(projectDir, ".lamsa/vcs/remote.txt").takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun initLocalVcs(projectDir: File): String {
+        val vcsDir = File(projectDir, ".lamsa/vcs").apply { mkdirs() }
+        val headFile = File(vcsDir, "HEAD")
+        if (!headFile.exists()) headFile.writeText("main")
+        val logFile = File(vcsDir, "commits.json")
+        if (!logFile.exists()) logFile.writeText("[]")
+        val snapshot = File(vcsDir, "snapshot")
+        if (!snapshot.exists() || snapshot.listFiles().isNullOrEmpty()) saveSnapshot(projectDir, snapshot)
+        auditLog?.record(AuditCategory.GIT, "init_local_vcs", projectDir.name, "ok")
+        return "Initialized local Lamsa VCS (branch: main)"
+    }
 
     private fun saveSnapshot(projectDir: File, snapDir: File) {
         snapDir.deleteRecursively()
