@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -332,7 +331,7 @@ private fun SkillCard(
                 Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(category, color = c.accentText, fontSize = 10.sp)
             }
-            TextButton(onClick = onUse) { Text("استخدم / Use", color = c.accent) }
+            TextButton(onClick = { onUse() }) { Text(if (Lang.arabic) "استخدم" else "Use", color = c.accent) }
         }
         Text(description, color = c.textSub, fontSize = 12.sp, lineHeight = 18.sp)
         if (onDelete != null) {
