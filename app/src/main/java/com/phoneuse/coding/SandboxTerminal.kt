@@ -133,8 +133,8 @@ class SandboxTerminal(
 
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
             if (!finished) {
-                // Kill descendants before the shell so child processes cannot keep the pipe open.
-                runCatching { process.toHandle().descendants().forEach { child -> child.destroyForcibly() } }
+                // Android's Process API does not expose ProcessHandle/descendants. Terminate the shell process
+                // directly; do not attempt to address a process tree using unsupported desktop-JVM APIs.
                 process.destroyForcibly()
                 process.waitFor(2, TimeUnit.SECONDS)
             }
