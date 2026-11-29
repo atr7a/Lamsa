@@ -389,7 +389,7 @@ class AgentLoop(
                 if (call.name in WORK_TOOLS) worked = true
                 // finish is reported once, by the Finished event below; a card shows itself.
                 val description = describe(call, current)
-                val tipDescription = if (Lang.korean) description else describe(call, current, korean = true)
+                val tipDescription = description
                 if (call.name !in QUIET_TOOLS) emit(AgentEvent.Acting(description))
 
                 val screenBefore = current
@@ -691,13 +691,13 @@ class AgentLoop(
                 if (head != null) "링크 열기: $head" else "링크 열기"
             }
             // A batch may type; keep only that it was one.
-            "batch" -> VERBS["batch"]?.second
+            "batch" -> VERBS["batch"]?.let { tr(it.first, it.second) }
             else -> description
         }
     }
 
-    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?, korean: Boolean = Lang.korean): String {
-        val verb = VERBS[call.name]?.let { if (korean) it.second else it.first } ?: call.name
+    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?): String {
+        val verb = VERBS[call.name]?.let { tr(it.first, it.second) } ?: call.name
         val args = try {
             Json.parseToJsonElement(call.argumentsJson) as? JsonObject
         } catch (e: Exception) {
