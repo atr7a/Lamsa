@@ -22,8 +22,14 @@ import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 class PhoneToolsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private class Source(var permitted: Boolean = true) : LocationSource {
         override fun hasPermission() = permitted
         override fun isEnabled() = true
