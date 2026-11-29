@@ -11,8 +11,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import com.phoneuse.i18n.Lang
 
 class AttachmentsColumnTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test fun roundTripsIncludingIds() {
         val list = listOf(Attachment.image("a.jpg"), Attachment.text("메모.txt", "내용"))
         assertEquals(list, AttachmentsColumn.decode(AttachmentsColumn.encode(list)))
