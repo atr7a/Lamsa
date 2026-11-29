@@ -18,8 +18,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 class ProactiveEngineTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val seoul = ZoneId.of("Asia/Seoul")
     private val settings = NudgeSettings()
 
