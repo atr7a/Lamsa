@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 private class FakeModelClient(
     script: List<Any>,
@@ -59,6 +60,11 @@ private class FakeModelClient(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AgentLoopTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun button(text: String, y: Int) = UiNode(
         windowId = 0, path = listOf(y), className = "android.widget.Button", text = text,
         contentDescription = null, hint = null, viewId = null,
