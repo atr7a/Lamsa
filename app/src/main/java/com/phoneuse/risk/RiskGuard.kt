@@ -299,8 +299,9 @@ object RiskGuard {
 
     private fun arabicPhrase(value: String): Regex {
         val body = value.split('|').joinToString("|") { phrase ->
-            val words = phrase.trim().split(Regex("""\s+""")).joinToString("""\s+""") { Regex.escape(it) }
-            if (phrase.startsWith("ال")) words else """(?:ال)?$words"""
+            val normalizedPhrase = normalizeArabic(phrase.trim())
+            val words = normalizedPhrase.split(Regex("""\s+""")).joinToString("""\s+""") { Regex.escape(it) }
+            if (normalizedPhrase.startsWith("ال")) words else """(?:ال)?$words"""
         }
         return Regex("""(?<![\p{L}\p{M}])(?:$body)(?![\p{L}\p{M}])""")
     }
