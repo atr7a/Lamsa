@@ -3,8 +3,10 @@ package com.phoneuse.coding
 import com.phoneuse.security.AuditCategory
 import com.phoneuse.security.AuditLog
 import com.phoneuse.security.SecretRedactor
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class SandboxMode {
     /** Only read-only & safe build/git commands in [SAFE_ALLOWLIST] run automatically; others require confirmation. */
@@ -106,22 +108,51 @@ class SandboxTerminal(
 
             val process = pb.start()
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
+            val captured = ByteArrayOutputStream(minOf(maxOutputBytes.coerceAtLeast(0), 8192))
+            val truncated = AtomicBoolean(false)
+            // Drain stdout/stderr while the process is running. Waiting first can deadlock once the OS pipe fills.
+            val reader = Thread({
+                process.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    var kept = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        val remaining = (maxOutputBytes - kept).coerceAtLeast(0)
+                        val accepted = minOf(count, remaining)
+                        if (accepted > 0) {
+                            captured.write(buffer, 0, accepted)
+                            kept += accepted
+                        }
+                        if (accepted < count) truncated.set(true)
+                    }
+                }
+            }, "lamsa-terminal-output").apply { isDaemon = true }
+            reader.start()
+
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
             if (!finished) {
+                // Kill descendants before the shell so child processes cannot keep the pipe open.
+                runCatching { process.toHandle().descendants().forEach { child -> child.destroyForcibly() } }
                 process.destroyForcibly()
-                val partial = process.inputStream.readNBytes(maxOutputBytes).toString(Charsets.UTF_8)
-                val redacted = SecretRedactor.redact(partial)
-                val dur = System.currentTimeMillis() - start
+                process.waitFor(2, TimeUnit.SECONDS)
+            }
+            reader.join(2_000)
+            if (reader.isAlive) {
+                runCatching { process.inputStream.close() }
+                reader.join(500)
+            }
+
+            val text = captured.toByteArray().toString(Charsets.UTF_8)
+            val suffix = if (truncated.get()) "\n... [output truncated at $maxOutputBytes bytes]" else ""
+            val redacted = SecretRedactor.redact(text) + suffix
+            val dur = System.currentTimeMillis() - start
+            if (!finished) {
                 auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout")
                 return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s]", dur, timedOut = true)
             }
-
-            val rawBytes = process.inputStream.readNBytes(maxOutputBytes + 1)
-            val truncated = rawBytes.size > maxOutputBytes
-            val text = rawBytes.take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8)
-            val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""
             val code = process.exitValue()
-            val dur = System.currentTimeMillis() - start
             auditLog?.record(AuditCategory.TERMINAL, "exec", command, "exit=$code", "ms=$dur")
             TerminalResult(command, code, redacted, dur)
         } catch (e: Exception) {
