@@ -90,7 +90,7 @@ val LightPu = PuColors(
     bubble = Color(0xFFE6E6E0),
     primary = Color(0xFF171816),
     onPrimary = Color(0xFFFFFFFF),
-    accent = Color(0xFF9B5CFF),
+    accent = Color(0xFF7C3AED),
     accentText = Color(0xFF7132D8),
     accentSoft = Color(0xFFF2E9FF),
     accentBorder = Color(0xFFD8B9FF),
@@ -111,8 +111,8 @@ val LightPu = PuColors(
     switchOff = Color(0xFFC9C9C2),
     radioOff = Color(0xFFA5A69F),
     scrim = Color(0x5214161A),
-    glow = Color(0xFF9B5CFF),
-    agentDot = Color(0xFFB47AFF),
+    glow = Color(0xFFC084FC),
+    agentDot = Color(0xFFC084FC),
     liveBg = Color(0xFFFCEDE7),
     liveBorder = Color(0xFFF3CDBE),
     liveText = Color(0xFFB23C14),
@@ -124,21 +124,21 @@ val LightPu = PuColors(
 
 val DarkPu = PuColors(
     dark = true,
-    bg = Color(0xFF0E1013),
-    surface = Color(0xFF171A1F),
-    line = Color(0xFF2A2F37),
-    lineSoft = Color(0xFF242932),
-    inputBorder = Color(0xFF2A2F37),
-    text = Color(0xFFECEEF2),
-    textSub = Color(0xFF9BA3AF),
-    text2 = Color(0xFFC3C9D2),
-    bubble = Color(0xFF252B36),
-    primary = Color(0xFFECEEF2),
-    onPrimary = Color(0xFF0E1013),
+    bg = Color(0xFF0B0914),
+    surface = Color(0xFF141022),
+    line = Color(0xFF2D234D),
+    lineSoft = Color(0xFF241B38),
+    inputBorder = Color(0xFF5B3BA8),
+    text = Color(0xFFF8F7FF),
+    textSub = Color(0xFFA59BBF),
+    text2 = Color(0xFFE5DDF3),
+    bubble = Color(0xFF1C1630),
+    primary = Color(0xFF7C3AED),
+    onPrimary = Color(0xFFF8F7FF),
     accent = Color(0xFF9B5CFF),
-    accentText = Color(0xFFD6B8FF),
-    accentSoft = Color(0xFF2B1B43),
-    accentBorder = Color(0xFF62418A),
+    accentText = Color(0xFFE9D5FF),
+    accentSoft = Color(0xFF24133B),
+    accentBorder = Color(0xFF5B3BA8),
     danger = Color(0xFFFF8A7A),
     dangerSoft = Color(0xFF3A1B18),
     dangerBorder = Color(0xFF5C2A24),
@@ -149,22 +149,22 @@ val DarkPu = PuColors(
     secureSoft = Color(0xFF1F232A),
     secureBorder = Color(0xFF2A2F37),
     success = Color(0xFFECEEF2),
-    sunken = Color(0xFF1F232A),
-    chip = Color(0xFF1E2228),
-    segmentBg = Color(0xFF22262D),
-    segmentOn = Color(0xFF353B45),
-    switchOff = Color(0xFF3A404A),
-    radioOff = Color(0xFF5C636E),
+    sunken = Color(0xFF100D1D),
+    chip = Color(0xFF1B1530),
+    segmentBg = Color(0xFF181229),
+    segmentOn = Color(0xFF35204F),
+    switchOff = Color(0xFF514767),
+    radioOff = Color(0xFF76698E),
     scrim = Color(0x8C000000),
     glow = Color(0xFF9B5CFF),
     agentDot = Color(0xFFB47AFF),
     liveBg = Color(0xFF3A2219),
     liveBorder = Color(0xFF5A3324),
     liveText = Color(0xFFFFB59A),
-    memory = Color(0xFF9BA3AF),
-    memorySoft = Color(0xFF22262D),
-    memoryText = Color(0xFFECEEF2),
-    guessBg = Color(0xFF2A201C),
+    memory = Color(0xFFD3B7FF),
+    memorySoft = Color(0xFF24133B),
+    memoryText = Color(0xFFF8F7FF),
+    guessBg = Color(0xFF251A2B),
 )
 
 val LocalPu = staticCompositionLocalOf { LightPu }
@@ -179,10 +179,10 @@ private val fontProvider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs,
 )
 
-/** IBM Plex Sans KR, downloaded on demand; text falls back to the system sans-serif until (or unless) it loads. */
+/** IBM Plex Sans Arabic, downloaded on demand; text falls back to the system sans-serif until (or unless) it loads. */
 val PlexSans = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { w ->
-        Font(GoogleFont("IBM Plex Sans KR"), fontProvider, w)
+        Font(GoogleFont("IBM Plex Sans Arabic"), fontProvider, w)
     },
 )
 
