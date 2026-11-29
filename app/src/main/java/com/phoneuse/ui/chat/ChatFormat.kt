@@ -11,10 +11,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private val WEEKDAYS_KO = arrayOf("월", "화", "수", "목", "금", "토", "일")
 private val WEEKDAYS_EN = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val WEEKDAYS_AR = arrayOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
-private val WEEKDAYS get() = when { Lang.arabic -> WEEKDAYS_AR; Lang.korean -> WEEKDAYS_KO; else -> WEEKDAYS_EN }
+private val WEEKDAYS get() = if (Lang.arabic) WEEKDAYS_AR else WEEKDAYS_EN
 
 private val HOME_DATE_EN = DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a", Locale.ENGLISH)
 private val MONTH_DAY_EN = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -52,18 +51,7 @@ private fun daysBetween(then: Long, now: Long, zone: ZoneId): Long =
 /** Home header line, e.g. "11.01 일 · 저녁 7:40". */
 fun homeDateLine(now: Long, zone: ZoneId): String {
     val t = zoned(now, zone)
-    if (Lang.arabic) return HOME_DATE_AR.format(t)
-    if (!Lang.korean) return HOME_DATE_EN.format(t)
-    val period = when (t.hour) {
-        in 0..5 -> "새벽"
-        in 6..11 -> "오전"
-        in 12..17 -> "오후"
-        else -> "저녁"
-    }
-    val h12 = (t.hour % 12).let { if (it == 0) 12 else it }
-    return "%02d.%02d %s · %s %d:%02d".format(
-        t.monthValue, t.dayOfMonth, WEEKDAYS[t.dayOfWeek.value - 1], period, h12, t.minute,
-    )
+    return if (Lang.arabic) HOME_DATE_AR.format(t) else HOME_DATE_EN.format(t)
 }
 
 /** Drawer sections in order: 오늘, 어제, 지난 7일, 이전; empty sections are left out. Keeps the input order inside each. */
@@ -106,4 +94,4 @@ fun relativeDay(updatedAt: Long, now: Long, zone: ZoneId): String {
     }
 }
 
-private fun monthDay(d: LocalDate) = when { Lang.arabic -> MONTH_DAY_AR.format(d); Lang.korean -> "${d.monthValue}.${d.dayOfMonth}"; else -> MONTH_DAY_EN.format(d) }
+private fun monthDay(d: LocalDate) = if (Lang.arabic) MONTH_DAY_AR.format(d) else MONTH_DAY_EN.format(d)
