@@ -11,8 +11,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import com.phoneuse.i18n.Lang
 
 class CalendarToolTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private class Source(var read: Boolean = true, var write: Boolean = true) : CalendarSource {
         val events = mutableListOf(
             CalendarEvent(1, "팀 회의", LocalDateTime.of(2026, 11, 3, 14, 0), LocalDateTime.of(2026, 11, 3, 15, 0), "3층", false),
