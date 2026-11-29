@@ -26,6 +26,11 @@ import com.phoneuse.i18n.Lang
 import java.io.File
 
 class ToolExecutorTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun button(text: String, y: Int, password: Boolean = false, editable: Boolean = false) = UiNode(
         windowId = 0, path = listOf(y), className = "android.widget.Button", text = text,
         contentDescription = null, hint = null, viewId = null,
