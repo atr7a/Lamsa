@@ -12,8 +12,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 class CallLogToolTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val seoul = ZoneId.of("Asia/Seoul")
     private val now = ZonedDateTime.of(2026, 11, 2, 21, 0, 0, 0, seoul)
     private fun at(daysAgo: Long, hour: Int, minute: Int) = now.minusDays(daysAgo).withHour(hour).withMinute(minute).toInstant().toEpochMilli()
