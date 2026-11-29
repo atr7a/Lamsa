@@ -17,19 +17,22 @@ object RiskGuard {
      * "orderly"); those in [exactEnglish] must be the whole word ("post", not "posts" or "postal").
      */
     private class Keywords(
-        private val cjk: List<String>,
+        cjk: List<String>,
         englishWords: List<String>,
         wholeEnglish: List<String> = emptyList(),
         exactEnglish: List<String> = emptyList(),
     ) {
+        // Arabic tokens require Unicode boundaries; substring matching treats imperative UI gestures as money actions.
+        private val nonArabicCjk = cjk.filterNot { it.any(::isArabicChar) }
+        private val arabic = cjk.filter { it.any(::isArabicChar) }.map(::arabicPhrase)
         private val english = englishWords.map { Regex("""(?<![a-z])""" + body(it)) } +
             wholeEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?:s|ing)?(?![a-z])""") } +
             exactEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?![a-z])""") }
 
-        private fun body(phrase: String) = phrase.split(" ").joinToString("""[\s\-_]*""") { Regex.escape(it) }
+        private fun body(phrase: String) = phrase.split(" ").joinToString("""[\\s\\-_]*""") { Regex.escape(it) }
 
         fun matches(text: String): Boolean =
-            cjk.any { text.contains(it) } || english.any { it.containsMatchIn(text) }
+            nonArabicCjk.any { text.contains(it) } || arabic.any { it.containsMatchIn(text) } || english.any { it.containsMatchIn(text) }
     }
 
     // Bare "구독"/"subscribe" (a channel subscribe) and bare "충전" (battery/charging screens) are harmless,
