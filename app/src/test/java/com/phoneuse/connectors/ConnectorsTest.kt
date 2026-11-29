@@ -23,8 +23,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Collections
+import com.phoneuse.i18n.Lang
 
 class ConnectorsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private lateinit var server: MockWebServer
     private val secrets = HashMap<String, String>()
     private val methods: MutableList<String> = Collections.synchronizedList(ArrayList())
