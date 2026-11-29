@@ -72,8 +72,13 @@ internal class CodingModule(
                 if (!gate.confirm(RiskCategory.CHANGE, summary)) {
                     ok("DECLINED by user (diff saved to review queue as ${pending.id})")
                 } else {
-                    coding.workspace.writeFile(project, path, content)
-                    ok("Wrote $project/$path (+${pending.additions} -${pending.deletions} lines)")
+                    val current = runCatching { coding.workspace.readFile(project, path) }.getOrDefault("")
+                    if (!DiffEngine.isCurrent(pending, current)) {
+                        fail("Conflict detected: $project/$path changed after the proposal was reviewed. Nothing was written; create a fresh diff against the current file.")
+                    } else {
+                        coding.workspace.writeFile(project, path, content)
+                        ok("Wrote $project/$path (+${pending.additions} -${pending.deletions} lines)")
+                    }
                 }
             }
             "workspace_search" -> {
