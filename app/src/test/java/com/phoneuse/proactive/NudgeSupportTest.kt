@@ -15,8 +15,14 @@ import java.io.File
 import java.time.LocalDate
 import java.time.MonthDay
 import java.time.ZoneId
+import com.phoneuse.i18n.Lang
 
 class NudgeSupportTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @get:Rule val tmp = TemporaryFolder()
     private val seoul = ZoneId.of("Asia/Seoul")
 
