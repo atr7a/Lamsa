@@ -52,7 +52,7 @@ class ChatFormatTest {
 
         val groups = groupConversations(listOf(today, todayEarly, yesterday, week, older), now, zone)
 
-        assertEquals(listOf("Today", "Yesterday", "Previous 7 days", "Older"), groups.map { it.first })
+        assertEquals(listOf("오늘", "어제", "지난 7일", "이전"), groups.map { it.first })
         assertEquals(listOf(listOf(1L, 2L), listOf(3L), listOf(4L), listOf(5L)), groups.map { g -> g.second.map { it.id } })
         assertEquals(emptyList<Any>(), groupConversations(emptyList(), now, zone))
     }
@@ -65,8 +65,8 @@ class ChatFormatTest {
         assertEquals("10.25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
 
         assertEquals("19:20", relativeDay(at(2026, 11, 1, 19, 20), now, zone))
-        assertEquals("Yesterday", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
-        assertEquals("6d ago", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
+        assertEquals("어제", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
+        assertEquals("6일 전", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
         assertEquals("10.25", relativeDay(at(2026, 10, 25, 9, 0), now, zone))
     }
 
