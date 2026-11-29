@@ -1,6 +1,7 @@
 package com.phoneuse.coding
 
 import java.util.UUID
+import java.security.MessageDigest
 
 enum class DiffStatus {
     PENDING,
@@ -18,6 +19,8 @@ data class PendingDiff(
     val unifiedDiff: String,
     val additions: Int,
     val deletions: Int,
+    /** SHA-256 of the file content the proposal was based on; prevents stale edits overwriting user changes. */
+    val baseSha256: String,
     val status: DiffStatus = DiffStatus.PENDING,
     val createdAtMs: Long = System.currentTimeMillis(),
 )
@@ -96,8 +99,14 @@ object DiffEngine {
             unifiedDiff = diff,
             additions = adds,
             deletions = dels,
+            baseSha256 = sha256(originalContent),
         )
     }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     private enum class OpKind { EQUAL, DELETE, INSERT }
     private data class LineOp(val kind: OpKind, val line: String)
