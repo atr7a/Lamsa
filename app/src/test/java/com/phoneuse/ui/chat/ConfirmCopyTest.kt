@@ -14,6 +14,11 @@ import org.junit.Test
 import java.time.DayOfWeek
 
 class ConfirmCopyTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test
     fun trashSummaryBecomesPathList() {
         val copy = confirmCopy(RiskCategory.DELETE, "휴지통으로 이동: Download/a.apk, Download/b.apk")
