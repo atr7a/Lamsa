@@ -38,6 +38,11 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class MessagingToolsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val seoul = ZoneId.of("Asia/Seoul")
     private val now = ZonedDateTime.of(2026, 11, 2, 21, 0, 0, 0, seoul)
     private fun at(h: Int, m: Int) = now.withHour(h).withMinute(m).toInstant().toEpochMilli()
