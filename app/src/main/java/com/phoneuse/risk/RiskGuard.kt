@@ -59,7 +59,7 @@ object RiskGuard {
     private val arabicTransferWord = arabicPhrase("تحويل|حوالة|حول|اسحب|سحب|نخلص|خلاص|خلص|ابعت")
     private val frenchTransferWord = Regex("""(?i)(?<!\p{L})transfert(?!\p{L})""")
     private val transferContext = Regex(
-        """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|دراهم|مبلغ|رصيد|بريدي\\s*موب|البطاقة\\s*الذهبية|بطاقة\\s*ذهبية|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
+        """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|دراهم|مبلغ|رصيد|بريدي موب|البطاقة الذهبية|بطاقة ذهبية|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
     )
 
     /** "Your orders", "Order history/status/details", "Sort order": browsing, not buying. */
@@ -73,7 +73,7 @@ object RiskGuard {
      */
     /** Arabic UI gestures and labels that must not be mistaken for financial actions. */
     private val arabicUiNoise = Regex(
-        """اسحب\s+للتحديث|اسحب\s+للأسفل|اسحب\s+للأعلى|سحب\s+للفتح|حول\s+التطبيق|معلومات\s+حول|دفع\s+الاشعارات""",
+        """اسحب\s+للتحديث|اسحب\s+للاسفل|اسحب\s+للاعلى|سحب\s+للفتح|حول\s+التطبيق|معلومات\s+حول|دفع\s+الاشعارات""",
     )
 
     private val purchaseInfo = Regex(
