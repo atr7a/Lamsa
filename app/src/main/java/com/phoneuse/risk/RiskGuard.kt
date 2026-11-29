@@ -29,7 +29,7 @@ object RiskGuard {
             wholeEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?:s|ing)?(?![a-z])""") } +
             exactEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?![a-z])""") }
 
-        private fun body(phrase: String) = phrase.split(" ").joinToString("""[\\s\\-_]*""") { Regex.escape(it) }
+        private fun body(phrase: String) = phrase.split(" ").joinToString("""[\s\-_]*""") { Regex.escape(it) }
 
         fun matches(text: String): Boolean =
             nonArabicCjk.any { text.contains(it) } || arabic.any { it.containsMatchIn(text) } || english.any { it.containsMatchIn(text) }
@@ -43,7 +43,7 @@ object RiskGuard {
             "결제", "구매", "주문", "송금", "이체", "충전하기", "정기결제", "해지", "카드 등록", "카드등록", "카드 추가", "카드추가", "선물하기", "예약하기",
             "무료 체험", "무료체험", "멤버십 가입", "멤버십가입",
             // Arabic
-            "دفع", "ادفع", "شراء", "اشتر", "شراء الآن", "تأكيد الشراء", "طلب الآن", "اشتراك مدفوع", "تجديد الاشتراك", "تحويل الأموال", "تحويل بنكي", "حوالة مالية", "إرسال الأموال", "سحب", "إيداع", "شحن الرصيد", "إضافة بطاقة", "حفظ البطاقة", "تأكيد الدفع", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
+            "دفع", "ادفع", "شراء", "اشتر", "شراء الآن", "تأكيد الشراء", "طلب الآن", "اشتراك مدفوع", "تجديد الاشتراك", "تحويل الأموال", "تحويل بنكي", "حوالة مالية", "إرسال الأموال", "إيداع", "شحن الرصيد", "إضافة بطاقة", "حفظ البطاقة", "تأكيد الدفع", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
             // French
             "paiement", "payer", "achat", "acheter", "commander", "virement", "abonnement", "renouveler l'abonnement", "retrait", "dépôt", "recharger", "ajouter une carte",
             // Japanese
@@ -193,7 +193,7 @@ object RiskGuard {
             "결제", "구매", "송금", "이체", "주문하기",
             "購入", "支払", "決済", "送金", "振込", "振り込み", "課金",
             "支付", "付款", "购买", "購買", "下单", "下單", "转账", "轉帳", "汇款", "匯款",
-            "دفع", "شراء", "تحويل", "سحب", "إيداع", "تأكيد الدفع", "اشتر", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
+            "دفع", "شراء", "تحويل", "إيداع", "تأكيد الدفع", "اشتر", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
             "paiement", "payer", "achat", "acheter", "commander", "virement", "retrait", "dépôt", "recharger",
         ),
         listOf("pay", "purchase", "buy", "payer", "achat", "acheter", "virement", "retrait", "dépôt", "recharger"),
