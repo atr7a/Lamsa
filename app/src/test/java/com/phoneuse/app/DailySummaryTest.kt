@@ -8,8 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 class DailySummaryTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val seoul = ZoneId.of("Asia/Seoul")
     private fun at(h: Int, m: Int) = ZonedDateTime.of(2026, 11, 2, h, m, 0, 0, seoul)
 
