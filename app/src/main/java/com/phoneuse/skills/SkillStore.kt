@@ -128,7 +128,7 @@ class SkillStore(context: Context) {
     private fun readSkillFromZip(bytes: ByteArray): String {
         var found: ByteArray? = null
         var entries = 0
-        var total = 0
+        var expandedBytes = 0
         ZipInputStream(bytes.inputStream()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -141,15 +141,17 @@ class SkillStore(context: Context) {
                 if (!entry.isDirectory && normalized.substringAfterLast('/').equals("SKILL.md", true)) {
                     require(found == null) { "ZIP must contain one skill only; import skills one at a time" }
                     val content = readBounded(zip, MAX_SKILL_BYTES)
-                    total += content.size
-                    require(total <= MAX_SKILL_BYTES) { "SKILL.md exceeds the 256 KB limit" }
+                    expandedBytes += content.size
+                    require(expandedBytes <= MAX_EXPANDED_BYTES) { "ZIP expanded content exceeds the 12 MB limit" }
                     found = content
                 } else {
-                    // Drain entries without extracting files or executing scripts.
+                    // Count expanded bytes too; do not extract files or execute scripts.
                     val discard = ByteArray(4096)
                     while (true) {
                         val read = zip.read(discard)
                         if (read < 0) break
+                        expandedBytes += read
+                        require(expandedBytes <= MAX_EXPANDED_BYTES) { "ZIP expanded content exceeds the 12 MB limit" }
                     }
                 }
                 zip.closeEntry()
@@ -186,6 +188,7 @@ class SkillStore(context: Context) {
     companion object {
         private const val MAX_SKILL_BYTES = 256 * 1024
         private const val MAX_ARCHIVE_BYTES = 12 * 1024 * 1024
+        private const val MAX_EXPANDED_BYTES = 12 * 1024 * 1024
         private const val MAX_ZIP_ENTRIES = 500
     }
 }
