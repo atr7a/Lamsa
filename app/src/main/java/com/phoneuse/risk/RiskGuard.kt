@@ -334,7 +334,12 @@ object RiskGuard {
         val sendText = text.replace("내보내기", " ").replace(exportWord, " ").replace(boardWords, " ")
         val securityText = text.replace(securityNoise, " ")
         return when {
-            money.matches(moneyText) || isMoneyTransfer(moneyText, pay) || isArabicMoneyTransfer(moneyText, pay) || isFrenchMoneyTransfer(moneyText, pay) -> RiskMatch(RiskCategory.MONEY, pay || strongMoney.matches(moneyText))
+            money.matches(moneyText) || isMoneyTransfer(moneyText, pay) || isArabicMoneyTransfer(moneyText, pay) || isFrenchMoneyTransfer(moneyText, pay) ->
+                RiskMatch(
+                    RiskCategory.MONEY,
+                    pay || strongMoney.matches(moneyText) ||
+                        (arabicTransferWord.containsMatchIn(moneyText) && amount.containsMatchIn(moneyText)),
+                )
             priceOnly.matches(text) -> RiskMatch(RiskCategory.MONEY, true)
             amount.containsMatchIn(text) && affirmative.containsMatchIn(text) -> RiskMatch(RiskCategory.MONEY, true)
             pay && paidSubscribe.matches(text) -> RiskMatch(RiskCategory.MONEY, true)
