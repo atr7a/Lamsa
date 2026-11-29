@@ -73,7 +73,7 @@ object RiskGuard {
      */
     /** Arabic UI gestures and labels that must not be mistaken for financial actions. */
     private val arabicUiNoise = Regex(
-        """اسحب\\s+للتحديث|اسحب\\s+للأسفل|اسحب\\s+للأعلى|سحب\\s+للفتح|حول\\s+التطبيق|معلومات\\s+حول|دفع\\s+الاشعارات""",
+        """اسحب\s+للتحديث|اسحب\s+للأسفل|اسحب\s+للأعلى|سحب\s+للفتح|حول\s+التطبيق|معلومات\s+حول|دفع\s+الاشعارات""",
     )
 
     private val purchaseInfo = Regex(
