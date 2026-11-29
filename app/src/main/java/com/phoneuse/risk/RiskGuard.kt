@@ -43,7 +43,7 @@ object RiskGuard {
             "결제", "구매", "주문", "송금", "이체", "충전하기", "정기결제", "해지", "카드 등록", "카드등록", "카드 추가", "카드추가", "선물하기", "예약하기",
             "무료 체험", "무료체험", "멤버십 가입", "멤버십가입",
             // Arabic
-            "دفع", "ادفع", "شراء", "اشتر", "شراء الآن", "تأكيد الشراء", "طلب الآن", "اشتراك مدفوع", "تجديد الاشتراك", "تحويل الأموال", "تحويل بنكي", "حوالة مالية", "إرسال الأموال", "سحب", "إيداع", "شحن الرصيد", "إضافة بطاقة", "حفظ البطاقة", "تأكيد الدفع",
+            "دفع", "ادفع", "شراء", "اشتر", "شراء الآن", "تأكيد الشراء", "طلب الآن", "اشتراك مدفوع", "تجديد الاشتراك", "تحويل الأموال", "تحويل بنكي", "حوالة مالية", "إرسال الأموال", "سحب", "إيداع", "شحن الرصيد", "إضافة بطاقة", "حفظ البطاقة", "تأكيد الدفع", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
             // French
             "paiement", "payer", "achat", "acheter", "commander", "virement", "abonnement", "renouveler l'abonnement", "retrait", "dépôt", "recharger", "ajouter une carte",
             // Japanese
@@ -56,10 +56,10 @@ object RiskGuard {
         wholeEnglish = listOf("order"),
     )
     private val transferWord = Regex("""(?<![a-z])transfer(?:s|ring)?(?![a-z])""")
-    private val arabicTransferWord = Regex("""تحويل|حوالة|حوّل|حول""")
+    private val arabicTransferWord = arabicPhrase("تحويل|حوالة|حول|اسحب|سحب|نخلص|خلص|ابعت")
     private val frenchTransferWord = Regex("""(?i)(?<!\p{L})transfert(?!\p{L})""")
     private val transferContext = Regex(
-        """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|مبلغ|رصيد|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
+        """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|دراهم|مبلغ|رصيد|بريدي\\s*موب|البطاقة\\s*الذهبية|بطاقة\\s*ذهبية|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
     )
 
     /** "Your orders", "Order history/status/details", "Sort order": browsing, not buying. */
@@ -71,6 +71,11 @@ object RiskGuard {
      * Words about past purchases on shopping pages ("구매후기", "1만명 구매", "주문내역"): a product card carrying
      * them is browsing, not buying. Removed before the money words are matched.
      */
+    /** Arabic UI gestures and labels that must not be mistaken for financial actions. */
+    private val arabicUiNoise = Regex(
+        """اسحب\\s+للتحديث|اسحب\\s+للأسفل|اسحب\\s+للأعلى|سحب\\s+للفتح|حول\\s+التطبيق|معلومات\\s+حول|دفع\\s+الاشعارات""",
+    )
+
     private val purchaseInfo = Regex(
         """구매\s*(후기|평|자|수|율|건|횟수|많은|순|만족|인증|내역|목록)|[0-9][0-9,.]*\s*[만천백]?\+?\s*(명|개|건|회)?\s*(이상\s*|이\s*)?구매(?!\s*하)|구매한|구매하신|주문\s*(내역|목록|수|건|조회)""",
     )
@@ -188,7 +193,7 @@ object RiskGuard {
             "결제", "구매", "송금", "이체", "주문하기",
             "購入", "支払", "決済", "送金", "振込", "振り込み", "課金",
             "支付", "付款", "购买", "購買", "下单", "下單", "转账", "轉帳", "汇款", "匯款",
-            "دفع", "شراء", "تحويل", "سحب", "إيداع", "تأكيد الدفع", "اشتر",
+            "دفع", "شراء", "تحويل", "سحب", "إيداع", "تأكيد الدفع", "اشتر", "ابعت دراهم", "حول دراهم", "نخلص ببريدي موب", "سحب رصيد", "سحب مبلغ",
             "paiement", "payer", "achat", "acheter", "commander", "virement", "retrait", "dépôt", "recharger",
         ),
         listOf("pay", "purchase", "buy", "payer", "achat", "acheter", "virement", "retrait", "dépôt", "recharger"),
@@ -320,9 +325,10 @@ object RiskGuard {
     fun match(label: String?, packageName: String?, allowFieldClear: Boolean = true): RiskMatch? {
         val pkg = packageName?.lowercase()
         if (pkg?.contains("packageinstaller") == true) return RiskMatch(RiskCategory.SECURITY, true)
-        val text = label?.lowercase() ?: return null
+        val rawText = label?.lowercase() ?: return null
+        val text = normalizeArabic(rawText)
         val pay = pkg in payPackages
-        val moneyText = text.replace(purchaseInfo, " ").replace(orderNoise, " ")
+        val moneyText = text.replace(arabicUiNoise, " ").replace(purchaseInfo, " ").replace(orderNoise, " ")
         val protection = pkg != null && (grantPackage(pkg) || pkg == "com.android.vending")
         val sendText = text.replace("내보내기", " ").replace(exportWord, " ").replace(boardWords, " ")
         val securityText = text.replace(securityNoise, " ")
