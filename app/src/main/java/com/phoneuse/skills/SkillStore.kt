@@ -39,7 +39,7 @@ class SkillStore(context: Context) {
         require(instructions.isNotBlank()) { "Instructions are required" }
         val markdown = buildString {
             appendLine("---")
-            appendLine("name: $id")
+            appendLine("name: ${yamlScalar(name.trim())}")
             appendLine("description: ${yamlScalar(description.trim())}")
             appendLine("category: ${yamlScalar(category)}")
             appendLine("---")
