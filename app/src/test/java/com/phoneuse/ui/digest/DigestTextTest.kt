@@ -7,6 +7,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DigestTextTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun n(app: String, title: String, text: String) = StoredNotification("k", "pkg", app, title, text, 0L)
 
     @Test fun promptsNameItemsByPositionNeverByTheirText() {
