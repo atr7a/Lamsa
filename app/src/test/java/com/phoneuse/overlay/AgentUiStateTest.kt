@@ -3,8 +3,14 @@ package com.phoneuse.overlay
 import com.phoneuse.risk.RiskCategory
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class AgentUiStateTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @Test
     fun koreanNamesCoverEveryCategory() {
         val names = RiskCategory.entries.associateWith { it.koreanName() }
