@@ -286,5 +286,33 @@ class RiskGuardTest {
         assertNull(RiskGuard.classify("حول التطبيق", null))
         assertNull(RiskGuard.classify("سحب للأسفل", null))
     }
+    
+    @Test fun arabicFinancialActionsRequireConfirmation() {
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("دفع", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("تحويل الأموال", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("سحب رصيد", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("ابعت دراهم", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("نخلص ببريدي موب", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("10,000 دج موافق", null))
+    }
 
+    @Test fun arabicUiGesturesAreNotFinancialActions() {
+        assertNull(RiskGuard.classify("اسحب للتحديث", null))
+        assertNull(RiskGuard.classify("اسحب للأسفل", null))
+        assertNull(RiskGuard.classify("اسحب للأعلى", null))
+        assertNull(RiskGuard.classify("حول التطبيق", null))
+        assertNull(RiskGuard.classify("معلومات حول التطبيق", null))
+    }
+
+    @Test fun arabicNormalizationHandlesAlefAndDiacritics() {
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("تأكيد الدفع", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("تأكيد الدَّفع", null))
+        assertEquals(RiskCategory.SECURITY, RiskGuard.classify("كلمة المرور", null))
+    }
+
+    @Test fun arabicWordsUseBoundaries() {
+        assertNull(RiskGuard.classify("معلومات حول التطبيق", null))
+        assertNull(RiskGuard.classify("سحب الشاشة للأسفل", null))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("سحب مبلغ 5000 دج", null))
+    }
 }
