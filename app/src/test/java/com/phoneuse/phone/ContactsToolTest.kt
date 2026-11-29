@@ -3,8 +3,14 @@ package com.phoneuse.phone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.phoneuse.i18n.Lang
 
 class ContactsToolTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private class Source(var permitted: Boolean = true) : ContactsSource {
         val asked = mutableListOf<String>()
         override fun hasPermission() = permitted
