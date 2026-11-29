@@ -98,14 +98,20 @@ class GitEngine(
         val cleanMsg = SecretRedactor.redact(message.trim())
         require(cleanMsg.isNotEmpty()) { "Commit message cannot be empty" }
         if (hasNativeGit(projectDir) && File(projectDir, ".git").isDirectory) {
-            terminal.execute(projectDir, "git add -A")
-            val safeArg = cleanMsg.replace("\"", "\\\"")
-            val res = terminal.execute(projectDir, "git commit -m \"$safeArg\"")
-            auditLog?.record(AuditCategory.GIT, "commit", projectDir.name, "exit=${res.exitCode}", cleanMsg)
-            return res.output
+            val add = terminal.execute(projectDir, "git add -A")
+            if (add.exitCode == 0) {
+                val safeArg = cleanMsg.replace("\"", "\\\"")
+                val res = terminal.execute(projectDir, "git commit -m \"$safeArg\"")
+                auditLog?.record(AuditCategory.GIT, "commit", projectDir.name, "exit=${res.exitCode}", cleanMsg)
+                if (res.exitCode == 0) {
+                    val snapshot = File(projectDir, ".lamsa/vcs/snapshot")
+                    if (snapshot.parentFile?.isDirectory == true) saveSnapshot(projectDir, snapshot)
+                    return res.output
+                }
+            }
         }
         val vcsDir = File(projectDir, ".lamsa/vcs")
-        if (!vcsDir.isDirectory) initRepo(projectDir)
+        if (!vcsDir.isDirectory) initLocalVcs(projectDir)
         val snapDir = File(vcsDir, "snapshot")
         val changed = computeChangedAgainstSnapshot(projectDir, snapDir)
         saveSnapshot(projectDir, snapDir)
