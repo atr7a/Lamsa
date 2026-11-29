@@ -18,10 +18,12 @@ class LangArabicTest {
         assertEquals("unknown phrase", tr("unknown phrase", "미지의 문구"))
     }
 
-    @Test fun preservesEnglishAndKoreanModes() {
+    @Test fun unsupportedLocalesFallBackToEnglish() {
         Lang.update(Locale.ENGLISH)
         assertEquals("Settings", tr("Settings", "설정"))
         Lang.update(Locale.KOREAN)
-        assertEquals("설정", tr("Settings", "설정"))
+        assertEquals("en", Lang.tag)
+        assertEquals("English", Lang.name)
+        assertEquals("Settings", tr("Settings", "설정"))
     }
 }
