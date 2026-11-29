@@ -214,7 +214,6 @@ object WidgetText {
     /** The brief's date line: "11월 11일 화" or "Tue, Nov 11". */
     fun date(now: ZonedDateTime): String = when {
         Lang.arabic -> now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE، d MMMM", Lang.locale))
-        Lang.korean -> "${now.monthValue}월 ${now.dayOfMonth}일 ${now.dayOfWeek.getDisplayName(FormatStyle.SHORT, Locale.KOREAN)}"
         else -> "${now.dayOfWeek.getDisplayName(FormatStyle.SHORT, Locale.ENGLISH)}, ${now.month.getDisplayName(FormatStyle.SHORT, Locale.ENGLISH)} ${now.dayOfMonth}"
     }
 
