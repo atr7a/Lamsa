@@ -16,8 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 class TodaySummaryTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val seoul = ZoneId.of("Asia/Seoul")
 
     // Sunday 2026-11-15 19:40.
