@@ -64,6 +64,7 @@ fun DrawerContent(
     onSelect: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     onSettings: () -> Unit,
+    onSkills: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** The board's "루틴 n" tool button; [routinesOn] is how many are switched on. */
     onRoutines: (() -> Unit)? = null,
@@ -86,7 +87,10 @@ fun DrawerContent(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Lamsa", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
+            Column(Modifier.weight(1f)) {
+                Text("Lamsa", fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
+                Text("MULTI-MODEL WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, color = c.accent)
+            }
             val pill = RoundedCornerShape(20.dp)
             Row(
                 Modifier
@@ -102,6 +106,19 @@ fun DrawerContent(
                 Spacer(Modifier.width(6.dp))
                 Text(tr("New chat", "새 대화"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
             }
+        }
+
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(48.dp)
+                .clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.12f))
+                .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button, onClick = onSkills).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("✦", color = c.accent, fontSize = 19.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(tr("Skills library", "기술 라이브러리"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text("›", color = c.accent, fontSize = 20.sp)
         }
 
         if (onWorkspace != null) {
