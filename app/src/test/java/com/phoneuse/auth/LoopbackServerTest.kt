@@ -20,8 +20,14 @@ import org.junit.Test
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import com.phoneuse.i18n.Lang
 
 class LoopbackServerTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val http = OkHttpClient()
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
