@@ -20,9 +20,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.phoneuse.i18n.Lang
 
 /** recent_calls and add_contact through their module: what is offered, the confirmation card and permission cards. */
 class PeopleModuleTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private val now = ZonedDateTime.of(2026, 11, 2, 21, 0, 0, 0, ZoneId.of("Asia/Seoul"))
 
     private var callsAllowed = true
