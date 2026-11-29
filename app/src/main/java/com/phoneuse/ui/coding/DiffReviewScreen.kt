@@ -168,6 +168,9 @@ fun DiffReviewScreen(onBack: () -> Unit) {
 
 private fun sha256File(file: java.io.File): String {
     val digest = MessageDigest.getInstance("SHA-256")
+    // A new-file proposal is based on empty content. Treat a not-yet-created target as that exact baseline.
+    if (!file.exists()) return digest.digest(ByteArray(0)).joinToString("") { "%02x".format(it) }
+    require(file.isFile) { "Diff target is not a regular file" }
     FileInputStream(file).use { input ->
         val buffer = ByteArray(8192)
         while (true) {
