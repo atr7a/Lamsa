@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased] - Lamsa update
+
+- Applied the obsidian/violet Lamsa palette and IBM Plex Sans Arabic typography.
+- Replaced the static Skills screen with a searchable, categorized local Agent Skills library.
+- Added bounded `SKILL.md` and ZIP import, skill creation and removal; imported scripts are never executed.
+- Added Lamsa Android/Kotlin UI and Production Data Continuity skills, plus upstream source documentation and fixed cross-platform installers.
+- Added OpenRouter OAuth PKCE connection through the temporary loopback callback and a dedicated encrypted local key slot.
+- Restricted selectable UI locales to Arabic and English; removed Korean UI resources and updated locale tests.
+- Connected coding workspace screens to navigation.
+- Added Android API 30-safe bounded input reading, concurrent terminal output draining and timeout termination.
+- Added SHA-256 base-content checks before applying reviewed diffs or agent writes.
+- Added local VCS fallback when native Git commands are unavailable or blocked by the terminal policy.
+- Added Arabic Unicode word-boundary matching, Algerian Darija financial terms and false-positive UI-gesture exclusions in RiskGuard.
+
+**Limitations:** Supabase Auth, cloud sync, server-side account linking and cloud restore are not activated in this update. No cloud migration or production data was changed. Provider OAuth setup other than OpenRouter still requires provider-side credentials.
+
 ## [0.1.0] - Development fork
 
 - Renamed the Android app to لمسة / Lamsa and set a separate application ID (`com.lamsa.mobile`).
