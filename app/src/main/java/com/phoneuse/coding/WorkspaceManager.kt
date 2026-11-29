@@ -147,7 +147,7 @@ class WorkspaceManager(
         val file = resolveInProject(projectId, relativePath)
         if (!file.isFile) throw WorkspaceException("File not found: $relativePath")
         if (file.length() > maxBytes) {
-            val bytes = file.inputStream().use { it.readNBytes(maxBytes) }
+            val bytes = file.inputStream().use { it.readUpTo(maxBytes) }
             return String(bytes, Charsets.UTF_8) + "\n\n... [truncated at $maxBytes bytes]"
         }
         return file.readText(Charsets.UTF_8)
