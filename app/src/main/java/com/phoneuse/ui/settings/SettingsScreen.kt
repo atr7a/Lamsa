@@ -168,6 +168,8 @@ fun SettingsScreen(
     onOpenDigest: () -> Unit = {},
     /** Board NudgeSettings (알아서 챙기기). */
     onOpenNudges: () -> Unit = {},
+    /** OAuth PKCE connection that issues the user's own OpenRouter API key. */
+    onConnectOpenRouter: (() -> Unit)? = null,
     /** "대화 내보내기": writes the JSON to Downloads and returns the file name; throws when it could not. */
     onExport: suspend () -> String = { error("export unavailable") },
     /** How many conversations a retention of this many days would delete right now (asked before shortening). */
@@ -255,6 +257,23 @@ fun SettingsScreen(
                     memory.personalization.about.trim().ifEmpty { tr("Job, where you live, interests", "직업, 사는 곳, 관심사") },
                     onClick = { aboutDialog = true },
                 )
+            }
+
+            if (onConnectOpenRouter != null) {
+                Section(tr("Free model access", "무료 모델 연결"))
+                Group {
+                    val connected = account.compatibleBaseUrl == ModelProviders.OPENROUTER_BASE_URL && account.hasApiKey
+                    SubRow(
+                        tr("OpenRouter · Free models", "OpenRouter · نماذج مجانية"),
+                        if (connected) {
+                            tr("Connected · Use the model picker to browse available models", "متصل · افتح اختيار النموذج لاستعراض النماذج المتاحة")
+                        } else {
+                            tr("Connect your account with secure browser authorization. Free model limits are set by OpenRouter.", "اربط حسابك عبر المتصفح. حدود النماذج المجانية يحددها OpenRouter.")
+                        },
+                        onClick = onConnectOpenRouter,
+                        first = true,
+                    )
+                }
             }
 
             Section(tr("Memory and history", "기억과 기록"))
