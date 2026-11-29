@@ -9,6 +9,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DigestGroupsTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     @After fun restoreLanguage() { Lang.korean = true }
 
     private fun n(key: String, pkg: String, title: String, text: String, removedAt: Long? = null) =
