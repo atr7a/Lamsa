@@ -56,7 +56,7 @@ object RiskGuard {
         wholeEnglish = listOf("order"),
     )
     private val transferWord = Regex("""(?<![a-z])transfer(?:s|ring)?(?![a-z])""")
-    private val arabicTransferWord = arabicPhrase("تحويل|حوالة|حول|اسحب|سحب|نخلص|خلص|ابعت")
+    private val arabicTransferWord = arabicPhrase("تحويل|حوالة|حول|اسحب|سحب|نخلص|خلاص|خلص|ابعت")
     private val frenchTransferWord = Regex("""(?i)(?<!\p{L})transfert(?!\p{L})""")
     private val transferContext = Regex(
         """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|دراهم|مبلغ|رصيد|بريدي\\s*موب|البطاقة\\s*الذهبية|بطاقة\\s*ذهبية|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
