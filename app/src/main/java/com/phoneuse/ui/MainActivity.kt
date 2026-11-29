@@ -77,6 +77,7 @@ import com.phoneuse.ui.chat.appendSpeech
 import com.phoneuse.ui.chat.rememberAttachActions
 import com.phoneuse.ui.chat.rememberConversationDraft
 import com.phoneuse.ui.chat.DrawerContent
+import com.phoneuse.ui.skills.SkillsScreen
 import com.phoneuse.ui.chat.ModelChoices
 import com.phoneuse.ui.chat.ModelSheet
 import com.phoneuse.ui.chat.asChatRunner
@@ -122,7 +123,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES, WORKSPACE, TERMINAL, DIFF_REVIEW, TASK_QUEUE, ARTIFACTS, AUDIT_LOG }
+private enum class Screen { CHAT, SKILLS, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES, WORKSPACE, TERMINAL, DIFF_REVIEW, TASK_QUEUE, ARTIFACTS, AUDIT_LOG }
 
 /** Width from which the conversation list stays on screen (unfolded Fold, tablets). */
 private val WIDE = FoldLayoutPolicy.WIDE_DP.dp
@@ -659,6 +660,10 @@ private fun AppRoot(
                 screen = Screen.SETTINGS
                 scope.launch { drawerState.close() }
             },
+            onSkills = {
+                screen = Screen.SKILLS
+                scope.launch { drawerState.close() }
+            },
             modifier = modifier,
             onRoutines = {
                 screen = Screen.ROUTINES
@@ -701,6 +706,17 @@ private fun AppRoot(
         )
 
         when (screen) {
+            Screen.SKILLS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                SkillsScreen(
+                    onBack = { screen = Screen.CHAT },
+                    onChoose = { prompt ->
+                        val started = vm.startTyped(prompt)
+                        if (started) screen = Screen.CHAT
+                        started
+                    },
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
+            }
             Screen.ROUTINES -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                 RoutinesScreen(
                     onBack = { screen = Screen.CHAT },
