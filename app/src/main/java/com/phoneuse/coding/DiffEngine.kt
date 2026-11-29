@@ -103,6 +103,9 @@ object DiffEngine {
         )
     }
 
+    fun isCurrent(diff: PendingDiff, currentContent: String): Boolean =
+        sha256(currentContent) == diff.baseSha256
+
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
