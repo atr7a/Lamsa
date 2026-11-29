@@ -7,6 +7,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ModelRetryMessageTest {
+
+    @org.junit.Before
+    fun useLegacyKoreanStringsForExistingAssertions() {
+        Lang.korean = true
+    }
     private fun network() = ModelException(null, "Network error: timeout", failure = ModelFailure.NETWORK)
     private fun ended() = ModelException(null, "stream ended early", failure = ModelFailure.STREAM_ENDED)
     private fun stopped() = ModelException(200, "The model stopped early (content_filter)", code = "incomplete:content_filter", retryable = false, failure = ModelFailure.STOPPED_EARLY)
