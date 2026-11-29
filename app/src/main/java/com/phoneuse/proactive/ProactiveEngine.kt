@@ -426,14 +426,14 @@ object BriefingText {
      * only. Nothing from notifications, messages or the calendar goes in, and the answer is only shown (cleaned by
      * [weatherLine]); it never enters a conversation, so the web text cannot steer anything.
      */
-    val WEATHER_INSTRUCTIONS: String get() = when {
-        Lang.arabic -> "اكتب سطرًا عربيًا قصيرًا عن طقس اليوم لإشعار الهاتف: حالة السماء ودرجة الحرارة الصغرى ثم الكبرى بالسيلسيوس، وهل نحتاج إلى مظلة. بحد أقصى 40 حرفًا، بلا روابط أو مصادر أو نص إضافي. ابحث عن توقعات اليوم."
-            "temperature in °C and whether an umbrella is needed, e.g. \"맑음 4°→13°, 우산 필요 없어요\". " +
-            "At most 40 characters. No links, no sources, no other text. Search the web for today's forecast."
-        else -> "You write one short English line about today's weather for a phone notification: the sky, the low→high " +
-            "temperature in °C and whether an umbrella is needed, e.g. \"Sunny 4°→13°, no umbrella needed\". " +
-            "At most 40 characters. No links, no sources, no other text. Search the web for today's forecast."
-    }
+    val WEATHER_INSTRUCTIONS: String
+        get() = if (Lang.arabic) {
+            "اكتب سطرًا عربيًا قصيرًا عن طقس اليوم لإشعار الهاتف: حالة السماء ودرجة الحرارة الصغرى ثم الكبرى بالسيلسيوس، وهل نحتاج إلى مظلة. بحد أقصى 40 حرفًا، بلا روابط أو مصادر أو نص إضافي. ابحث عن توقعات اليوم."
+        } else {
+            "You write one short English line about today's weather for a phone notification: the sky, the low→high " +
+                "temperature in °C and whether an umbrella is needed, e.g. \"Sunny 4°→13°, no umbrella needed\". " +
+                "At most 40 characters. No links, no sources, no other text. Search the web for today's forecast."
+        }
 
     fun weatherAsk(area: String, day: java.time.LocalDate) = "지역: $area\n날짜: $day"
 
