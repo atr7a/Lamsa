@@ -74,7 +74,7 @@ object AppGraph {
         private set
 
     val pendingDiffs = MutableStateFlow<List<PendingDiff>>(emptyList())
-    val sandboxMode = MutableStateFlow(SandboxMode.STRICT_ALLOWLIST)
+    val sandboxMode = MutableStateFlow(SandboxMode.ASK_ALWAYS)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -171,6 +171,11 @@ object AppGraph {
             taskQueue = taskQueue,
             artifacts = artifactMgr,
             onPendingDiff = { diff -> pendingDiffs.update { listOf(diff) + it } },
+            onDiffApplied = { id ->
+                pendingDiffs.update { list ->
+                    list.map { if (it.id == id) it.copy(status = com.phoneuse.coding.DiffStatus.APPLIED) else it }
+                }
+            },
         )
         runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding)
         // A run the previous process died in left its question unanswered: say so in that conversation.

@@ -16,6 +16,23 @@ object RiskGuard {
      * not "order"); those in [wholeEnglish] must also end one, allowing "s"/"ing" ("orders", "ordering", not
      * "orderly"); those in [exactEnglish] must be the whole word ("post", not "posts" or "postal").
      */
+    private fun isArabic(word: String) = word.any { it in '\u0600'..'\u06FF' }
+
+    private val arabicMarks = Regex("""[\u064B-\u065F\u0670\u0640]""")
+
+    /** Drops diacritics and tatweel and unifies hamza forms of alef, so spelling variants match. */
+    private fun normalizeArabic(text: String): String =
+        text.replace(arabicMarks, "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+
+    /**
+     * Arabic keywords match whole words only ("اسحب" is not "سحب"), allowing the attached conjunctions and
+     * article before and an object pronoun after.
+     */
+    private fun arabicWord(phrase: String): Regex {
+        val body = normalizeArabic(phrase).split(" ").joinToString("""\s+""") { Regex.escape(it) }
+        return Regex("""(?<![\p{L}])(?:[وف])?(?:[بل])?(?:ال|لل)?""" + body + """(?:ه|ها|هم|ك)?(?![\p{L}])""")
+    }
+
     private class Keywords(
         private val cjk: List<String>,
         englishWords: List<String>,
@@ -26,10 +43,14 @@ object RiskGuard {
             wholeEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?:s|ing)?(?![a-z])""") } +
             exactEnglish.map { Regex("""(?<![a-z])""" + body(it) + """(?![a-z])""") }
 
+        private val arabic = cjk.filter(::isArabic).map { arabicWord(it) }
+        private val substrings = cjk.filterNot(::isArabic)
+
         private fun body(phrase: String) = phrase.split(" ").joinToString("""[\s\-_]*""") { Regex.escape(it) }
 
         fun matches(text: String): Boolean =
-            cjk.any { text.contains(it) } || english.any { it.containsMatchIn(text) }
+            substrings.any { text.contains(it) } || english.any { it.containsMatchIn(text) } ||
+                normalizeArabic(text).let { plain -> arabic.any { it.containsMatchIn(plain) } }
     }
 
     // Bare "구독"/"subscribe" (a channel subscribe) and bare "충전" (battery/charging screens) are harmless,
@@ -41,6 +62,8 @@ object RiskGuard {
             "무료 체험", "무료체험", "멤버십 가입", "멤버십가입",
             // Arabic
             "دفع", "ادفع", "شراء", "اشتر", "شراء الآن", "تأكيد الشراء", "طلب الآن", "اشتراك مدفوع", "تجديد الاشتراك", "تحويل الأموال", "تحويل بنكي", "حوالة مالية", "إرسال الأموال", "سحب", "إيداع", "شحن الرصيد", "إضافة بطاقة", "حفظ البطاقة", "تأكيد الدفع",
+            // Algerian Darija
+            "خلص", "نخلص", "خلاص الطلب", "ابعت دراهم", "حول دراهم", "بريدي موب", "البطاقة الذهبية",
             // French
             "paiement", "payer", "achat", "acheter", "commander", "virement", "abonnement", "renouveler l'abonnement", "retrait", "dépôt", "recharger", "ajouter une carte",
             // Japanese
@@ -53,7 +76,7 @@ object RiskGuard {
         wholeEnglish = listOf("order"),
     )
     private val transferWord = Regex("""(?<![a-z])transfer(?:s|ring)?(?![a-z])""")
-    private val arabicTransferWord = Regex("""تحويل|حوالة|حوّل|حول""")
+    private val arabicTransferWord = Regex("""(?<![\p{L}])(?:ال)?(?:تحويل|حوالة|حوّل|حول)(?![\p{L}])""")
     private val frenchTransferWord = Regex("""(?i)(?<!\p{L})transfert(?!\p{L})""")
     private val transferContext = Regex(
         """account|money|funds?|balance|bank|wire|계좌|잔액|통장|은행|口座|账户|帳戶|账号|حساب|أموال|مبلغ|رصيد|بنك|مصرف|محفظة|دينار|دولار|argent|compte|solde|banque|fonds""",
@@ -133,6 +156,8 @@ object RiskGuard {
             "删除", "刪除", "清空", "清除", "移除", "卸载", "卸載", "重置", "恢复出厂", "恢復原廠", "回收站", "資源回收",
             // Arabic
             "حذف", "مسح", "إزالة", "ازالة", "حذف نهائي", "حذف الكل", "إعادة ضبط", "تهيئة", "إلغاء الحساب", "إفراغ سلة المهملات",
+            // Algerian Darija
+            "امسح", "امسح كلش", "فاصي", "سوبريمي",
             // French
             "supprimer", "suppression", "effacer", "vider la corbeille", "réinitialiser", "désinstaller", "supprimer le compte",
         ),

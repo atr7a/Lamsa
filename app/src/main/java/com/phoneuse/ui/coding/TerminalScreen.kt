@@ -134,7 +134,7 @@ fun TerminalScreen(
                 enabled = activeProject != null && command.isNotBlank(),
                 onClick = {
                     val cmd = command.trim()
-                    when (val check = terminal.evaluateCommand(cmd)) {
+                    when (val check = terminal.evaluateCommand(cmd, activeProject?.let { workspace.resolveInProject(it) })) {
                         is SandboxTerminal.PolicyCheck.Blocked -> {
                             outputLog = "$ $cmd\n[BLOCKED] ${check.reason}\n\n" + outputLog
                         }

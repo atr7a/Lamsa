@@ -11,6 +11,7 @@ import com.phoneuse.coding.WorkspaceException
 import com.phoneuse.coding.WorkspaceManager
 import com.phoneuse.model.ToolSpec
 import com.phoneuse.risk.RiskCategory
+import com.phoneuse.security.PromptInjectionGuard
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -23,6 +24,7 @@ class CodingAccess(
     val taskQueue: TaskQueueManager,
     val artifacts: ArtifactManager,
     val onPendingDiff: (PendingDiff) -> Unit = {},
+    val onDiffApplied: (String) -> Unit = {},
 )
 
 /**
@@ -69,10 +71,11 @@ internal class CodingModule(
                 val pending = DiffEngine.createPending(project, path, existing, content)
                 coding.onPendingDiff(pending)
                 val summary = "Write $project/$path (+${pending.additions} -${pending.deletions} lines)"
-                if (!gate.confirm(RiskCategory.CHANGE, summary)) {
+                if (!gate.confirm(RiskCategory.SECURITY, summary)) {
                     ok("DECLINED by user (diff saved to review queue as ${pending.id})")
                 } else {
                     coding.workspace.writeFile(project, path, content)
+                    coding.onDiffApplied(pending.id)
                     ok("Wrote $project/$path (+${pending.additions} -${pending.deletions} lines)")
                 }
             }
@@ -81,25 +84,25 @@ internal class CodingModule(
                 val query = args.requireStr("query")
                 val hits = coding.workspace.searchText(project, query)
                 if (hits.isEmpty()) ok("no matches")
-                else ok(hits.joinToString("\n") { "${it.relativePath}:${it.lineNumber}: ${it.lineText}" })
+                else ok(untrusted("search:$project", hits.joinToString("\n") { "${it.relativePath}:${it.lineNumber}: ${it.lineText}" }))
             }
             "terminal_run" -> {
                 val project = args.requireStr("project")
                 val command = args.requireStr("command")
                 val dir = coding.workspace.resolveInProject(project)
-                when (val policy = coding.terminal.evaluateCommand(command)) {
+                when (val policy = coding.terminal.evaluateCommand(command, dir)) {
                     is SandboxTerminal.PolicyCheck.Blocked -> fail(policy.reason)
                     is SandboxTerminal.PolicyCheck.NeedsConfirmation -> {
                         if (!gate.confirm(RiskCategory.SECURITY, "Run command in $project: $command (${policy.reason})")) {
                             ok("DECLINED by user")
                         } else {
                             val res = coding.terminal.execute(dir, command)
-                            ok("exit=${res.exitCode} (${res.durationMs}ms)\n${res.output}")
+                            ok("exit=${res.exitCode} (${res.durationMs}ms)\n${untrusted("terminal:$project", res.output)}")
                         }
                     }
                     SandboxTerminal.PolicyCheck.Allowed -> {
                         val res = coding.terminal.execute(dir, command)
-                        ok("exit=${res.exitCode} (${res.durationMs}ms)\n${res.output}")
+                        ok("exit=${res.exitCode} (${res.durationMs}ms)\n${untrusted("terminal:$project", res.output)}")
                     }
                 }
             }
@@ -112,13 +115,13 @@ internal class CodingModule(
             "git_diff" -> {
                 val project = args.requireStr("project")
                 val dir = coding.workspace.resolveInProject(project)
-                ok(coding.git.diff(dir))
+                ok(untrusted("git:$project", coding.git.diff(dir)))
             }
             "git_commit" -> {
                 val project = args.requireStr("project")
                 val message = args.requireStr("message")
                 val dir = coding.workspace.resolveInProject(project)
-                if (!gate.confirm(RiskCategory.CHANGE, "Commit changes in $project: $message")) {
+                if (!gate.confirm(RiskCategory.SECURITY, "Commit changes in $project: $message")) {
                     ok("DECLINED by user")
                 } else {
                     ok(coding.git.commit(dir, message))
@@ -148,6 +151,8 @@ internal class CodingModule(
     } catch (e: IllegalArgumentException) {
         fail("invalid arguments: ${e.message}")
     }
+
+    private fun untrusted(source: String, text: String) = PromptInjectionGuard.isolate(source, text)
 
     private fun ok(output: String) = ToolResult(output, null, null, null)
     private fun fail(reason: String) = ToolResult("ERROR: $reason", null, null, null)

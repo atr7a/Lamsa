@@ -664,6 +664,12 @@ private fun AppRoot(
                 screen = Screen.SKILLS
                 scope.launch { drawerState.close() }
             },
+            onWorkspace = { screen = Screen.WORKSPACE; scope.launch { drawerState.close() } },
+            onTerminal = { screen = Screen.TERMINAL; scope.launch { drawerState.close() } },
+            onDiffReview = { screen = Screen.DIFF_REVIEW; scope.launch { drawerState.close() } },
+            onTaskQueue = { screen = Screen.TASK_QUEUE; scope.launch { drawerState.close() } },
+            onArtifacts = { screen = Screen.ARTIFACTS; scope.launch { drawerState.close() } },
+            onAuditLog = { screen = Screen.AUDIT_LOG; scope.launch { drawerState.close() } },
             modifier = modifier,
             onRoutines = {
                 screen = Screen.ROUTINES

@@ -7,6 +7,8 @@ enum class DiffStatus {
     APPROVED,
     REJECTED,
     APPLIED,
+    /** The file changed after the proposal; nothing was written. */
+    CONFLICT,
 }
 
 data class PendingDiff(

@@ -147,7 +147,7 @@ class WorkspaceManager(
         val file = resolveInProject(projectId, relativePath)
         if (!file.isFile) throw WorkspaceException("File not found: $relativePath")
         if (file.length() > maxBytes) {
-            val bytes = file.inputStream().use { it.readNBytes(maxBytes) }
+            val bytes = file.inputStream().use { it.readUpTo(maxBytes) }
             return String(bytes, Charsets.UTF_8) + "\n\n... [truncated at $maxBytes bytes]"
         }
         return file.readText(Charsets.UTF_8)
@@ -161,8 +161,10 @@ class WorkspaceManager(
 
     fun writeFile(projectId: String, relativePath: String, content: String): File {
         val file = resolveInProject(projectId, relativePath)
-        if (relativePath.contains(".git/hooks")) {
-            throw WorkspaceException("Writing to .git/hooks is blocked by security policy")
+        // Git config and hooks can run programs, so nothing inside .git is writable.
+        val inside = file.relativeTo(resolveInProject(projectId)).invariantSeparatorsPath
+        if (inside.split('/').any { it.equals(".git", ignoreCase = true) }) {
+            throw WorkspaceException("Writing inside .git is blocked by security policy")
         }
         file.parentFile?.mkdirs()
         file.writeText(content, Charsets.UTF_8)
@@ -220,6 +222,14 @@ class WorkspaceManager(
                     destDir.deleteRecursively()
                     auditLog?.record(AuditCategory.SECURITY, "zip_slip_blocked", entry.name, "blocked")
                     throw WorkspaceException("Blocked unsafe ZIP entry: ${entry.name}")
+                }
+                val insideGit = outFile.path.removePrefix(rootPrefix).split(File.separatorChar)
+                    .any { it.equals(".git", ignoreCase = true) }
+                if (insideGit) {
+                    // An imported .git could carry hooks or config that execute commands.
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                    continue
                 }
                 if (entry.isDirectory) {
                     outFile.mkdirs()

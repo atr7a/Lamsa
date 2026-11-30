@@ -3,8 +3,10 @@ package com.phoneuse.coding
 import com.phoneuse.security.AuditCategory
 import com.phoneuse.security.AuditLog
 import com.phoneuse.security.SecretRedactor
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 enum class SandboxMode {
     /** Only read-only & safe build/git commands in [SAFE_ALLOWLIST] run automatically; others require confirmation. */
@@ -38,7 +40,11 @@ class SandboxTerminal(
         data class Blocked(val reason: String) : PolicyCheck
     }
 
-    fun evaluateCommand(command: String): PolicyCheck {
+    /**
+     * Decides whether [command] may run without asking. Only one plain read-only command passes: any shell
+     * syntax, any path leaving [workingDir] and any program that can run code needs the user's confirmation.
+     */
+    fun evaluateCommand(command: String, workingDir: File? = null): PolicyCheck {
         val trimmed = command.trim()
         if (trimmed.isEmpty()) return PolicyCheck.Blocked("Empty command")
 
@@ -52,18 +58,39 @@ class SandboxTerminal(
             return PolicyCheck.NeedsConfirmation("Terminal policy is set to ask before every command")
         }
 
-        val executable = trimmed.split(Regex("""\s+""")).firstOrNull()?.substringAfterLast('/') ?: ""
-        val hasShellChain = SHELL_CHAIN_CHARS.any { it in trimmed }
-        if (hasShellChain) {
-            return PolicyCheck.NeedsConfirmation("Command contains shell chaining or redirection")
+        if (!PLAIN_COMMAND.matches(trimmed)) {
+            return PolicyCheck.NeedsConfirmation("Command contains shell syntax (chaining, quotes, globs or a new line)")
         }
+        val tokens = trimmed.split(' ').filter { it.isNotEmpty() }
+        val executable = tokens.first()
         if (executable !in SAFE_ALLOWLIST) {
-            return PolicyCheck.NeedsConfirmation("Command '$executable' is outside the read/build allowlist")
+            return PolicyCheck.NeedsConfirmation("Command '$executable' is outside the read-only allowlist")
         }
-        if (executable == "git" && GIT_MUTATING_SUBCOMMANDS.any { Regex("""\bgit\s+$it\b""").containsMatchIn(trimmed) }) {
-            return PolicyCheck.NeedsConfirmation("Mutating Git command requires confirmation")
+        if (tokens.drop(1).any { leavesProject(it, workingDir) }) {
+            return PolicyCheck.NeedsConfirmation("Command refers to a path outside the project")
+        }
+        if (executable == "git" && !isReadOnlyGit(tokens.drop(1))) {
+            return PolicyCheck.NeedsConfirmation("Only read-only Git commands run without confirmation")
         }
         return PolicyCheck.Allowed
+    }
+
+    private fun leavesProject(token: String, workingDir: File?): Boolean {
+        if (token.startsWith("-")) return '/' in token || ".." in token
+        if (token.startsWith("/") || token.split('/').any { it == ".." }) return true
+        if (workingDir == null) return false
+        val root = workingDir.canonicalFile
+        val target = File(root, token).canonicalFile // follows symlinks
+        return target != root && !target.path.startsWith(root.path + File.separator)
+    }
+
+    private fun isReadOnlyGit(args: List<String>): Boolean = when (args.firstOrNull()) {
+        "--version" -> args.size == 1
+        "status", "diff", "log", "show", "rev-parse" -> args.drop(1).none { arg ->
+            UNSAFE_GIT_FLAGS.any { arg.startsWith(it) }
+        }
+        "branch" -> args.drop(1).all { it == "--list" || it == "-a" }
+        else -> false
     }
 
     fun execute(
@@ -73,7 +100,7 @@ class SandboxTerminal(
         maxOutputBytes: Int = MAX_OUTPUT_BYTES,
     ): TerminalResult {
         val start = System.currentTimeMillis()
-        val check = evaluateCommand(command)
+        val check = evaluateCommand(command, workingDir)
         if (check is PolicyCheck.Blocked) {
             auditLog?.record(AuditCategory.SECURITY, "terminal_blocked", command, "blocked", check.reason)
             return TerminalResult(command, -1, check.reason, 0L, blockedReason = check.reason)
@@ -105,23 +132,36 @@ class SandboxTerminal(
             env["HOME"] = canonicalDir.absolutePath
 
             val process = pb.start()
+            // Drain while the command runs: a full pipe would otherwise block it until the timeout.
+            val captured = ByteArrayOutputStream()
+            val reader = thread(isDaemon = true) {
+                runCatching {
+                    val buffer = ByteArray(8192)
+                    var n = process.inputStream.read(buffer)
+                    while (n >= 0) {
+                        synchronized(captured) {
+                            val room = maxOutputBytes + 1 - captured.size()
+                            if (room > 0) captured.write(buffer, 0, minOf(n, room))
+                        }
+                        n = process.inputStream.read(buffer)
+                    }
+                }
+            }
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
+            if (!finished) process.destroyForcibly()
+            reader.join(READER_JOIN_MS)
+
+            val rawBytes = synchronized(captured) { captured.toByteArray() }
+            val truncated = rawBytes.size > maxOutputBytes
+            val text = String(rawBytes, 0, minOf(rawBytes.size, maxOutputBytes), Charsets.UTF_8)
+            val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""
+            val dur = System.currentTimeMillis() - start
             if (!finished) {
-                process.destroyForcibly()
-                val partial = process.inputStream.readNBytes(maxOutputBytes).toString(Charsets.UTF_8)
-                val redacted = SecretRedactor.redact(partial)
-                val dur = System.currentTimeMillis() - start
                 auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout")
                 return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s]", dur, timedOut = true)
             }
-
-            val rawBytes = process.inputStream.readNBytes(maxOutputBytes + 1)
-            val truncated = rawBytes.size > maxOutputBytes
-            val text = rawBytes.take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8)
-            val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""
             val code = process.exitValue()
-            val dur = System.currentTimeMillis() - start
             auditLog?.record(AuditCategory.TERMINAL, "exec", command, "exit=$code", "ms=$dur")
             TerminalResult(command, code, redacted, dur)
         } catch (e: Exception) {
@@ -137,13 +177,11 @@ class SandboxTerminal(
         const val MAX_TIMEOUT_SEC = 120L
         const val MAX_OUTPUT_BYTES = 64 * 1024
 
-        val SAFE_ALLOWLIST = setOf(
-            "ls", "pwd", "cat", "head", "tail", "wc", "grep", "find", "echo", "diff",
-            "stat", "file", "which", "git", "python3", "python", "gradle", "./gradlew", "java", "kotlinc",
-        )
+        val SAFE_ALLOWLIST = setOf("ls", "pwd", "cat", "head", "tail", "wc", "grep", "echo", "diff", "stat", "which", "git")
 
-        private val GIT_MUTATING_SUBCOMMANDS = setOf("push", "reset", "clean", "rebase", "force", "remote")
-        private val SHELL_CHAIN_CHARS = listOf(";", "&&", "||", "|", "`", "$(", ">", ">>")
+        private const val READER_JOIN_MS = 1_000L
+        private val PLAIN_COMMAND = Regex("""[\p{L}\p{N} _./=:,@+\-]+""")
+        private val UNSAFE_GIT_FLAGS = listOf("--output", "--ext-diff", "--textconv", "--exec")
         private val SENSITIVE_ENV_TOKENS = listOf("KEY", "SECRET", "TOKEN", "PASSWORD", "PASS", "AUTH", "RELEASE_")
         private val HARD_BLOCKED_PATTERNS = listOf(
             Regex("""(?i)\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+/(?:\s|$)"""),

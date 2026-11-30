@@ -104,8 +104,9 @@ class GitEngine(
         if (hasNativeGit(projectDir) && File(projectDir, ".git").isDirectory) {
             ensureNativeIdentity(projectDir)
             terminal.execute(projectDir, "git add -A")
-            val safeArg = cleanMsg.replace("\"", "\\\"")
-            val res = terminal.execute(projectDir, "git commit -m \"$safeArg\"")
+            // Single quotes: the shell expands nothing inside them, so a message cannot run commands.
+            val safeArg = "'" + cleanMsg.replace("'", "'\\''") + "'"
+            val res = terminal.execute(projectDir, "git commit -m $safeArg")
             auditLog?.record(AuditCategory.GIT, "commit", projectDir.name, "exit=${res.exitCode}", cleanMsg)
             return res.output
         }

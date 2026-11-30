@@ -108,9 +108,16 @@ fun DiffReviewScreen(onBack: () -> Unit) {
                         if (diff.status == DiffStatus.PENDING) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
-                                    workspace.writeFile(diff.projectId, diff.relativePath, diff.proposedContent)
+                                    // Never overwrite a file that changed after this diff was proposed.
+                                    val current = runCatching { workspace.readFile(diff.projectId, diff.relativePath) }.getOrDefault("")
+                                    val next = if (current == diff.originalContent) {
+                                        workspace.writeFile(diff.projectId, diff.relativePath, diff.proposedContent)
+                                        DiffStatus.APPLIED
+                                    } else {
+                                        DiffStatus.CONFLICT
+                                    }
                                     AppGraph.pendingDiffs.update { list ->
-                                        list.map { if (it.id == diff.id) it.copy(status = DiffStatus.APPLIED) else it }
+                                        list.map { if (it.id == diff.id) it.copy(status = next) else it }
                                     }
                                 }) { Text(tr("Approve & Apply", "موافقة وتطبيق")) }
                                 OutlinedButton(onClick = {
