@@ -46,6 +46,7 @@ class GitEngine(
     fun initRepo(projectDir: File): String {
         if (hasNativeGit(projectDir)) {
             val res = terminal.execute(projectDir, "git init")
+            ensureNativeIdentity(projectDir)
             auditLog?.record(AuditCategory.GIT, "init", projectDir.name, "exit=${res.exitCode}")
             return res.output.ifBlank { "Initialized Git repository" }
         }
@@ -101,6 +102,7 @@ class GitEngine(
         val cleanMsg = SecretRedactor.redact(message.trim())
         require(cleanMsg.isNotEmpty()) { "Commit message cannot be empty" }
         if (hasNativeGit(projectDir) && File(projectDir, ".git").isDirectory) {
+            ensureNativeIdentity(projectDir)
             terminal.execute(projectDir, "git add -A")
             val safeArg = cleanMsg.replace("\"", "\\\"")
             val res = terminal.execute(projectDir, "git commit -m \"$safeArg\"")
@@ -145,6 +147,15 @@ class GitEngine(
         File(cfgDir, "remote.txt").writeText(SecretRedactor.redact(remoteUrl.trim()))
         auditLog?.record(AuditCategory.GIT, "set_remote", projectDir.name, "ok", remoteUrl)
         return decision
+    }
+
+    /**
+     * CI runners and fresh Android workspaces may not have a Git author configured.
+     * Set a repository-local identity so commits work without touching global user settings.
+     */
+    private fun ensureNativeIdentity(projectDir: File) {
+        terminal.execute(projectDir, "git config --local user.name \"Lamsa\"")
+        terminal.execute(projectDir, "git config --local user.email \"lamsa@localhost\"")
     }
 
     private fun readRemoteUrl(projectDir: File): String? =
