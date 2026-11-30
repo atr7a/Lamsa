@@ -62,12 +62,12 @@ class ChatFormatTest {
         assertEquals("19:20", conversationTime(at(2026, 11, 1, 19, 20), now, zone))
         assertEquals("Sat", conversationTime(at(2026, 10, 31, 9, 0), now, zone))
         assertEquals("Mon", conversationTime(at(2026, 10, 26, 9, 0), now, zone))
-        assertEquals("10.25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
+        assertEquals("Oct 25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
 
         assertEquals("19:20", relativeDay(at(2026, 11, 1, 19, 20), now, zone))
         assertEquals("어제", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
         assertEquals("6일 전", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
-        assertEquals("10.25", relativeDay(at(2026, 10, 25, 9, 0), now, zone))
+        assertEquals("Oct 25", relativeDay(at(2026, 10, 25, 9, 0), now, zone))
     }
 
     @Test
