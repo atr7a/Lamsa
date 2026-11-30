@@ -152,7 +152,9 @@ class RoutineBuilderTest {
         assertTrue(RoutinePrompt.build(r, "길 알려줘", soon, ZoneId.of("Asia/Seoul")).contains("'치과' 15:00 · 장소 강남역"))
         val manual = RoutineRun.of(r, RoutineEvent.Manual)
         assertEquals(FixedSend("엄마", "택배 왔어요"), manual.fixedSend)
-        assertTrue(RoutinePrompt.build(r, "x", RoutineEvent.Manual, fixedSend = manual.fixedSend).contains("미리 허락"))
+        val approvedPrompt = RoutinePrompt.build(r, "x", RoutineEvent.Manual, fixedSend = manual.fixedSend)
+        assertTrue(approvedPrompt, approvedPrompt.contains("택배 왔어요' to '엄마'"))
+        assertTrue(approvedPrompt, approvedPrompt.contains("Use user_authorized=true only when"))
         // Without the saved recipient and text, the switch alone trusts nothing.
         assertFalse(RoutineRun.of(r.copy(sendTo = null), RoutineEvent.Manual).trustSend)
     }
