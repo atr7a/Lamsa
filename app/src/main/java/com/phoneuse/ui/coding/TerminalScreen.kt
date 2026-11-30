@@ -85,13 +85,13 @@ fun TerminalScreen(
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Controlled Terminal", "الطرفية المعزولة"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+            Text(tr("Controlled Terminal", "Controlled Terminal"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr("Sandbox: ", "وضع العزل: ") + if (sandboxMode == SandboxMode.STRICT_ALLOWLIST) tr("Allowlist", "القائمة المسموحة") else tr("Ask Always", "سؤال دائم"),
+                tr("Sandbox: ", "Sandbox: ") + if (sandboxMode == SandboxMode.STRICT_ALLOWLIST) tr("Allowlist", "Allowlist") else tr("Ask Always", "Ask Always"),
                 color = c.textSub,
                 fontSize = 13.sp,
             )
@@ -99,7 +99,7 @@ fun TerminalScreen(
                 AppGraph.sandboxMode.value =
                     if (sandboxMode == SandboxMode.STRICT_ALLOWLIST) SandboxMode.ASK_ALWAYS else SandboxMode.STRICT_ALLOWLIST
             }) {
-                Text(tr("Switch Mode", "تبديل الوضع"))
+                Text(tr("Switch Mode", "Switch Mode"))
             }
         }
 
@@ -125,7 +125,7 @@ fun TerminalScreen(
                     value = command,
                     onValueChange = { command = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text(tr("Command", "الأمر")) },
+                    label = { Text(tr("Command", "Command")) },
                     textStyle = MonoStyle.copy(fontSize = 13.sp),
                     singleLine = true,
                 )
@@ -145,7 +145,7 @@ fun TerminalScreen(
                     }
                 },
             ) {
-                Text(tr("Run", "تشغيل"))
+                Text(tr("Run", "Run"))
             }
         }
 
@@ -162,7 +162,7 @@ fun TerminalScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    outputLog.ifBlank { tr("Terminal output appears here (secrets automatically redacted).", "تظهر مخرجات الطرفية هنا مع تنقيح الأسرار تلقائياً.") },
+                    outputLog.ifBlank { tr("Terminal output appears here (secrets automatically redacted).", "Terminal output appears here (secrets automatically redacted).") },
                     style = MonoStyle.copy(fontSize = 12.sp, color = c.text),
                 )
             }
@@ -172,7 +172,7 @@ fun TerminalScreen(
     pendingConfirm?.let { (cmd, reason) ->
         AlertDialog(
             onDismissRequest = { pendingConfirm = null },
-            title = { Text(tr("Confirm Command", "تأكيد تنفيذ الأمر")) },
+            title = { Text(tr("Confirm Command", "Confirm Command")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(reason, fontSize = 13.sp)
@@ -185,10 +185,10 @@ fun TerminalScreen(
                 TextButton(onClick = {
                     pendingConfirm = null
                     runNow(cmd)
-                }) { Text(tr("Approve & Run", "موافقة وتشغيل")) }
+                }) { Text(tr("Approve & Run", "Approve & Run")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingConfirm = null }) { Text(tr("Cancel", "إلغاء")) }
+                TextButton(onClick = { pendingConfirm = null }) { Text(tr("Cancel", "Cancel")) }
             },
         )
     }

@@ -548,6 +548,12 @@ private fun AppRoot(
     BackHandler(enabled = screen == Screen.DIGEST) { screen = digestFrom }
     BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.NUDGES) { screen = Screen.SETTINGS }
+    BackHandler(
+        enabled = screen in setOf(
+            Screen.SKILLS, Screen.WORKSPACE, Screen.TERMINAL, Screen.DIFF_REVIEW,
+            Screen.TASK_QUEUE, Screen.ARTIFACTS, Screen.AUDIT_LOG,
+        ),
+    ) { screen = Screen.CHAT }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
     val draftState = rememberConversationDraft(current)
@@ -720,6 +726,10 @@ private fun AppRoot(
                         if (started) screen = Screen.CHAT
                         started
                     },
+                    onHome = { vm.newChat(); screen = Screen.CHAT },
+                    onChats = { screen = Screen.CHAT; scope.launch { drawerState.open() } },
+                    onProjects = { screen = Screen.WORKSPACE },
+                    onSettings = { screen = Screen.SETTINGS },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
             }

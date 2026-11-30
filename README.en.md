@@ -8,7 +8,8 @@ Implemented in this development snapshot:
 - App branding changed to Lamsa / لمسة.
 - Independent Android application ID: `com.lamsa.mobile`.
 - Arabic app locale metadata and RTL direction for the main Compose theme.
-- Initial reviewed Arabic translations for key UI elements, currently covering about 18% of static `tr()` literals; untranslated phrases fall back to English.
+- Partial Arabic translations; untranslated phrases fall back to English.
+- Skills library with SKILL.md import, and a coding workspace whose terminal asks before commands.
 - Arabic speech-recognition option (`ar-DZ`); actual recognition availability depends on the Android speech service and installed language data.
 - Arabic/French additions to OTP masking, memory-secret refusal, and sensitive-action keyword classification.
 - Focused tests for the new multilingual security rules.

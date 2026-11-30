@@ -244,7 +244,16 @@ object AppGraph {
         return scope.async {
             runner.stopAndWait()
             withContext(Dispatchers.Main.immediate) { ConversationDrafts.clear() }
-            FullWipe.run(app)
+            val failed = FullWipe.run(app)
+            // Lamsa's own local data: imported skills, coding projects, build outputs, task queue and audit log.
+            withContext(Dispatchers.IO) {
+                listOf("skills", "workspaces", "artifacts", "lamsa_task_queue.json").forEach {
+                    File(app.filesDir, it).deleteRecursively()
+                }
+                auditLog.clear()
+            }
+            pendingDiffs.value = emptyList()
+            failed
         }.await()
     }
 

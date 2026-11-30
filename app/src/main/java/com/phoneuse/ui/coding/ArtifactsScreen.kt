@@ -66,8 +66,8 @@ fun ArtifactsScreen(
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Build Artifacts", "مخرجات البناء"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+            Text(tr("Build Artifacts", "Build Artifacts"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
         }
 
         Column(
@@ -77,7 +77,7 @@ fun ArtifactsScreen(
                 .background(c.surface)
                 .padding(12.dp),
         ) {
-            Text(tr("Android APK Build Status", "حالة بناء ملف APK"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Android APK Build Status", "Android APK Build Status"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(apkCap.reason, color = c.textSub, fontSize = 12.sp)
         }
@@ -91,10 +91,10 @@ fun ArtifactsScreen(
                     activeProject?.let { proj ->
                         val rec = artifactMgr.buildProjectZip(proj)
                         artifacts = artifactMgr.listArtifacts()
-                        status = tr("Built ${rec.name}", "تم إنشاء ${rec.name}")
+                        status = (if (com.phoneuse.i18n.Lang.arabic) "تم إنشاء ${rec.name}" else "Built ${rec.name}")
                     }
                 },
-            ) { Text(tr("Build Project ZIP", "بناء حزمة ZIP للمشروع")) }
+            ) { Text(tr("Build Project ZIP", "Build Project ZIP")) }
         }
 
         status?.let { Text(it, color = c.accent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -134,7 +134,7 @@ fun ArtifactsScreen(
                             }
                         }
                     }) {
-                        Text(tr("Share / Download", "مشاركة / تنزيل"))
+                        Text(tr("Share / Download", "Share / Download"))
                     }
                 }
             }

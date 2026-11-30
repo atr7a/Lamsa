@@ -96,8 +96,8 @@ fun WorkspaceScreen(
                         context.contentResolver.openInputStream(uri)?.use { stream ->
                             val proj = workspace.importZip(name, stream)
                             onSelectProject(proj.id)
-                            tr("Imported project: ${proj.id}", "تم استيراد المشروع: ${proj.id}")
-                        } ?: tr("Could not open selected file", "تعذر فتح الملف المحدد")
+                            (if (com.phoneuse.i18n.Lang.arabic) "تم استيراد المشروع: ${proj.id}" else "Imported project: ${proj.id}")
+                        } ?: tr("Could not open selected file", "Could not open selected file")
                     }.getOrElse { it.message ?: "Import error" }
                 }
                 statusMessage = msg
@@ -116,7 +116,7 @@ fun WorkspaceScreen(
                         val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
                         val targetRel = if (currentDir.isEmpty()) fileName else "$currentDir/$fileName"
                         workspace.writeFile(id, targetRel, text)
-                        tr("Uploaded $targetRel", "تم رفع $targetRel")
+                        (if (com.phoneuse.i18n.Lang.arabic) "تم رفع $targetRel" else "Uploaded $targetRel")
                     }.getOrElse { it.message ?: "Upload error" }
                 }
                 statusMessage = msg
@@ -133,17 +133,17 @@ fun WorkspaceScreen(
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Project Explorer", "مستكشف المشاريع"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+            Text(tr("Project Explorer", "Project Explorer"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showNewProjectDialog = true }) { Text(tr("New Project", "مشروع جديد")) }
+            Button(onClick = { showNewProjectDialog = true }) { Text(tr("New Project", "New Project")) }
             OutlinedButton(onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed")) }) {
-                Text(tr("Import ZIP", "استيراد ZIP"))
+                Text(tr("Import ZIP", "Import ZIP"))
             }
             if (activeId != null) {
-                OutlinedButton(onClick = { docUploader.launch(arrayOf("*/*")) }) { Text(tr("Upload", "رفع ملف")) }
+                OutlinedButton(onClick = { docUploader.launch(arrayOf("*/*")) }) { Text(tr("Upload", "Upload")) }
             }
         }
 
@@ -185,9 +185,9 @@ fun WorkspaceScreen(
                     if (currentDir.isNotEmpty()) {
                         TextButton(onClick = {
                             currentDir = currentDir.substringBeforeLast('/', "")
-                        }) { Text(tr("Up", "للأعلى")) }
+                        }) { Text(tr("Up", "Up")) }
                     }
-                    TextButton(onClick = { onBuildZip(activeId) }) { Text(tr("Export ZIP", "تصدير ZIP")) }
+                    TextButton(onClick = { onBuildZip(activeId) }) { Text(tr("Export ZIP", "Export ZIP")) }
                 }
             }
         }
@@ -241,7 +241,7 @@ fun WorkspaceScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewingFile = null }) { Text(tr("Close", "إغلاق")) }
+                TextButton(onClick = { viewingFile = null }) { Text(tr("Close", "Close")) }
             },
         )
     }
@@ -249,12 +249,12 @@ fun WorkspaceScreen(
     if (showNewProjectDialog) {
         AlertDialog(
             onDismissRequest = { showNewProjectDialog = false },
-            title = { Text(tr("Create Project", "إنشاء مشروع جديد")) },
+            title = { Text(tr("Create Project", "Create Project")) },
             text = {
                 OutlinedTextField(
                     value = newProjectName,
                     onValueChange = { newProjectName = it },
-                    label = { Text(tr("Project name", "اسم المشروع")) },
+                    label = { Text(tr("Project name", "Project name")) },
                     singleLine = true,
                 )
             },
@@ -265,16 +265,16 @@ fun WorkspaceScreen(
                         runCatching {
                             val created = workspace.createProject(name, "kotlin")
                             onSelectProject(created.id)
-                            statusMessage = tr("Created ${created.id}", "تم إنشاء ${created.id}")
+                            statusMessage = (if (com.phoneuse.i18n.Lang.arabic) "تم إنشاء ${created.id}" else "Created ${created.id}")
                         }.onFailure { statusMessage = it.message }
                         newProjectName = ""
                         showNewProjectDialog = false
                         refresh()
                     }
-                }) { Text(tr("Create", "إنشاء")) }
+                }) { Text(tr("Create", "Create")) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewProjectDialog = false }) { Text(tr("Cancel", "إلغاء")) }
+                TextButton(onClick = { showNewProjectDialog = false }) { Text(tr("Cancel", "Cancel")) }
             },
         )
     }

@@ -3,6 +3,7 @@ package com.phoneuse.i18n
 /** Reviewed Arabic UI translations. Missing entries intentionally fall back to English until translated. */
 internal object ArabicStrings {
     private val values = mapOf(
+        "Could not open selected file" to "تعذر فتح الملف المحدد",
         "Back" to "رجوع",
         "Close" to "إغلاق",
         "Cancel" to "إلغاء",

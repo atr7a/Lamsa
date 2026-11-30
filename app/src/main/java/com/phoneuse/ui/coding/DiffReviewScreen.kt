@@ -54,15 +54,15 @@ fun DiffReviewScreen(onBack: () -> Unit) {
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Diff Review", "مراجعة التعديلات"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+            Text(tr("Diff Review", "Diff Review"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
         }
 
         Spacer(Modifier.height(8.dp))
 
         if (diffs.isEmpty()) {
             Text(
-                tr("No pending code diffs. Proposed agent edits appear here for inspection.", "لا توجد تعديلات برمجية معلقة حالياً."),
+                tr("No pending code diffs. Proposed agent edits appear here for inspection.", "No pending code diffs. Proposed agent edits appear here for inspection."),
                 color = c.textSub,
                 fontSize = 14.sp,
             )
@@ -119,12 +119,12 @@ fun DiffReviewScreen(onBack: () -> Unit) {
                                     AppGraph.pendingDiffs.update { list ->
                                         list.map { if (it.id == diff.id) it.copy(status = next) else it }
                                     }
-                                }) { Text(tr("Approve & Apply", "موافقة وتطبيق")) }
+                                }) { Text(tr("Approve & Apply", "Approve & Apply")) }
                                 OutlinedButton(onClick = {
                                     AppGraph.pendingDiffs.update { list ->
                                         list.map { if (it.id == diff.id) it.copy(status = DiffStatus.REJECTED) else it }
                                     }
-                                }) { Text(tr("Reject", "رفض")) }
+                                }) { Text(tr("Reject", "Reject")) }
                             }
                         } else {
                             Text(diff.status.name, color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)

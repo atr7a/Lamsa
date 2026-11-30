@@ -129,12 +129,12 @@ fun DrawerContent(
         if (onWorkspace != null) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val navItems = listOfNotNull(
-                    onWorkspace?.let { tr("Project Explorer", "مستكشف المشاريع") to it },
-                    onTerminal?.let { tr("Terminal", "الطرفية") to it },
-                    onDiffReview?.let { tr("Diff Review", "مراجعة التعديلات") to it },
-                    onTaskQueue?.let { tr("Task Queue", "قائمة المهام") to it },
-                    onArtifacts?.let { tr("Build Artifacts", "مخرجات البناء") to it },
-                    onAuditLog?.let { tr("Audit Log", "سجل التدقيق") to it },
+                    onWorkspace?.let { tr("Project Explorer", "Project Explorer") to it },
+                    onTerminal?.let { tr("Terminal", "Terminal") to it },
+                    onDiffReview?.let { tr("Diff Review", "Diff Review") to it },
+                    onTaskQueue?.let { tr("Task Queue", "Task Queue") to it },
+                    onArtifacts?.let { tr("Build Artifacts", "Build Artifacts") to it },
+                    onAuditLog?.let { tr("Audit Log", "Audit Log") to it },
                 )
                 navItems.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

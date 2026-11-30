@@ -50,13 +50,13 @@ fun AuditLogScreen(onBack: () -> Unit) {
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Security Audit Log", "سجل التدقيق الأمني"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Security Audit Log", "Security Audit Log"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = {
                     AppGraph.auditLog.clear()
                     entries = emptyList()
-                }) { Text(tr("Clear", "مسح")) }
-                TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+                }) { Text(tr("Clear", "Clear")) }
+                TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
             }
         }
 
@@ -64,7 +64,7 @@ fun AuditLogScreen(onBack: () -> Unit) {
 
         if (entries.isEmpty()) {
             Text(
-                tr("No audit entries recorded yet.", "لا توجد سجلات تدقيق مسجلة بعد."),
+                tr("No audit entries recorded yet.", "No audit entries recorded yet."),
                 color = c.textSub,
                 fontSize = 14.sp,
             )

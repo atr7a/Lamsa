@@ -51,8 +51,8 @@ fun TaskQueueScreen(onBack: () -> Unit) {
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Task Queue", "قائمة المهام"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text(tr("Back", "رجوع")) }
+            Text(tr("Task Queue", "Task Queue"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text(tr("Back", "Back")) }
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -60,7 +60,7 @@ fun TaskQueueScreen(onBack: () -> Unit) {
                 value = newTitle,
                 onValueChange = { newTitle = it },
                 modifier = Modifier.weight(1f),
-                label = { Text(tr("New coding task", "مهمة برمجية جديدة")) },
+                label = { Text(tr("New coding task", "New coding task")) },
                 singleLine = true,
             )
             Button(
@@ -70,7 +70,7 @@ fun TaskQueueScreen(onBack: () -> Unit) {
                     newTitle = ""
                     tasks = queue.list()
                 },
-            ) { Text(tr("Add", "إضافة")) }
+            ) { Text(tr("Add", "Add")) }
         }
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,20 +93,20 @@ fun TaskQueueScreen(onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (task.status == TaskStatus.PAUSED || task.status == TaskStatus.QUEUED) {
                             TextButton(onClick = {
-                                queue.updateStatus(task.id, TaskStatus.RUNNING, tr("Resumed", "تم الاستئناف"))
+                                queue.updateStatus(task.id, TaskStatus.RUNNING, tr("Resumed", "Resumed"))
                                 tasks = queue.list()
-                            }) { Text(tr("Resume", "استئناف")) }
+                            }) { Text(tr("Resume", "Resume")) }
                         }
                         if (task.status != TaskStatus.COMPLETED) {
                             TextButton(onClick = {
-                                queue.updateStatus(task.id, TaskStatus.COMPLETED, tr("Done", "مكتملة"))
+                                queue.updateStatus(task.id, TaskStatus.COMPLETED, tr("Done", "Done"))
                                 tasks = queue.list()
-                            }) { Text(tr("Complete", "إكمال")) }
+                            }) { Text(tr("Complete", "Complete")) }
                         }
                         TextButton(onClick = {
                             queue.remove(task.id)
                             tasks = queue.list()
-                        }) { Text(tr("Remove", "حذف")) }
+                        }) { Text(tr("Remove", "Remove")) }
                     }
                 }
             }
