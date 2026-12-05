@@ -17,7 +17,7 @@ internal object PhoneToolSpecs {
             schema(
                 required = listOf("query"),
                 props = mapOf(
-                    "query" to prop("string", "Place name or address, e.g. \"스타벅스 역삼역점\"."),
+                    "query" to prop("string", "Place name or address, e.g. \"Starbucks at Yeoksam Station\"."),
                     "near_lat" to prop("number", "Search around this latitude (optional)."),
                     "near_lng" to prop("number", "Search around this longitude (optional)."),
                 ),
@@ -50,13 +50,13 @@ internal object PhoneToolSpecs {
         ToolSpec(
             "find_contact",
             "Find contacts on the phone by name. Returns up to 10 [{name, phones[], emails[]}].",
-            schema(required = listOf("name"), props = mapOf("name" to prop("string", "Name or part of it, e.g. \"민수\"."))),
+            schema(required = listOf("name"), props = mapOf("name" to prop("string", "Name or part of it, e.g. \"Minsu\"."))),
         ),
         ToolSpec(
             "call",
             "Place a phone call. The user confirms on a card first unless their own message asked to call this person or " +
                 "number. The call screen then takes over: finish with stay_in_app=true.",
-            schema(required = listOf("to"), props = mapOf("to" to prop("string", "Phone number, or the contact's name as the user said it (e.g. \"엄마\")."))),
+            schema(required = listOf("to"), props = mapOf("to" to prop("string", "Phone number, or the contact's name as the user said it (e.g. \"Mom\")."))),
         ),
         ToolSpec(
             "calendar_list",
@@ -108,7 +108,7 @@ internal object PhoneToolSpecs {
         ToolSpec(
             "set_timer",
             "Start a countdown timer in the clock app. The user confirms on a card first unless their own message asked for " +
-                "the timer. For \"3분 타이머\" requests; an alarm at a clock time is set_alarm.",
+                "the timer. For \"3-minute timer\" requests; an alarm at a clock time is set_alarm.",
             schema(
                 required = listOf("seconds"),
                 props = mapOf(
@@ -131,7 +131,7 @@ internal object PhoneToolSpecs {
                         "lat" to num(), "lng" to num(), "radius_km" to num(),
                         required = listOf("lat", "lng"),
                     ),
-                    "place" to prop("string", "Place name where the photos were taken: a country, city or region, e.g. 영국, 런던, 제주도 (optional)."),
+                    "place" to prop("string", "Place name where the photos were taken: a country, city or region, e.g. London, United Kingdom, Jeju Island (optional)."),
                     "album" to prop("string", "Folder (album) name, e.g. Camera, Screenshots (optional)."),
                     "limit" to prop("integer", "At most this many, up to 60 (default 60)."),
                 ),
