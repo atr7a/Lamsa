@@ -140,26 +140,12 @@ def rewrite_tr_calls(source: str) -> str:
     return source
 
 def strip_hangul_line_comment(line: str, in_triple: bool):
-    """Strip Hangul from a real // comment without truncating content:// string literals."""
-    if in_triple:
-        close = line.find('"""')
-        if close < 0: return line, True
-        line = line[:close] + line[close + 3:]
-        in_triple = False
-    i, quote, escaped = 0, None, False
-    while i < len(line):
-        if line.startswith('"""', i) and quote is None: return line, True
-        ch = line[i]
-        if quote is not None:
-            if escaped: escaped = False
-            elif ch == "\\": escaped = True
-            elif ch == quote: quote = None
-            i += 1
-            continue
-        if ch in ('"', "'"): quote = ch; i += 1; continue
-        if line.startswith("//", i):
-            return (line[:i].rstrip() if HANGUL.search(line[i+2:]) else line), in_triple
-        i += 1
+    """Preserve source lines verbatim; // may be part of content:// or https:// literals.
+
+    Hangul-only documentation lines are removed separately by rewrite_sources().
+    Parsing Kotlin comments here is unsafe because Kotlin string templates and raw strings
+    are not Python syntax; a false comment boundary can truncate a string and corrupt the file.
+    """
     return line, in_triple
 
 def rewrite_sources() -> None:
@@ -194,6 +180,7 @@ def rewrite_sources() -> None:
         text = text.replace('KOREAN("ko-KR"), ', "")
         text = re.sub(r"\bLocale\.KOREAN\b", "Locale.ENGLISH", text)
         text = re.sub(r"\bLocale\.KOREA\b", "Locale.US", text)
+        text = text.replace("Locale.USN", "Locale.US")
         text = text.replace("ko-KR", "en-US")
         text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
         if path.name == "ModelRetry.kt" and "tr(" in text and "import com.lamsa.agent.i18n.tr" not in text:
@@ -245,6 +232,13 @@ object Lang {
 
 /** English source strings with an optional Arabic catalogue. */
 fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
+
+/**
+ * Transitional overload for source files whose legacy Korean argument is removed by the migration.
+ * The first argument is the canonical English key; Arabic translation remains available through [tr].
+ */
+@Deprecated("Use tr(en); legacy Korean strings are no longer used.")
+fun tr(en: String, @Suppress("UNUSED_PARAMETER") legacy: String): String = tr(en)
 ''', encoding="utf-8")
 
     test = APP / "src/test/java/com/lamsa/agent/i18n/LangTest.kt"

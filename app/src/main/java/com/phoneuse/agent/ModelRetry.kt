@@ -1,5 +1,6 @@
 package com.phoneuse.agent
 
+import com.phoneuse.i18n.tr
 import com.phoneuse.model.ModelException
 import com.phoneuse.model.ModelFailure
 import kotlinx.coroutines.delay
