@@ -172,7 +172,8 @@ def rewrite_sources() -> None:
 
         # Delete obsolete mutable-language test setup before removing any old references.
         text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
-        text = re.sub(r"Lang\.isKorean\([^()]*\)", "false", text)
+        text = re.sub(r"(?:com\.lamsa\.agent\.i18n\.)?Lang\.isKorean\([^()]*\)", "false", text)
+        text = text.replace("com.lamsa.agent.i18n.Lang.korean", "false").replace("com.lamsa.agent.i18n.Lang.french", "false")
         text = text.replace("Lang.korean", "false").replace("Lang.french", "false")
         text = text.replace("VoiceLanguage.KOREAN", "VoiceLanguage.ENGLISH")
         text = text.replace('KOREAN("ko-KR"), ', "")
