@@ -48,7 +48,7 @@ enum class UnfoldedLayout { SIDE_BY_SIDE, CHAT_ONLY }
 enum class ScreenContent { ALL, TEXT_ONLY }
 
 /** Settings "음성으로 말하기": the speech recognizer's language; [tag] null = the system's. */
-enum class VoiceLanguage(val tag: String?) { KOREAN("ko-KR"), ARABIC("ar-DZ"), ENGLISH("en-US"), SYSTEM(null) }
+enum class VoiceLanguage(val tag: String?) { ENGLISH("en-US"), ARABIC("ar-DZ"), SYSTEM(null) }
 
 /**
  * Settings "방해하지 않는 시간": minutes of the day; the span may cross midnight (23:00–07:00).
@@ -442,7 +442,7 @@ class SettingsStore internal constructor(
         const val DEFAULT_MODEL = "gpt-6.1-terra"
         const val DEFAULT_FAST_MODE = true
         /** Dictation follows the device language until the user picks one. */
-        val DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM
+        val DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH
         /** The lighter preset routines use when "루틴은 가벼운 모델로" is on. */
         const val ROUTINE_LIGHT_MODEL = "gpt-6-luna"
         /** The fast helper's model: quick, with a large quota. */
