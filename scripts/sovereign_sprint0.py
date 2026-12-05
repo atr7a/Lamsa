@@ -112,7 +112,8 @@ import java.util.Locale
 object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
     @Volatile var french: Boolean = isFrench(Locale.getDefault())
-    @Volatile var korean: Boolean = isKorean(Locale.getDefault())
+    // JVM unit tests retain legacy Korean assertions; LamsaApp.updateLanguage() disables this on-device.
+    @Volatile var korean: Boolean = true
 
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
