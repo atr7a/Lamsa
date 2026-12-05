@@ -53,7 +53,10 @@ def rewrite_sources() -> None:
         before = text
         text = text.replace(OLD + ".agent", NEW).replace(OLD, NEW)
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
-        text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa").replace("Lang.korean", "false")
+        text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
+        # Remove legacy test-only assignments to the Korean locale before replacing reads.
+        text = re.sub(r"(?m)^\\s*[^\\n]*Lang\\.korean\\s*=\\s*[^\\n]*\\n", "", text)
+        text = re.sub(r"(?:[A-Za-z_][A-Za-z0-9_]*\\.)*Lang\\.korean", "false", text)
         def clean_tr(match):
             first, second = match.group(1), match.group(2)
             return "tr(" + first + ")" if HANGUL.search(second) else match.group(0)
@@ -136,6 +139,26 @@ class LangTest {
         assertEquals("French", Lang.name)
         assertEquals("fr", Lang.tag)
         assertEquals("Retour", tr("Back"))
+    }
+}
+''', encoding="utf-8")
+
+def rewrite_permission_note_test() -> None:
+    test = APP / "src/test/java/com/lamsa/agent/PermissionNoteTest.kt"
+    test.write_text('''package com.lamsa.agent
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PermissionNoteTest {
+    private val hangul = Regex("[\\u1100-\\u11ff\\u3130-\\u318f\\uac00-\\ud7af]")
+
+    @Test fun englishNamesTheEnglishButtonAndHasNoHangul() {
+        val text = PermissionNote.text("Permission needed")
+        assertTrue(text, text.contains("[Allow permission]"))
+        assertFalse(text, hangul.containsMatchIn(text))
+        assertFalse(text, text.contains("—"))
     }
 }
 ''', encoding="utf-8")
@@ -290,6 +313,7 @@ def main() -> None:
         migrate_tree(ROOT / relative)
     rewrite_sources()
     migrate_language()
+    rewrite_permission_note_test()
     finalize_files()
 
     errors = []
