@@ -202,6 +202,7 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/app/DailySummaryTest.kt",
         "app/src/test/java/com/lamsa/agent/app/FullWipeTest.kt",
         "app/src/test/java/com/lamsa/agent/app/ReturnPolicyTest.kt",
+        "app/src/test/java/com/lamsa/agent/assist/AssistSuggestionsTest.kt",
         "app/src/test/java/com/lamsa/agent/auth/LoopbackServerTest.kt",
         "app/src/test/java/com/lamsa/agent/cards/CardActionsTest.kt",
         "app/src/test/java/com/lamsa/agent/cards/CardJsonTest.kt",
@@ -235,12 +236,21 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/proactive/ProactiveEngineTest.kt",
         "app/src/test/java/com/lamsa/agent/routine/ReminderTimeTest.kt",
         "app/src/test/java/com/lamsa/agent/routine/RoutineBuilderTest.kt",
+        "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
+        "app/src/test/java/com/lamsa/agent/routine/RoutineJsonEnglishTest.kt",
         "app/src/test/java/com/lamsa/agent/today/TodaySummaryTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/chat/ChatFormatTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/chat/ChatViewModelTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/chat/ConfirmCopyTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/chat/HomeAndModelCopyTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/digest/DigestTextTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/fold/FoldLayoutPolicyTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/usage/UsageTextTest.kt",
+        "app/src/test/java/com/lamsa/agent/understand/DigestGroupsTest.kt",
+        "app/src/test/java/com/lamsa/agent/understand/JudgmentTest.kt",
+        "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
+        "app/src/test/java/com/lamsa/agent/usage/UsageDaysTest.kt",
+        "app/src/test/java/com/lamsa/agent/voice/VoiceStateTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/AskChipsTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/BriefPromptTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/QuickTilesTest.kt",
@@ -267,82 +277,6 @@ def update_legacy_korean_tests() -> None:
             [
                 ('assertEquals(VoiceLanguage.SYSTEM, settings.voiceLanguage.first())',
                  'assertEquals(VoiceLanguage.ENGLISH, settings.voiceLanguage.first())'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/voice/VoiceStateTest.kt",
-            [
-                ('assertEquals("잘 못 들었어요. 다시 말해 주세요", VoiceError.NO_MATCH.message)',
-                 'assertEquals("Didn\'t catch that. Try again", VoiceError.NO_MATCH.message)'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/assist/AssistSuggestionsTest.kt",
-            [
-                ('Lang.korean = true\n            assertTrue(AssistSuggester.INSTRUCTIONS.contains("Korean"))',
-                 'Lang.korean = true\n            assertTrue(AssistSuggester.INSTRUCTIONS.contains("English"))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
-            [
-                ('BriefingText.TODAY_PROMPT_EN', 'BriefingText.TODAY_PROMPT'),
-                ('assertEquals("직접 지정", PlaceResolver.label("Set by you"))\n        assertEquals("기억에서", PlaceResolver.label("기억에서"))',
-                 'assertEquals("Set by you", PlaceResolver.label("Set by you"))\n        assertEquals("From your memories", PlaceResolver.label("기억에서"))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/routine/RoutineJsonEnglishTest.kt",
-            [
-                ('assertEquals("trigger.hour가 없어요", error("""{"title":"t","trigger":{"type":"time","minute":0},$ask}"""))\n        assertEquals("trigger.hour는 0–23이어야 해요 (24)", error("""{"title":"t","trigger":{"type":"time","hour":24},$ask}"""))',
-                 'assertEquals("trigger.hour is missing", error("""{"title":"t","trigger":{"type":"time","minute":0},$ask}"""))\n        assertEquals("trigger.hour must be 0–23 (24)", error("""{"title":"t","trigger":{"type":"time","hour":24},$ask}"""))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/ui/chat/HomeAndModelCopyTest.kt",
-            [
-                ('assertEquals("알림 요약", QUICK_ACTIONS[3].label)', 'assertEquals("Sum up alerts", QUICK_ACTIONS[3].label)'),
-                ('assertEquals("빠른 모드", FAST_MODE_LABEL)', 'assertEquals("Fast mode", FAST_MODE_LABEL)'),
-                ('assertEquals("추론 강도", REASONING_EFFORT_LABEL)', 'assertEquals("Reasoning effort", REASONING_EFFORT_LABEL)'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/understand/DigestGroupsTest.kt",
-            [
-                ('assertEquals("답장 필요", DigestBucket.REPLY.label())', 'assertEquals("Needs a reply", DigestBucket.REPLY.label())'),
-                ('assertEquals("돈", DigestBucket.MONEY.label())', 'assertEquals("Money", DigestBucket.MONEY.label())'),
-                ('assertEquals("정리 중", DigestBucket.PENDING.label())', 'assertEquals("Being sorted", DigestBucket.PENDING.label())'),
-                ('assertEquals("알림 분석이 꺼져 있어요",', 'assertEquals("Notification analysis is off",'),
-                ('assertEquals("AI 모델을 연결하면 알림을 정리해 드려요",', 'assertEquals("Connect an AI model to sort your notifications",'),
-                ('assertEquals("오늘 분석 한도에 도달했어요",', 'assertEquals("Today\'s analysis limit is reached",'),
-                ('assertEquals("3개 정리 중",', 'assertEquals("Sorting 3",'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/understand/JudgmentTest.kt",
-            [
-                ('assertEquals("배송 출발", ParcelStage.OUT_FOR_DELIVERY.label())', 'assertEquals("Out for delivery", ParcelStage.OUT_FOR_DELIVERY.label())'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
-            [
-                ('assertEquals("알림 내용 분석", UnderstandText.TITLE)', 'assertEquals("Analyze notification content", UnderstandText.TITLE)'),
-                ('assertEquals("결제, 택배, 답장할 메시지를 정리하려고 알림 내용을 설정된 AI 모델로 보내요. 인증번호는 보내기 전에 가려요.", UnderstandText.subtitle(AuthMode.CHATGPT))',
-                 'assertTrue(UnderstandText.subtitle(AuthMode.CHATGPT).startsWith("Sends notification text to your AI model"))'),
-                ('assertTrue(UnderstandText.subtitle(AuthMode.GEMINI).endsWith("기본 모델로 분석해요."))',
-                 'assertTrue(UnderstandText.subtitle(AuthMode.GEMINI).contains("main model"))'),
-                ('assertTrue(UnderstandText.subtitle(AuthMode.COMPATIBLE).endsWith("기본 모델로 분석해요."))',
-                 'assertTrue(UnderstandText.subtitle(AuthMode.COMPATIBLE).contains("main model"))'),
-                ('assertFalse(UnderstandText.subtitle(AuthMode.CHATGPT).contains("기본 모델"))',
-                 'assertFalse(UnderstandText.subtitle(AuthMode.CHATGPT).contains("main model"))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/usage/UsageDaysTest.kt",
-            [
-                ('assertEquals("알림 분석", UsageText.KIND_NAMES.getValue(RequestKind.UNDERSTAND))',
-                 'assertEquals("Notification analysis", UsageText.KIND_NAMES.getValue(RequestKind.UNDERSTAND))'),
             ],
         ),
     ]
