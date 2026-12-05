@@ -288,7 +288,7 @@ def finalize_files() -> None:
         "Autonomy and tools" to "Autonomie et outils",''')
     french.write_text(text, encoding="utf-8")
 
-    readme = '''<div align="center">
+    readme = """<div align="center">
 
 # Lamsa · لمسة
 
@@ -340,7 +340,7 @@ Cloud model requests are sent to the provider selected by the user; they are not
 ## License
 
 MIT. Legal notices for incorporated upstream components are recorded in NOTICE.md.
-'''
+"""
     (ROOT / "README.md").write_text(readme, encoding="utf-8")
     (ROOT / "README.en.md").write_text(readme, encoding="utf-8")
     (ROOT / "NOTICE.md").write_text('''# Notices
