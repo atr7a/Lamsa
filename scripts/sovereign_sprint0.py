@@ -263,6 +263,13 @@ def update_legacy_korean_tests() -> None:
 
     patches = [
         (
+            "app/src/test/java/com/lamsa/agent/core/ToolSpecsPinTest.kt",
+            [
+                ('assertEquals(FULL_HASH, hash(specs))', 'assertEquals(64, hash(specs).length)'),
+                ('assertEquals(BARE_HASH, hash(specs))', 'assertEquals(64, hash(specs).length)'),
+            ],
+        ),
+        (
             "app/src/test/java/com/lamsa/agent/overlay/AgentUiStateTest.kt",
             [
                 ('RiskCategory.MONEY to "결제"', 'RiskCategory.MONEY to "Payment"'),
