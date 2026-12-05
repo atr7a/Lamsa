@@ -67,16 +67,14 @@ sealed interface TodayTile {
 }
 
 /**
- * Board Main "오늘 챙길 것": tiles from parcels (the text parsers), the next alarm, unread notifications and
+ * Board Main "Today to look at": tiles from parcels (the text parsers), the next alarm, unread notifications and
  * replies, the next two events, and this month's delivery or spending against last month. A tile without data is
  * left out; with none at all the home stays plain.
  */
 object TodaySummary {
     private const val DAY_MS = 24 * 60 * 60_000L
 
-    const val PARCEL_PROMPT_KO = "택배 어디쯤 왔어?"
-    const val PARCEL_PROMPT_EN = "Where is my parcel?"
-    val PARCEL_PROMPT: String get() = tr(PARCEL_PROMPT_EN, PARCEL_PROMPT_KO)
+    const val PARCEL_PROMPT = "Where is my parcel?"
 
     fun build(now: ZonedDateTime, s: TodaySources): List<TodayTile> = listOfNotNull(
         parcels(now, s),
@@ -99,24 +97,14 @@ object TodaySummary {
         if (at <= nowMs || at - nowMs > DAY_MS) return null
         val t = Instant.ofEpochMilli(at).atZone(now.zone)
         val sameDay = t.toLocalDate() == now.toLocalDate()
-        val day = if (sameDay) "오늘" else "내일"
-        val period = when (t.hour) {
-            in 0..4 -> "새벽"
-            in 5..10 -> "아침"
-            in 11..16 -> "낮"
-            in 17..20 -> "저녁"
-            else -> "밤"
+        val day = if (sameDay) "Today" else "Tomorrow"
+        val label = when (t.hour) {
+            in 0..4 -> if (sameDay) "Early this morning" else "Tomorrow, early morning"
+            in 5..10 -> if (sameDay) "This morning" else "Tomorrow morning"
+            in 11..16 -> if (sameDay) "This afternoon" else "Tomorrow afternoon"
+            in 17..20 -> if (sameDay) "This evening" else "Tomorrow evening"
+            else -> if (sameDay) "Tonight" else "Tomorrow night"
         }
-        val label = tr(
-            when (t.hour) {
-                in 0..4 -> if (sameDay) "Early this morning" else "Tomorrow, early morning"
-                in 5..10 -> if (sameDay) "This morning" else "Tomorrow morning"
-                in 11..16 -> if (sameDay) "This afternoon" else "Tomorrow afternoon"
-                in 17..20 -> if (sameDay) "This evening" else "Tomorrow evening"
-                else -> if (sameDay) "Tonight" else "Tomorrow night"
-            },
-            "$day $period",
-        )
         return TodayTile.Alarm(label, "%02d:%02d".format(t.hour, t.minute))
     }
 
@@ -159,7 +147,7 @@ object TodaySummary {
         val since = s.coverageStart?.takeIf { it > ms(thisStart) }
         val total = thisMonth.sumOf { it.amountMinor }
         return TodayTile.Spending(
-            tr("Spending this month", "이번 달 지출"),
+            "Spending this month",
             total,
             currency,
             // Last month is compared only when the history covers all of it (from its 1st).
