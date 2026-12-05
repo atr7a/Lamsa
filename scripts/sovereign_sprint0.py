@@ -57,6 +57,111 @@ def replace_legacy_language_text(text: str) -> str:
     # Never translate partial substrings; preserve source text for exact review.
     return text
 
+
+def rewrite_tr_calls(source: str) -> str:
+    """Rewrite tr(en, legacy) calls while respecting nested Kotlin expressions and strings."""
+    spans = []
+    i, n = 0, len(source)
+    quote = None
+    triple = False
+    escaped = False
+    line_comment = False
+    block_comment = False
+    while i < n:
+        if line_comment:
+            if source[i] == "\n": line_comment = False
+            i += 1
+            continue
+        if block_comment:
+            if source.startswith("*/", i): block_comment = False; i += 2
+            else: i += 1
+            continue
+        if quote is not None:
+            if triple and source.startswith('"""', i): quote = None; triple = False; i += 3; continue
+            ch = source[i]
+            if not triple and escaped: escaped = False
+            elif not triple and ch == "\\": escaped = True
+            elif not triple and ch == quote: quote = None
+            i += 1
+            continue
+        if source.startswith("//", i): line_comment = True; i += 2; continue
+        if source.startswith("/*", i): block_comment = True; i += 2; continue
+        if source.startswith('"""', i): quote = '"'; triple = True; i += 3; continue
+        if source[i] in ('"', "'"): quote = source[i]; i += 1; continue
+        if source.startswith("tr", i) and (i == 0 or not (source[i-1].isalnum() or source[i-1] == "_")):
+            j = i + 2
+            while j < n and source[j].isspace(): j += 1
+            if j < n and source[j] == "(":
+                start = j + 1
+                k = start
+                paren, bracket, brace = 1, 0, 0
+                q = None
+                qtriple = False
+                esc = False
+                line = False
+                block = False
+                commas = []
+                while k < n and paren:
+                    if line:
+                        if source[k] == "\n": line = False
+                        k += 1; continue
+                    if block:
+                        if source.startswith("*/", k): block = False; k += 2
+                        else: k += 1
+                        continue
+                    if q is not None:
+                        if qtriple and source.startswith('"""', k): q = None; qtriple = False; k += 3; continue
+                        ch = source[k]
+                        if not qtriple and esc: esc = False
+                        elif not qtriple and ch == "\\": esc = True
+                        elif not qtriple and ch == q: q = None
+                        k += 1; continue
+                    if source.startswith("//", k): line = True; k += 2; continue
+                    if source.startswith("/*", k): block = True; k += 2; continue
+                    if source.startswith('"""', k): q = '"'; qtriple = True; k += 3; continue
+                    if source[k] in ('"', "'"): q = source[k]
+                    elif source[k] == "(": paren += 1
+                    elif source[k] == ")":
+                        paren -= 1
+                        if paren == 0: break
+                    elif source[k] == "[": bracket += 1
+                    elif source[k] == "]": bracket -= 1
+                    elif source[k] == "{": brace += 1
+                    elif source[k] == "}": brace -= 1
+                    elif source[k] == "," and paren == 1 and bracket == 0 and brace == 0: commas.append(k)
+                    k += 1
+                if paren == 0 and commas:
+                    spans.append((start, k, source[start:commas[0]].strip()))
+                    i = k + 1
+                    continue
+        i += 1
+    for start, end, first in reversed(spans):
+        source = source[:start] + first + source[end:]
+    return source
+
+def strip_hangul_line_comment(line: str, in_triple: bool):
+    """Strip Hangul from a real // comment without truncating content:// string literals."""
+    if in_triple:
+        close = line.find('"""')
+        if close < 0: return line, True
+        line = line[:close] + line[close + 3:]
+        in_triple = False
+    i, quote, escaped = 0, None, False
+    while i < len(line):
+        if line.startswith('"""', i) and quote is None: return line, True
+        ch = line[i]
+        if quote is not None:
+            if escaped: escaped = False
+            elif ch == "\\": escaped = True
+            elif ch == quote: quote = None
+            i += 1
+            continue
+        if ch in ('"', "'"): quote = ch; i += 1; continue
+        if line.startswith("//", i):
+            return (line[:i].rstrip() if HANGUL.search(line[i+2:]) else line), in_triple
+        i += 1
+    return line, in_triple
+
 def rewrite_sources() -> None:
     suffixes = {".kt", ".kts", ".xml", ".gradle", ".properties", ".toml", ".md", ".txt", ".py", ".yml", ".yaml", ".json", ".pro"}
     for path in ROOT.rglob("*"):
@@ -75,15 +180,9 @@ def rewrite_sources() -> None:
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
 
-        # Migrate old two-language call sites to the one-argument English/Arabic API.
-        text = TR_PAIR.sub(lambda match: "tr(" + match.group(1) + ")", text)
-        text = re.sub(r'\\btr\\(\\s*([^,\\n]+?)\\s*,\\s*"[^"\\n]*[\\u1100-\\u11ff\\u3130-\\u318f\\uac00-\\ud7af][^"\\n]*"\\s*\\)', r'\\1', text)
-
-        text = re.sub(
-            r"\btr\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*,\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)",
-            r"tr(\1)",
-            text,
-        )
+        # Migrate all old two-language calls, including nested and concatenated arguments.
+        if path.suffix.lower() == ".kt":
+            text = rewrite_tr_calls(text)
 
         # Delete obsolete mutable-language test setup before removing any old references.
         text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
@@ -91,9 +190,12 @@ def rewrite_sources() -> None:
         text = text.replace("Lang.korean", "false").replace("Lang.french", "false")
         text = text.replace("VoiceLanguage.KOREAN", "VoiceLanguage.ENGLISH")
         text = text.replace('KOREAN("ko-KR"), ', "")
-        text = text.replace("Locale.KOREA", "Locale.US")
+        text = re.sub(r"\bLocale\.KOREAN\b", "Locale.ENGLISH", text)
+        text = re.sub(r"\bLocale\.KOREA\b", "Locale.US", text)
         text = text.replace("ko-KR", "en-US")
         text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
+        if path.name == "ModelRetry.kt" and "tr(" in text and "import com.lamsa.agent.i18n.tr" not in text:
+            text = text.replace("package com.lamsa.agent\n", "package com.lamsa.agent\n\nimport com.lamsa.agent.i18n.tr\n", 1)
         if path.name == "AgentPrompt.kt":
             text = text.replace("private val en: String, private val ko: String, val verbosity: String", "private val en: String, val verbosity: String")
             text = text.replace('SHORT("Short", "Short", "low")', 'SHORT("Short", "low")')
@@ -101,14 +203,12 @@ def rewrite_sources() -> None:
             text = text.replace('LONG("Detailed", "Detailed", "high")', 'LONG("Detailed", "high")')
 
         cleaned = []
+        in_triple = False
         for line in text.splitlines():
             stripped = line.lstrip()
             if HANGUL.search(line) and stripped.startswith(("//", "/*", "*", "*/")):
                 continue
-            if HANGUL.search(line) and "//" in line:
-                code, comment = line.split("//", 1)
-                if HANGUL.search(comment):
-                    line = code.rstrip()
+            line, in_triple = strip_hangul_line_comment(line, in_triple)
             cleaned.append(line)
         text = "\n".join(cleaned) + ("\n" if text.endswith("\n") else "")
 
