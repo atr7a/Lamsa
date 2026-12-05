@@ -120,7 +120,8 @@ object Lang {
     fun update(locale: Locale) {
         arabic = isArabic(locale)
         french = isFrench(locale)
-        korean = isKorean(locale)
+        // Korean is not an exposed Lamsa app locale; unsupported device locales fall back to English.
+        korean = false
     }
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
     fun isFrench(locale: Locale): Boolean = locale.language == "fr"
@@ -155,8 +156,15 @@ import org.junit.Test
 import java.util.Locale
 
 class LangTest {
-    private val original = Lang.locale
-    @After fun restore() { Lang.update(original) }
+    private val wasArabic = Lang.arabic
+    private val wasFrench = Lang.french
+    private val wasKorean = Lang.korean
+
+    @After fun restore() {
+        Lang.arabic = wasArabic
+        Lang.french = wasFrench
+        Lang.korean = wasKorean
+    }
 
     @Test fun englishLocaleUsesEnglishFallback() {
         Lang.update(Locale.US)
@@ -183,15 +191,15 @@ class LangTest {
         assertEquals("Retour", tr("Back"))
     }
 
-    @Test fun legacyKoreanCatalogIsSeparateFromCallSites() {
+    @Test fun unsupportedKoreanAppLocaleFallsBackToEnglish() {
         Lang.update(Locale.KOREA)
-        assertTrue(Lang.korean)
-        assertEquals("Korean", Lang.name)
-        assertEquals("ko", Lang.tag)
-        assertEquals("뒤로", tr("Back"))
+        assertFalse(Lang.korean)
+        assertEquals("English", Lang.name)
+        assertEquals("en", Lang.tag)
+        assertEquals("Back", tr("Back"))
     }
 }
-''', encoding="utf-8")
+
 
 def rewrite_permission_note_test() -> None:
     test = APP / "src/test/java/com/lamsa/agent/PermissionNoteTest.kt"
@@ -219,6 +227,7 @@ def finalize_files() -> None:
     text = text.replace('namespace = "com.phoneuse"', 'namespace = "com.lamsa.agent"')
     text = text.replace('it.systemProperty("user.language", "ko")', 'it.systemProperty("user.language", "ko")')
     text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")')
+    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")\n            it.jvmArgs("-Duser.language=ko", "-Duser.country=KR")')
     gradle.write_text(text, encoding="utf-8")
 
     manifest = APP / "src/main/AndroidManifest.xml"
