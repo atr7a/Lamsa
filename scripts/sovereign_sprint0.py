@@ -55,7 +55,6 @@ def kotlin_quote(value: str) -> str:
 
 def rewrite_sources() -> None:
     suffixes = {".kt", ".kts", ".xml", ".gradle", ".properties", ".toml", ".md", ".txt", ".py", ".yml", ".yaml", ".json", ".pro"}
-    korean_values = {}
     for path in ROOT.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in suffixes:
             continue
@@ -71,35 +70,25 @@ def rewrite_sources() -> None:
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
 
-        for match in TR_PAIR.finditer(text):
-            english = decode_kotlin_string(match.group(1))
-            korean = decode_kotlin_string(match.group(2))
-            if HANGUL.search(korean):
-                korean_values[english] = korean
+        # Migrate old two-language call sites to the one-argument English/Arabic API.
+        text = TR_PAIR.sub(lambda match: "tr(" + match.group(1) + ")", text)
+        text = re.sub(
+            r"\btr\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*,\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)",
+            r"tr(\1)",
+            text,
+        )
 
-        def clean_tr(match):
-            first, second = match.group(1), match.group(2)
-            return "tr(" + first + ")" if HANGUL.search(decode_kotlin_string(second)) else match.group(0)
+        # Delete obsolete mutable-language test setup before removing any old references.
+        text = re.sub(r"(?m)^\s*[^\\n]*Lang\.(?:korean|french)\s*=\s*[^\\n]*\\n", "", text)
+        text = text.replace("Lang.korean", "false").replace("Lang.french", "false")
+        text = text.replace("Lang.isKorean(", "false && (")
+        text = text.replace("VoiceLanguage.KOREAN", "VoiceLanguage.ENGLISH")
+        text = text.replace('KOREAN("ko-KR"), ', "")
+        text = text.replace("Locale.KOREA", "Locale.US")
+        text = text.replace("ko-KR", "en-US")
 
-        text = TR_PAIR.sub(clean_tr, text)
         if text != before:
             path.write_text(text, encoding="utf-8")
-
-    catalog = APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt"
-    if korean_values and not catalog.exists():
-        entries = ",\n".join(
-            f"        {kotlin_quote(key)} to {kotlin_quote(value)}"
-            for key, value in sorted(korean_values.items())
-        )
-        catalog.write_text(
-            "package com.lamsa.agent.i18n\n\n"
-            "/** Legacy Korean compatibility catalog, separate from tr() call sites. */\n"
-            "internal object KoreanStrings {\n"
-            "    private val values = mapOf(\n" + entries + "\n    )\n\n"
-            "    fun translate(english: String): String? = values[english]\n"
-            "}\n",
-            encoding="utf-8",
-        )
 
 def migrate_language() -> None:
     lang = APP / "src/main/java/com/lamsa/agent/i18n/Lang.kt"
@@ -191,9 +180,9 @@ def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     text = text.replace('namespace = "com.phoneuse"', 'namespace = "com.lamsa.agent"')
-    text = text.replace('it.systemProperty("user.language", "ko")', 'it.systemProperty("user.language", "ko")')
-    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")')
-    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")\n            it.jvmArgs("-Duser.language=ko", "-Duser.country=KR")')
+    text = text.replace('it.systemProperty("user.language", "en")', 'it.systemProperty("user.language", "ko")')
+    text = text.replace('it.systemProperty("user.country", "US")', 'it.systemProperty("user.country", "KR")')
+    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")\n            it.jvmArgs("-Duser.language=en", "-Duser.country=US")')
     gradle.write_text(text, encoding="utf-8")
 
     manifest = APP / "src/main/AndroidManifest.xml"
@@ -278,7 +267,7 @@ Lamsa combines multi-provider AI chat, an Android screen agent, a coding workspa
 - **Coding workspace:** project files, a constrained terminal, Git operations, task queue, diff review and build artifacts.
 - **Memory and history:** local conversations, searchable memory, retention controls and user-initiated export/delete workflows.
 - **Routines and notifications:** scheduled routines, notification summaries and user-visible action controls.
-- **Localization:** English and Arabic RTL are supported; French coverage is being expanded.
+- **Localization:** English is the default; Arabic is an optional RTL locale.
 
 Availability depends on Android version, device manufacturer, app permissions and the target app. Secure-window content is not captured or operated. A successful debug build is not a production security certification.
 
@@ -300,7 +289,7 @@ The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk. CI publi
 
 ## Privacy and limitations
 
-Cloud model requests are sent to the provider selected by the user; they are not local inference. Device access is bounded by Android permissions, secure-window restrictions and the target app's exposed interfaces. Some provider features and translations remain under active development.
+Cloud model requests are sent to the provider selected by the user; they are not local inference. Device access is bounded by Android permissions, secure-window restrictions and the target app's exposed interfaces. Some provider features and Arabic translations remain under active development.
 
 ## License
 
