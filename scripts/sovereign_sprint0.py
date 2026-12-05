@@ -55,8 +55,8 @@ def rewrite_sources() -> None:
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
         # Remove legacy test-only assignments to the Korean locale before replacing reads.
-        text = re.sub(r"(?m)^\\s*[^\\n]*Lang\\.korean\\s*=\\s*[^\\n]*\\n", "", text)
-        text = re.sub(r"(?:[A-Za-z_][A-Za-z0-9_]*\\.)*Lang\\.korean", "false", text)
+        text = re.sub(r"(?m)^\s*[^\n]*Lang\.korean\s*=\s*[^\n]*\n", "", text)
+        text = re.sub(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)*Lang\.korean", "false", text)
         def clean_tr(match):
             first, second = match.group(1), match.group(2)
             return "tr(" + first + ")" if HANGUL.search(second) else match.group(0)
