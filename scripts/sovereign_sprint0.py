@@ -579,7 +579,6 @@ ENGLISH_REPLACEMENTS.extend([
     ("나에 대해 알려주기", "About me"),
     ("존댓말", "polite tone"),
     ("반말", "casual tone"),
-])
     ("모델 usage limit에 도달했어요. 한도가 초기화된 뒤 다시 시도하거나 Settings에서 모델이나 로그인 방식을 바꿔 주세요.", "The model usage limit has been reached. Try again after it resets, or change the model or sign-in method in Settings."),
     ("인증|Password|Security|코드", "Authentication|Password|Security code"),
     ("카드 Error:", "Card error:"),
@@ -711,6 +710,7 @@ ENGLISH_REPLACEMENTS.extend([
     ("삭제", "Delete"),
     ("검색", "Search"),
     ("설정", "Settings"),
+])
 def replace_legacy_language_text(text: str) -> str:
     for source, target in sorted(ENGLISH_REPLACEMENTS, key=lambda pair: len(pair[0]), reverse=True):
         text = text.replace(source, target)
