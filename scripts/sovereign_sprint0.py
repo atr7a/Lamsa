@@ -108,42 +108,27 @@ def migrate_language() -> None:
 import android.os.LocaleList
 import java.util.Locale
 
-/** App language follows the selected per-app locale, then the device locale. */
+/** English is the default. Arabic is the only optional secondary app locale. */
 object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
-    @Volatile var french: Boolean = isFrench(Locale.getDefault())
-    // JVM unit tests retain legacy Korean assertions; LamsaApp.updateLanguage() disables this on-device.
-    @Volatile var korean: Boolean = true
 
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
         update(locale)
     }
+
     fun update(locale: Locale) {
         arabic = isArabic(locale)
-        french = isFrench(locale)
-        // Korean is not an exposed Lamsa app locale; unsupported device locales fall back to English.
-        korean = false
     }
+
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
-    fun isFrench(locale: Locale): Boolean = locale.language == "fr"
-    fun isKorean(locale: Locale): Boolean = locale.language == "ko"
-    val name: String get() = when { arabic -> "Arabic"; french -> "French"; korean -> "Korean"; else -> "English" }
-    val tag: String get() = when { arabic -> "ar"; french -> "fr"; korean -> "ko"; else -> "en" }
+    val name: String get() = if (arabic) "Arabic" else "English"
+    val tag: String get() = if (arabic) "ar" else "en"
     val locale: Locale get() = Locale.forLanguageTag(tag)
 }
 
-/** English, Arabic, French and a separate legacy Korean catalog. */
-fun tr(en: String): String = when {
-    Lang.arabic -> ArabicStrings.translate(en) ?: en
-    Lang.french -> FrenchStrings.translate(en) ?: en
-    Lang.korean -> KoreanStrings.translate(en) ?: en
-    else -> en
-}
-
-/** Compatibility for non-literal legacy labels; Korean strings live in a separate catalog. */
-@Deprecated("Use tr(en) and locale catalogs")
-fun tr(en: String, legacy: String): String = if (Lang.korean) legacy else tr(en)
+/** English source strings with the reviewed Arabic catalog. */
+fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
 ''', encoding="utf-8")
 
     test = APP / "src/test/java/com/lamsa/agent/i18n/LangTest.kt"
@@ -152,57 +137,35 @@ fun tr(en: String, legacy: String): String = if (Lang.korean) legacy else tr(en)
 
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
 class LangTest {
-    private val wasArabic = Lang.arabic
-    private val wasFrench = Lang.french
-    private val wasKorean = Lang.korean
+    private val original = Lang.arabic
 
     @After fun restore() {
-        Lang.arabic = wasArabic
-        Lang.french = wasFrench
-        Lang.korean = wasKorean
+        Lang.arabic = original
     }
 
-    @Test fun englishLocaleUsesEnglishFallback() {
+    @Test fun englishIsTheDefaultAndUnsupportedLocalesFallBackToEnglish() {
         Lang.update(Locale.US)
         assertEquals("English", Lang.name)
         assertEquals("en", Lang.tag)
-        assertEquals("Back", tr("Back"))
-    }
-
-    @Test fun arabicLocaleUsesArabicCatalog() {
-        Lang.update(Locale.forLanguageTag("ar-DZ"))
-        assertTrue(Lang.arabic)
-        assertFalse(Lang.french)
-        assertEquals("Arabic", Lang.name)
-        assertEquals("ar", Lang.tag)
-        assertEquals("رجوع", tr("Back"))
-    }
-
-    @Test fun frenchLocaleUsesFrenchCatalog() {
+        assertEquals("Settings", tr("Settings"))
         Lang.update(Locale.FRANCE)
-        assertFalse(Lang.arabic)
-        assertTrue(Lang.french)
-        assertEquals("French", Lang.name)
-        assertEquals("fr", Lang.tag)
-        assertEquals("Retour", tr("Back"))
-    }
-
-    @Test fun unsupportedKoreanAppLocaleFallsBackToEnglish() {
-        Lang.update(Locale.KOREA)
-        assertFalse(Lang.korean)
         assertEquals("English", Lang.name)
         assertEquals("en", Lang.tag)
-        assertEquals("Back", tr("Back"))
+        assertEquals("Settings", tr("Settings"))
+    }
+
+    @Test fun arabicIsTheOnlyOptionalSecondaryLocale() {
+        Lang.update(Locale.forLanguageTag("ar-DZ"))
+        assertEquals("Arabic", Lang.name)
+        assertEquals("ar", Lang.tag)
+        assertEquals("الإعدادات", tr("Settings"))
     }
 }
 ''', encoding="utf-8")
-
 
 def rewrite_permission_note_test() -> None:
     test = APP / "src/test/java/com/lamsa/agent/PermissionNoteTest.kt"
