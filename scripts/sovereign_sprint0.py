@@ -68,13 +68,16 @@ def rewrite_sources() -> None:
             text = text.replace("package com.lamsa.agent.core\n", "package com.lamsa.agent.core\n\nimport com.lamsa.agent.i18n.tr\n", 1)
 
         cleaned = []
+        in_triple = False
         for line in text.splitlines():
             stripped = line.lstrip()
-            if HANGUL.search(line) and stripped.startswith("//"):
+            if not in_triple and HANGUL.search(line) and stripped.startswith("//"):
                 continue
-            if HANGUL.search(line) and stripped.startswith("*") and "/*" not in line and "*/" not in line:
+            if not in_triple and HANGUL.search(line) and stripped.startswith("*") and not stripped.startswith("**") and "/*" not in line and "*/" not in line:
                 continue
             cleaned.append(line)
+            if line.count('"""') % 2 == 1:
+                in_triple = not in_triple
         text = "\n".join(cleaned) + ("\n" if text.endswith("\n") else "")
 
         if text != before:
@@ -204,6 +207,7 @@ def update_legacy_korean_tests() -> None:
         (
             "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
             [
+                ('BriefingText.TODAY_PROMPT_EN', 'BriefingText.TODAY_PROMPT'),
                 ('assertEquals("직접 지정", PlaceResolver.label("Set by you"))\n        assertEquals("기억에서", PlaceResolver.label("기억에서"))',
                  'assertEquals("Set by you", PlaceResolver.label("Set by you"))\n        assertEquals("From your memories", PlaceResolver.label("기억에서"))'),
             ],
