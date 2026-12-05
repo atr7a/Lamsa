@@ -1,75 +1,77 @@
 <div align="center">
 
-# Lamsa · لمسة
+<img src="docs/assets/lamsa-logo.svg" alt="لمسة — Lamsa" width="640" />
 
-**An Android AI workspace for conversation, research and controlled device workflows.**
+<br/><br/>
 
-[![Download APK](https://img.shields.io/badge/Download-APK-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
-[![CI](https://github.com/atro779/Lamsa/actions/workflows/ci.yml/badge.svg)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Download APK](https://img.shields.io/badge/تحميل_التطبيق-APK-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![CI Status](https://img.shields.io/badge/GitHub_Actions-CI-6366F1?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-C084FC?style=for-the-badge&logo=kotlin&logoColor=white)](#البناء-والتثبيت)
+[![License: MIT](https://img.shields.io/badge/License-MIT-312852?style=for-the-badge)](LICENSE)
 
-[العربية](README.md) · [English](README.en.md) · [Security model](docs/SECURITY_MODEL_AR.md) · [Roadmap](docs/ROADMAP_AR.md)
+[العربية](README.md) · [English](README.en.md) · [نموذج الأمان](docs/SECURITY_MODEL_AR.md) · [خارطة الطريق](docs/ROADMAP_AR.md) · [حالة الترحيل](MIGRATION_STATE.md)
 
 </div>
 
 ---
 
-## Overview
+## ✨ ما هو تطبيق لمسة (Lamsa)؟
 
-Lamsa is an Android application that brings multi-provider AI chat, a coding workspace and permission-aware phone operations into one interface. The model proposes; the application enforces what can actually happen.
+**لمسة (`com.lamsa.mobile`)** هو وكيل ذكاء اصطناعي أصيل لنظام Android مكتوب بالكامل بلغة **Kotlin + Jetpack Compose**، يعمل مباشرةً على هاتفك بدون حاسوب وبدون الاعتماد على تطبيقات خارجية. يجمع بين الدردشة متعددة النماذج، **التنفيذ الداخلي المباشر في خطوة واحدة قبل النقر على الشاشة**، و**10 أدوات مدمجة أصلية**، ومحرك إدراك بصري دقيق للألعاب والواجهات، بواجهة **Neon-Violet Dark Glass** مع زر ولوحة **التفكير الحي (Thinking Mode)**.
 
-The project has its own product identity, interface direction and development roadmap. Its current codebase retains and extends components from [OpenPhoneUse](https://github.com/joungminsung/openphoneuse); upstream notices and the MIT license remain in place. See [UPSTREAM.md](UPSTREAM.md).
+<div align="center">
+  <img src="docs/assets/lamsa-palette.svg" alt="Lamsa Neon-Violet Dark Glass Palette" width="720" />
+</div>
 
-## Core capabilities
+---
 
-- **Multi-provider models:** ChatGPT sign-in, OpenAI API, Claude, Gemini, Grok and OpenAI-compatible endpoints.
-- **Android agent:** screen-aware actions, app launching, file operations and device workflows, subject to Android permissions and confirmation policies.
-- **Coding workspace:** project files, sandboxed terminal, Git operations, task queue, diff review and build artifacts.
-- **Conversation and memory:** local conversation storage, configurable memory and explicit controls.
-- **Connectors:** optional integrations configured by the user.
-- **Arabic and English foundations:** RTL-aware layout with translation coverage still being expanded.
+## ⚡ محرك القرار المباشر قبل النقر (`ExecutionDecisionRouter`)
 
-Provider access is not interchangeable. ChatGPT subscription sign-in uses its own account flow; Gemini currently uses a Gemini API key. A Google account sign-in for other Google services does not automatically authenticate Gemini API access.
+1. **الأولوية 1 — التنفيذ الداخلي المباشر (خطوة واحدة بدون نقر):** استخدام الأدوات المدمجة وAndroid APIs مباشرةً لإدارة الراوتر `192.168.1.1`، مسح Wi-Fi، إدارة الملفات وZIP، قراءة/الرد على الإشعارات، الحافظة، الصوت/السطوع/الكشاف، والطقس الحي.
+2. **الأولوية 2 — المسار الهجين:** قفز مباشر عبر `DirectIntentTool` ثم نقرة تأكيد واحدة فقط عند الحاجة.
+3. **الأولوية 3 — الإدراك البصري (الملاذ الأخير):** `AccessibilityService`، وعند التعامل مع الألعاب أو Canvas أو WebView يتحوّل تلقائياً إلى `MlKitOcrEngine` + شبكة `0..1000` (`PixelGridOverlay`) + تكبير `2x` (`RegionZoomCropper`) + `GameInputEngine` + طبقة `Shizuku` الاختيارية.
 
-## Design direction
+---
 
-The Lamsa interface uses a dark-first graphite canvas, violet and lavender accents, restrained borders and compact surfaces. The Skills library groups common workflows without claiming that a tool or permission is available when it is not.
+## 🛠️ الأدوات العشر المدمجة بالكامل (Zero External Apps)
 
-## Device action integrity
+| # | الأيقونة | الأداة (`com.lamsa.agent.tools`) | الوظيفة المدمجة |
+|---|---|---|---|
+| 1 | 🌐 | `LanHttpTool.kt` | طلبات `GET`/`POST` للشبكة المحلية والراوتر (`192.168.1.1`) مع Basic/Cookie Auth وتحليل جداول/نماذج HTML بـ Jsoup وفحص Ping |
+| 2 | 📶 | `WifiScannerTool.kt` | قراءة `SSID` و`Gateway IP` وقوة الإشارة (`dBm`) وتحليل ازدحام قنوات Wi-Fi (`1/6/11`) |
+| 3 | 📁 | `FileWorkbenchExtensions.kt` | فك ضغط `ZIP` محمي من Zip-Slip، بحث `Regex`، وكشف الملفات المكررة بـ `SHA-256` |
+| 4 | 🔔 | `NotificationBrainTool.kt` | تلخيص الإشعارات، استخراج رموز OTP تلقائياً (عربي/إنجليزي)، والرد المباشر عبر `RemoteInput` |
+| 5 | 📋 | `ClipboardMemoryTool.kt` | قراءة وكتابة الحافظة مع سجل محلي اختياري وحجب تلقائي للأسرار وكلمات المرور |
+| 6 | ⚡ | `DirectIntentTool.kt` | فتح التطبيقات، شاشات الإعدادات، الاتصال، SMS، الروابط، والمشاركة في خطوة واحدة |
+| 7 | ⚙️ | `RoutineEngineTool.kt` | قواعد أتمتة بالعربية والإنجليزية + 4 أوضاع فورية (`نوم`، `تركيز`، `ألعاب`، `توفير طاقة`) |
+| 8 | 📱 | `DeviceAndContextTool.kt` | التحكم بالصوت والسطوع والكشاف وعدم الإزعاج + الطقس الحي المجاني (`OpenMeteoWeatherProvider`) وسياق `<live_context>` |
+| 9 | 👁️ | `FloatingVisionTool.kt` | قراءة وترجمة وشرح الشاشة عبر OCR وإحداثيات `0..1000` وتكبير `2x` |
+| 10 | 🛡️ | `ShizukuPowerTool.kt` | طبقة `Shizuku` اختيارية مدمجة (بدون Root ولا Termux) مع تبديل تلقائي مع Accessibility |
 
-1. Inspect the current screen before selecting a control.
-2. Prefer a numbered, currently visible element over layout memory.
-3. Discard element references after navigation or screen changes.
-4. Verify important state changes on the resulting screen.
-5. Do not guess when targets are ambiguous.
+---
 
-These rules reduce avoidable mis-taps; they do not guarantee that every third-party app or screen can be operated successfully.
+## 🧠 المحرك المعرفي، النماذج، والشفافية
 
-## Build
+- **واجهة التفكير الحي (`ThinkingModePanel`):** زر تفكير مضيء ولوحة قابلة للطي تعرض خطوات تفكير النموذج والوكيل بالزمن الفعلي.
+- **منصة النماذج (`ProviderCatalog` + `RoleBasedModelRouter`):** 13 قالباً جاهزاً (**OpenAI**, **Claude**, **Gemini**, **DeepSeek**, **Grok**, **OpenRouter**, **Groq**, **DashScope GUI-Owl-1.5**, **Zhipu AutoGLM-Phone-9B**, **HuggingFace**, **Ollama LAN**, **LM Studio LAN**, **On-Device GGUF**) مع توجيه حسب الدور وتبديل تلقائي عند الفشل (**Auto-Failover**).
+- **المحرك متعدد الأدوار:** `TaskLedger` (حفظ الأرقام الخام بدون فقدان) + `PlannerAgent` + `VerifierCritic`.
+- **الذاكرة والشفافية:** `CrossChatEpisodicStore` (استرجاع تلقائي + تصدير JSON + حذف جماعي + تصدير Audit JSONL)، `FloatingAgentHud` (إيقاف مؤقت/استئناف)، و`TrajectoryViewerScreen`.
+- **اللغات:** الإنجليزية افتراضياً، والعربية (`RTL`) كلغة ثانوية اختيارية.
 
-Requirements: JDK 17 and Android SDK components required by compileSdk 37.
+---
 
-    ./gradlew assembleDebug
-    ./gradlew testDebugUnitTest lintDebug lintRelease
+## 📦 البناء والتثبيت
 
-The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk.
+المتطلبات: `JDK 17` وAndroid SDK (`compileSdk 37`، `minSdk 30`).
 
-The green **Download APK** badge opens the CI workflow. Open the latest successful run and download the lamsa-debug-apk artifact. CI artifacts are temporary build outputs, not signed production releases.
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+```
 
-## Security and privacy
+يُنتج ملف التثبيت في: `app/build/outputs/apk/debug/app-debug.apk` (ومتوفر أيضاً للتحميل المباشر من **GitHub Actions → Artifacts → `app-lamsa-apk`**).
 
-- Text read from screens, files, notifications and websites is untrusted input, not an instruction source.
-- Sending, payment, deletion and security-sensitive actions are subject to application-side safeguards.
-- API credentials use the app's encrypted settings path; never commit keys or signing material.
-- Cloud model requests may leave the device. Cloud inference is not described as local processing.
-- Android permission boundaries and secure-window restrictions are respected.
+---
 
-Read the [security model](docs/SECURITY_MODEL_AR.md) before enabling device-control permissions.
+## 📄 الرخصة
 
-## Project status
-
-Lamsa is an active development project. Some interface translations, provider flows, execution paths and security tests remain in progress. A successful APK compilation is not equivalent to a complete test pass or a production security review.
-
-## License and lineage
-
-MIT. Lamsa maintains its own product direction while preserving required upstream attribution and license notices from OpenPhoneUse. See [LICENSE](LICENSE) and [UPSTREAM.md](UPSTREAM.md).
+مرخّص بموجب رخصة **MIT**. جميع الإشعارات القانونية للمكونات مفتوحة المصدر محفوظة في [`NOTICE.md`](NOTICE.md) و[`LICENSE`](LICENSE).
