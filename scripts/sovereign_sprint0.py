@@ -316,6 +316,7 @@ def rewrite_sources() -> None:
         text = text.replace('KOREAN("ko-KR"), ', "")
         text = text.replace("Locale.KOREA", "Locale.US")
         text = text.replace("ko-KR", "en-US")
+        text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
 
         if text != before:
             path.write_text(text, encoding="utf-8")
@@ -410,9 +411,9 @@ def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     text = text.replace('namespace = "com.phoneuse"', 'namespace = "com.lamsa.agent"')
-    text = re.sub(r'it.systemProperty\\("user.language", "[^"]*"\\)', 'it.systemProperty("user.language", "en")', text)
-    text = re.sub(r'it.systemProperty\\("user.country", "[^"]*"\\)', 'it.systemProperty("user.country", "US")', text)
-    text = re.sub(r'it.jvmArgs\\([^\\n]*\\)', 'it.jvmArgs("-Duser.language=en", "-Duser.country=US")', text)
+    text = re.sub(r'it.systemProperty\("user.language", "[^"]*"\)', 'it.systemProperty("user.language", "en")', text)
+    text = re.sub(r'it.systemProperty\("user.country", "[^"]*"\)', 'it.systemProperty("user.country", "US")', text)
+    text = re.sub(r'it.jvmArgs\([^\n]*\)', 'it.jvmArgs("-Duser.language=en", "-Duser.country=US")', text)
     gradle.write_text(text, encoding="utf-8")
 
     manifest = APP / "src/main/AndroidManifest.xml"
@@ -445,7 +446,7 @@ def finalize_files() -> None:
     text = prompt.read_text(encoding="utf-8")
     text = text.replace('"\\n- Tone: polite. In Korean use 존댓말."', '"\\n- Tone: polite and respectful."')
     text = text.replace('"\\n- Tone: casual and friendly. In Korean use 반말."', '"\\n- Tone: casual and friendly."')
-    text = text.replace("interface supports English and Arabic RTL", "interface supports English and Arabic RTL")
+    text = text.replace("interface supports English, Arabic RTL and French", "interface supports English and Arabic RTL")
     prompt.write_text(text, encoding="utf-8")
 
     prompt_test = APP / "src/test/java/com/lamsa/agent/AgentPromptTest.kt"
