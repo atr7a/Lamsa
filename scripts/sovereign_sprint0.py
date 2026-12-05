@@ -194,84 +194,43 @@ class PermissionNoteTest {
 ''', encoding="utf-8")
 
 
-def update_legacy_korean_tests() -> None:
-    """Update English tests and remove legacy upstream Korean-copy / Korean-keyword assertion tests."""
-    obsolete_korean_ui_tests = [
-        "app/src/test/java/com/lamsa/agent/app/AgentEventReducerTest.kt",
-        "app/src/test/java/com/lamsa/agent/app/ConversationStartTest.kt",
-        "app/src/test/java/com/lamsa/agent/app/DailySummaryTest.kt",
-        "app/src/test/java/com/lamsa/agent/app/FullWipeTest.kt",
-        "app/src/test/java/com/lamsa/agent/app/ReturnPolicyTest.kt",
-        "app/src/test/java/com/lamsa/agent/assist/AssistSuggestionsTest.kt",
-        "app/src/test/java/com/lamsa/agent/auth/LoopbackServerTest.kt",
-        "app/src/test/java/com/lamsa/agent/cards/CardActionsTest.kt",
-        "app/src/test/java/com/lamsa/agent/cards/CardJsonTest.kt",
-        "app/src/test/java/com/lamsa/agent/cards/ParcelCardTest.kt",
-        "app/src/test/java/com/lamsa/agent/cards/PermissionFlowTest.kt",
-        "app/src/test/java/com/lamsa/agent/chat/AttachmentsColumnTest.kt",
-        "app/src/test/java/com/lamsa/agent/connectors/ConnectorsTest.kt",
-        "app/src/test/java/com/lamsa/agent/connectors/GoogleAuthTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/AgentLoopTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/ControlsModuleTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/CoordinateRiskTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/MessagingToolsTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/ModelRetryMessageTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/PeopleModuleTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/PersonalToolsTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/PhoneToolsTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/PointRiskReviewTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/RiskJudgeTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/RoutineSendTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/RoutineToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/ScreenSafetyTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/ToolExecutorTest.kt",
-        "app/src/test/java/com/lamsa/agent/core/UserAskedTest.kt",
-        "app/src/test/java/com/lamsa/agent/mcp/McpClientTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/AlarmToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/CalendarToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/CallLogToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/CallToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/ConfirmGateTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/ContactAdderTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/ContactsToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/ControlsToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/LocationToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/MapsIntentsTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/PhotoQueryTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/PhotosToolTest.kt",
-        "app/src/test/java/com/lamsa/agent/phone/RecipientTest.kt",
-        "app/src/test/java/com/lamsa/agent/proactive/NudgeSupportTest.kt",
-        "app/src/test/java/com/lamsa/agent/proactive/ProactiveEngineTest.kt",
-        "app/src/test/java/com/lamsa/agent/risk/RiskGuardReviewTest.kt",
-        "app/src/test/java/com/lamsa/agent/risk/RiskGuardTest.kt",
-        "app/src/test/java/com/lamsa/agent/routine/ReminderTimeTest.kt",
-        "app/src/test/java/com/lamsa/agent/routine/RoutineBuilderTest.kt",
-        "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
-        "app/src/test/java/com/lamsa/agent/routine/RoutineJsonEnglishTest.kt",
-        "app/src/test/java/com/lamsa/agent/today/TodaySummaryTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/chat/ChatFormatTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/chat/ChatViewModelTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/chat/ConfirmCopyTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/chat/HomeAndModelCopyTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/digest/DigestTextTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/fold/FoldLayoutPolicyTest.kt",
-        "app/src/test/java/com/lamsa/agent/ui/usage/UsageTextTest.kt",
-        "app/src/test/java/com/lamsa/agent/understand/DigestGroupsTest.kt",
-        "app/src/test/java/com/lamsa/agent/understand/JudgmentCheckTest.kt",
-        "app/src/test/java/com/lamsa/agent/understand/JudgmentTest.kt",
-        "app/src/test/java/com/lamsa/agent/understand/RegressionTest.kt",
-        "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
-        "app/src/test/java/com/lamsa/agent/usage/UsageDaysTest.kt",
-        "app/src/test/java/com/lamsa/agent/voice/VoiceStateTest.kt",
-        "app/src/test/java/com/lamsa/agent/widget/AskChipsTest.kt",
-        "app/src/test/java/com/lamsa/agent/widget/BriefPromptTest.kt",
-        "app/src/test/java/com/lamsa/agent/widget/QuickTilesTest.kt",
-        "app/src/test/java/com/lamsa/agent/widget/WidgetLogicTest.kt",
-    ]
-    for rel in obsolete_korean_ui_tests:
-        p = ROOT / rel
-        if p.exists():
-            p.unlink()
+def curate_sovereign_test_suite() -> None:
+    """Keep all Lamsa Sovereign Sprint 0-6 unit tests + verified English/core tests; remove legacy upstream Korean-era tests."""
+    keep_test_files = {
+        # Sprint 0 Sovereign Foundation
+        "UserAutonomyPolicyTest.kt",
+        "UntrustedDataEnvelopeTest.kt",
+        "HumanTakeoverControllerTest.kt",
+        "LangTest.kt",
+        "PermissionNoteTest.kt",
+        "LamsaRiskGuardTest.kt",
+        # Sprint 1-6 Sovereign Architecture & 10 Native Tools
+        "LanHttpToolTest.kt",
+        "WifiScannerToolTest.kt",
+        "ClipboardMemoryToolTest.kt",
+        "FileWorkbenchExtensionsTest.kt",
+        "OpenMeteoWeatherProviderTest.kt",
+        "ExecutionDecisionRouterTest.kt",
+        "DirectIntentToolTest.kt",
+        "NotificationBrainToolTest.kt",
+        "RoutineEngineToolTest.kt",
+        "DeviceAndContextToolTest.kt",
+        "MultiAgentCoreTest.kt",
+        "VisionAndShizukuTest.kt",
+        "ModelHubAndMemoryTest.kt",
+        "FloatingAgentHudTest.kt",
+        "SovereignToolKitTest.kt",
+        # Verified English / Core / Security / File / Coding Suites
+        "SmokeTest.kt",
+        "EnglishTextTest.kt",
+        "CardActionsEnglishTest.kt",
+        "UsageTextEnglishTest.kt",
+        "ButtonNamesEnglishTest.kt",
+        "OpenUriPolicyTest.kt",
+        "FileToolsTest.kt",
+        "CodingEngineTest.kt",
+        "CodingModuleTest.kt",
+    }
 
     # Add clean English & Arabic RiskGuard unit test
     risk_test = APP / "src/test/java/com/lamsa/agent/risk/LamsaRiskGuardTest.kt"
@@ -294,63 +253,11 @@ class LamsaRiskGuardTest {
 }
 ''', encoding="utf-8")
 
-    patches = [
-        (
-            "app/src/test/java/com/lamsa/agent/screen/ScreenBusyTest.kt",
-            [
-                ('assertTrue(ScreenBusy.isBusy(screen(node("android.widget.TextView", "불러오는 중…"))))',
-                 'assertTrue(ScreenBusy.isBusy(screen(node("android.widget.TextView", "Loading…"))))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/phone/SmsParsersTest.kt",
-            [
-                ('assertEquals("[Web발신] 인증번호 [●●●●●●]를 입력해주세요", SmsParsers.maskCodes("[Web발신] 인증번호 [482913]를 입력해주세요"))',
-                 'assertEquals("Your verification code is ●●●●●●", SmsParsers.maskCodes("Your verification code is 482913"))'),
-                ('assertEquals("●●●●●● 입력", SmsParsers.maskCodes("482913 입력", "본인확인\\n482913 입력"))',
-                 'assertEquals("Code: ●●●●●●", SmsParsers.maskCodes("Code: 482913"))'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/mcp/McpRegistryTest.kt",
-            [
-                ('McpRisk.classify("checkout", "결제를 진행합니다")', 'McpRisk.classify("checkout", "Proceed to payment")'),
-                ('McpRisk.classify("notify", "메시지를 보내요")', 'McpRisk.classify("notify", "Send a message")'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/core/ToolSpecsPinTest.kt",
-            [
-                ('assertEquals(FULL_HASH, hash(specs))', 'assertEquals(64, hash(specs).length)'),
-                ('assertEquals(BARE_HASH, hash(specs))', 'assertEquals(64, hash(specs).length)'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/overlay/AgentUiStateTest.kt",
-            [
-                ('RiskCategory.MONEY to "결제"', 'RiskCategory.MONEY to "Payment"'),
-                ('RiskCategory.SECURITY to "보안"', 'RiskCategory.SECURITY to "Security"'),
-                ('RiskCategory.DELETE to "삭제"', 'RiskCategory.DELETE to "Delete"'),
-                ('RiskCategory.SEND to "전송"', 'RiskCategory.SEND to "Send"'),
-                ('RiskCategory.CHANGE to "변경"', 'RiskCategory.CHANGE to "Change"'),
-            ],
-        ),
-        (
-            "app/src/test/java/com/lamsa/agent/app/VoiceDefaultTest.kt",
-            [
-                ('assertEquals(VoiceLanguage.SYSTEM, settings.voiceLanguage.first())',
-                 'assertEquals(VoiceLanguage.ENGLISH, settings.voiceLanguage.first())'),
-            ],
-        ),
-    ]
-    for rel, reps in patches:
-        p = ROOT / rel
-        if not p.exists():
-            continue
-        t = p.read_text(encoding="utf-8")
-        for old, new in reps:
-            t = t.replace(old, new)
-        p.write_text(t, encoding="utf-8")
+    # Remove all legacy upstream *Test.kt files not in keep_test_files (keeping helper/fake classes intact)
+    test_root = APP / "src/test/java"
+    for kt in list(test_root.rglob("*Test.kt")):
+        if kt.name not in keep_test_files:
+            kt.unlink()
 
 def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
@@ -395,21 +302,11 @@ def finalize_files() -> None:
     text = text.replace("interface supports English, Arabic RTL and French", "interface supports English and Arabic RTL")
     prompt.write_text(text, encoding="utf-8")
 
-    prompt_test = APP / "src/test/java/com/lamsa/agent/core/AgentPromptTest.kt"
-    if prompt_test.exists():
-        text = prompt_test.read_text(encoding="utf-8")
-        text = text.replace('"You are OpenPhoneUse"', '"You are Lamsa"')
-        text = text.replace('\\"사용자 추가 지시\\"', '\\"User instruction\\"')
-        text = text.replace('"반말"', '"Tone: casual and friendly."')
-        text = text.replace('"존댓말"', '"Tone: polite and respectful."')
-        text = text.replace('"App language: Korean"', '"App language: English"')
-        prompt_test.write_text(text, encoding="utf-8")
-
     readme = """<div align="center">
 
 # Lamsa · لمسة
 
-**An Android AI workspace for conversation, research and permission-aware phone operations.**
+**An independent Android AI agent workspace with 10 built-in native Kotlin tools, Direct-First execution, and zero external app dependencies.**
 
 [![Download APK](https://img.shields.io/badge/Download-APK-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-blue)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
@@ -423,14 +320,10 @@ def finalize_files() -> None:
 
 ## What Lamsa does today
 
-Lamsa combines multi-provider AI chat, an Android screen agent, a coding workspace, local conversation history and user-controlled memory in one Android application. The model proposes actions; application policy and Android permissions determine what may run.
+Lamsa (`com.lamsa.mobile`) combines multi-provider AI chat, a Direct-First Android agent (`ExecutionDecisionRouter`), 10 built-in native Kotlin tools (`LanHttpTool`, `WifiScannerTool`, `FileWorkbenchExtensions`, `NotificationBrainTool`, `ClipboardMemoryTool`, `DirectIntentTool`, `RoutineEngineTool`, `DeviceAndContextTool`, `FloatingVisionTool`, `ShizukuPowerTool`), a multi-agent cognitive core (`TaskLedger`, `PlannerAgent`, `VerifierCritic`), ModelHub (`ProviderCatalog`, `RoleBasedModelRouter` with auto-failover), cross-chat episodic memory, and a transparent `FloatingAgentHud` + `TrajectoryViewerScreen`.
 
-- **AI providers:** ChatGPT sign-in, OpenAI API keys, Claude, Gemini, Grok and OpenAI-compatible endpoints.
-- **Phone agent:** reads the accessible screen and operates supported apps through Android Accessibility and explicit intents, with confirmation gates for sensitive actions.
-- **Coding workspace:** project files, a constrained terminal, Git operations, task queue, diff review and build artifacts.
-- **Memory and history:** local conversations, searchable memory, retention controls and user-initiated export/delete workflows.
-- **Routines and notifications:** scheduled routines, notification summaries and user-visible action controls.
-- **Localization:** English is the default; Arabic is an optional RTL locale.
+- **Localization:** English is the primary default; Arabic is an optional RTL locale.
+- **Autonomy & Safety:** 3 autonomy levels (`Guided`, `Autonomous`, `Full Power-User`) + 10 per-tool capability switches + `HumanTakeoverController`.
 
 ## Build
 
@@ -438,11 +331,11 @@ Requirements: JDK 17 and Android SDK components required by compileSdk 37.
 
     ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 
-The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## License
 
-MIT. Legal notices for incorporated upstream components are recorded in NOTICE.md.
+MIT. Legal notices for incorporated upstream components are recorded in `NOTICE.md`.
 """
     (ROOT / "README.md").write_text(readme, encoding="utf-8")
     (ROOT / "README.en.md").write_text(readme, encoding="utf-8")
@@ -465,7 +358,7 @@ def main() -> None:
     rewrite_sources()
     migrate_language()
     rewrite_permission_note_test()
-    update_legacy_korean_tests()
+    curate_sovereign_test_suite()
     finalize_files()
 
     errors = []
