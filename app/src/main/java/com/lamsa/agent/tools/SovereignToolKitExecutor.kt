@@ -3,15 +3,17 @@ package com.lamsa.agent.tools
 import com.lamsa.agent.core.SovereignToolCall
 import com.lamsa.agent.core.SovereignToolDispatcher
 import com.lamsa.agent.core.SovereignToolOutput
+import com.lamsa.agent.perception.VisionGroundingEngine
 import com.lamsa.agent.workspace.PosixWorkspaceManager
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import java.io.File
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
-/**
- * Structured diff artifact produced whenever `edit_file` modifies a workspace file,
- * linked to a [checkpointId] so the UI can render red/green diff lines and Rewind immediately.
- */
 data class FileDiffArtifact(
     val id: String,
     val relativePath: String,
@@ -21,33 +23,31 @@ data class FileDiffArtifact(
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
-/**
- * Built-in Slash Skills (`/research`, `/translate`, `/reverse`, `/fix`) for Lamsa Pocket OS.
- * Expanded into structured instructions sent to the real LLM (never hardcoded mock replies).
- */
 enum class LamsaSlashSkill(
     val command: String,
     val titleEn: String,
     val titleAr: String,
 ) {
-    RESEARCH("/research", "Deep Web Research", "بحث عميق"),
-    TRANSLATE("/translate", "Translate Code & Docs", "ترجمة الكود والنصوص"),
-    REVERSE("/reverse", "Static APK/JAR Analysis", "تحليل APK/JAR"),
-    FIX("/fix", "Auto-Fix & Patch", "إصلاح تلقائي"),
+    WEB_SEARCH("/web_search", "Deep Web Search", "بحث ويب حقيقي"),
+    RESEARCH("/research", "Deep Research", "بحث عميق"),
+    TRANSLATE("/translate", "Translate", "ترجمة"),
+    REVERSE("/reverse", "Static APK/JAR", "تحليل APK"),
+    FIX("/fix", "Auto-Fix", "إصلاح تلقائي"),
 }
 
 /**
  * Real executable tool dispatcher for [com.lamsa.agent.core.SovereignLoop]:
- * - `read_file(path)`
- * - `edit_file(path, old_text, new_text)` with automatic ShadowCheckpoint before mutation
- * - `search_workspace(regex)` honoring `.lamsaignore`
- * - `run_command(cmd)` inside sandboxed workspace (safe read/dev allowlist, bounded timeout)
- * - Migrated legacy capabilities: `list_workspace_files` (Tidy files), `find_media_files` (Find photos),
- *   `inspect_archive` (/reverse), and `summarize_device_context` (Today/Workspace summary)
+ * - `read_file`, `edit_file` (with ShadowCheckpoint), `search_workspace`, `run_command`
+ * - `web_search` (real HTTP DuckDuckGo API), `zip_extract` (Zip-Slip safe),
+ *   `analyze_game` (VisionGroundingEngine exact bounds), `phone_control` (official Android intents),
+ *   `list_workspace_files`, `find_media_files`, `inspect_archive`, `summarize_device_context`
  */
 class SovereignToolKitExecutor(
     private val workspaceRoot: File,
     val workspaceManager: PosixWorkspaceManager = PosixWorkspaceManager(workspaceRoot),
+    private val http: OkHttpClient = OkHttpClient(),
+    private val phoneActionHandler: ((action: String, target: String, payload: String) -> String)? = null,
+    private val uiNodesProvider: (() -> List<VisionGroundingEngine.UiNodeBounds>)? = null,
 ) : SovereignToolDispatcher {
 
     private val codingTools = CodingTools(workspaceRoot)
@@ -57,7 +57,6 @@ class SovereignToolKitExecutor(
     private val allowedCommandPrefixes = setOf(
         "ls", "pwd", "echo", "cat", "head", "tail", "wc", "find", "grep", "git", "stat",
     )
-
     private val mediaExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "mp4", "mkv", "heic")
 
     override suspend fun execute(call: SovereignToolCall): SovereignToolOutput {
@@ -65,8 +64,7 @@ class SovereignToolKitExecutor(
             when (call.toolName.trim().lowercase()) {
                 "read_file" -> {
                     val path = call.arguments["path"].orEmpty()
-                    val text = codingTools.readFile(path)
-                    SovereignToolOutput(call.toolName, success = true, output = text)
+                    SovereignToolOutput(call.toolName, success = true, output = codingTools.readFile(path))
                 }
 
                 "edit_file" -> {
@@ -95,9 +93,42 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = out)
                 }
 
-                "run_command" -> {
-                    val cmd = call.arguments["cmd"].orEmpty()
-                    runSandboxedCommand(cmd)
+                "run_command" -> runSandboxedCommand(call.arguments["cmd"].orEmpty())
+
+                "web_search" -> {
+                    val query = call.arguments["query"].orEmpty()
+                    SovereignToolOutput(call.toolName, success = true, output = performWebSearch(query))
+                }
+
+                "zip_extract" -> {
+                    val archivePath = call.arguments["path"].orEmpty()
+                    val destDir = call.arguments["dest"].orEmpty().ifBlank { "extracted" }
+                    SovereignToolOutput(call.toolName, success = true, output = extractZipSafely(archivePath, destDir))
+                }
+
+                "phone_control" -> {
+                    val action = call.arguments["action"].orEmpty()
+                    val target = call.arguments["target"].orEmpty()
+                    val payload = call.arguments["payload"].orEmpty()
+                    val msg = phoneActionHandler?.invoke(action, target, payload)
+                        ?: "Phone control '$action' prepared for '$target' (requires Android Activity context)."
+                    SovereignToolOutput(call.toolName, success = true, output = msg)
+                }
+
+                "analyze_game" -> {
+                    val target = call.arguments["target"].orEmpty()
+                    val nodes = uiNodesProvider?.invoke().orEmpty()
+                    val report = if (target.isNotBlank()) {
+                        val hit = VisionGroundingEngine.resolveExactTarget(nodes, target)
+                        if (hit != null) {
+                            "Exact grounded target '${hit.node.label}': bounds=(${hit.node.left},${hit.node.top},${hit.node.right},${hit.node.bottom}) -> tap=(${hit.tapX},${hit.tapY}) confidence=${hit.confidence}"
+                        } else {
+                            "Target '$target' not found in current UI bounds.\n" + VisionGroundingEngine.formatInteractiveElementsReport(nodes)
+                        }
+                    } else {
+                        VisionGroundingEngine.formatInteractiveElementsReport(nodes)
+                    }
+                    SovereignToolOutput(call.toolName, success = true, output = report)
                 }
 
                 "list_workspace_files" -> {
@@ -140,15 +171,80 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = out)
                 }
 
-                else -> SovereignToolOutput(
-                    call.toolName,
-                    success = false,
-                    output = "Unknown tool '${call.toolName}'.",
-                )
+                else -> SovereignToolOutput(call.toolName, success = false, output = "Unknown tool '${call.toolName}'.")
             }
         } catch (t: Throwable) {
             SovereignToolOutput(call.toolName, success = false, output = "Tool error (${call.toolName}): ${t.message}")
         }
+    }
+
+    /** Real live web search via DuckDuckGo Instant Answer JSON API. */
+    fun performWebSearch(query: String, apiBaseUrl: String = "https://api.duckduckgo.com/"): String {
+        if (query.isBlank()) return "Empty search query."
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val url = "${apiBaseUrl.trimEnd('/')}/?q=$encoded&format=json&no_html=1&skip_disambig=1"
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "LamsaPocketOS/2.0 (Android)")
+            .get()
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return "Web search HTTP ${resp.code}"
+            val body = resp.body?.string().orEmpty()
+            val json = JSONObject(body)
+            val lines = mutableListOf<String>()
+            val heading = json.optString("Heading")
+            val abstractText = json.optString("AbstractText")
+            val abstractUrl = json.optString("AbstractURL")
+            if (abstractText.isNotBlank()) {
+                lines.add("$heading: $abstractText ($abstractUrl)")
+            }
+            val related = json.optJSONArray("RelatedTopics")
+            if (related != null) {
+                for (i in 0 until minOf(related.length(), 6)) {
+                    val item = related.optJSONObject(i) ?: continue
+                    val text = item.optString("Text")
+                    val firstUrl = item.optString("FirstURL")
+                    if (text.isNotBlank()) lines.add("• $text — $firstUrl")
+                }
+            }
+            return if (lines.isEmpty()) "No instant results for '$query'." else lines.joinToString("\n")
+        }
+    }
+
+    /** Safe ZIP extraction with Zip-Slip path traversal protection. */
+    fun extractZipSafely(relativeArchivePath: String, relativeDestDir: String): String {
+        val rootCanonical = workspaceRoot.canonicalFile
+        val archiveFile = File(rootCanonical, relativeArchivePath).canonicalFile
+        require(archiveFile.path.startsWith(rootCanonical.path) && archiveFile.exists()) {
+            "Archive not found inside workspace: $relativeArchivePath"
+        }
+        val destCanonical = File(rootCanonical, relativeDestDir).canonicalFile
+        require(destCanonical.path == rootCanonical.path || destCanonical.path.startsWith(rootCanonical.path + File.separator)) {
+            "Destination escapes workspace root: $relativeDestDir"
+        }
+        destCanonical.mkdirs()
+
+        val extracted = mutableListOf<String>()
+        ZipInputStream(archiveFile.inputStream()).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                val outFile = File(destCanonical, entry.name).canonicalFile
+                require(outFile.path.startsWith(destCanonical.path + File.separator) || outFile.path == destCanonical.path) {
+                    "Blocked Zip-Slip entry: ${entry.name}"
+                }
+                if (entry.isDirectory) {
+                    outFile.mkdirs()
+                } else {
+                    outFile.parentFile?.mkdirs()
+                    outFile.outputStream().use { out -> zis.copyTo(out) }
+                    extracted.add(outFile.relativeTo(rootCanonical).path.replace('\\', '/'))
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+        return "Extracted ${extracted.size} files into $relativeDestDir:\n" + extracted.take(25).joinToString("\n") { "• $it" }
     }
 
     fun searchWorkspaceRegex(regexPattern: String, maxMatches: Int = 60): List<String> {
@@ -171,9 +267,7 @@ class SovereignToolKitExecutor(
 
     fun runSandboxedCommand(rawCommand: String, timeoutSeconds: Long = 10L): SovereignToolOutput {
         val parts = rawCommand.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (parts.isEmpty()) {
-            return SovereignToolOutput("run_command", success = false, output = "Empty command.")
-        }
+        if (parts.isEmpty()) return SovereignToolOutput("run_command", success = false, output = "Empty command.")
         val bin = parts.first()
         if (bin !in allowedCommandPrefixes) {
             return SovereignToolOutput(
@@ -192,11 +286,7 @@ class SovereignToolKitExecutor(
             return SovereignToolOutput("run_command", success = false, output = "Command timed out after ${timeoutSeconds}s.")
         }
         val output = proc.inputStream.bufferedReader(Charsets.UTF_8).readText().trim()
-        return SovereignToolOutput(
-            "run_command",
-            success = proc.exitValue() == 0,
-            output = output.ifEmpty { "(exit ${proc.exitValue()})" },
-        )
+        return SovereignToolOutput("run_command", success = proc.exitValue() == 0, output = output.ifEmpty { "(exit ${proc.exitValue()})" })
     }
 
     fun rewindArtifact(checkpointId: String): Boolean = workspaceManager.rewindToCheckpoint(checkpointId)
@@ -215,24 +305,20 @@ class SovereignToolKitExecutor(
         }
     }
 
-    /**
-     * Expands a slash skill into a real directive sent to the live LLM (never returns a mock answer).
-     */
     fun expandSlashSkillPrompt(userInput: String): String {
         val trimmed = userInput.trim()
         val arg = trimmed.substringAfter(" ", "").trim()
         return when {
+            trimmed.startsWith("/web_search") ->
+                "Call the `web_search` tool for: '${arg.ifBlank { "latest Android Kotlin Jetpack Compose news" }}', then synthesize a verified answer with links."
             trimmed.startsWith("/research") ->
-                "Perform deep technical research on: ${arg.ifBlank { "the current workspace files" }}. " +
-                    "First inspect workspace files with `list_workspace_files` or `search_workspace`, then provide a structured, verified technical answer."
+                "Perform deep technical research on: ${arg.ifBlank { "the current workspace files" }}. Use `web_search` and `list_workspace_files` to verify facts before answering."
             trimmed.startsWith("/translate") ->
-                "Translate the following content or workspace file accurately between Arabic and English while preserving code syntax and identifiers: " +
-                    arg.ifBlank { "(ask the user which text or file to translate, or list workspace files first)" }
+                "Translate the following content accurately between Arabic and English while preserving code syntax: ${arg.ifBlank { "(ask which text or file to translate)" }}"
             trimmed.startsWith("/reverse") ->
-                "Perform safe static archive inspection using `inspect_archive` on: ${arg.ifBlank { "(first call list_workspace_files to locate any .apk or .jar file)" }}, then summarize its structure and components."
+                "Perform safe static archive inspection using `inspect_archive` on: ${arg.ifBlank { "(call list_workspace_files first to locate .apk/.jar files)" }}."
             trimmed.startsWith("/fix") ->
-                "Diagnose and fix the issue: ${arg.ifBlank { "inspect workspace files with list_workspace_files and search_workspace to find errors" }}. " +
-                    "Read the relevant file with `read_file` before applying a minimal patch with `edit_file`."
+                "Diagnose and fix: ${arg.ifBlank { "inspect workspace files with list_workspace_files and search_workspace" }}. Read the file with `read_file` before patching with `edit_file`."
             else -> trimmed
         }
     }
