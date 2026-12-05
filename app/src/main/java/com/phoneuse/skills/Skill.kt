@@ -23,7 +23,7 @@ object SkillParser {
 
     fun parse(markdown: String): Result {
         if (markdown.length > MAX_CHARS) return Result.Invalid(Reason.TOO_LARGE)
-        val lines = markdown.removePrefix("﻿").replace("\r\n", "\n").trim().split("\n")
+        val lines = markdown.removePrefix("\uFEFF").replace("\r\n", "\n").trim().split("\n")
         if (lines.firstOrNull()?.trim() != "---") return Result.Invalid(Reason.NO_FRONT_MATTER)
         val end = (1 until lines.size).firstOrNull { lines[it].trim() == "---" }
             ?: return Result.Invalid(Reason.NO_FRONT_MATTER)
