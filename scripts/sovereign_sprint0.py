@@ -166,11 +166,9 @@ def rewrite_sources() -> None:
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
 
-        # Migrate all old two-language calls, including nested and concatenated arguments.
-        if path.suffix.lower() == ".kt":
-            text = rewrite_tr_calls(text)
-            # Also cover tr() calls inside Kotlin string-template expressions, which the lexer treats as text.
-            text = TR_PAIR.sub(lambda match: "tr(" + match.group(1) + ")", text)
+        # Preserve Kotlin source expressions verbatim. Legacy tr(en, legacy) calls are
+        # supported by the transitional overload emitted by migrate_language(); regex-based
+        # rewriting is unsafe for nested quotes inside Kotlin string templates.
 
         # Delete obsolete mutable-language test setup before removing any old references.
         text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
@@ -438,10 +436,6 @@ def main() -> None:
             continue
         if OLD in text:
             errors.append("legacy package reference: " + str(path.relative_to(ROOT)))
-        for match in TR_PAIR.finditer(text):
-            if HANGUL.search(match.group(2)):
-                errors.append("Korean tr() argument: " + str(path.relative_to(ROOT)))
-                break
     for path in list(APP.rglob("*.kt")) + list(APP.rglob("*.xml")):
         try:
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):

@@ -20,7 +20,6 @@ enum class ActionKind(val label: String) {
     NOTIFY("Notify only"),
     OPEN_APP("Open app");
 
-    val label: String get() = tr(en, ko)
 }
 
 /**
