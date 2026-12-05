@@ -41,69 +41,66 @@ data class NudgeSources(
     }
 }
 
-/** Dates the model wrote into memories ("11월 20일", "2026-11-15", "내일"). */
+/** English and ISO dates in memories used for anniversaries and due dates. */
 object MemoryDates {
-    private val ISO = Regex("""(\d{4})-(\d{1,2})-(\d{1,2})""")
-    private val KOREAN = Regex("""(\d{1,2})\s*월\s*(\d{1,2})\s*일""")
-    private val SLASH = Regex("""^\s*(\d{1,2})\s*[/.]\s*(\d{1,2})\s*\.?\s*$""")
-    private val LUNAR = Regex("음력")
+    private val ISO = Regex("""(\\d{4})-(\\d{1,2})-(\\d{1,2})""")
+    private val SLASH = Regex("""^\\s*(\\d{1,2})\\s*[/.]\\s*(\\d{1,2})\\s*\\.?\\s*$""")
 
-    /** A yearly date (birthday, anniversary) from the memory's date, else its text. Lunar dates are not read. */
     fun monthDay(m: Memory): MonthDay? {
-        if (LUNAR.containsMatchIn(m.date.orEmpty()) || (m.date == null && LUNAR.containsMatchIn(m.text))) return null
-        m.date?.let { d -> monthDay(d, slash = true)?.let { return it } }
+        m.date?.let { value -> monthDay(value, slash = true)?.let { return it } }
         return monthDay(m.text, slash = false)
     }
 
-    private fun monthDay(s: String, slash: Boolean): MonthDay? {
-        val g = (ISO.find(s)?.groupValues?.drop(2) ?: KOREAN.find(s)?.groupValues?.drop(1) ?: (if (slash) SLASH.find(s)?.groupValues?.drop(1) else null))
+    private fun monthDay(value: String, slash: Boolean): MonthDay? {
+        val groups = ISO.find(value)?.groupValues?.drop(2)
+            ?: (if (slash) SLASH.find(value)?.groupValues?.drop(1) else null)
             ?: return null
-        return runCatching { MonthDay.of(g[0].toInt(), g[1].toInt()) }.getOrNull()
+        return runCatching { MonthDay.of(groups[0].toInt(), groups[1].toInt()) }.getOrNull()
     }
 
-    /** A to-do's due date: ISO, "M월 d일" (on or after the day it was said), or 오늘/내일/모레 from that day. */
+    /** Due dates: ISO, M/D, today, tomorrow or the day after tomorrow. */
     fun due(m: Memory, zone: ZoneId): LocalDate? {
         val said = java.time.Instant.ofEpochMilli(m.createdAt).atZone(zone).toLocalDate()
-        val s = m.due ?: return null
-        ISO.find(s)?.let { g -> return runCatching { LocalDate.of(g.groupValues[1].toInt(), g.groupValues[2].toInt(), g.groupValues[3].toInt()) }.getOrNull() }
-        KOREAN.find(s)?.let { g ->
-            val md = runCatching { MonthDay.of(g.groupValues[1].toInt(), g.groupValues[2].toInt()) }.getOrNull() ?: return null
+        val value = m.due ?: return null
+        ISO.find(value)?.let { match ->
+            return runCatching {
+                LocalDate.of(match.groupValues[1].toInt(), match.groupValues[2].toInt(), match.groupValues[3].toInt())
+            }.getOrNull()
+        }
+        SLASH.find(value)?.let { match ->
+            val md = runCatching { MonthDay.of(match.groupValues[1].toInt(), match.groupValues[2].toInt()) }.getOrNull() ?: return null
             return nextOn(md, said)
         }
         return when {
-            "모레" in s -> said.plusDays(2)
-            "내일" in s -> said.plusDays(1)
-            "오늘" in s -> said
+            "day after tomorrow" in value.lowercase() -> said.plusDays(2)
+            "tomorrow" in value.lowercase() -> said.plusDays(1)
+            "today" in value.lowercase() -> said
             else -> null
         }
     }
 
-    /** The first [md] on or after [from] (Feb 29 falls on Feb 28 in other years). */
     fun nextOn(md: MonthDay, from: LocalDate): LocalDate {
         val thisYear = md.atYear(from.year)
         return if (thisYear < from) md.atYear(from.year + 1) else thisYear
     }
 
-    /** Memories the nudges may use: confirmed only, so a guess from someone else's text never reaches the user. */
     fun usable(memories: List<Memory>): List<Memory> = memories.filter { it.confidence == Confidence.SURE }
 }
 
-/** "같은 종류 부탁": the first sentence without spacing, punctuation or numbers, plus the time of day. */
+/** Groups repeated English requests by their first sentence and time of day. */
 object AskKinds {
     private val SENTENCE_END = Regex("[.?!\\n。？！]")
     private val NUMBER = Regex("\\d+")
     private val NOT_WORD = Regex("[^\\p{L}#]")
 
     fun firstSentence(text: String): String = text.split(SENTENCE_END).firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-
     fun normalize(text: String): String = firstSentence(text).lowercase().replace(NUMBER, "#").replace(NOT_WORD, "")
 
-    /** 아침 5–11시, 낮 11–17시, 저녁 17–22시, 밤. */
     fun band(hour: Int): String = when (hour) {
-        in 5..10 -> "아침"
-        in 11..16 -> "낮"
-        in 17..21 -> "저녁"
-        else -> "밤"
+        in 5..10 -> "morning"
+        in 11..16 -> "afternoon"
+        in 17..21 -> "evening"
+        else -> "night"
     }
 }
 
