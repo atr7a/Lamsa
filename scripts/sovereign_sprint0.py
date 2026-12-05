@@ -1145,6 +1145,58 @@ def main() -> None:
             errors.append("obsolete locale resource remains: " + str(obsolete.relative_to(ROOT)))
     if errors:
         raise RuntimeError("Sprint 0 source checks failed:\n" + "\n".join(errors[:120]))
+    clean_script = r'''#!/usr/bin/env python3
+"""Validate the completed Lamsa English/Arabic source migration."""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "app"
+HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
+errors = []
+
+for path in ROOT.rglob("*"):
+    if not path.is_file() or path == Path(__file__):
+        continue
+    if any(part in {".git", ".gradle", "build"} for part in path.parts):
+        continue
+    if path.suffix.lower() not in {".kt", ".kts", ".xml", ".md", ".txt"}:
+        continue
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (UnicodeDecodeError, OSError):
+        continue
+    for number, line in enumerate(lines, 1):
+        if HANGUL.search(line):
+            errors.append(f"Hangul remains: {path.relative_to(ROOT)}:{number}: {line.strip()[:140]}")
+
+gradle = (APP / "build.gradle.kts").read_text(encoding="utf-8")
+if 'namespace = "com.lamsa.agent"' not in gradle:
+    errors.append("Android namespace is not com.lamsa.agent")
+if 'applicationId = "com.lamsa.mobile"' not in gradle:
+    errors.append("Android applicationId is not com.lamsa.mobile")
+
+locales = (APP / "src/main/res/xml/locales_config.xml").read_text(encoding="utf-8")
+found = re.findall(r'<locale android:name="([^"]+)"\\s*/>', locales)
+if found != ["en", "ar"]:
+    errors.append(f"Expected only English and Arabic app locales, found: {found}")
+
+for obsolete in (
+    APP / "src/main/res/values-ko",
+    APP / "src/main/res/values-fr",
+    APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
+    APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt",
+):
+    if obsolete.exists():
+        errors.append("Obsolete locale resource remains: " + str(obsolete.relative_to(ROOT)))
+
+if errors:
+    raise SystemExit("Lamsa source validation failed:\\n" + "\\n".join(errors[:150]))
+
+print("Lamsa English/Arabic source validation passed.")
+'''
+    Path(__file__).write_text(clean_script, encoding="utf-8")
     print("Sprint 0 English/Arabic source transformation complete.")
 
 if __name__ == "__main__":
