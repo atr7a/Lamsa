@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -34,11 +35,14 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,10 +59,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.app.StitchPreferencesStore
 import com.lamsa.agent.core.SovereignApprovalGate
 import com.lamsa.agent.core.SovereignExecutionMode
 import com.lamsa.agent.core.SovereignLoop
 import com.lamsa.agent.i18n.Lang
+import com.lamsa.agent.memory.PersistentChatMemoryStore
 import com.lamsa.agent.models.LamsaLiveLlmPlanner
 import com.lamsa.agent.models.LlmEndpointConfig
 import com.lamsa.agent.tools.FileDiffArtifact
@@ -81,40 +87,64 @@ private data class StitchChatItem(
     val rewound: Boolean = false,
 )
 
-/**
- * Live Google Stitch-inspired minimalist Pocket OS & Coding Agent UI:
- * - Zero mock/hardcoded replies: every prompt runs through [SovereignLoop] + [LamsaLiveLlmPlanner]
- *   calling the real LLM provider & API key saved in [AppGraph.settings].
- * - Real tool execution (`read_file`, `edit_file`, `search_workspace`, `run_command`,
- *   `list_workspace_files`, `find_media_files`, `inspect_archive`, `summarize_device_context`).
- * - Clickable Diff Artifact cards with Red/Green Diff Viewer & instant ShadowCheckpoint Rewind.
- */
 @Composable
 fun StitchPocketOsScreen(
-    onOpenClassicSettings: () -> Unit,
+    prefsStore: StitchPreferencesStore,
+    darkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val isArabic = Lang.arabic
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
-    val workspaceRoot = remember {
-        File(context.filesDir, "lamsa_workspace").apply { mkdirs() }
-    }
+    val initialPrefs = remember { prefsStore.load() }
+    val workspaceRoot = remember { File(context.filesDir, "lamsa_workspace").apply { mkdirs() } }
+    val memoryStore = remember { PersistentChatMemoryStore(File(context.filesDir, "lamsa_chat_memory.jsonl")) }
     val workspaceManager = remember(workspaceRoot) { PosixWorkspaceManager(workspaceRoot) }
-    val toolExecutor = remember(workspaceRoot) { SovereignToolKitExecutor(workspaceRoot, workspaceManager) }
 
-    var activeProjectName by remember { mutableStateOf(if (isArabic) "لمسة" else "Lamsa") }
+    val toolExecutor = remember(workspaceRoot) {
+        SovereignToolKitExecutor(
+            workspaceRoot = workspaceRoot,
+            workspaceManager = workspaceManager,
+            http = AppGraph.http,
+            phoneActionHandler = { action, target, payload ->
+                executeOfficialPhoneIntent(context, action, target, payload)
+            },
+        )
+    }
+
+    var activeProjectName by remember { mutableStateOf(initialPrefs.activeProjectName) }
     var indexedSummary by remember { mutableStateOf("") }
-    var executionMode by remember { mutableStateOf(SovereignExecutionMode.FLOW) }
+    var executionMode by remember { mutableStateOf(initialPrefs.executionMode) }
     var selectedDrawerDest by remember { mutableStateOf<StitchDrawerDestination?>(StitchDrawerDestination.PROJECTS) }
     var inputText by remember { mutableStateOf("") }
     var isRunning by remember { mutableStateOf(false) }
     var activeDiffDialog by remember { mutableStateOf<FileDiffArtifact?>(null) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
+    // Persistent Settings Dialog Fields
+    var baseUrlInput by remember { mutableStateOf(initialPrefs.customBaseUrl.ifBlank { "https://openrouter.ai/api/v1/" }) }
+    var apiKeyInput by remember { mutableStateOf(initialPrefs.customApiKey) }
+    var modelIdInput by remember { mutableStateOf(initialPrefs.customModelId.ifBlank { "nvidia/nemotron-3.5-super-vl:free" }) }
 
     val messages = remember { mutableStateListOf<StitchChatItem>() }
 
-    // SAF Directory Picker for "Select Project Folder"
+    // Restore persistent long-term chat memory on launch
+    LaunchedEffect(Unit) {
+        val restored = withContext(Dispatchers.IO) { memoryStore.loadAll(limit = 40) }
+        restored.forEachIndexed { idx, turn ->
+            messages.add(
+                StitchChatItem(
+                    id = "mem-$idx-${turn.timestampMs}",
+                    fromUser = turn.role == "user",
+                    text = turn.content,
+                    traceSummary = turn.trace,
+                ),
+            )
+        }
+    }
+
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri: Uri? ->
@@ -127,13 +157,13 @@ fun StitchPocketOsScreen(
             }
             val folderName = extractFolderDisplayName(treeUri)
             activeProjectName = folderName
+            prefsStore.saveWorkspace(folderName, treeUri.toString())
             scope.launch {
                 val summary = withContext(Dispatchers.IO) {
                     importSafTreeIntoWorkspace(context, treeUri, workspaceRoot)
                     val manifest = SafGitSync.computeManifest(workspaceManager, workspaceRoot)
                     val repoMap = workspaceManager.buildRepoMap(maxFiles = 80)
-                    val symbolCount = repoMap.sumOf { it.symbols.size }
-                    "${manifest.size} files · $symbolCount symbols"
+                    "${manifest.size} files · ${repoMap.sumOf { it.symbols.size }} symbols"
                 }
                 indexedSummary = summary
             }
@@ -150,7 +180,9 @@ fun StitchPocketOsScreen(
         scope.launch {
             try {
                 val replyItem = withContext(Dispatchers.IO) {
-                    val config = LlmEndpointConfig.fromSettings(AppGraph.settings)
+                    memoryStore.append(PersistentChatMemoryStore.MemoryTurn("user", text))
+                    val persisted = prefsStore.load()
+                    val config = LlmEndpointConfig.resolve(persisted, AppGraph.settings)
                     if (config.requiresApiKey()) {
                         return@withContext StitchChatItem(
                             id = "err-${System.currentTimeMillis()}",
@@ -160,12 +192,13 @@ fun StitchPocketOsScreen(
                     }
 
                     val priorArtifactsCount = toolExecutor.diffArtifacts.size
+                    val memorySummary = memoryStore.buildCompactedMemorySummary(recentKeepCount = 6)
                     val planner = LamsaLiveLlmPlanner(
                         config = config,
                         http = AppGraph.http,
+                        longTermMemorySummary = memorySummary,
                     )
-                    // Feed recent conversation turns for real multi-turn memory
-                    messages.dropLast(1).takeLast(8).forEach { m ->
+                    messages.dropLast(1).takeLast(6).forEach { m ->
                         planner.appendPriorTurn(if (m.fromUser) "user" else "assistant", m.text)
                     }
 
@@ -188,6 +221,9 @@ fun StitchPocketOsScreen(
                         .filter { it.phase == "tool" || it.phase == "doom_loop" }
                         .joinToString("\n") { "• [${it.phase}] ${it.detail}" }
 
+                    memoryStore.append(
+                        PersistentChatMemoryStore.MemoryTurn("assistant", result.finalMessage, toolSteps),
+                    )
                     StitchChatItem(
                         id = "a-${System.currentTimeMillis()}",
                         fromUser = false,
@@ -257,10 +293,9 @@ fun StitchPocketOsScreen(
                         onSelectDestination = { dest ->
                             selectedDrawerDest = dest
                             scope.launch { drawerState.close() }
-                            if (dest == StitchDrawerDestination.SETTINGS || dest == StitchDrawerDestination.MCP_HUB) {
-                                onOpenClassicSettings()
-                            } else if (dest == StitchDrawerDestination.PROJECTS) {
-                                folderPicker.launch(null)
+                            when (dest) {
+                                StitchDrawerDestination.SETTINGS, StitchDrawerDestination.MCP_HUB -> showSettingsDialog = true
+                                StitchDrawerDestination.PROJECTS -> folderPicker.launch(null)
                             }
                         },
                         arabic = isArabic,
@@ -276,7 +311,6 @@ fun StitchPocketOsScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // Minimal Stitch Top Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -306,26 +340,23 @@ fun StitchPocketOsScreen(
                             fontSize = 15.sp,
                         )
                         if (indexedSummary.isNotBlank()) {
-                            Text(
-                                text = indexedSummary,
-                                color = colors.onSurfaceVariant,
-                                fontSize = 11.sp,
-                            )
+                            Text(text = indexedSummary, color = colors.onSurfaceVariant, fontSize = 11.sp)
                         }
                     }
                 }
 
-                // Flow / Ask Mode Toggle Pill
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.outline),
                     modifier = Modifier.clickable {
-                        executionMode = if (executionMode == SovereignExecutionMode.FLOW) {
+                        val next = if (executionMode == SovereignExecutionMode.FLOW) {
                             SovereignExecutionMode.ASK
                         } else {
                             SovereignExecutionMode.FLOW
                         }
+                        executionMode = next
+                        prefsStore.saveExecutionMode(next)
                     },
                 ) {
                     Text(
@@ -338,7 +369,6 @@ fun StitchPocketOsScreen(
                 }
             }
 
-            // Central Chat Stream
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -369,15 +399,10 @@ fun StitchPocketOsScreen(
                                         modifier = Modifier.padding(bottom = 6.dp),
                                     )
                                 }
-                                Text(
-                                    text = item.text,
-                                    color = colors.onSurface,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
+                                Text(text = item.text, color = colors.onSurface, style = MaterialTheme.typography.bodyLarge)
                             }
                         }
 
-                        // Clickable Diff Artifact Card + Instant Rewind
                         val artifact = item.diffArtifact
                         if (artifact != null) {
                             Spacer(Modifier.height(6.dp))
@@ -409,8 +434,7 @@ fun StitchPocketOsScreen(
                                     }
                                     TextButton(
                                         onClick = {
-                                            val ok = toolExecutor.rewindArtifact(artifact.checkpointId)
-                                            if (ok) {
+                                            if (toolExecutor.rewindArtifact(artifact.checkpointId)) {
                                                 val idx = messages.indexOfFirst { it.id == item.id }
                                                 if (idx >= 0) messages[idx] = item.copy(rewound = true)
                                             }
@@ -436,7 +460,6 @@ fun StitchPocketOsScreen(
                 }
             }
 
-            // Slash Skills Quick Bar (/research, /translate, /reverse, /fix)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -453,26 +476,84 @@ fun StitchPocketOsScreen(
                             .clickable { inputText = "${skill.command} " }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
-                        Text(
-                            text = skill.command,
-                            color = colors.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Text(text = skill.command, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            // Floating Glassmorphism Input Bar (+, Microphone, Send)
             StitchFloatingInputBar(
                 value = inputText,
                 onValueChange = { inputText = it },
                 onAttachClick = { folderPicker.launch(null) },
-                onVoiceClick = { onOpenClassicSettings() },
+                onVoiceClick = { showSettingsDialog = true },
                 onSendClick = { submitPrompt(inputText) },
                 arabic = isArabic,
             )
         }
+    }
+
+    // Built-in Persistent Settings Dialog (replaces bouncing into legacy UI)
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text(if (isArabic) "إعدادات لمسة الدائمة" else "Lamsa Settings", fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(if (isArabic) "الوضع الداكن" else "Dark Mode")
+                        Switch(checked = darkTheme, onCheckedChange = onToggleDarkTheme)
+                    }
+                    OutlinedTextField(
+                        value = baseUrlInput,
+                        onValueChange = { baseUrlInput = it },
+                        label = { Text("API Base URL") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        label = { Text("API Key") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = modelIdInput,
+                        onValueChange = { modelIdInput = it },
+                        label = { Text("Model ID") },
+                        singleLine = true,
+                    )
+                    TextButton(
+                        onClick = {
+                            memoryStore.clear()
+                            messages.clear()
+                        },
+                    ) {
+                        Text(if (isArabic) "مسح ذاكرة المحادثة" else "Clear Chat Memory", color = Color(0xFFFF6B6B))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        prefsStore.saveApiConfig(baseUrlInput, apiKeyInput, modelIdInput)
+                        showSettingsDialog = false
+                    },
+                ) {
+                    Text(if (isArabic) "حفظ دائم" else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettingsDialog = false }) {
+                    Text(if (isArabic) "إلغاء" else "Cancel")
+                }
+            },
+        )
     }
 
     // Red/Green Diff Viewer Dialog with Instant Rewind
@@ -480,13 +561,7 @@ fun StitchPocketOsScreen(
     if (dialogArtifact != null) {
         AlertDialog(
             onDismissRequest = { activeDiffDialog = null },
-            title = {
-                Text(
-                    text = dialogArtifact.relativePath,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                )
-            },
+            title = { Text(dialogArtifact.relativePath, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) },
             text = {
                 Column(
                     modifier = Modifier
@@ -537,6 +612,33 @@ fun StitchPocketOsScreen(
             },
         )
     }
+}
+
+private fun executeOfficialPhoneIntent(context: Context, action: String, target: String, payload: String): String {
+    return runCatching {
+        when (action.lowercase()) {
+            "open_app" -> {
+                val launch = context.packageManager.getLaunchIntentForPackage(target)
+                    ?: return "App package not found: $target"
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launch)
+                "Opened app: $target"
+            }
+            "open_settings" -> {
+                val intent = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                "Opened Android Settings."
+            }
+            "compose_sms" -> {
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$target"))
+                    .putExtra("sms_body", payload)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                "Opened SMS composer for $target (user confirms sending)."
+            }
+            else -> "Unsupported phone_control action '$action'. Use: open_app, open_settings, compose_sms."
+        }
+    }.getOrElse { "Phone control failed: ${it.message}" }
 }
 
 private fun extractFolderDisplayName(treeUri: Uri): String {

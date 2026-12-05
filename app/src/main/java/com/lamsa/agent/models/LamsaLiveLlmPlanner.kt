@@ -3,6 +3,7 @@ package com.lamsa.agent.models
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.app.ModelProviders
 import com.lamsa.agent.app.SettingsStore
+import com.lamsa.agent.app.StitchPersistedSettings
 import com.lamsa.agent.core.ModelTurnDecision
 import com.lamsa.agent.core.SovereignModelPlanner
 import com.lamsa.agent.core.SovereignToolCall
@@ -26,6 +27,25 @@ data class LlmEndpointConfig(
     fun requiresApiKey(): Boolean = !isLocalServer && apiKey.isBlank()
 
     companion object {
+        suspend fun resolve(
+            stitchPrefs: StitchPersistedSettings,
+            settings: SettingsStore,
+        ): LlmEndpointConfig {
+            // Prefer persistent Stitch Settings if user configured them directly
+            if (stitchPrefs.customApiKey.isNotBlank() || stitchPrefs.customBaseUrl.isNotBlank()) {
+                val base = stitchPrefs.customBaseUrl.ifBlank { "https://openrouter.ai/api/v1/" }
+                val local = base.contains("127.0.0.1") || base.contains("localhost") || base.contains("192.168.") || base.contains("10.0.")
+                return LlmEndpointConfig(
+                    baseUrl = if (base.endsWith("/")) base else "$base/",
+                    apiKey = stitchPrefs.customApiKey,
+                    modelId = stitchPrefs.customModelId.ifBlank { RuntimeModelFallback.DEFAULT_FREE_VISION_CHAIN.first() },
+                    providerName = if (base.contains("openrouter", ignoreCase = true)) "OpenRouter" else "Custom",
+                    isLocalServer = local,
+                )
+            }
+            return fromSettings(settings)
+        }
+
         suspend fun fromSettings(settings: SettingsStore): LlmEndpointConfig {
             val mode = settings.authMode.first()
             val chosenModel = settings.model.first().ifBlank { ModelProviders.defaultModel(mode) }
@@ -70,16 +90,11 @@ data class LlmEndpointConfig(
     }
 }
 
-/**
- * Real network LLM planner for [com.lamsa.agent.core.SovereignLoop].
- * Calls OpenAI-compatible `/chat/completions` (OpenRouter, OpenAI, Gemini, Grok, Ollama, LM Studio)
- * with real JSON tool schemas, automatic 429/5xx fallback via [RuntimeModelFallback],
- * and zero hardcoded/mock replies.
- */
 class LamsaLiveLlmPlanner(
     private val config: LlmEndpointConfig,
     private val http: OkHttpClient,
     private val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    private val longTermMemorySummary: String = "",
     private val fallback: RuntimeModelFallback = RuntimeModelFallback(),
 ) : SovereignModelPlanner {
 
@@ -169,6 +184,10 @@ class LamsaLiveLlmPlanner(
         val arr = JSONArray()
         val fullSystem = buildString {
             append(systemPrompt)
+            if (longTermMemorySummary.isNotBlank()) {
+                append("\n\nLong-term conversation memory summary:\n")
+                append(longTermMemorySummary)
+            }
             if (systemHints.isNotEmpty()) {
                 append("\n\nRuntime guidance:\n")
                 systemHints.forEach { append("- ").append(it).append('\n') }
@@ -226,15 +245,11 @@ class LamsaLiveLlmPlanner(
             val rawArgs = fn.optString("arguments", "{}")
             val argsMap = parseArgsMap(rawArgs)
             val risk = when (toolName) {
-                "edit_file", "run_command" -> ToolRiskLevel.MUTATING_REVERSIBLE
+                "edit_file", "run_command", "zip_extract", "phone_control" -> ToolRiskLevel.MUTATING_REVERSIBLE
                 else -> ToolRiskLevel.READ_ONLY
             }
             return ModelTurnDecision.InvokeTool(
-                call = SovereignToolCall(
-                    toolName = toolName,
-                    arguments = argsMap,
-                    riskLevel = risk,
-                ),
+                call = SovereignToolCall(toolName = toolName, arguments = argsMap, riskLevel = risk),
                 thought = thought,
             )
         }
@@ -270,10 +285,10 @@ class LamsaLiveLlmPlanner(
         const val DEFAULT_SYSTEM_PROMPT =
             "You are Lamsa (لمسة), an autonomous native Android Pocket OS & Coding Agent. " +
                 "Respond in the user's language (Arabic or English). " +
-                "Always call the real workspace tools (`read_file`, `edit_file`, `search_workspace`, `run_command`, " +
-                "`list_workspace_files`, `find_media_files`, `inspect_archive`, `summarize_device_context`) " +
-                "whenever the user asks to inspect, search, organize, reverse-analyze, or modify files. " +
-                "Never fabricate file contents; read them first using tools, then explain clearly."
+                "Always use your real tools (`read_file`, `edit_file`, `search_workspace`, `run_command`, `web_search`, " +
+                "`zip_extract`, `phone_control`, `analyze_game`, `list_workspace_files`, `find_media_files`, " +
+                "`inspect_archive`, `summarize_device_context`) to inspect real data before answering. " +
+                "Never guess UI tap coordinates blindly — use `analyze_game` / UI bounds first and verify after tapping."
 
         fun buildToolsSchemaJson(): JSONArray {
             fun tool(name: String, desc: String, props: Map<String, String>, required: List<String> = emptyList()): JSONObject {
@@ -300,18 +315,15 @@ class LamsaLiveLlmPlanner(
 
             return JSONArray()
                 .put(tool("read_file", "Read a UTF-8 file from the active workspace.", mapOf("path" to "Relative file path"), listOf("path")))
-                .put(
-                    tool(
-                        "edit_file",
-                        "Patch a file by replacing an exact snippet (creates ShadowCheckpoint for Rewind).",
-                        mapOf("path" to "Relative file path", "old_text" to "Exact text to replace", "new_text" to "Replacement text"),
-                        listOf("path", "old_text", "new_text"),
-                    ),
-                )
+                .put(tool("edit_file", "Patch a file by replacing an exact snippet (creates ShadowCheckpoint for Rewind).", mapOf("path" to "Relative file path", "old_text" to "Exact text to replace", "new_text" to "Replacement text"), listOf("path", "old_text", "new_text")))
                 .put(tool("search_workspace", "Search workspace files with a regex pattern.", mapOf("regex" to "Regex pattern"), listOf("regex")))
                 .put(tool("run_command", "Run a safe allowlisted shell command inside workspace.", mapOf("cmd" to "Command string"), listOf("cmd")))
-                .put(tool("list_workspace_files", "List all tracked files in the active workspace (Tidy files).", emptyMap()))
-                .put(tool("find_media_files", "Find photos and media files in the workspace (Find photos).", mapOf("query" to "Optional filename filter")))
+                .put(tool("web_search", "Search the live web via DuckDuckGo API.", mapOf("query" to "Search query"), listOf("query")))
+                .put(tool("zip_extract", "Safely extract a ZIP archive inside the workspace.", mapOf("path" to "Relative ZIP path", "dest" to "Destination subfolder"), listOf("path")))
+                .put(tool("phone_control", "Trigger official Android intents (open_app, open_settings, compose_sms).", mapOf("action" to "Action name", "target" to "Package or recipient", "payload" to "Optional message body"), listOf("action", "target")))
+                .put(tool("analyze_game", "Inspect exact Accessibility/OCR UI bounds and return grounded tap centers.", mapOf("target" to "Optional button/text label to locate")))
+                .put(tool("list_workspace_files", "List all tracked files in the active workspace.", emptyMap()))
+                .put(tool("find_media_files", "Find photos and media files in the workspace.", mapOf("query" to "Optional filename filter")))
                 .put(tool("inspect_archive", "Inspect entries and DEX/Manifest metadata inside an APK or JAR.", mapOf("path" to "Relative archive path"), listOf("path")))
                 .put(tool("summarize_device_context", "Summarize current workspace status, indexed files, and symbols.", emptyMap()))
         }

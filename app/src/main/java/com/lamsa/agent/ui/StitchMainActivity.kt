@@ -1,32 +1,32 @@
 package com.lamsa.agent.ui
 
-import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.lamsa.agent.app.AppGraph
-import com.lamsa.agent.app.ThemeMode
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.lamsa.agent.app.StitchPreferencesStore
 import com.lamsa.agent.ui.chat.StitchPocketOsScreen
 import com.lamsa.agent.ui.theme.LamsaStitchTheme
 
 /**
- * Primary Launcher Activity for Lamsa Pocket OS (Google Stitch Minimalist UI).
- * Opens directly into Dark Charcoal/Violet (#121212 / #8C7BFF) unless Light mode is explicitly set,
- * while preserving 1-tap access to [MainActivity] for Classic Agent Settings, API Keys, and Connectors.
+ * Single Official Launcher Activity for Lamsa Pocket OS (Google Stitch Minimalist UI).
+ * Persists Dark/Light theme, Flow/Ask mode, API keys, SAF Workspace, and Long-Term Memory
+ * directly without bouncing into legacy onboarding or old screens.
  */
 class StitchMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val prefsStore = StitchPreferencesStore(this)
         setContent {
-            val loadedTheme by AppGraph.themeMode.collectAsState()
-            val dark = loadedTheme != ThemeMode.LIGHT
+            var dark by remember { mutableStateOf(prefsStore.load().darkTheme) }
             DisposableEffect(dark) {
                 val style = if (dark) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -38,8 +38,11 @@ class StitchMainActivity : ComponentActivity() {
             }
             LamsaStitchTheme(darkTheme = dark) {
                 StitchPocketOsScreen(
-                    onOpenClassicSettings = {
-                        startActivity(Intent(this@StitchMainActivity, MainActivity::class.java))
+                    prefsStore = prefsStore,
+                    darkTheme = dark,
+                    onToggleDarkTheme = { next ->
+                        dark = next
+                        prefsStore.saveDarkTheme(next)
                     },
                 )
             }
