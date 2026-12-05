@@ -35,13 +35,7 @@ jobs:
 
       - name: Focused Sprint 0 unit tests
         if: github.event_name == 'pull_request'
-        run: |
-          ./gradlew testDebugUnitTest \\
-            --tests "com.lamsa.agent.policy.UserAutonomyPolicyTest" \\
-            --tests "com.lamsa.agent.policy.UntrustedDataEnvelopeTest" \\
-            --tests "com.lamsa.agent.overlay.HumanTakeoverControllerTest" \\
-            --tests "com.lamsa.agent.i18n.LangTest" \\
-            --console=plain
+        run: ./gradlew testDebugUnitTest --tests "com.lamsa.agent.policy.UserAutonomyPolicyTest" --tests "com.lamsa.agent.policy.UntrustedDataEnvelopeTest" --tests "com.lamsa.agent.overlay.HumanTakeoverControllerTest" --tests "com.lamsa.agent.i18n.LangTest" --console=plain
 
       - name: Full Sprint quality gate
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
