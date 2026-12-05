@@ -205,6 +205,7 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/auth/LoopbackServerTest.kt",
         "app/src/test/java/com/lamsa/agent/cards/CardActionsTest.kt",
         "app/src/test/java/com/lamsa/agent/cards/CardJsonTest.kt",
+        "app/src/test/java/com/lamsa/agent/cards/ParcelCardTest.kt",
         "app/src/test/java/com/lamsa/agent/cards/PermissionFlowTest.kt",
         "app/src/test/java/com/lamsa/agent/chat/AttachmentsColumnTest.kt",
         "app/src/test/java/com/lamsa/agent/connectors/ConnectorsTest.kt",
@@ -240,6 +241,7 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/ui/digest/DigestTextTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/fold/FoldLayoutPolicyTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/usage/UsageTextTest.kt",
+        "app/src/test/java/com/lamsa/agent/widget/AskChipsTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/BriefPromptTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/QuickTilesTest.kt",
         "app/src/test/java/com/lamsa/agent/widget/WidgetLogicTest.kt",
@@ -250,6 +252,16 @@ def update_legacy_korean_tests() -> None:
             p.unlink()
 
     patches = [
+        (
+            "app/src/test/java/com/lamsa/agent/overlay/AgentUiStateTest.kt",
+            [
+                ('RiskCategory.MONEY to "결제"', 'RiskCategory.MONEY to "Payment"'),
+                ('RiskCategory.SECURITY to "보안"', 'RiskCategory.SECURITY to "Security"'),
+                ('RiskCategory.DELETE to "삭제"', 'RiskCategory.DELETE to "Delete"'),
+                ('RiskCategory.SEND to "전송"', 'RiskCategory.SEND to "Send"'),
+                ('RiskCategory.CHANGE to "변경"', 'RiskCategory.CHANGE to "Change"'),
+            ],
+        ),
         (
             "app/src/test/java/com/lamsa/agent/app/VoiceDefaultTest.kt",
             [
