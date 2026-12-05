@@ -183,6 +183,8 @@ def rewrite_sources() -> None:
         # Migrate all old two-language calls, including nested and concatenated arguments.
         if path.suffix.lower() == ".kt":
             text = rewrite_tr_calls(text)
+            # Also cover tr() calls inside Kotlin string-template expressions, which the lexer treats as text.
+            text = TR_PAIR.sub(lambda match: "tr(" + match.group(1) + ")", text)
 
         # Delete obsolete mutable-language test setup before removing any old references.
         text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
