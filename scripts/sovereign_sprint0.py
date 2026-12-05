@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Apply Sprint 0 sovereign migration idempotently inside GitHub Actions."""
-import re, shutil
+import json, re, shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,8 +39,23 @@ def migrate_tree(java_root: Path) -> None:
             merge_move(child, dst / child.name)
     src.rmdir()
 
+def decode_kotlin_string(value: str) -> str:
+    try:
+        return json.loads(value)
+    except Exception:
+        body = value[1:-1]
+        return (body.replace(r'\"', '"').replace(r'\\', '\\')
+                    .replace(r'\n', '\n').replace(r'\r', '\r')
+                    .replace(r'\t', '\t').replace(r'\$', '$'))
+
+def kotlin_quote(value: str) -> str:
+    return '"' + (value.replace('\\', '\\\\').replace('"', '\\"')
+                  .replace('$', '\\$').replace('\n', '\\n')
+                  .replace('\r', '\\r').replace('\t', '\\t')) + '"'
+
 def rewrite_sources() -> None:
     suffixes = {".kt", ".kts", ".xml", ".gradle", ".properties", ".toml", ".md", ".txt", ".py", ".yml", ".yaml", ".json", ".pro"}
+    korean_values = {}
     for path in ROOT.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in suffixes:
             continue
@@ -54,15 +69,36 @@ def rewrite_sources() -> None:
         text = text.replace(OLD + ".agent", NEW).replace(OLD, NEW)
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
-        # Remove legacy test-only assignments to the Korean locale before replacing reads.
-        text = re.sub(r"(?m)^\s*[^\n]*Lang\.korean\s*=\s*[^\n]*\n", "", text)
-        text = re.sub(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)*Lang\.korean", "false", text)
+
+        for match in TR_PAIR.finditer(text):
+            english = decode_kotlin_string(match.group(1))
+            korean = decode_kotlin_string(match.group(2))
+            if HANGUL.search(korean):
+                korean_values[english] = korean
+
         def clean_tr(match):
             first, second = match.group(1), match.group(2)
-            return "tr(" + first + ")" if HANGUL.search(second) else match.group(0)
+            return "tr(" + first + ")" if HANGUL.search(decode_kotlin_string(second)) else match.group(0)
+
         text = TR_PAIR.sub(clean_tr, text)
         if text != before:
             path.write_text(text, encoding="utf-8")
+
+    catalog = APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt"
+    if korean_values and not catalog.exists():
+        entries = ",\n".join(
+            f"        {kotlin_quote(key)} to {kotlin_quote(value)}"
+            for key, value in sorted(korean_values.items())
+        )
+        catalog.write_text(
+            "package com.lamsa.agent.i18n\n\n"
+            "/** Legacy Korean compatibility catalog, separate from tr() call sites. */\n"
+            "internal object KoreanStrings {\n"
+            "    private val values = mapOf(\n" + entries + "\n    )\n\n"
+            "    fun translate(english: String): String? = values[english]\n"
+            "}\n",
+            encoding="utf-8",
+        )
 
 def migrate_language() -> None:
     lang = APP / "src/main/java/com/lamsa/agent/i18n/Lang.kt"
@@ -71,9 +107,11 @@ def migrate_language() -> None:
 import android.os.LocaleList
 import java.util.Locale
 
+/** App language follows the selected per-app locale, then the device locale. */
 object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
     @Volatile var french: Boolean = isFrench(Locale.getDefault())
+    @Volatile var korean: Boolean = isKorean(Locale.getDefault())
 
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
@@ -82,23 +120,27 @@ object Lang {
     fun update(locale: Locale) {
         arabic = isArabic(locale)
         french = isFrench(locale)
+        korean = isKorean(locale)
     }
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
     fun isFrench(locale: Locale): Boolean = locale.language == "fr"
-    val name: String get() = when { arabic -> "Arabic"; french -> "French"; else -> "English" }
-    val tag: String get() = when { arabic -> "ar"; french -> "fr"; else -> "en" }
+    fun isKorean(locale: Locale): Boolean = locale.language == "ko"
+    val name: String get() = when { arabic -> "Arabic"; french -> "French"; korean -> "Korean"; else -> "English" }
+    val tag: String get() = when { arabic -> "ar"; french -> "fr"; korean -> "ko"; else -> "en" }
     val locale: Locale get() = Locale.forLanguageTag(tag)
 }
 
+/** English, Arabic, French and a separate legacy Korean catalog. */
 fun tr(en: String): String = when {
     Lang.arabic -> ArabicStrings.translate(en) ?: en
     Lang.french -> FrenchStrings.translate(en) ?: en
+    Lang.korean -> KoreanStrings.translate(en) ?: en
     else -> en
 }
 
-/** Compatibility overload; legacy Korean labels are no longer rendered. */
+/** Compatibility for non-literal legacy labels; Korean strings live in a separate catalog. */
 @Deprecated("Use tr(en) and locale catalogs")
-fun tr(en: String, legacy: String): String = tr(en)
+fun tr(en: String, legacy: String): String = if (Lang.korean) legacy else tr(en)
 ''', encoding="utf-8")
 
     test = APP / "src/test/java/com/lamsa/agent/i18n/LangTest.kt"
@@ -116,7 +158,7 @@ class LangTest {
     private val original = Lang.locale
     @After fun restore() { Lang.update(original) }
 
-    @Test fun englishIsDefault() {
+    @Test fun englishLocaleUsesEnglishFallback() {
         Lang.update(Locale.US)
         assertEquals("English", Lang.name)
         assertEquals("en", Lang.tag)
@@ -139,6 +181,14 @@ class LangTest {
         assertEquals("French", Lang.name)
         assertEquals("fr", Lang.tag)
         assertEquals("Retour", tr("Back"))
+    }
+
+    @Test fun legacyKoreanCatalogIsSeparateFromCallSites() {
+        Lang.update(Locale.KOREA)
+        assertTrue(Lang.korean)
+        assertEquals("Korean", Lang.name)
+        assertEquals("ko", Lang.tag)
+        assertEquals("뒤로", tr("Back"))
     }
 }
 ''', encoding="utf-8")
@@ -167,8 +217,8 @@ def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     text = text.replace('namespace = "com.phoneuse"', 'namespace = "com.lamsa.agent"')
-    text = text.replace('it.systemProperty("user.language", "ko")', 'it.systemProperty("user.language", "en")')
-    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "US")')
+    text = text.replace('it.systemProperty("user.language", "ko")', 'it.systemProperty("user.language", "ko")')
+    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")')
     gradle.write_text(text, encoding="utf-8")
 
     manifest = APP / "src/main/AndroidManifest.xml"
@@ -183,9 +233,6 @@ def finalize_files() -> None:
 </locale-config>
 ''', encoding="utf-8")
 
-    ko = APP / "src/main/res/values-ko"
-    if ko.exists():
-        shutil.rmtree(ko)
     icon = APP / "src/main/res/drawable/ic_stat_phoneuse.xml"
     new_icon = APP / "src/main/res/drawable/ic_stat_lamsa.xml"
     if icon.exists() and not new_icon.exists():
@@ -203,7 +250,7 @@ def finalize_files() -> None:
         text = prompt_test.read_text(encoding="utf-8")
         text = text.replace('"반말"', '"Tone: casual and friendly."')
         text = text.replace('"존댓말"', '"Tone: polite and respectful."')
-        text = text.replace('"App language: Korean"', '"App language: English"')
+        text = text.replace('"App language: English"', '"App language: Korean"')
         prompt_test.write_text(text, encoding="utf-8")
 
     french = APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt"
@@ -313,7 +360,6 @@ def main() -> None:
         migrate_tree(ROOT / relative)
     rewrite_sources()
     migrate_language()
-    rewrite_permission_note_test()
     finalize_files()
 
     errors = []
