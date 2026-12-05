@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appfunctions xmlns:android="http://schemas.android.com/apk/res/android">
+    <appfunction>
+        <function_id>com.lamsa.mobile.functions.read_workspace_file</function_id>
+        <schema_name>readWorkspaceFile</schema_name>
+        <schema_category>productivity</schema_category>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+    <appfunction>
+        <function_id>com.lamsa.mobile.functions.run_deep_research</function_id>
+        <schema_name>runDeepResearch</schema_name>
+        <schema_category>search</schema_category>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+    <appfunction>
+        <function_id>com.lamsa.mobile.functions.inspect_device_context</function_id>
+        <schema_name>inspectDeviceContext</schema_name>
+        <schema_category>system</schema_category>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+    <appfunction>
+        <function_id>com.lamsa.mobile.functions.manage_routines</function_id>
+        <schema_name>manageRoutines</schema_name>
+        <schema_category>automation</schema_category>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+</appfunctions>
