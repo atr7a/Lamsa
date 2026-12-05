@@ -67,6 +67,7 @@ def rewrite_sources() -> None:
             continue
         before = text
         text = text.replace(OLD + ".agent", NEW).replace(OLD, NEW)
+        text = text.replace("COM.PHONEUSE", "COM.LAMSA.AGENT")
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
 
