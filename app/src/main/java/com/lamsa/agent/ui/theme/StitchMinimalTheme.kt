@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Google Stitch-inspired minimalist color & motion system for Lamsa Pocket OS.
+ * Google Stitch-inspired minimalist color & motion tokens for Lamsa Pocket OS.
  */
 object StitchColors {
     // Light Mode
@@ -33,7 +33,7 @@ object StitchMotion {
     const val EMPHASIZED_MS = 300
 }
 
-private val StitchLightScheme = lightColorScheme(
+private val StitchMinimalLightScheme = lightColorScheme(
     primary = StitchColors.LightPrimary,
     onPrimary = Color.White,
     background = StitchColors.LightBackground,
@@ -44,7 +44,7 @@ private val StitchLightScheme = lightColorScheme(
     outline = StitchColors.LightBorder,
 )
 
-private val StitchDarkScheme = darkColorScheme(
+private val StitchMinimalDarkScheme = darkColorScheme(
     primary = StitchColors.DarkPrimary,
     onPrimary = Color(0xFF121212),
     background = StitchColors.DarkBackground,
@@ -56,12 +56,12 @@ private val StitchDarkScheme = darkColorScheme(
 )
 
 @Composable
-fun LamsaStitchTheme(
+fun StitchMinimalTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) StitchDarkScheme else StitchLightScheme,
+        colorScheme = if (darkTheme) StitchMinimalDarkScheme else StitchMinimalLightScheme,
         content = content,
     )
 }

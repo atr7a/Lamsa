@@ -47,13 +47,6 @@ import com.lamsa.agent.core.AgentExecutionMode
 import com.lamsa.agent.ui.theme.StitchMotion
 import kotlinx.coroutines.launch
 
-enum class StitchDrawerDestination(val labelEn: String, val labelAr: String) {
-    CHAT("Chat", "المحادثة"),
-    PROJECTS("Projects", "المشاريع"),
-    MCP_HUB("MCP Hub", "مركز MCP"),
-    SETTINGS("Settings", "الإعدادات"),
-}
-
 /**
  * Minimalist Google Stitch-inspired chat-centric layout:
  * - Side drawer (Projects, MCP Hub, Settings) via top-left minimal menu button
@@ -75,7 +68,7 @@ fun StitchChatScaffold(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var inputText by remember { mutableStateOf("") }
-    var selectedDest by remember { mutableStateOf(StitchDrawerDestination.CHAT) }
+    var selectedDest by remember { mutableStateOf<StitchDrawerDestination?>(null) }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
