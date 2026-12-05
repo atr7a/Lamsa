@@ -228,7 +228,7 @@ object RiskGuard {
         "com.samsung.android.permissioncontroller",
     )
 
-    /** System surfaces where "허용"/"Allow" hands over control of the phone or an account. */
+    /** System surfaces where Allow hands over control of the phone or an account. */
     private fun grantPackage(pkg: String): Boolean =
         pkg in permissionControllers || pkg == "com.android.settings" ||
             pkg.startsWith("com.samsung.android.settings") || pkg == "com.google.android.gms"
