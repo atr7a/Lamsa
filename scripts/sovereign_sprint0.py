@@ -1176,7 +1176,7 @@ if 'applicationId = "com.lamsa.mobile"' not in gradle:
     errors.append("Android applicationId is not com.lamsa.mobile")
 
 locales = (APP / "src/main/res/xml/locales_config.xml").read_text(encoding="utf-8")
-found = re.findall(r'<locale android:name="([^"]+)"\\s*/>', locales)
+found = re.findall(r'android:name="([^"]+)"', locales)
 if found != ["en", "ar"]:
     errors.append(f"Expected only English and Arabic app locales, found: {found}")
 
