@@ -200,6 +200,7 @@ class LangTest {
         assertEquals("Back", tr("Back"))
     }
 }
+''', encoding="utf-8")
 
 
 def rewrite_permission_note_test() -> None:
