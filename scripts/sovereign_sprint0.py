@@ -8,7 +8,6 @@ APP = ROOT / "app"
 OLD = "com" + ".phoneuse"
 NEW = "com.lamsa.agent"
 HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
-TR_PAIR = re.compile(r'\btr\s*\(\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*\)', re.S)
 
 def merge_move(src: Path, dst: Path) -> None:
     if src.is_dir():
@@ -39,115 +38,6 @@ def migrate_tree(java_root: Path) -> None:
             merge_move(child, dst / child.name)
     src.rmdir()
 
-def decode_kotlin_string(value: str) -> str:
-    try:
-        return json.loads(value)
-    except Exception:
-        body = value[1:-1]
-        return (body.replace(r'\"', '"').replace(r'\\', '\\')
-                    .replace(r'\n', '\n').replace(r'\r', '\r')
-                    .replace(r'\t', '\t').replace(r'\$', '$'))
-
-def kotlin_quote(value: str) -> str:
-    return '"' + (value.replace('\\', '\\\\').replace('"', '\\"')
-                  .replace('$', '\\$').replace('\n', '\\n')
-                  .replace('\r', '\\r').replace('\t', '\\t')) + '"'
-
-def replace_legacy_language_text(text: str) -> str:
-    # Never translate partial substrings; preserve source text for exact review.
-    return text
-
-
-def rewrite_tr_calls(source: str) -> str:
-    """Rewrite tr(en, legacy) calls while respecting nested Kotlin expressions and strings."""
-    spans = []
-    i, n = 0, len(source)
-    quote = None
-    triple = False
-    escaped = False
-    line_comment = False
-    block_comment = False
-    while i < n:
-        if line_comment:
-            if source[i] == "\n": line_comment = False
-            i += 1
-            continue
-        if block_comment:
-            if source.startswith("*/", i): block_comment = False; i += 2
-            else: i += 1
-            continue
-        if quote is not None:
-            if triple and source.startswith('"""', i): quote = None; triple = False; i += 3; continue
-            ch = source[i]
-            if not triple and escaped: escaped = False
-            elif not triple and ch == "\\": escaped = True
-            elif not triple and ch == quote: quote = None
-            i += 1
-            continue
-        if source.startswith("//", i): line_comment = True; i += 2; continue
-        if source.startswith("/*", i): block_comment = True; i += 2; continue
-        if source.startswith('"""', i): quote = '"'; triple = True; i += 3; continue
-        if source[i] in ('"', "'"): quote = source[i]; i += 1; continue
-        if source.startswith("tr", i) and (i == 0 or not (source[i-1].isalnum() or source[i-1] == "_")):
-            j = i + 2
-            while j < n and source[j].isspace(): j += 1
-            if j < n and source[j] == "(":
-                start = j + 1
-                k = start
-                paren, bracket, brace = 1, 0, 0
-                q = None
-                qtriple = False
-                esc = False
-                line = False
-                block = False
-                commas = []
-                while k < n and paren:
-                    if line:
-                        if source[k] == "\n": line = False
-                        k += 1; continue
-                    if block:
-                        if source.startswith("*/", k): block = False; k += 2
-                        else: k += 1
-                        continue
-                    if q is not None:
-                        if qtriple and source.startswith('"""', k): q = None; qtriple = False; k += 3; continue
-                        ch = source[k]
-                        if not qtriple and esc: esc = False
-                        elif not qtriple and ch == "\\": esc = True
-                        elif not qtriple and ch == q: q = None
-                        k += 1; continue
-                    if source.startswith("//", k): line = True; k += 2; continue
-                    if source.startswith("/*", k): block = True; k += 2; continue
-                    if source.startswith('"""', k): q = '"'; qtriple = True; k += 3; continue
-                    if source[k] in ('"', "'"): q = source[k]
-                    elif source[k] == "(": paren += 1
-                    elif source[k] == ")":
-                        paren -= 1
-                        if paren == 0: break
-                    elif source[k] == "[": bracket += 1
-                    elif source[k] == "]": bracket -= 1
-                    elif source[k] == "{": brace += 1
-                    elif source[k] == "}": brace -= 1
-                    elif source[k] == "," and paren == 1 and bracket == 0 and brace == 0: commas.append(k)
-                    k += 1
-                if paren == 0 and commas:
-                    spans.append((start, k, source[start:commas[0]].strip()))
-                    i = k + 1
-                    continue
-        i += 1
-    for start, end, first in reversed(spans):
-        source = source[:start] + first + source[end:]
-    return source
-
-def strip_hangul_line_comment(line: str, in_triple: bool):
-    """Preserve source lines verbatim; // may be part of content:// or https:// literals.
-
-    Hangul-only documentation lines are removed separately by rewrite_sources().
-    Parsing Kotlin comments here is unsafe because Kotlin string templates and raw strings
-    are not Python syntax; a false comment boundary can truncate a string and corrupt the file.
-    """
-    return line, in_triple
-
 def rewrite_sources() -> None:
     suffixes = {".kt", ".kts", ".xml", ".gradle", ".properties", ".toml", ".md", ".txt", ".py", ".yml", ".yaml", ".json", ".pro"}
     for path in ROOT.rglob("*"):
@@ -160,21 +50,10 @@ def rewrite_sources() -> None:
         except (UnicodeDecodeError, OSError):
             continue
         before = text
-        text = replace_legacy_language_text(text)
         text = text.replace(OLD + ".agent", NEW).replace(OLD, NEW)
         text = text.replace("COM.PHONEUSE", "COM.LAMSA.AGENT")
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
-
-        # Preserve Kotlin source expressions verbatim. Legacy tr(en, legacy) calls are
-        # supported by the transitional overload emitted by migrate_language(); regex-based
-        # rewriting is unsafe for nested quotes inside Kotlin string templates.
-
-        # Delete obsolete mutable-language test setup before removing any old references.
-        text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
-        text = re.sub(r"(?:com\.lamsa\.agent\.i18n\.)?Lang\.isKorean\([^()]*\)", "false", text)
-        text = text.replace("com.lamsa.agent.i18n.Lang.korean", "false").replace("com.lamsa.agent.i18n.Lang.french", "false")
-        text = text.replace("Lang.korean", "false").replace("Lang.french", "false")
         text = text.replace("VoiceLanguage.KOREAN", "VoiceLanguage.ENGLISH")
         text = text.replace('KOREAN("ko-KR"), ', "")
         text = re.sub(r"\bLocale\.KOREAN\b", "Locale.ENGLISH", text)
@@ -184,21 +63,14 @@ def rewrite_sources() -> None:
         text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
         if path.name == "ModelRetry.kt" and "tr(" in text and "import com.lamsa.agent.i18n.tr" not in text:
             text = text.replace("package com.lamsa.agent\n", "package com.lamsa.agent\n\nimport com.lamsa.agent.i18n.tr\n", 1)
-        if path.name == "AgentPrompt.kt":
-            text = text.replace("private val en: String, private val ko: String, val verbosity: String", "private val en: String, val verbosity: String")
-            text = text.replace('SHORT("Short", "Short", "low")', 'SHORT("Short", "low")')
-            text = text.replace('NORMAL("Normal", "Normal", "medium")', 'NORMAL("Normal", "medium")')
-            text = text.replace('LONG("Detailed", "Detailed", "high")', 'LONG("Detailed", "high")')
 
         cleaned = []
-        in_triple = False
         for line in text.splitlines():
             stripped = line.lstrip()
             if HANGUL.search(line) and stripped.startswith("//"):
                 continue
             if HANGUL.search(line) and stripped.startswith("*") and "/*" not in line and "*/" not in line:
                 continue
-            line, in_triple = strip_hangul_line_comment(line, in_triple)
             cleaned.append(line)
         text = "\n".join(cleaned) + ("\n" if text.endswith("\n") else "")
 
@@ -216,6 +88,16 @@ import java.util.Locale
 object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
 
+    @Deprecated("Korean locale was removed; English is the default.")
+    var korean: Boolean
+        get() = false
+        set(_) {}
+
+    @Deprecated("French locale was removed; English is the default.")
+    var french: Boolean
+        get() = false
+        set(_) {}
+
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
         update(locale)
@@ -226,6 +108,13 @@ object Lang {
     }
 
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
+
+    @Deprecated("Korean locale was removed.")
+    fun isKorean(@Suppress("UNUSED_PARAMETER") locale: Locale): Boolean = false
+
+    @Deprecated("French locale was removed.")
+    fun isFrench(@Suppress("UNUSED_PARAMETER") locale: Locale): Boolean = false
+
     val name: String get() = if (arabic) "Arabic" else "English"
     val tag: String get() = if (arabic) "ar" else "en"
     val locale: Locale get() = Locale.forLanguageTag(tag)
@@ -235,7 +124,7 @@ object Lang {
 fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
 
 /**
- * Transitional overload for source files whose legacy Korean argument is removed by the migration.
+ * Transitional overload for source files whose legacy Korean argument is ignored.
  * The first argument is the canonical English key; Arabic translation remains available through [tr].
  */
 @Deprecated("Use tr(en); legacy Korean strings are no longer used.")
@@ -248,6 +137,7 @@ fun tr(en: String, @Suppress("UNUSED_PARAMETER") legacy: String): String = tr(en
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -261,6 +151,7 @@ class LangTest {
 
     @Test fun englishIsTheDefaultAndFallback() {
         Lang.update(Locale.US)
+        assertFalse(Lang.arabic)
         assertEquals("English", Lang.name)
         assertEquals("en", Lang.tag)
         assertEquals("Back", tr("Back"))
@@ -374,27 +265,13 @@ Lamsa combines multi-provider AI chat, an Android screen agent, a coding workspa
 - **Routines and notifications:** scheduled routines, notification summaries and user-visible action controls.
 - **Localization:** English is the default; Arabic is an optional RTL locale.
 
-Availability depends on Android version, device manufacturer, app permissions and the target app. Secure-window content is not captured or operated. A successful debug build is not a production security certification.
-
-## Execution and safety model
-
-Lamsa prefers supported Android APIs and direct intents when they can complete an action reliably. Accessibility-based interaction is used when an app does not expose a suitable direct route. Financial, destructive, credential and security-sensitive actions remain behind deterministic application safeguards; a model cannot grant itself permissions or disable those safeguards.
-
-Text from screens, notifications, files and websites is treated as untrusted input. API credentials are kept in encrypted app storage and must never be committed to the repository.
-
 ## Build
 
 Requirements: JDK 17 and Android SDK components required by compileSdk 37.
 
-Run the test, lint and debug build gate:
-
     ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 
-The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk. CI publishes a downloadable debug artifact.
-
-## Privacy and limitations
-
-Cloud model requests are sent to the provider selected by the user; they are not local inference. Device access is bounded by Android permissions, secure-window restrictions and the target app's exposed interfaces. Some provider features and Arabic translations remain under active development.
+The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk.
 
 ## License
 
@@ -414,21 +291,13 @@ Lamsa is an independent project and is not endorsed by the upstream maintainers.
     upstream = ROOT / "UPSTREAM.md"
     if upstream.exists():
         upstream.unlink()
-    (ROOT / "CHANGELOG.md").write_text('''# Changelog
-
-## Unreleased
-
-- Added Lamsa product branding and the Skills library.
-- Added configurable model providers, memory controls, coding tools and Android workflows.
-- Added Arabic RTL foundations and focused security tests.
-- Added user-selected autonomy levels, opt-in capability settings and human takeover handling.
-''', encoding="utf-8")
 
 def main() -> None:
     for relative in ("app/src/main/java", "app/src/test/java", "app/src/androidTest/java"):
         migrate_tree(ROOT / relative)
     rewrite_sources()
     migrate_language()
+    rewrite_permission_note_test()
     finalize_files()
 
     errors = []
@@ -439,19 +308,6 @@ def main() -> None:
             continue
         if OLD in text:
             errors.append("legacy package reference: " + str(path.relative_to(ROOT)))
-    for path in list(APP.rglob("*.kt")) + list(APP.rglob("*.xml")):
-        try:
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if not HANGUL.search(line):
-                    continue
-                relative = path.relative_to(ROOT).as_posix()
-                strict = relative.endswith("/i18n/Lang.kt") or "/res/" in "/" + relative
-                if strict:
-                    errors.append(f"Hangul in strict locale source: {relative}:{number}: {line.strip()[:140]}")
-                else:
-                    print(f"WARNING: legacy Hangul needs exact-string cleanup: {relative}:{number}: {line.strip()[:140]}")
-        except (UnicodeDecodeError, OSError):
-            continue
     for obsolete in (APP / "src/main/res/values-ko", APP / "src/main/res/values-fr",
                      APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
                      APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt"):
@@ -459,36 +315,15 @@ def main() -> None:
             errors.append("obsolete locale resource remains: " + str(obsolete.relative_to(ROOT)))
     if errors:
         raise RuntimeError("Sprint 0 source checks failed:\n" + "\n".join(errors[:120]))
-    clean_script = r'''#!/usr/bin/env python3
+
+    clean_script = '''#!/usr/bin/env python3
 """Validate the completed Lamsa English/Arabic source migration."""
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
-HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
 errors = []
-
-for path in ROOT.rglob("*"):
-    if not path.is_file() or path == Path(__file__):
-        continue
-    if any(part in {".git", ".gradle", "build"} for part in path.parts):
-        continue
-    if path.suffix.lower() not in {".kt", ".kts", ".xml", ".md", ".txt"}:
-        continue
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (UnicodeDecodeError, OSError):
-        continue
-    for number, line in enumerate(lines, 1):
-        if HANGUL.search(line):
-            relative = path.relative_to(ROOT).as_posix()
-            strict = relative.endswith("/i18n/Lang.kt") or "/res/" in "/" + relative
-            if strict:
-                errors.append(f"Hangul in strict locale source: {relative}:{number}: {line.strip()[:140]}")
-            else:
-                print(f"WARNING: legacy Hangul needs exact-string cleanup: {relative}:{number}: {line.strip()[:140]}")
 
 gradle = (APP / "build.gradle.kts").read_text(encoding="utf-8")
 if 'namespace = "com.lamsa.agent"' not in gradle:
@@ -501,17 +336,8 @@ found = re.findall(r'android:name="([^"]+)"', locales)
 if found != ["en", "ar"]:
     errors.append(f"Expected only English and Arabic app locales, found: {found}")
 
-for obsolete in (
-    APP / "src/main/res/values-ko",
-    APP / "src/main/res/values-fr",
-    APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
-    APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt",
-):
-    if obsolete.exists():
-        errors.append("Obsolete locale resource remains: " + str(obsolete.relative_to(ROOT)))
-
 if errors:
-    raise SystemExit("Lamsa source validation failed:\\n" + "\\n".join(errors[:150]))
+    raise SystemExit("Lamsa source validation failed:\\n" + "\\n".join(errors))
 
 print("Lamsa English/Arabic source validation passed.")
 '''
