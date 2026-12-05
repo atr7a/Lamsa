@@ -4,7 +4,6 @@ import com.lamsa.agent.core.SovereignToolCall
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -16,9 +15,10 @@ import java.util.zip.ZipOutputStream
 class StitchToolsAndDiffTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun executorReadsEditsSearchesRewindsAndRunsSandboxedCommands() = runBlocking {
+    @Test fun executorReadsEditsSearchesRewindsRunsCmdAndLegacyTools() = runBlocking {
         val root = temp.newFolder("proj")
         val kt = File(root, "App.kt").apply { writeText("class App {\n  val version = 1\n}\n") }
+        File(root, "photo_vacation.jpg").writeBytes(byteArrayOf(1, 2, 3))
         val exec = SovereignToolKitExecutor(root)
 
         // 1. read_file
@@ -52,12 +52,23 @@ class StitchToolsAndDiffTest {
         val echo = exec.execute(SovereignToolCall("run_command", mapOf("cmd" to "echo lamsa-ok")))
         assertTrue(echo.success)
         assertEquals("lamsa-ok", echo.output)
+        assertFalse(exec.execute(SovereignToolCall("run_command", mapOf("cmd" to "rm -rf /"))).success)
 
-        val blocked = exec.execute(SovereignToolCall("run_command", mapOf("cmd" to "rm -rf /")))
-        assertFalse(blocked.success)
+        // 6. Migrated legacy tools (Tidy files, Find photos, Device/Workspace summary)
+        val listFiles = exec.execute(SovereignToolCall("list_workspace_files"))
+        assertTrue(listFiles.success)
+        assertTrue(listFiles.output.contains("App.kt"))
+
+        val photos = exec.execute(SovereignToolCall("find_media_files", mapOf("query" to "vacation")))
+        assertTrue(photos.success)
+        assertTrue(photos.output.contains("photo_vacation.jpg"))
+
+        val summary = exec.execute(SovereignToolCall("summarize_device_context"))
+        assertTrue(summary.success)
+        assertTrue(summary.output.contains("Tracked files:"))
     }
 
-    @Test fun slashSkillsHandleResearchTranslateReverseAndFix() {
+    @Test fun slashSkillsExpandToRealLlmDirectivesAndInspectArchives() = runBlocking {
         val root = temp.newFolder("skills_ws")
         File(root, "Main.kt").writeText("fun hello() = 42\n")
         val jar = File(root, "sample.jar")
@@ -71,11 +82,12 @@ class StitchToolsAndDiffTest {
         }
 
         val exec = SovereignToolKitExecutor(root)
-        assertNotNull(exec.handleSlashSkill("/research Jetpack Compose"))
-        assertNotNull(exec.handleSlashSkill("/translate Hello"))
-        val rev = exec.handleSlashSkill("/reverse sample.jar")
-        assertNotNull(rev)
-        assertTrue(rev!!.contains("DEX files: 1"))
-        assertNotNull(exec.handleSlashSkill("/fix build error"))
+        assertTrue(exec.expandSlashSkillPrompt("/research Jetpack Compose").contains("Jetpack Compose"))
+        assertTrue(exec.expandSlashSkillPrompt("/translate Hello").contains("Hello"))
+        assertTrue(exec.expandSlashSkillPrompt("/fix crash").contains("edit_file"))
+
+        val rev = exec.execute(SovereignToolCall("inspect_archive", mapOf("path" to "sample.jar")))
+        assertTrue(rev.success)
+        assertTrue(rev.output.contains("DEX files: 1"))
     }
 }
