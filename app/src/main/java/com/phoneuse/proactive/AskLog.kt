@@ -13,7 +13,7 @@ data class TypedAsk(val text: String, val at: Long, val conversationId: Long)
 /**
  * The repeated-ask nudge's only source: first messages the user typed themselves (Source.APP), recorded by
  * the chat screen when the run's conversation appears. Card buttons, nudges, side-button suggestions and routines
- * never get here, so the "루틴으로 만들기" prompt can only quote the user's own words. One JSON file, last
+ * never get here, so the "Make it a routine" prompt can only quote the user's own words. One JSON file, last
  * [KEEP_MS], cleared with everything else.
  */
 class AskLog(private val file: File) {
@@ -76,8 +76,10 @@ class AskLog(private val file: File) {
 
         /** Our own prompts the user can send unchanged (a tile puts one in the composer); never a "repeated ask". */
         private val OURS = setOf(
-            TodaySummary.PARCEL_PROMPT_KO, TodaySummary.PARCEL_PROMPT_EN, ProactiveEngine.PARCEL_PROMPT_KO, ProactiveEngine.PARCEL_PROMPT_EN,
-            BriefingText.TODAY_PROMPT_KO, BriefingText.TODAY_PROMPT_EN, BriefingText.REPLY_PROMPT_KO, BriefingText.REPLY_PROMPT_EN,
+            TodaySummary.PARCEL_PROMPT,
+            ProactiveEngine.PARCEL_PROMPT,
+            BriefingText.TODAY_PROMPT,
+            BriefingText.REPLY_PROMPT,
         ).mapTo(HashSet()) { AskKinds.normalize(it) }
 
         /**
@@ -88,6 +90,6 @@ class AskLog(private val file: File) {
             now - it.at in 0 until 7L * 24 * 60 * 60_000 && it.conversationId !in tainted && !ours(it.text)
         }.map { AskRecord(it.text, it.at) }
 
-        fun ours(text: String): Boolean = AskKinds.normalize(text).let { it in OURS || it.startsWith("루틴만들어줘") || it.startsWith("makearoutine") }
+        fun ours(text: String): Boolean = AskKinds.normalize(text).let { it in OURS || it.startsWith("makearoutine") }
     }
 }
