@@ -113,7 +113,7 @@ private fun Editor(initial: List<QuickTile>, custom: Boolean, onSave: (List<Quic
         Text(
             tr(
                 "Each tile sends its prompt as a new task. Sends, payments and deletions still ask you first.",
-                "타일을 누르면 그 문장으로 새 작업을 시작해요. 보내기·결제·삭제는 그래도 먼저 확인해요.",
+                "Each tile starts a task with its prompt. Sending, payments and deletions still require confirmation.",
             ),
             color = c.textSub, fontSize = 13.sp,
         )
