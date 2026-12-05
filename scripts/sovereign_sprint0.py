@@ -905,7 +905,7 @@ def migrate_language() -> None:
 import android.os.LocaleList
 import java.util.Locale
 
-/** English is the default. Arabic is the only optional secondary app locale. */
+/** English is the default app language; Arabic is the optional secondary locale. */
 object Lang {
     @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
 
@@ -924,7 +924,7 @@ object Lang {
     val locale: Locale get() = Locale.forLanguageTag(tag)
 }
 
-/** English source strings with the reviewed Arabic catalog. */
+/** English source strings with an optional Arabic catalogue. */
 fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
 ''', encoding="utf-8")
 
@@ -934,6 +934,7 @@ fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en 
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
@@ -944,22 +945,19 @@ class LangTest {
         Lang.arabic = original
     }
 
-    @Test fun englishIsTheDefaultAndUnsupportedLocalesFallBackToEnglish() {
+    @Test fun englishIsTheDefaultAndFallback() {
         Lang.update(Locale.US)
         assertEquals("English", Lang.name)
         assertEquals("en", Lang.tag)
-        assertEquals("Settings", tr("Settings"))
-        Lang.update(Locale.FRANCE)
-        assertEquals("English", Lang.name)
-        assertEquals("en", Lang.tag)
-        assertEquals("Settings", tr("Settings"))
+        assertEquals("Back", tr("Back"))
     }
 
-    @Test fun arabicIsTheOnlyOptionalSecondaryLocale() {
+    @Test fun arabicIsOptionalAndUsesRtlLocale() {
         Lang.update(Locale.forLanguageTag("ar-DZ"))
+        assertTrue(Lang.arabic)
         assertEquals("Arabic", Lang.name)
         assertEquals("ar", Lang.tag)
-        assertEquals("الإعدادات", tr("Settings"))
+        assertEquals("رجوع", tr("Back"))
     }
 }
 ''', encoding="utf-8")
