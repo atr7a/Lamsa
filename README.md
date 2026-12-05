@@ -1,77 +1,134 @@
 <div align="center">
 
-<img src="docs/assets/lamsa-logo.svg" alt="لمسة — Lamsa" width="640" />
+<img src="docs/assets/lamsa-logo.svg" alt="Lamsa Pocket OS Banner" width="760" />
 
-<br/><br/>
+# Lamsa · Pocket OS & Native Android Coding Agent
 
-[![Download APK](https://img.shields.io/badge/تحميل_التطبيق-APK-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
-[![CI Status](https://img.shields.io/badge/GitHub_Actions-CI-6366F1?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-C084FC?style=for-the-badge&logo=kotlin&logoColor=white)](#البناء-والتثبيت)
-[![License: MIT](https://img.shields.io/badge/License-MIT-312852?style=for-the-badge)](LICENSE)
+**An autonomous, local-first Android AI agent and mobile software engineering workspace — built natively in Kotlin, Jetpack Compose, and Rust.**
 
-[العربية](README.md) · [English](README.en.md) · [نموذج الأمان](docs/SECURITY_MODEL_AR.md) · [خارطة الطريق](docs/ROADMAP_AR.md) · [حالة الترحيل](MIGRATION_STATE.md)
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-Latest_Build-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://nightly.link/atro779/Lamsa/workflows/ci/main/app-lamsa-apk.zip)
+[![GitHub Actions CI](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Rust UniFFI](https://img.shields.io/badge/Rust-UniFFI_Core-DEA584?style=for-the-badge&logo=rust&logoColor=black)](rust/lamsa_core)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8C7BFF?style=for-the-badge)](LICENSE)
+
+[English](README.md) · [العربية](README.en.md) · [Security Model](docs/SECURITY_MODEL_AR.md) · [Roadmap](docs/ROADMAP_AR.md) · [Korean Legacy Policy](docs/KOREAN_LEGACY.md)
 
 </div>
 
 ---
 
-## ✨ ما هو تطبيق لمسة (Lamsa)؟
+## Overview
 
-**لمسة (`com.lamsa.mobile`)** هو وكيل ذكاء اصطناعي أصيل لنظام Android مكتوب بالكامل بلغة **Kotlin + Jetpack Compose**، يعمل مباشرةً على هاتفك بدون حاسوب وبدون الاعتماد على تطبيقات خارجية. يجمع بين الدردشة متعددة النماذج، **التنفيذ الداخلي المباشر في خطوة واحدة قبل النقر على الشاشة**، و**10 أدوات مدمجة أصلية**، ومحرك إدراك بصري دقيق للألعاب والواجهات، بواجهة **Neon-Violet Dark Glass** مع زر ولوحة **التفكير الحي (Thinking Mode)**.
+**Lamsa** (`com.lamsa.mobile`) transforms an Android smartphone into a self-contained **Pocket OS & Coding Agent** inspired by modern agentic engineering systems. Instead of acting as a thin chat wrapper, Lamsa combines a minimalist chat-centric interface with a real multi-step execution loop, live multi-provider LLM tool calling, Storage Access Framework (SAF) project indexing, instant shadow checkpoints with visual Diff/Rewind, dynamic `SKILL.md` loading, and official Android `AppFunctions` / MCP integration.
 
-<div align="center">
-  <img src="docs/assets/lamsa-palette.svg" alt="Lamsa Neon-Violet Dark Glass Palette" width="720" />
-</div>
+> **Security-First Design:** Lamsa operates exclusively through official Android APIs (`SAF`, `AccessibilityService`, `Intents`, `AppFunctions`, and user-authorized `Shizuku`). It never bypasses SELinux, never requires Root, and always enforces explicit user confirmation before financial, destructive, credential, or security-sensitive actions.
 
 ---
 
-## ⚡ محرك القرار المباشر قبل النقر (`ExecutionDecisionRouter`)
+## Quick Download & Install
 
-1. **الأولوية 1 — التنفيذ الداخلي المباشر (خطوة واحدة بدون نقر):** استخدام الأدوات المدمجة وAndroid APIs مباشرةً لإدارة الراوتر `192.168.1.1`، مسح Wi-Fi، إدارة الملفات وZIP، قراءة/الرد على الإشعارات، الحافظة، الصوت/السطوع/الكشاف، والطقس الحي.
-2. **الأولوية 2 — المسار الهجين:** قفز مباشر عبر `DirectIntentTool` ثم نقرة تأكيد واحدة فقط عند الحاجة.
-3. **الأولوية 3 — الإدراك البصري (الملاذ الأخير):** `AccessibilityService`، وعند التعامل مع الألعاب أو Canvas أو WebView يتحوّل تلقائياً إلى `MlKitOcrEngine` + شبكة `0..1000` (`PixelGridOverlay`) + تكبير `2x` (`RegionZoomCropper`) + `GameInputEngine` + طبقة `Shizuku` الاختيارية.
+| Distribution Channel | Format | Link |
+| :--- | :--- | :--- |
+| **Direct Latest Build (Recommended)** | `.zip` → `app-debug.apk` | [**Download `app-lamsa-apk.zip`**](https://nightly.link/atro779/Lamsa/workflows/ci/main/app-lamsa-apk.zip) |
+| **GitHub Actions Artifacts (`main`)** | Signed CI Artifact | [**Browse CI Builds**](https://github.com/atro779/Lamsa/actions/workflows/ci.yml) |
 
----
-
-## 🛠️ الأدوات العشر المدمجة بالكامل (Zero External Apps)
-
-| # | الأيقونة | الأداة (`com.lamsa.agent.tools`) | الوظيفة المدمجة |
-|---|---|---|---|
-| 1 | 🌐 | `LanHttpTool.kt` | طلبات `GET`/`POST` للشبكة المحلية والراوتر (`192.168.1.1`) مع Basic/Cookie Auth وتحليل جداول/نماذج HTML بـ Jsoup وفحص Ping |
-| 2 | 📶 | `WifiScannerTool.kt` | قراءة `SSID` و`Gateway IP` وقوة الإشارة (`dBm`) وتحليل ازدحام قنوات Wi-Fi (`1/6/11`) |
-| 3 | 📁 | `FileWorkbenchExtensions.kt` | فك ضغط `ZIP` محمي من Zip-Slip، بحث `Regex`، وكشف الملفات المكررة بـ `SHA-256` |
-| 4 | 🔔 | `NotificationBrainTool.kt` | تلخيص الإشعارات، استخراج رموز OTP تلقائياً (عربي/إنجليزي)، والرد المباشر عبر `RemoteInput` |
-| 5 | 📋 | `ClipboardMemoryTool.kt` | قراءة وكتابة الحافظة مع سجل محلي اختياري وحجب تلقائي للأسرار وكلمات المرور |
-| 6 | ⚡ | `DirectIntentTool.kt` | فتح التطبيقات، شاشات الإعدادات، الاتصال، SMS، الروابط، والمشاركة في خطوة واحدة |
-| 7 | ⚙️ | `RoutineEngineTool.kt` | قواعد أتمتة بالعربية والإنجليزية + 4 أوضاع فورية (`نوم`، `تركيز`، `ألعاب`، `توفير طاقة`) |
-| 8 | 📱 | `DeviceAndContextTool.kt` | التحكم بالصوت والسطوع والكشاف وعدم الإزعاج + الطقس الحي المجاني (`OpenMeteoWeatherProvider`) وسياق `<live_context>` |
-| 9 | 👁️ | `FloatingVisionTool.kt` | قراءة وترجمة وشرح الشاشة عبر OCR وإحداثيات `0..1000` وتكبير `2x` |
-| 10 | 🛡️ | `ShizukuPowerTool.kt` | طبقة `Shizuku` اختيارية مدمجة (بدون Root ولا Termux) مع تبديل تلقائي مع Accessibility |
+### Installation Steps
+1. Download **`app-lamsa-apk.zip`** using the button above and extract **`app-debug.apk`**.
+2. Install on Android 11+ (`minSdk 30`, `targetSdk 36`).
+3. Open the side drawer → **Settings** to enter your API key (OpenRouter, Gemini, OpenAI, Claude, Grok, or a local Ollama / LM Studio endpoint).
+4. Tap **Select Project Folder** in the drawer to mount any workspace directory via Android SAF.
 
 ---
 
-## 🧠 المحرك المعرفي، النماذج، والشفافية
+## Core Architecture
 
-- **واجهة التفكير الحي (`ThinkingModePanel`):** زر تفكير مضيء ولوحة قابلة للطي تعرض خطوات تفكير النموذج والوكيل بالزمن الفعلي.
-- **منصة النماذج (`ProviderCatalog` + `RoleBasedModelRouter`):** 13 قالباً جاهزاً (**OpenAI**, **Claude**, **Gemini**, **DeepSeek**, **Grok**, **OpenRouter**, **Groq**, **DashScope GUI-Owl-1.5**, **Zhipu AutoGLM-Phone-9B**, **HuggingFace**, **Ollama LAN**, **LM Studio LAN**, **On-Device GGUF**) مع توجيه حسب الدور وتبديل تلقائي عند الفشل (**Auto-Failover**).
-- **المحرك متعدد الأدوار:** `TaskLedger` (حفظ الأرقام الخام بدون فقدان) + `PlannerAgent` + `VerifierCritic`.
-- **الذاكرة والشفافية:** `CrossChatEpisodicStore` (استرجاع تلقائي + تصدير JSON + حذف جماعي + تصدير Audit JSONL)، `FloatingAgentHud` (إيقاف مؤقت/استئناف)، و`TrajectoryViewerScreen`.
-- **اللغات:** الإنجليزية افتراضياً، والعربية (`RTL`) كلغة ثانوية اختيارية.
+```mermaid
+flowchart TB
+    UI["Stitch Minimalist UI (Jetpack Compose M3)<br/>Floating Glass Bar · Flow/Ask Pill · Diff Viewer & Rewind"]
+    LOOP["SovereignLoop + AdkOrchestrator<br/>Planner · Executor · VerifierCritic"]
+    RES["Resilience Layer<br/>DoomLoopDetector · RuntimeModelFallback (429) · Context Compaction"]
+    LLM["LamsaLiveLlmPlanner (OkHttp)<br/>OpenRouter · Gemini · OpenAI · Claude · Grok · Local"]
+    TOOLS["SovereignToolKitExecutor & Native Tools<br/>read_file · edit_file · search_workspace · run_command · MCP · AppFunctions"]
+    WS["Workspace & Rust UniFFI Core<br/>PosixWorkspaceManager · .lamsaignore · SafGitSync · ShadowCheckpoints"]
 
----
-
-## 📦 البناء والتثبيت
-
-المتطلبات: `JDK 17` وAndroid SDK (`compileSdk 37`، `minSdk 30`).
-
-```bash
-./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+    UI --> LOOP
+    LOOP <--> RES
+    LOOP <--> LLM
+    LOOP --> TOOLS
+    TOOLS --> WS
 ```
 
-يُنتج ملف التثبيت في: `app/build/outputs/apk/debug/app-debug.apk` (ومتوفر أيضاً للتحميل المباشر من **GitHub Actions → Artifacts → `app-lamsa-apk`**).
+---
+
+## Flagship Capabilities
+
+| Module | Icon | Description |
+| :--- | :---: | :--- |
+| **Stitch Minimalist UI** | 🎨 | Chat-centric Dark Charcoal (`#121212`) & Soft Violet (`#8C7BFF`) / Light (`#F9F9FB` / `#5C3BFE`) themes, 24dp line-art icons, floating glassmorphism input bar, and haptic feedback. |
+| **Live Multi-Provider LLM** | ⚡ | Real `/chat/completions` tool-calling engine reading your saved provider & API key from `SettingsStore` with automatic **HTTP 429 / 5xx** model rotation (`RuntimeModelFallback`). |
+| **Flow & Ask Autonomy Modes** | 🛡️ | **Flow** auto-executes reversible read/search/edit loops with pre-edit checkpoints; **Ask** requires explicit approval before every mutation. High-risk actions always require confirmation. |
+| **Real Executable Coding Tools** | 🛠️ | `read_file`, `edit_file` (exact patch + automatic `ShadowCheckpoint`), `search_workspace` (Regex respecting `.lamsaignore`), sandboxed `run_command`, `list_workspace_files`, `find_media_files`, and `inspect_archive`. |
+| **Visual Diff Viewer & Rewind** | ⏪ | Every file edit surfaces a clickable artifact card in chat opening a Red (`-`) / Green (`+`) Diff Viewer with 1-tap **Rewind** to restore the previous snapshot instantly. |
+| **Slash Skills & Dynamic `SKILL.md`** | 📜 | Built-in `/research`, `/translate`, `/reverse`, and `/fix` prompt directives plus `SkillLoader` for zero-rebuild progressive disclosure of external `SKILL.md` packages. |
+| **Official MCP & AppFunctions** | 🔌 | Standard `mcp.json` configuration loader (GitHub, Supabase, Playwright, Filesystem), JSON-RPC 2.0 `McpClient`, and Android `res/xml/lamsa_app_functions.xml` declarations. |
+| **Rust UniFFI Core** | 🦀 | Native `rust/lamsa_core` crate (`Cargo.toml` + `lamsa_core.udl`) for high-speed local AST symbol Repo Maps and directory search. |
+| **Bilingual Localization** | 🌍 | **English** default codebase and UI with full **Arabic (`RTL`)** support. |
 
 ---
 
-## 📄 الرخصة
+## Visual Identity & Design System
 
-مرخّص بموجب رخصة **MIT**. جميع الإشعارات القانونية للمكونات مفتوحة المصدر محفوظة في [`NOTICE.md`](NOTICE.md) و[`LICENSE`](LICENSE).
+<div align="center">
+<img src="docs/assets/lamsa-palette.svg" alt="Lamsa Color Palette" width="760" />
+</div>
+
+---
+
+## Build From Source
+
+### Requirements
+- **JDK 17** (Temurin / Hotspot)
+- **Android SDK** (`compileSdk 37`, `minSdk 30`, `targetSdk 36`)
+- **Gradle Wrapper** (bundled in repository)
+
+### Commands
+```bash
+# Run full unit test suite & assemble debug APK
+./gradlew testDebugUnitTest assembleDebug --console=plain
+
+# Output APK location
+ls -lh app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Rust Native Core Tests (Optional)
+```bash
+cd rust/lamsa_core && cargo test
+```
+
+---
+
+## Project Structure
+
+```text
+Lamsa/
+├── app/src/main/java/com/lamsa/agent/
+│   ├── core/          # SovereignLoop, AdkOrchestrator, DoomLoopDetector, DeepResearchOrchestrator
+│   ├── models/        # LamsaLiveLlmPlanner, RuntimeModelFallback, ProviderCatalog, RoleBasedModelRouter
+│   ├── tools/         # SovereignToolKitExecutor, CodingTools, LanHttpTool, WifiScannerTool, ShizukuPowerTool
+│   ├── workspace/     # PosixWorkspaceManager (.lamsaignore + Repo Map + Checkpoints), SafGitSync
+│   ├── integrations/  # McpClient (JSON-RPC 2.0), McpConfigLoader (mcp.json)
+│   ├── skills/        # SkillLoader (dynamic SKILL.md), AppCardStore
+│   ├── policy/        # UserAutonomyPolicy, UntrustedDataEnvelope
+│   └── ui/            # StitchMainActivity, StitchPocketOsScreen, StitchChatChrome, LamsaStitchTheme
+├── rust/lamsa_core/   # UniFFI Rust crate for fast local symbol indexing & workspace search
+├── docs/              # Brand SVGs, Security Model, Roadmap, Korean Legacy Policy
+└── .github/workflows/ # Continuous Integration & APK artifact publishing
+```
+
+---
+
+## License & Legal Notices
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full terms and [`NOTICE.md`](NOTICE.md) for third-party and upstream legal attributions.
