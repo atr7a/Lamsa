@@ -1,19 +1,18 @@
 package com.phoneuse.memory
 
-import com.phoneuse.i18n.tr
 import kotlinx.coroutines.flow.Flow
 
 /** What a memory is about; [wire] is the name the model uses, [label] the memory screen's tab. */
-enum class MemoryKind(val wire: String, private val en: String, private val ko: String) {
-    ME("me", "Me", "나"),
-    PERSON("person", "Person", "사람"),
-    PLACE("place", "Place", "장소"),
-    HABIT("habit", "Habit", "습관"),
-    TODO("todo", "To-do", "할 일"),
-    APP_TIP("app_tip", "App tip", "앱 요령"),
+enum class MemoryKind(val wire: String, val label: String) {
+    ME("me", "Me"),
+    PERSON("person", "Person"),
+    PLACE("place", "Place"),
+    HABIT("habit", "Habit"),
+    TODO("todo", "To-do"),
+    APP_TIP("app_tip", "App tip"),
     ;
 
-    val label: String get() = tr(en, ko)
+
 
     companion object {
         fun fromWire(s: String?): MemoryKind? = entries.firstOrNull { it.wire == s?.trim()?.lowercase() }
