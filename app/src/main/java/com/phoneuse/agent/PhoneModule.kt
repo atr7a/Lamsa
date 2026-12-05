@@ -197,7 +197,7 @@ internal class PhoneModule(
         if (!device.openUri(MapsIntents.launchUri(target)) && !(target.packageName != null && device.openUri(target.uri))) {
             return fail("$ROUTE failed")
         }
-        return context.settled("OK: ${MapsIntents.appName(target.packageName)}에서 경로를 열었어요", ROUTE, launched = target.packageName)
+        return context.settled("OK: ${MapsIntents.appName(target.packageName)} opened directions", ROUTE, launched = target.packageName)
     }
 
     private suspend fun location(tool: LocationTool): ToolResult = when (val reply = tool.get()) {
@@ -239,7 +239,7 @@ internal class PhoneModule(
         val text = args.str("text")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw IllegalArgumentException("text required")
         val at = ReminderTime.parse(time, now) ?: throw IllegalArgumentException("time must be HH:mm or ISO 8601 date-time ($time)")
-        if (!at.isAfter(now)) return fail("지난 시간이에요 ($time)")
+        if (!at.isAfter(now)) return fail("That time has already passed ($time)")
         if (!scheduler.canNotify()) {
             return permissionNeeded(
                 ReminderScheduler.PERMISSION_NEEDED, tr("Notifications", "알림"), scheduler.notifyPermissions(), PermissionCard.SETTINGS_NOTIFICATIONS,
@@ -252,7 +252,7 @@ internal class PhoneModule(
             return ToolResult("CANCELLED by user", null, null, null)
         }
         val exact = scheduler.oneShot(at.toInstant(), text.take(MAX_TEXT))
-        val late = if (exact) "" else " 정확한 시각 알림이 허용되지 않아 몇 분 늦게 울릴 수 있어요. 사용자에게 그렇게 알려 주세요."
+        val late = if (exact) "" else " Exact-time notifications are unavailable, so this may fire a few minutes late."
         return ok("OK: ${ReminderTime.describe(at, now)}에 알림을 예약했어요 (알람이 아니라 앱 알림).$late")
     }
 
