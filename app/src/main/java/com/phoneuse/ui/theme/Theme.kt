@@ -69,11 +69,11 @@ data class PuColors(
     val liveBg: Color,
     val liveBorder: Color,
     val liveText: Color,
-    /** Memory purple: used-memory chips, the "기억했어요" line. */
+    /** Memory purple: used-memory chips, saved memory highlights. */
     val memory: Color,
     val memorySoft: Color,
     val memoryText: Color,
-    /** Background of a memory the app is not sure about ("맞나요?"). */
+    /** Background of a memory the app is not sure about (unconfirmed). */
     val guessBg: Color,
 )
 
@@ -124,47 +124,47 @@ val LightPu = PuColors(
 
 val DarkPu = PuColors(
     dark = true,
-    bg = Color(0xFF0E1013),
-    surface = Color(0xFF171A1F),
-    line = Color(0xFF2A2F37),
-    lineSoft = Color(0xFF242932),
-    inputBorder = Color(0xFF2A2F37),
-    text = Color(0xFFECEEF2),
-    textSub = Color(0xFF9BA3AF),
-    text2 = Color(0xFFC3C9D2),
-    bubble = Color(0xFF252B36),
-    primary = Color(0xFFECEEF2),
-    onPrimary = Color(0xFF0E1013),
-    accent = Color(0xFF9B5CFF),
-    accentText = Color(0xFFD6B8FF),
-    accentSoft = Color(0xFF2B1B43),
-    accentBorder = Color(0xFF62418A),
-    danger = Color(0xFFFF8A7A),
-    dangerSoft = Color(0xFF3A1B18),
-    dangerBorder = Color(0xFF5C2A24),
-    money = Color(0xFFFFB59A),
-    moneySoft = Color(0xFF3A2219),
-    moneyBorder = Color(0xFF5A3324),
-    secure = Color(0xFFECEEF2),
-    secureSoft = Color(0xFF1F232A),
-    secureBorder = Color(0xFF2A2F37),
-    success = Color(0xFFECEEF2),
-    sunken = Color(0xFF1F232A),
-    chip = Color(0xFF1E2228),
-    segmentBg = Color(0xFF22262D),
-    segmentOn = Color(0xFF353B45),
-    switchOff = Color(0xFF3A404A),
-    radioOff = Color(0xFF5C636E),
-    scrim = Color(0x8C000000),
-    glow = Color(0xFF9B5CFF),
-    agentDot = Color(0xFFB47AFF),
-    liveBg = Color(0xFF3A2219),
-    liveBorder = Color(0xFF5A3324),
-    liveText = Color(0xFFFFB59A),
-    memory = Color(0xFF9BA3AF),
-    memorySoft = Color(0xFF22262D),
-    memoryText = Color(0xFFECEEF2),
-    guessBg = Color(0xFF2A201C),
+    bg = Color(0xFF0B0816),
+    surface = Color(0xFF1A152E),
+    line = Color(0xFF312852),
+    lineSoft = Color(0xFF231D3D),
+    inputBorder = Color(0xFF312852),
+    text = Color(0xFFF8F7FF),
+    textSub = Color(0xFFB8B0D3),
+    text2 = Color(0xFFD6CEEE),
+    bubble = Color(0xFF231D3D),
+    primary = Color(0xFF8B5CF6),
+    onPrimary = Color(0xFFFFFFFF),
+    accent = Color(0xFF8B5CF6),
+    accentText = Color(0xFFC084FC),
+    accentSoft = Color(0xFF261A4A),
+    accentBorder = Color(0xFF6366F1),
+    danger = Color(0xFFFF6B8B),
+    dangerSoft = Color(0xFF3A1828),
+    dangerBorder = Color(0xFF6B2440),
+    money = Color(0xFFFBBF24),
+    moneySoft = Color(0xFF3A2914),
+    moneyBorder = Color(0xFF6B481E),
+    secure = Color(0xFF34D399),
+    secureSoft = Color(0xFF142E28),
+    secureBorder = Color(0xFF235244),
+    success = Color(0xFF34D399),
+    sunken = Color(0xFF120E24),
+    chip = Color(0xFF1A152E),
+    segmentBg = Color(0xFF120E24),
+    segmentOn = Color(0xFF8B5CF6),
+    switchOff = Color(0xFF312852),
+    radioOff = Color(0xFF5B4E8A),
+    scrim = Color(0xA60B0816),
+    glow = Color(0xFF8B5CF6),
+    agentDot = Color(0xFFC084FC),
+    liveBg = Color(0xFF261A4A),
+    liveBorder = Color(0xFF8B5CF6),
+    liveText = Color(0xFFC084FC),
+    memory = Color(0xFFC084FC),
+    memorySoft = Color(0xFF231D3D),
+    memoryText = Color(0xFFF8F7FF),
+    guessBg = Color(0xFF231B3A),
 )
 
 val LocalPu = staticCompositionLocalOf { LightPu }
@@ -179,10 +179,10 @@ private val fontProvider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs,
 )
 
-/** IBM Plex Sans KR, downloaded on demand; text falls back to the system sans-serif until (or unless) it loads. */
+/** IBM Plex Sans, downloaded on demand; text falls back to the system sans-serif until (or unless) it loads. */
 val PlexSans = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { w ->
-        Font(GoogleFont("IBM Plex Sans KR"), fontProvider, w)
+        Font(GoogleFont("IBM Plex Sans"), fontProvider, w)
     },
 )
 
@@ -225,7 +225,7 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
-/** [fontScale]: Settings "글자 크기", on top of the system font size. */
+/** [fontScale]: Settings font size, on top of the system font size. */
 @Composable
 fun PhoneUseTheme(dark: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val c = if (dark) DarkPu else LightPu

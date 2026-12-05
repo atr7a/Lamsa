@@ -220,6 +220,7 @@ def curate_sovereign_test_suite() -> None:
         "ModelHubAndMemoryTest.kt",
         "FloatingAgentHudTest.kt",
         "SovereignToolKitTest.kt",
+        "LamsaUiThemeAndThinkingTest.kt",
         # Verified English / Core / Security / File / Coding Suites
         "SmokeTest.kt",
         "EnglishTextTest.kt",
@@ -337,8 +338,9 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
 MIT. Legal notices for incorporated upstream components are recorded in `NOTICE.md`.
 """
-    (ROOT / "README.md").write_text(readme, encoding="utf-8")
-    (ROOT / "README.en.md").write_text(readme, encoding="utf-8")
+    if not (ROOT / "docs/assets/lamsa-logo.svg").exists():
+        (ROOT / "README.md").write_text(readme, encoding="utf-8")
+        (ROOT / "README.en.md").write_text(readme, encoding="utf-8")
     (ROOT / "NOTICE.md").write_text('''# Notices
 
 Lamsa includes code derived from the open-source Android project OpenPhoneUse
