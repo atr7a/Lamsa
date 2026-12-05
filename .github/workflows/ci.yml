@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-\${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.head_ref || github.ref }}
+          ref: ${{ github.head_ref || github.ref }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -49,7 +49,7 @@ jobs:
       - name: Finalize Sprint 0 state and commit migration
         if: github.event_name == 'pull_request'
         env:
-          GH_HEAD_REF: \${{ github.head_ref }}
+          GH_HEAD_REF: ${{ github.head_ref }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -89,13 +89,13 @@ jobs:
           fi
 
       - name: Copy installable Lamsa APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "\${RUNNER_TEMP}/app-lamsa.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "${RUNNER_TEMP}/app-lamsa.apk"
 
       - name: Upload installable Lamsa APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-lamsa-apk
-          path: \${{ runner.temp }}/app-lamsa.apk
+          path: ${{ runner.temp }}/app-lamsa.apk
           if-no-files-found: error
 
       - name: Upload unit test report
