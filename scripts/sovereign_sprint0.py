@@ -193,7 +193,9 @@ def rewrite_sources() -> None:
         in_triple = False
         for line in text.splitlines():
             stripped = line.lstrip()
-            if HANGUL.search(line) and stripped.startswith(("//", "/*", "*", "*/")):
+            if HANGUL.search(line) and stripped.startswith("//"):
+                continue
+            if HANGUL.search(line) and stripped.startswith("*") and "/*" not in line and "*/" not in line:
                 continue
             line, in_triple = strip_hangul_line_comment(line, in_triple)
             cleaned.append(line)
