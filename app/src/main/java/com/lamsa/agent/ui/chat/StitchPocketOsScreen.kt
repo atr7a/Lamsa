@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -55,10 +54,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.core.SovereignApprovalGate
 import com.lamsa.agent.core.SovereignExecutionMode
-import com.lamsa.agent.core.SovereignToolCall
-import com.lamsa.agent.core.ToolRiskLevel
+import com.lamsa.agent.core.SovereignLoop
 import com.lamsa.agent.i18n.Lang
+import com.lamsa.agent.models.LamsaLiveLlmPlanner
+import com.lamsa.agent.models.LlmEndpointConfig
 import com.lamsa.agent.tools.FileDiffArtifact
 import com.lamsa.agent.tools.LamsaSlashSkill
 import com.lamsa.agent.tools.SovereignToolKitExecutor
@@ -74,17 +76,18 @@ private data class StitchChatItem(
     val id: String,
     val fromUser: Boolean,
     val text: String,
+    val traceSummary: String = "",
     val diffArtifact: FileDiffArtifact? = null,
     val rewound: Boolean = false,
 )
 
 /**
- * Active Google Stitch-inspired minimalist Pocket OS & Coding Agent UI:
- * - Clean Charcoal/Violet Dark Mode (#121212 / #8C7BFF) & Light Mode (#F9F9FB / #5C3BFE)
- * - Side Drawer with "Select Project Folder" (SAF Directory Picker) + PosixWorkspaceManager/SafGitSync indexing
- * - Slash Skills (`/research`, `/translate`, `/reverse`, `/fix`)
- * - Floating Glassmorphism Bottom Input Bar (`+`, `Mic`, `Send`)
- * - Clickable Diff Artifact Cards with Red/Green Diff Viewer & instant ShadowCheckpoint Rewind
+ * Live Google Stitch-inspired minimalist Pocket OS & Coding Agent UI:
+ * - Zero mock/hardcoded replies: every prompt runs through [SovereignLoop] + [LamsaLiveLlmPlanner]
+ *   calling the real LLM provider & API key saved in [AppGraph.settings].
+ * - Real tool execution (`read_file`, `edit_file`, `search_workspace`, `run_command`,
+ *   `list_workspace_files`, `find_media_files`, `inspect_archive`, `summarize_device_context`).
+ * - Clickable Diff Artifact cards with Red/Green Diff Viewer & instant ShadowCheckpoint Rewind.
  */
 @Composable
 fun StitchPocketOsScreen(
@@ -101,26 +104,15 @@ fun StitchPocketOsScreen(
     val workspaceManager = remember(workspaceRoot) { PosixWorkspaceManager(workspaceRoot) }
     val toolExecutor = remember(workspaceRoot) { SovereignToolKitExecutor(workspaceRoot, workspaceManager) }
 
-    var activeProjectName by remember { mutableStateOf(if (isArabic) "مساحة عمل لمسة" else "Lamsa Workspace") }
+    var activeProjectName by remember { mutableStateOf(if (isArabic) "لمسة" else "Lamsa") }
     var indexedSummary by remember { mutableStateOf("") }
     var executionMode by remember { mutableStateOf(SovereignExecutionMode.FLOW) }
     var selectedDrawerDest by remember { mutableStateOf<StitchDrawerDestination?>(StitchDrawerDestination.PROJECTS) }
     var inputText by remember { mutableStateOf("") }
+    var isRunning by remember { mutableStateOf(false) }
     var activeDiffDialog by remember { mutableStateOf<FileDiffArtifact?>(null) }
 
-    val messages = remember {
-        mutableStateListOf(
-            StitchChatItem(
-                id = "welcome",
-                fromUser = false,
-                text = if (isArabic) {
-                    "أهلاً بك في لمسة (Pocket OS). اختر مجلد المشروع من القائمة الجانبية أو استخدم الأوامر السريعة: /research و /translate و /reverse و /fix."
-                } else {
-                    "Welcome to Lamsa Pocket OS. Select a project folder from the drawer or run slash skills: /research, /translate, /reverse, /fix."
-                },
-            ),
-        )
-    }
+    val messages = remember { mutableStateListOf<StitchChatItem>() }
 
     // SAF Directory Picker for "Select Project Folder"
     val folderPicker = rememberLauncherForActivityResult(
@@ -144,66 +136,78 @@ fun StitchPocketOsScreen(
                     "${manifest.size} files · $symbolCount symbols"
                 }
                 indexedSummary = summary
-                messages.add(
-                    StitchChatItem(
-                        id = "ws-${System.currentTimeMillis()}",
-                        fromUser = false,
-                        text = if (isArabic) {
-                            "تم ربط وفهرسة مجلد المشروع «$folderName» عبر SAF ($summary)."
-                        } else {
-                            "Workspace '$folderName' synced & indexed via SAF ($summary)."
-                        },
-                    ),
-                )
             }
         }
     }
 
     fun submitPrompt(raw: String) {
         val text = raw.trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || isRunning) return
         messages.add(StitchChatItem("u-${System.currentTimeMillis()}", fromUser = true, text = text))
         inputText = ""
+        isRunning = true
 
         scope.launch {
-            val slashReply = withContext(Dispatchers.IO) { toolExecutor.handleSlashSkill(text) }
-            if (slashReply != null) {
-                messages.add(StitchChatItem("a-${System.currentTimeMillis()}", fromUser = false, text = slashReply))
-                return@launch
-            }
+            try {
+                val replyItem = withContext(Dispatchers.IO) {
+                    val config = LlmEndpointConfig.fromSettings(AppGraph.settings)
+                    if (config.requiresApiKey()) {
+                        return@withContext StitchChatItem(
+                            id = "err-${System.currentTimeMillis()}",
+                            fromUser = false,
+                            text = "الرجاء إدخال مفتاح API في الإعدادات أولاً.",
+                        )
+                    }
 
-            // Direct executable tool shortcuts (read / search / cmd / demo patch)
-            val resultItem = withContext(Dispatchers.IO) {
-                when {
-                    text.startsWith("read ", ignoreCase = true) -> {
-                        val path = text.substringAfter(" ").trim()
-                        val out = toolExecutor.execute(SovereignToolCall("read_file", mapOf("path" to path)))
-                        StitchChatItem("a-${System.currentTimeMillis()}", false, out.output)
+                    val priorArtifactsCount = toolExecutor.diffArtifacts.size
+                    val planner = LamsaLiveLlmPlanner(
+                        config = config,
+                        http = AppGraph.http,
+                    )
+                    // Feed recent conversation turns for real multi-turn memory
+                    messages.dropLast(1).takeLast(8).forEach { m ->
+                        planner.appendPriorTurn(if (m.fromUser) "user" else "assistant", m.text)
                     }
-                    text.startsWith("search ", ignoreCase = true) -> {
-                        val q = text.substringAfter(" ").trim()
-                        val out = toolExecutor.execute(SovereignToolCall("search_workspace", mapOf("regex" to q)))
-                        StitchChatItem("a-${System.currentTimeMillis()}", false, out.output)
+
+                    val loop = SovereignLoop(
+                        planner = planner,
+                        dispatcher = toolExecutor,
+                        approvalGate = SovereignApprovalGate { _, mode -> mode == SovereignExecutionMode.FLOW },
+                        maxSteps = 10,
+                    )
+
+                    val expandedGoal = toolExecutor.expandSlashSkillPrompt(text)
+                    val result = loop.run(goal = expandedGoal, mode = executionMode)
+
+                    val newArtifact = if (toolExecutor.diffArtifacts.size > priorArtifactsCount) {
+                        toolExecutor.diffArtifacts.last()
+                    } else {
+                        null
                     }
-                    text.startsWith("cmd ", ignoreCase = true) -> {
-                        val c = text.substringAfter(" ").trim()
-                        val out = toolExecutor.execute(SovereignToolCall("run_command", mapOf("cmd" to c)))
-                        StitchChatItem("a-${System.currentTimeMillis()}", false, out.output)
-                    }
-                    else -> {
-                        // Index workspace & answer with real Repo Map context
-                        val repoMap = workspaceManager.buildRepoMap(maxFiles = 40)
-                        val latestArtifact = toolExecutor.diffArtifacts.lastOrNull()
-                        val reply = if (isArabic) {
-                            "وضع ${executionMode.name} جاهز في «$activeProjectName» (${repoMap.size} ملفات مفهرسة). استخدم `read <path>` أو `search <regex>` أو `cmd <command>` أو أوامر `/` السريعة، أو افتح الإعدادات لربط نموذج سحابي."
-                        } else {
-                            "${executionMode.name} mode ready in '$activeProjectName' (${repoMap.size} indexed files). Use `read <path>`, `search <regex>`, `cmd <command>`, or `/` skills — or open Settings to configure your cloud LLM key."
-                        }
-                        StitchChatItem("a-${System.currentTimeMillis()}", false, reply, diffArtifact = latestArtifact)
-                    }
+                    val toolSteps = result.trace
+                        .filter { it.phase == "tool" || it.phase == "doom_loop" }
+                        .joinToString("\n") { "• [${it.phase}] ${it.detail}" }
+
+                    StitchChatItem(
+                        id = "a-${System.currentTimeMillis()}",
+                        fromUser = false,
+                        text = result.finalMessage,
+                        traceSummary = toolSteps,
+                        diffArtifact = newArtifact,
+                    )
                 }
+                messages.add(replyItem)
+            } catch (t: Throwable) {
+                messages.add(
+                    StitchChatItem(
+                        id = "ex-${System.currentTimeMillis()}",
+                        fromUser = false,
+                        text = "حدث خطأ أثناء تنفيذ الطلب: ${t.message}",
+                    ),
+                )
+            } finally {
+                isRunning = false
             }
-            messages.add(resultItem)
         }
     }
 
@@ -219,7 +223,6 @@ fun StitchPocketOsScreen(
                         .statusBarsPadding()
                         .padding(vertical = 8.dp),
                 ) {
-                    // Select Project Folder (SAF)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = colors.primary.copy(alpha = 0.14f),
@@ -356,12 +359,22 @@ fun StitchPocketOsScreen(
                                 if (item.fromUser) colors.primary.copy(alpha = 0.4f) else colors.outline,
                             ),
                         ) {
-                            Text(
-                                text = item.text,
-                                color = colors.onSurface,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                if (item.traceSummary.isNotBlank()) {
+                                    Text(
+                                        text = item.traceSummary,
+                                        color = colors.onSurfaceVariant,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
+                                Text(
+                                    text = item.text,
+                                    color = colors.onSurface,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
                         }
 
                         // Clickable Diff Artifact Card + Instant Rewind
@@ -408,6 +421,17 @@ fun StitchPocketOsScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (isRunning) {
+                    item(key = "thinking_indicator") {
+                        Text(
+                            text = if (isArabic) "جاري التفكير وتنفيذ الأدوات..." else "Thinking & executing tools...",
+                            color = colors.primary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
                     }
                 }
             }

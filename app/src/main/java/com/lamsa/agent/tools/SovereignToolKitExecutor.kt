@@ -23,6 +23,7 @@ data class FileDiffArtifact(
 
 /**
  * Built-in Slash Skills (`/research`, `/translate`, `/reverse`, `/fix`) for Lamsa Pocket OS.
+ * Expanded into structured instructions sent to the real LLM (never hardcoded mock replies).
  */
 enum class LamsaSlashSkill(
     val command: String,
@@ -41,7 +42,8 @@ enum class LamsaSlashSkill(
  * - `edit_file(path, old_text, new_text)` with automatic ShadowCheckpoint before mutation
  * - `search_workspace(regex)` honoring `.lamsaignore`
  * - `run_command(cmd)` inside sandboxed workspace (safe read/dev allowlist, bounded timeout)
- * - Slash skill command dispatcher (`/research`, `/translate`, `/reverse`, `/fix`)
+ * - Migrated legacy capabilities: `list_workspace_files` (Tidy files), `find_media_files` (Find photos),
+ *   `inspect_archive` (/reverse), and `summarize_device_context` (Today/Workspace summary)
  */
 class SovereignToolKitExecutor(
     private val workspaceRoot: File,
@@ -55,6 +57,8 @@ class SovereignToolKitExecutor(
     private val allowedCommandPrefixes = setOf(
         "ls", "pwd", "echo", "cat", "head", "tail", "wc", "find", "grep", "git", "stat",
     )
+
+    private val mediaExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "mp4", "mkv", "heic")
 
     override suspend fun execute(call: SovereignToolCall): SovereignToolOutput {
         return try {
@@ -96,10 +100,50 @@ class SovereignToolKitExecutor(
                     runSandboxedCommand(cmd)
                 }
 
+                "list_workspace_files" -> {
+                    val root = workspaceRoot.canonicalFile
+                    val files = workspaceManager.listTrackedFiles()
+                    val listing = if (files.isEmpty()) {
+                        "Workspace is currently empty. Ask the user to select a project folder via SAF."
+                    } else {
+                        files.joinToString("\n") { f ->
+                            "${f.relativeTo(root).path.replace('\\', '/')} (${f.length()} B)"
+                        }
+                    }
+                    SovereignToolOutput(call.toolName, success = true, output = listing)
+                }
+
+                "find_media_files" -> {
+                    val query = call.arguments["query"].orEmpty().trim()
+                    val root = workspaceRoot.canonicalFile
+                    val found = workspaceManager.listTrackedFiles()
+                        .filter { it.extension.lowercase() in mediaExtensions }
+                        .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+                    val out = if (found.isEmpty()) {
+                        "No media files found in workspace matching '$query'."
+                    } else {
+                        found.joinToString("\n") { "${it.relativeTo(root).path} (${it.length()} B)" }
+                    }
+                    SovereignToolOutput(call.toolName, success = true, output = out)
+                }
+
+                "inspect_archive" -> {
+                    val path = call.arguments["path"].orEmpty()
+                    SovereignToolOutput(call.toolName, success = true, output = inspectArchiveStatic(path))
+                }
+
+                "summarize_device_context" -> {
+                    val tracked = workspaceManager.listTrackedFiles()
+                    val repoMap = workspaceManager.buildRepoMap(maxFiles = 40)
+                    val symbols = repoMap.sumOf { it.symbols.size }
+                    val out = "Workspace root: ${workspaceRoot.name}\nTracked files: ${tracked.size}\nIndexed source files: ${repoMap.size}\nSymbols: $symbols"
+                    SovereignToolOutput(call.toolName, success = true, output = out)
+                }
+
                 else -> SovereignToolOutput(
                     call.toolName,
                     success = false,
-                    output = "Unknown tool '${call.toolName}'. Available: read_file, edit_file, search_workspace, run_command.",
+                    output = "Unknown tool '${call.toolName}'.",
                 )
             }
         } catch (t: Throwable) {
@@ -157,7 +201,6 @@ class SovereignToolKitExecutor(
 
     fun rewindArtifact(checkpointId: String): Boolean = workspaceManager.rewindToCheckpoint(checkpointId)
 
-    /** Safe static archive inspection for `/reverse <file.apk|file.jar>` */
     fun inspectArchiveStatic(relativePath: String, maxEntries: Int = 30): String {
         val target = File(workspaceRoot.canonicalFile, relativePath).canonicalFile
         if (!target.path.startsWith(workspaceRoot.canonicalFile.path) || !target.exists()) {
@@ -172,31 +215,25 @@ class SovereignToolKitExecutor(
         }
     }
 
-    fun handleSlashSkill(input: String): String? {
-        val trimmed = input.trim()
+    /**
+     * Expands a slash skill into a real directive sent to the live LLM (never returns a mock answer).
+     */
+    fun expandSlashSkillPrompt(userInput: String): String {
+        val trimmed = userInput.trim()
         val arg = trimmed.substringAfter(" ", "").trim()
         return when {
-            trimmed.startsWith("/research") -> {
-                val repoMap = workspaceManager.buildRepoMap(maxFiles = 20)
-                "[/research] Research-First Plan for '${arg.ifBlank { "current workspace" }}':\n" +
-                    "1. Indexed ${repoMap.size} source files in workspace.\n" +
-                    "2. Ready to verify official Android/Kotlin docs and cross-check symbols before editing."
-            }
-            trimmed.startsWith("/translate") -> {
-                "[/translate] Ready to translate '${arg.ifBlank { "selected text/file" }}' between Arabic (RTL) and English while preserving code syntax and keys."
-            }
-            trimmed.startsWith("/reverse") -> {
-                if (arg.isBlank()) {
-                    "[/reverse] Usage: /reverse <relative-path-to.apk-or.jar>"
-                } else {
-                    inspectArchiveStatic(arg)
-                }
-            }
-            trimmed.startsWith("/fix") -> {
-                val repoMap = workspaceManager.buildRepoMap(maxFiles = 20)
-                "[/fix] Auto-Fix active (${repoMap.size} tracked source files). ShadowCheckpoint armed for instant Rewind before any patch."
-            }
-            else -> null
+            trimmed.startsWith("/research") ->
+                "Perform deep technical research on: ${arg.ifBlank { "the current workspace files" }}. " +
+                    "First inspect workspace files with `list_workspace_files` or `search_workspace`, then provide a structured, verified technical answer."
+            trimmed.startsWith("/translate") ->
+                "Translate the following content or workspace file accurately between Arabic and English while preserving code syntax and identifiers: " +
+                    arg.ifBlank { "(ask the user which text or file to translate, or list workspace files first)" }
+            trimmed.startsWith("/reverse") ->
+                "Perform safe static archive inspection using `inspect_archive` on: ${arg.ifBlank { "(first call list_workspace_files to locate any .apk or .jar file)" }}, then summarize its structure and components."
+            trimmed.startsWith("/fix") ->
+                "Diagnose and fix the issue: ${arg.ifBlank { "inspect workspace files with list_workspace_files and search_workspace to find errors" }}. " +
+                    "Read the relevant file with `read_file` before applying a minimal patch with `edit_file`."
+            else -> trimmed
         }
     }
 }
