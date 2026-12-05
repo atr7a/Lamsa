@@ -14,22 +14,22 @@ import java.io.File
 class PocketOsCoreTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun sovereignLoopRespectsFlowAskModesAndSecurityGates() {
-        val loop = SovereignLoop(mode = AgentExecutionMode.FLOW)
+    @Test fun loopGuardRespectsFlowAskModesAndSecurityGates() {
+        val guard = PocketOsLoopGuard(mode = AgentExecutionMode.FLOW)
 
         // Normal write allowed in FLOW mode
-        val flowWrite = loop.evaluateNextStep(LoopStepRequest("edit_file", "a.kt", isWriteOrMutation = true))
+        val flowWrite = guard.evaluateNextStep(LoopStepRequest("edit_file", "a.kt", isWriteOrMutation = true))
         assertTrue(flowWrite.allowed)
         assertFalse(flowWrite.requiresUserConfirmation)
 
         // Sensitive financial/security action ALWAYS requires confirmation even in FLOW mode
-        val sensitive = loop.evaluateNextStep(LoopStepRequest("pay_order", "{}", isSensitiveSecurityOrFinancial = true))
+        val sensitive = guard.evaluateNextStep(LoopStepRequest("pay_order", "{}", isSensitiveSecurityOrFinancial = true))
         assertFalse(sensitive.allowed)
         assertTrue(sensitive.requiresUserConfirmation)
 
         // ASK mode requires approval before write tools
-        loop.mode = AgentExecutionMode.ASK
-        val askWrite = loop.evaluateNextStep(LoopStepRequest("edit_file", "b.kt", isWriteOrMutation = true))
+        guard.mode = AgentExecutionMode.ASK
+        val askWrite = guard.evaluateNextStep(LoopStepRequest("edit_file", "b.kt", isWriteOrMutation = true))
         assertFalse(askWrite.allowed)
         assertTrue(askWrite.requiresUserConfirmation)
     }

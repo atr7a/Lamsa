@@ -1,87 +1,236 @@
 package com.lamsa.agent.core
 
-import com.lamsa.agent.models.RuntimeModelFallback
+/**
+ * Execution autonomy mode for [SovereignLoop].
+ *
+ * - [ASK]: Requests explicit user approval before any state-changing tool call.
+ * - [FLOW]: Default smart autonomy — auto-executes read, search, edit, build, and test loops
+ *   with pre-turn checkpoints, pausing only for [ToolRiskLevel.HIGH] actions.
+ * - [SANDBOX]: Autonomous execution confined to an ephemeral/isolated sandbox.
+ */
+enum class SovereignExecutionMode {
+    ASK,
+    FLOW,
+    SANDBOX,
+}
+
+enum class ToolRiskLevel {
+    READ_ONLY,
+    MUTATING_REVERSIBLE,
+    HIGH,
+}
+
+data class SovereignToolCall(
+    val toolName: String,
+    val arguments: Map<String, String> = emptyMap(),
+    val riskLevel: ToolRiskLevel = ToolRiskLevel.READ_ONLY,
+    val rationale: String = "",
+)
+
+data class SovereignToolOutput(
+    val toolName: String,
+    val success: Boolean,
+    val output: String,
+    val compacted: Boolean = false,
+)
+
+sealed interface ModelTurnDecision {
+    data class InvokeTool(
+        val call: SovereignToolCall,
+        val thought: String = "",
+    ) : ModelTurnDecision
+
+    data class FinalAnswer(
+        val message: String,
+        val thought: String = "",
+    ) : ModelTurnDecision
+}
+
+data class LoopTraceEvent(
+    val step: Int,
+    val phase: String,
+    val detail: String,
+    val timestampMs: Long,
+)
+
+enum class LoopStopReason {
+    COMPLETED,
+    MAX_STEPS_REACHED,
+    DOOM_LOOP_HALTED,
+    USER_DENIED,
+}
+
+data class SovereignLoopResult(
+    val stopReason: LoopStopReason,
+    val finalMessage: String,
+    val stepsExecuted: Int,
+    val checkpointIds: List<String>,
+    val trace: List<LoopTraceEvent>,
+)
+
+fun interface SovereignModelPlanner {
+    suspend fun nextTurn(
+        goal: String,
+        history: List<SovereignToolOutput>,
+        systemHints: List<String>,
+        stepIndex: Int,
+    ): ModelTurnDecision
+}
+
+fun interface SovereignToolDispatcher {
+    suspend fun execute(call: SovereignToolCall): SovereignToolOutput
+}
+
+fun interface SovereignApprovalGate {
+    suspend fun requestApproval(call: SovereignToolCall, mode: SovereignExecutionMode): Boolean
+}
+
+fun interface SovereignCheckpointHook {
+    suspend fun createCheckpoint(label: String): String?
+}
 
 /**
- * Pocket OS Sovereign Execution Loop supporting FLOW (autonomous) and ASK (confirm-before-write)
- * modes, integrated with Doom-loop detection, automatic 429 model fallback, context compaction,
- * and mandatory confirmation gates for financial/destructive/credential/security actions.
+ * Sovereign autonomous execution loop (Think -> Gate -> Checkpoint -> Tool -> Observe -> Compact).
+ *
+ * Built directly on Kotlin Coroutines with zero external orchestration lock-in. Integrates
+ * [DoomLoopDetector] to prevent infinite identical tool calls and [DeepResearchOrchestrator]
+ * to keep verbose tool outputs within the context budget.
  */
-enum class AgentExecutionMode { FLOW, ASK }
-
-data class LoopStepRequest(
-    val toolName: String,
-    val normalizedArgs: String,
-    val isWriteOrMutation: Boolean = false,
-    val isSensitiveSecurityOrFinancial: Boolean = false,
-)
-
-data class LoopStepDecision(
-    val allowed: Boolean,
-    val requiresUserConfirmation: Boolean,
-    val reason: String,
-    val pivotHint: String? = null,
-)
-
 class SovereignLoop(
-    var mode: AgentExecutionMode = AgentExecutionMode.FLOW,
-    val orchestrator: AdkOrchestrator = AdkOrchestrator(),
+    private val planner: SovereignModelPlanner,
+    private val dispatcher: SovereignToolDispatcher,
+    private val approvalGate: SovereignApprovalGate = SovereignApprovalGate { _, _ -> false },
+    private val checkpointHook: SovereignCheckpointHook = SovereignCheckpointHook { null },
+    private val doomLoopDetector: DoomLoopDetector = DoomLoopDetector(maxConsecutiveRepeats = 2),
+    private val maxSteps: Int = 16,
+    private val maxDoomPivots: Int = 2,
+    private val maxToolOutputChars: Int = 2_400,
+    private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
-    private var stepCount = 0
-    private val maxStepsPerRun = 40
+    suspend fun run(
+        goal: String,
+        mode: SovereignExecutionMode = SovereignExecutionMode.FLOW,
+    ): SovereignLoopResult {
+        doomLoopDetector.reset()
+        val history = mutableListOf<SovereignToolOutput>()
+        val hints = mutableListOf<String>()
+        val checkpoints = mutableListOf<String>()
+        val trace = mutableListOf<LoopTraceEvent>()
+        var doomPivotCount = 0
 
-    fun evaluateNextStep(request: LoopStepRequest): LoopStepDecision {
-        if (stepCount >= maxStepsPerRun) {
-            return LoopStepDecision(
-                allowed = false,
-                requiresUserConfirmation = true,
-                reason = "Step budget reached ($maxStepsPerRun). Confirm to continue.",
-            )
+        for (step in 1..maxSteps) {
+            val decision = planner.nextTurn(goal, history.toList(), hints.toList(), step)
+
+            when (decision) {
+                is ModelTurnDecision.FinalAnswer -> {
+                    if (decision.thought.isNotBlank()) {
+                        trace.add(LoopTraceEvent(step, "thought", decision.thought, clock()))
+                    }
+                    trace.add(LoopTraceEvent(step, "complete", decision.message.take(160), clock()))
+                    return SovereignLoopResult(
+                        stopReason = LoopStopReason.COMPLETED,
+                        finalMessage = decision.message,
+                        stepsExecuted = step,
+                        checkpointIds = checkpoints.toList(),
+                        trace = trace.toList(),
+                    )
+                }
+
+                is ModelTurnDecision.InvokeTool -> {
+                    val call = decision.call
+                    if (decision.thought.isNotBlank()) {
+                        trace.add(LoopTraceEvent(step, "thought", decision.thought, clock()))
+                    }
+
+                    val normalizedArgs = normalizeArgs(call.arguments)
+                    val doomVerdict = doomLoopDetector.recordAndEvaluate(call.toolName, normalizedArgs)
+                    if (doomVerdict.blocked) {
+                        doomPivotCount++
+                        val hint = doomVerdict.pivotHint
+                            ?: "Repeated identical call to ${call.toolName} blocked; choose another strategy."
+                        hints.add(hint)
+                        trace.add(LoopTraceEvent(step, "doom_loop", hint, clock()))
+                        if (doomPivotCount > maxDoomPivots) {
+                            return SovereignLoopResult(
+                                stopReason = LoopStopReason.DOOM_LOOP_HALTED,
+                                finalMessage = "Stopped after repeated identical calls to '${call.toolName}'.",
+                                stepsExecuted = step,
+                                checkpointIds = checkpoints.toList(),
+                                trace = trace.toList(),
+                            )
+                        }
+                        continue
+                    }
+
+                    if (requiresApproval(call.riskLevel, mode)) {
+                        val approved = approvalGate.requestApproval(call, mode)
+                        trace.add(
+                            LoopTraceEvent(
+                                step = step,
+                                phase = "approval",
+                                detail = "${call.toolName} (${call.riskLevel}) -> ${if (approved) "approved" else "denied"}",
+                                timestampMs = clock(),
+                            ),
+                        )
+                        if (!approved) {
+                            return SovereignLoopResult(
+                                stopReason = LoopStopReason.USER_DENIED,
+                                finalMessage = "Action '${call.toolName}' was cancelled by user policy.",
+                                stepsExecuted = step,
+                                checkpointIds = checkpoints.toList(),
+                                trace = trace.toList(),
+                            )
+                        }
+                    }
+
+                    if (call.riskLevel != ToolRiskLevel.READ_ONLY) {
+                        val cpId = checkpointHook.createCheckpoint("step-$step-${call.toolName}")
+                        if (!cpId.isNullOrBlank()) {
+                            checkpoints.add(cpId)
+                            trace.add(LoopTraceEvent(step, "checkpoint", cpId, clock()))
+                        }
+                    }
+
+                    val rawResult = dispatcher.execute(call)
+                    val compaction = DeepResearchOrchestrator.compactToolOutput(
+                        raw = rawResult.output,
+                        maxChars = maxToolOutputChars,
+                    )
+                    val wasCompacted = compaction.compactedText.length < rawResult.output.length
+                    val stored = rawResult.copy(
+                        output = compaction.compactedText,
+                        compacted = wasCompacted,
+                    )
+                    history.add(stored)
+                    trace.add(
+                        LoopTraceEvent(
+                            step = step,
+                            phase = "tool",
+                            detail = "${call.toolName}: success=${stored.success}, chars=${stored.output.length}",
+                            timestampMs = clock(),
+                        ),
+                    )
+                }
+            }
         }
 
-        // Security/financial/destructive confirmation is ALWAYS enforced in both FLOW and ASK modes.
-        if (request.isSensitiveSecurityOrFinancial) {
-            return LoopStepDecision(
-                allowed = false,
-                requiresUserConfirmation = true,
-                reason = "Sensitive action (${request.toolName}) requires explicit user confirmation.",
-            )
-        }
-
-        val doom = orchestrator.beforeToolCall("lamsa_executor", request.toolName, request.normalizedArgs)
-        if (doom.blocked) {
-            return LoopStepDecision(
-                allowed = false,
-                requiresUserConfirmation = false,
-                reason = "Blocked by DoomLoopDetector after ${doom.repeatCount} identical calls.",
-                pivotHint = doom.pivotHint,
-            )
-        }
-
-        if (mode == AgentExecutionMode.ASK && request.isWriteOrMutation) {
-            return LoopStepDecision(
-                allowed = false,
-                requiresUserConfirmation = true,
-                reason = "ASK mode requires user approval before executing write tool '${request.toolName}'.",
-            )
-        }
-
-        stepCount++
-        return LoopStepDecision(
-            allowed = true,
-            requiresUserConfirmation = false,
-            reason = "Approved in ${mode.name} mode (step $stepCount).",
+        return SovereignLoopResult(
+            stopReason = LoopStopReason.MAX_STEPS_REACHED,
+            finalMessage = "Reached step limit ($maxSteps) before completing the task.",
+            stepsExecuted = maxSteps,
+            checkpointIds = checkpoints.toList(),
+            trace = trace.toList(),
         )
     }
 
-    fun handleModelError(failedModelId: String, httpCode: Int): String =
-        orchestrator.onModelError("lamsa_executor", failedModelId, httpCode)
-
-    fun compactOutput(raw: String): String =
-        orchestrator.compactContextIfNeeded("lamsa_executor", raw)
-
-    fun resetRun() {
-        stepCount = 0
-        orchestrator.doomLoopDetector.reset()
+    internal fun requiresApproval(risk: ToolRiskLevel, mode: SovereignExecutionMode): Boolean = when (mode) {
+        SovereignExecutionMode.ASK -> risk != ToolRiskLevel.READ_ONLY
+        SovereignExecutionMode.FLOW -> risk == ToolRiskLevel.HIGH
+        SovereignExecutionMode.SANDBOX -> false
     }
+
+    private fun normalizeArgs(args: Map<String, String>): String =
+        args.entries
+            .sortedBy { it.key }
+            .joinToString("&") { "${it.key.trim()}=${it.value.trim()}" }
 }

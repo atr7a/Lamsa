@@ -1,5 +1,6 @@
 package com.lamsa.agent.ui
 
+import androidx.compose.ui.graphics.toArgb
 import com.lamsa.agent.ui.chat.StitchDrawerDestination
 import com.lamsa.agent.ui.theme.StitchColors
 import com.lamsa.agent.ui.theme.StitchMotion
@@ -9,10 +10,10 @@ import org.junit.Test
 
 class StitchUiAndWorkspaceTest {
     @Test fun stitchThemeDefinesExactMinimalLightAndDarkPalettes() {
-        assertEquals(0xFFF9F9FB.toInt(), StitchColors.LightBackground.value.shr(32).toInt())
-        assertEquals(0xFF5C3BFE.toInt(), StitchColors.LightPrimary.value.shr(32).toInt())
-        assertEquals(0xFF121212.toInt(), StitchColors.DarkBackground.value.shr(32).toInt())
-        assertEquals(0xFF8C7BFF.toInt(), StitchColors.DarkPrimary.value.shr(32).toInt())
+        assertEquals(0xFFF9F9FB.toInt(), StitchColors.LightBackground.toArgb())
+        assertEquals(0xFF5C3BFE.toInt(), StitchColors.LightPrimary.toArgb())
+        assertEquals(0xFF121212.toInt(), StitchColors.DarkBackground.toArgb())
+        assertEquals(0xFF8C7BFF.toInt(), StitchColors.DarkPrimary.toArgb())
         assertTrue(StitchMotion.STANDARD_MS in 200..300)
     }
 
