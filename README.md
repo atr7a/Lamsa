@@ -18,8 +18,7 @@
 
 Lamsa is an Android application that brings multi-provider AI chat, a coding workspace and permission-aware phone operations into one interface. The model proposes; the application enforces what can actually happen.
 
-The project has its own product identity, interface direction and development roadmap. Its current codebase retains and extends components from [OpenPhoneUse](https://github.com/joungminsung/openphoneuse); upstream notices and the MIT license remain in place. See [UPSTREAM.md](UPSTREAM.md).
-
+The project has its own product identity, interface direction and development roadmap. Its current codebase retains and extends components from 
 ## Core capabilities
 
 - **Multi-provider models:** ChatGPT sign-in, OpenAI API, Claude, Gemini, Grok and OpenAI-compatible endpoints.
