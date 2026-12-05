@@ -3,6 +3,22 @@ package com.phoneuse.i18n
 /** Reviewed Arabic UI translations. Missing entries intentionally fall back to English until translated. */
 internal object ArabicStrings {
     private val values = mapOf(
+        "Autonomy and tools" to "الاستقلالية والأدوات",
+        "Autonomy level" to "مستوى الاستقلالية",
+        "Guided" to "موجّه",
+        "Autonomous" to "مستقل",
+        "Full Power-User" to "تحكم متقدم كامل",
+        "LAN router access" to "الوصول إلى الراوتر المحلي",
+        "Wi-Fi diagnostics" to "تشخيص Wi-Fi",
+        "File workbench" to "ورشة إدارة الملفات",
+        "Notification actions" to "إجراءات الإشعارات",
+        "Clipboard memory" to "ذاكرة الحافظة",
+        "Direct Android intents" to "أوامر Android المباشرة",
+        "Routine automation" to "أتمتة الروتينات",
+        "Device and live context" to "سياق الجهاز المباشر",
+        "Floating vision" to "الرؤية العائمة",
+        "Shizuku power tools" to "أدوات Shizuku المتقدمة",
+        "The app still enforces confirmations for financial, destructive, security and credential actions." to "يبقي التطبيق تأكيدات العمليات المالية والحذف والأمان وإدخال بيانات الدخول إلزامية.",
         "Back" to "رجوع",
         "Close" to "إغلاق",
         "Cancel" to "إلغاء",

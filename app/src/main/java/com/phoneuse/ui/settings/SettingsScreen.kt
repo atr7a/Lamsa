@@ -45,6 +45,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
+import com.phoneuse.agent.policy.AutonomyLevel
+import com.phoneuse.agent.policy.ToolCapability
 import com.phoneuse.app.AssistAction
 import com.phoneuse.app.ControlSpeed
 import com.phoneuse.app.FontSize
@@ -202,6 +204,8 @@ fun SettingsScreen(
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
     val readAloud by settings.readAloud.collectAsState(false)
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
+    val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
+    val enabledToolCapabilities by settings.enabledToolCapabilities.collectAsState(emptySet())
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
@@ -286,6 +290,30 @@ fun SettingsScreen(
                     sub = tr("Accessibility, files, notifications, location", "접근성, 파일, 알림, 위치"),
                     dot = if (missing == 0) c.success else c.accentText,
                 )
+            }
+
+            Section(tr("Autonomy and tools", "الاستقلالية والأدوات"))
+            Group {
+                ValueRow(
+                    tr("Autonomy level", "مستوى الاستقلالية"),
+                    label(AUTONOMY_LEVEL_LABELS, autonomyLevel),
+                    onClick = { choice = Choice.AUTONOMY },
+                    first = true,
+                    sub = tr(
+                        "The app still enforces confirmations for financial, destructive, security and credential actions.",
+                        "يبقي التطبيق تأكيدات العمليات المالية والحذف والأمان وإدخال بيانات الدخول إلزامية.",
+                    ),
+                )
+                ToolCapability.entries.forEachIndexed { index, capability ->
+                    SwitchRow(
+                        toolCapabilityTitle(capability),
+                        toolCapabilityDescription(capability),
+                        capability in enabledToolCapabilities,
+                        first = index == 0,
+                    ) { enabled ->
+                        scope.launch { settings.setToolEnabled(capability, enabled) }
+                    }
+                }
             }
 
             Section(tr("Phone control", "폰 조작"))
@@ -448,6 +476,16 @@ fun SettingsScreen(
             Choice.FONT -> ChoiceDialog(tr("Text size", "글자 크기"), FONT_LABELS, fontSize, close) { v -> scope.launch { settings.setFontSize(v) } }
             Choice.UNFOLDED -> ChoiceDialog(tr("On the unfolded screen", "펼친 화면에서"), UNFOLDED_LABELS, unfolded, close) { v -> scope.launch { settings.setUnfoldedLayout(v) } }
             Choice.VOICE -> ChoiceDialog(tr("Speak by voice", "음성으로 말하기"), VOICE_LABELS, voice, close) { v -> scope.launch { settings.setVoiceLanguage(v) } }
+            Choice.AUTONOMY -> ChoiceDialog(
+                tr("Autonomy level", "مستوى الاستقلالية"),
+                AUTONOMY_LEVEL_LABELS,
+                autonomyLevel,
+                close,
+                note = tr(
+                    "Guided asks before local changes. Autonomous may perform reversible local work. Full Power-User reduces routine prompts. All modes keep critical confirmations and Android permissions.",
+                    "الوضع الموجّه يطلب التأكيد قبل التغييرات المحلية. المستقل ينفّذ التغييرات القابلة للعكس. والتحكم المتقدم يقلل الأسئلة الروتينية. تبقى التأكيدات الحساسة وأذونات Android إلزامية في جميع الأوضاع.",
+                ),
+            ) { level -> scope.launch { settings.setUserAutonomyLevel(level) } }
             Choice.SCREEN -> ChoiceDialog(
                 tr("Screen content sent to the model", "모델에 보내는 화면 내용"), SCREEN_LABELS, screenContent, close,
                 note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen. Screens made only of images get harder to handle.", "‘글자만’이면 화면 캡처는 보내지 않고 화면의 글자와 구조만 보내요. 그림으로만 된 화면은 다루기 어려워져요."),
