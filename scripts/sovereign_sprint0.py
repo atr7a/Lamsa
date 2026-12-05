@@ -222,6 +222,7 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/core/PointRiskReviewTest.kt",
         "app/src/test/java/com/lamsa/agent/core/RiskJudgeTest.kt",
         "app/src/test/java/com/lamsa/agent/core/RoutineToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/ScreenSafetyTest.kt",
         "app/src/test/java/com/lamsa/agent/core/ToolExecutorTest.kt",
         "app/src/test/java/com/lamsa/agent/core/UserAskedTest.kt",
         "app/src/test/java/com/lamsa/agent/mcp/McpClientTest.kt",
@@ -253,6 +254,7 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/ui/fold/FoldLayoutPolicyTest.kt",
         "app/src/test/java/com/lamsa/agent/ui/usage/UsageTextTest.kt",
         "app/src/test/java/com/lamsa/agent/understand/DigestGroupsTest.kt",
+        "app/src/test/java/com/lamsa/agent/understand/JudgmentCheckTest.kt",
         "app/src/test/java/com/lamsa/agent/understand/JudgmentTest.kt",
         "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
         "app/src/test/java/com/lamsa/agent/usage/UsageDaysTest.kt",
@@ -289,6 +291,22 @@ class LamsaRiskGuardTest {
 ''', encoding="utf-8")
 
     patches = [
+        (
+            "app/src/test/java/com/lamsa/agent/screen/ScreenBusyTest.kt",
+            [
+                ('assertTrue(ScreenBusy.isBusy(screen(node("android.widget.TextView", "불러오는 중…"))))',
+                 'assertTrue(ScreenBusy.isBusy(screen(node("android.widget.TextView", "Loading…"))))'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/phone/SmsParsersTest.kt",
+            [
+                ('assertEquals("[Web발신] 인증번호 [●●●●●●]를 입력해주세요", SmsParsers.maskCodes("[Web발신] 인증번호 [482913]를 입력해주세요"))',
+                 'assertEquals("Your verification code is ●●●●●●", SmsParsers.maskCodes("Your verification code is 482913"))'),
+                ('assertEquals("●●●●●● 입력", SmsParsers.maskCodes("482913 입력", "본인확인\\n482913 입력"))',
+                 'assertEquals("Code: ●●●●●●", SmsParsers.maskCodes("Code: 482913"))'),
+            ],
+        ),
         (
             "app/src/test/java/com/lamsa/agent/mcp/McpRegistryTest.kt",
             [
