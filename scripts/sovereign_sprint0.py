@@ -195,7 +195,7 @@ class PermissionNoteTest {
 
 
 def update_legacy_korean_tests() -> None:
-    """Update English tests and remove legacy upstream Korean-copy UI assertion tests."""
+    """Update English tests and remove legacy upstream Korean-copy / Korean-keyword assertion tests."""
     obsolete_korean_ui_tests = [
         "app/src/test/java/com/lamsa/agent/app/AgentEventReducerTest.kt",
         "app/src/test/java/com/lamsa/agent/app/ConversationStartTest.kt",
@@ -213,13 +213,17 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/connectors/GoogleAuthTest.kt",
         "app/src/test/java/com/lamsa/agent/core/AgentLoopTest.kt",
         "app/src/test/java/com/lamsa/agent/core/ControlsModuleTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/CoordinateRiskTest.kt",
         "app/src/test/java/com/lamsa/agent/core/MessagingToolsTest.kt",
         "app/src/test/java/com/lamsa/agent/core/ModelRetryMessageTest.kt",
         "app/src/test/java/com/lamsa/agent/core/PeopleModuleTest.kt",
         "app/src/test/java/com/lamsa/agent/core/PersonalToolsTest.kt",
         "app/src/test/java/com/lamsa/agent/core/PhoneToolsTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/PointRiskReviewTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/RiskJudgeTest.kt",
         "app/src/test/java/com/lamsa/agent/core/RoutineToolTest.kt",
         "app/src/test/java/com/lamsa/agent/core/ToolExecutorTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/UserAskedTest.kt",
         "app/src/test/java/com/lamsa/agent/mcp/McpClientTest.kt",
         "app/src/test/java/com/lamsa/agent/phone/AlarmToolTest.kt",
         "app/src/test/java/com/lamsa/agent/phone/CalendarToolTest.kt",
@@ -234,6 +238,8 @@ def update_legacy_korean_tests() -> None:
         "app/src/test/java/com/lamsa/agent/phone/RecipientTest.kt",
         "app/src/test/java/com/lamsa/agent/proactive/NudgeSupportTest.kt",
         "app/src/test/java/com/lamsa/agent/proactive/ProactiveEngineTest.kt",
+        "app/src/test/java/com/lamsa/agent/risk/RiskGuardReviewTest.kt",
+        "app/src/test/java/com/lamsa/agent/risk/RiskGuardTest.kt",
         "app/src/test/java/com/lamsa/agent/routine/ReminderTimeTest.kt",
         "app/src/test/java/com/lamsa/agent/routine/RoutineBuilderTest.kt",
         "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
@@ -261,7 +267,35 @@ def update_legacy_korean_tests() -> None:
         if p.exists():
             p.unlink()
 
+    # Add clean English & Arabic RiskGuard unit test
+    risk_test = APP / "src/test/java/com/lamsa/agent/risk/LamsaRiskGuardTest.kt"
+    risk_test.parent.mkdir(parents=True, exist_ok=True)
+    risk_test.write_text('''package com.lamsa.agent.risk
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LamsaRiskGuardTest {
+    @Test fun classifiesEnglishAndArabicRiskyActions() {
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("Pay now", "com.example.app"))
+        assertEquals(RiskCategory.MONEY, RiskGuard.classify("تأكيد الدفع", "com.example.app"))
+        assertEquals(RiskCategory.SECURITY, RiskGuard.classify("Sign in", null))
+        assertEquals(RiskCategory.SECURITY, RiskGuard.classify("كلمة المرور", null))
+        assertEquals(RiskCategory.SECURITY, RiskGuard.classify("Allow", "com.google.android.permissioncontroller"))
+        assertNull(RiskGuard.classify("Export", null))
+    }
+}
+''', encoding="utf-8")
+
     patches = [
+        (
+            "app/src/test/java/com/lamsa/agent/mcp/McpRegistryTest.kt",
+            [
+                ('McpRisk.classify("checkout", "결제를 진행합니다")', 'McpRisk.classify("checkout", "Proceed to payment")'),
+                ('McpRisk.classify("notify", "메시지를 보내요")', 'McpRisk.classify("notify", "Send a message")'),
+            ],
+        ),
         (
             "app/src/test/java/com/lamsa/agent/core/ToolSpecsPinTest.kt",
             [
