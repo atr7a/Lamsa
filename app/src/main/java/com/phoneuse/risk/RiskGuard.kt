@@ -4,9 +4,7 @@ package com.phoneuse.risk
 enum class RiskCategory { MONEY, SECURITY, DELETE, SEND, CHANGE }
 
 /**
- * A keyword match and how sure it is. A [strong] match (high-precision words: 결제, 송금, 삭제, 비밀번호, a price-only
- * button, a send in a pay or bank app) always asks the user, whatever the AI risk judge says; a weak one ("주문",
- * "게시", a dialog's "인증", a granted permission) may be cleared by the judge (see agent/RiskJudge.kt RiskCombine).
+ * A keyword match and confidence level. Strong matches always require user confirmation; weaker matches may be cleared by the risk judge.
  */
 data class RiskMatch(val category: RiskCategory, val strong: Boolean)
 
@@ -63,8 +61,7 @@ object RiskGuard {
     )
 
     /**
-     * Words about past purchases on shopping pages ("구매후기", "1만명 구매", "주문내역"): a product card carrying
-     * them is browsing, not buying. Removed before the money words are matched.
+     * Purchase-history words on shopping pages indicate browsing, not buying. They are removed before money words are matched.
      */
     private val purchaseInfo = Regex(
         """(?i)(?<![a-z])(?:purchase review|purchase history|order history|orders? viewed)(?![a-z])""",
@@ -74,7 +71,7 @@ object RiskGuard {
         listOf("subscribe", "s'abonner", "abonnement"),
     )
 
-    /** A price: "₩4,900", "$0.99", "4,900", "1,200円", with an optional "/월". */
+    /** A price: "₩4,900", "$0.99", "4,900", "1,200円", with an optional "/month". */
     private const val AMOUNT = """(?:[₩$€¥￥£]\s*[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.]*|[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.]*\s*(?:₩|\$|€|¥|￥|円|元|usd|krw|eur|jpy|دج|دينار|دينار\s*جزائري|دولار|يورو|dzd|da))"""
     private val amount = Regex(AMOUNT)
     private val priceOnly = Regex("""^\s*""" + AMOUNT + """(?:\s*/\s*\S{1,6})?\s*$""")
@@ -192,7 +189,7 @@ object RiskGuard {
     )
     private val strongDelete = Keywords(
         listOf(
-            "삭제", "영구", "削除", "删除", "刪除", "卸载", "卸載", "恢复出厂", "恢復原廠",
+            "削除", "删除", "刪除", "卸载", "卸載", "恢复出厂", "恢復原廠",
             "حذف نهائي", "حذف الكل", "إفراغ سلة المهملات", "إعادة ضبط", "تهيئة", "إلغاء الحساب",
             "supprimer définitivement", "vider la corbeille", "supprimer le compte", "réinitialiser",
         ),
@@ -236,7 +233,7 @@ object RiskGuard {
         pkg in permissionControllers || pkg == "com.android.settings" ||
             pkg.startsWith("com.samsung.android.settings") || pkg == "com.google.android.gms"
 
-    /** Store, pay and bank apps, where a bare "구독"/"Subscribe" or "충전" is a real charge and any send moves money. */
+    /** Store, pay and bank apps, where Subscribe or top-up can trigger a real charge. */
     private val payPackages = setOf(
         "com.android.vending", // Google Play billing
         "com.samsung.android.spay", // Samsung Wallet / Pay
@@ -251,7 +248,7 @@ object RiskGuard {
         "com.nh.smart.banking", // NH
     )
 
-    /** Social apps where a bare "공유"/"Share" is the final post button, not a share-sheet opener. */
+    /** Social apps where a bare Share is the final post button, not a share-sheet opener. */
     private val socialPackages = setOf(
         "com.instagram.android", "com.instagram.barcelona", "com.facebook.katana", "com.nhn.android.navercafe",
         "com.nhn.android.band", "com.kakao.story", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
