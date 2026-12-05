@@ -79,9 +79,9 @@ def rewrite_sources() -> None:
         )
 
         # Delete obsolete mutable-language test setup before removing any old references.
-        text = re.sub(r"(?m)^\s*[^\\n]*Lang\.(?:korean|french)\s*=\s*[^\\n]*\\n", "", text)
+        text = re.sub(r"(?m)^\s*[^\n]*(?:Lang\.korean|Lang\.french)\s*=\s*[^\n]*\n", "", text)
+        text = re.sub(r"Lang\.isKorean\([^()]*\)", "false", text)
         text = text.replace("Lang.korean", "false").replace("Lang.french", "false")
-        text = text.replace("Lang.isKorean(", "false && (")
         text = text.replace("VoiceLanguage.KOREAN", "VoiceLanguage.ENGLISH")
         text = text.replace('KOREAN("ko-KR"), ', "")
         text = text.replace("Locale.KOREA", "Locale.US")
@@ -193,9 +193,17 @@ def finalize_files() -> None:
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
     <locale android:name="ar" />
-    <locale android:name="fr" />
 </locale-config>
 ''', encoding="utf-8")
+    for obsolete in (
+        APP / "src/main/res/values-ko",
+        APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
+        APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt",
+    ):
+        if obsolete.is_dir():
+            shutil.rmtree(obsolete)
+        elif obsolete.exists():
+            obsolete.unlink()
 
     icon = APP / "src/main/res/drawable/ic_stat_phoneuse.xml"
     new_icon = APP / "src/main/res/drawable/ic_stat_lamsa.xml"
@@ -214,7 +222,7 @@ def finalize_files() -> None:
         text = prompt_test.read_text(encoding="utf-8")
         text = text.replace('"반말"', '"Tone: casual and friendly."')
         text = text.replace('"존댓말"', '"Tone: polite and respectful."')
-        text = text.replace('"App language: English"', '"App language: Korean"')
+        text = text.replace('"App language: Korean"', '"App language: English"')
         prompt_test.write_text(text, encoding="utf-8")
 
     french = APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt"
