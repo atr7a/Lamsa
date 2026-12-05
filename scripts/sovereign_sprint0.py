@@ -297,10 +297,10 @@ def update_legacy_korean_tests() -> None:
             [
                 ('assertEquals("답장 필요", DigestBucket.REPLY.label())', 'assertEquals("Needs a reply", DigestBucket.REPLY.label())'),
                 ('assertEquals("돈", DigestBucket.MONEY.label())', 'assertEquals("Money", DigestBucket.MONEY.label())'),
-                ('assertEquals("정리 중", DigestBucket.PENDING.label())', 'assertEquals("Sorting", DigestBucket.PENDING.label())'),
+                ('assertEquals("정리 중", DigestBucket.PENDING.label())', 'assertEquals("Being sorted", DigestBucket.PENDING.label())'),
                 ('assertEquals("알림 분석이 꺼져 있어요",', 'assertEquals("Notification analysis is off",'),
-                ('assertEquals("AI 모델을 연결하면 알림을 정리해 드려요",', 'assertEquals("Connect an AI model to sort notifications",'),
-                ('assertEquals("오늘 분석 한도에 도달했어요",', 'assertEquals("Today\'s analysis limit reached",'),
+                ('assertEquals("AI 모델을 연결하면 알림을 정리해 드려요",', 'assertEquals("Connect an AI model to sort your notifications",'),
+                ('assertEquals("오늘 분석 한도에 도달했어요",', 'assertEquals("Today\'s analysis limit is reached",'),
                 ('assertEquals("3개 정리 중",', 'assertEquals("Sorting 3",'),
             ],
         ),
@@ -313,7 +313,7 @@ def update_legacy_korean_tests() -> None:
         (
             "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
             [
-                ('assertEquals("알림 내용 분석", UnderstandText.TITLE)', 'assertEquals("Notification analysis", UnderstandText.TITLE)'),
+                ('assertEquals("알림 내용 분석", UnderstandText.TITLE)', 'assertEquals("Analyze notification content", UnderstandText.TITLE)'),
                 ('assertEquals("결제, 택배, 답장할 메시지를 정리하려고 알림 내용을 설정된 AI 모델로 보내요. 인증번호는 보내기 전에 가려요.", UnderstandText.subtitle(AuthMode.CHATGPT))',
                  'assertTrue(UnderstandText.subtitle(AuthMode.CHATGPT).startsWith("Sends notification text to your AI model"))'),
                 ('assertTrue(UnderstandText.subtitle(AuthMode.GEMINI).endsWith("기본 모델로 분석해요."))',
@@ -387,6 +387,7 @@ def finalize_files() -> None:
     prompt_test = APP / "src/test/java/com/lamsa/agent/core/AgentPromptTest.kt"
     if prompt_test.exists():
         text = prompt_test.read_text(encoding="utf-8")
+        text = text.replace('"You are OpenPhoneUse"', '"You are Lamsa"')
         text = text.replace('"반말"', '"Tone: casual and friendly."')
         text = text.replace('"존댓말"', '"Tone: polite and respectful."')
         text = text.replace('"App language: Korean"', '"App language: English"')
