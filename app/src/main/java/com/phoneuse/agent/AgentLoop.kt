@@ -509,8 +509,21 @@ class AgentLoop(
     private fun elideScreen(item: InputItem, screen: CompressedScreen): InputItem {
         val text = screenText(item) ?: return item
         val tree = screen.text
-        if (tree.isEmpty() || !text.endsWith(tree)) return item
-        val cut = text.dropLast(tree.length) + ScreenJournal.digest(screen)
+        if (tree.isEmpty()) return item
+
+        // A screen tree is wrapped as untrusted data. Preserve its boundary while replacing only the payload.
+        val open = UntrustedDataEnvelope.OPEN + "\n"
+        val close = "\n" + UntrustedDataEnvelope.CLOSE
+        val openAt = text.lastIndexOf(open)
+        val closeAt = text.lastIndexOf(close)
+        val digest = ScreenJournal.digest(screen)
+        val cut = when {
+            openAt >= 0 && closeAt >= openAt + open.length &&
+                text.substring(openAt + open.length, closeAt) == tree ->
+                text.substring(0, openAt + open.length) + digest + close + text.substring(closeAt + close.length)
+            text.endsWith(tree) -> text.dropLast(tree.length) + digest
+            else -> return item
+        }
         return when (item) {
             is InputItem.FunctionOutput -> item.copy(output = cut)
             is InputItem.UserText -> item.copy(text = cut)

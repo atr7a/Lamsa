@@ -720,10 +720,10 @@ class AgentLoopTest {
         val third = texts(model.inputs[2])
         assertEquals(third.toString(), 1, third.count { "# Screen\napp: com.app" in it })
         val digest = "# Screen\n[earlier screen: com.app · A | B | C | D]"
-        assertEquals(third.toString(), 2, third.count { it.endsWith(digest) })
+        assertEquals(third.toString(), 2, third.count { digest in it })
         // The newest one is the last tool result, and the result line before a cut screen stays.
         assertTrue(third.last().startsWith("OK\n\nSeen before") && third.last().contains("# Screen\napp: com.app"))
-        assertTrue(third.any { it.startsWith("OK\n\nSeen before") && it.endsWith(digest) })
+        assertTrue(third.any { it.startsWith("OK\n\nSeen before") && digest in it })
         // What an earlier request sent is not changed afterwards.
         assertEquals(1, texts(model.inputs[0]).count { "# Screen\napp: com.app" in it })
     }
@@ -975,7 +975,7 @@ class AgentLoopTest {
         assertTrue(firstTap.output, firstTap.output.contains("Seen before: this screen looks the same as after step 0 (start) (2 visits)."))
         val later = model.inputs[2]
         val earlier = later.filterIsInstance<InputItem.FunctionOutput>().first()
-        assertTrue(earlier.output, earlier.output.endsWith("[earlier screen: com.app · A | B | C | D]"))
+        assertTrue(earlier.output, earlier.output.contains("[earlier screen: com.app · A | B | C | D]"))
         val second = later.filterIsInstance<InputItem.FunctionOutput>().last()
         assertTrue(second.output, second.output.contains("after step 0 (start), step 1 (탭: A) (3 visits)"))
     }
