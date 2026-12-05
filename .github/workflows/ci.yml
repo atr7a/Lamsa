@@ -29,6 +29,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      - name: Validate migration script syntax
+        if: github.event_name == 'pull_request'
+        run: python3 -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/sovereign_sprint0.py').read_text())"
+
       - name: Apply Sprint 0 sovereign migration
         if: github.event_name == 'pull_request'
         run: python3 scripts/sovereign_sprint0.py
