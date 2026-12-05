@@ -4,6 +4,7 @@ import com.phoneuse.BuildConfig
 import com.phoneuse.chat.HistoryBuilder
 import com.phoneuse.i18n.tr
 import com.phoneuse.i18n.Lang
+import com.phoneuse.agent.policy.UntrustedDataEnvelope
 import com.phoneuse.cards.CardSpec
 import com.phoneuse.chat.ForgottenMemory
 import com.phoneuse.chat.MemoryRef
@@ -231,7 +232,7 @@ class AgentLoop(
             val observed = executor.observe()
             current = observed.screen ?: throw Fail(tr("Error: couldn't read the screen", "오류: 화면을 읽지 못했어요"))
             journal.revisit(0, "start", observed.screen)
-            addOutput(InputItem.UserText(observed.output), observed.screen)
+            addOutput(InputItem.UserText(UntrustedDataEnvelope.wrapScreenOutput(observed.output, observed.screen.text)), observed.screen)
             observed.screenshot?.let { addImage(input, it) }
             addTips(input, observed.screen, tipped)
         }
@@ -318,7 +319,8 @@ class AgentLoop(
                 restarts++
                 val observed = executor.observe()
                 observed.screen?.let { current = it }
-                addOutput(InputItem.UserText(SCREEN_CHANGED + observed.output.removePrefix("# Screen\n")), observed.screen)
+                val changedOutput = SCREEN_CHANGED + observed.output.removePrefix("# Screen\n")
+                addOutput(InputItem.UserText(UntrustedDataEnvelope.wrapScreenOutput(changedOutput, observed.screen?.text)), observed.screen)
                 watch = executor.takeWatch()
             }
             watch = null
@@ -402,7 +404,8 @@ class AgentLoop(
                         continue
                     }
                     val r = runHelper(helper, call, step)
-                    addOutput(InputItem.FunctionOutput(call.callId, annotate(Helper.output(r), step, description, r.screen)), r.screen)
+                    val safeOutput = UntrustedDataEnvelope.wrapScreenOutput(annotate(Helper.output(r), step, description, r.screen), r.screen?.text)
+                    addOutput(InputItem.FunctionOutput(call.callId, safeOutput), r.screen)
                     r.screen?.let { current = it }
                     continue
                 }
@@ -415,7 +418,8 @@ class AgentLoop(
                 val overridden = result.finishedSummary != null && !steering.closeIfEmpty()
                 val output = if (overridden) NOT_FINISHED else result.output
                 input += call
-                addOutput(InputItem.FunctionOutput(call.callId, annotate(output, step, description, result.screen)), result.screen)
+                val safeOutput = UntrustedDataEnvelope.wrapScreenOutput(annotate(output, step, description, result.screen), result.screen?.text)
+                addOutput(InputItem.FunctionOutput(call.callId, safeOutput), result.screen)
                 result.screenshot?.let { addImage(input, it) }
                 result.screen?.let { current = it }
                 result.card?.let { emit(AgentEvent.Card(it)) }
