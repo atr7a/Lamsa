@@ -198,6 +198,30 @@ def update_legacy_korean_tests() -> None:
     """Update legacy unit tests that asserted Korean output when Lang.korean = true."""
     patches = [
         (
+            "app/src/test/java/com/lamsa/agent/phone/AlarmToolTest.kt",
+            [
+                (
+                    '''        assertEquals("매일", AlarmTool.daysText(week, korean = true))
+        assertEquals("평일", AlarmTool.daysText(week.take(5), korean = true))
+        assertEquals("주말", AlarmTool.daysText(week.drop(5), korean = true))
+        assertEquals("매주 월, 수", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), korean = true))
+        assertEquals("Every Mon, Wed", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), korean = false))
+        assertEquals("1시간 5분 30초", AlarmTool.duration(3930, korean = true))
+        assertEquals("3분", AlarmTool.duration(180, korean = true))
+        assertEquals("1 min 30 s", AlarmTool.duration(90, korean = false))
+        assertEquals("1 h", AlarmTool.duration(3600, korean = false))''',
+                    '''        assertEquals("Every day", AlarmTool.daysText(week))
+        assertEquals("Weekdays", AlarmTool.daysText(week.take(5)))
+        assertEquals("Weekends", AlarmTool.daysText(week.drop(5)))
+        assertEquals("Every Mon, Wed", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)))
+        assertEquals("1 h 5 min 30 s", AlarmTool.duration(3930))
+        assertEquals("3 min", AlarmTool.duration(180))
+        assertEquals("1 min 30 s", AlarmTool.duration(90))
+        assertEquals("1 h", AlarmTool.duration(3600))''',
+                ),
+            ],
+        ),
+        (
             "app/src/test/java/com/lamsa/agent/assist/AssistSuggestionsTest.kt",
             [
                 ('Lang.korean = true\n            assertTrue(AssistSuggester.INSTRUCTIONS.contains("Korean"))',
