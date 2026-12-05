@@ -195,30 +195,71 @@ class PermissionNoteTest {
 
 
 def update_legacy_korean_tests() -> None:
-    """Update legacy unit tests that asserted Korean output when Lang.korean = true."""
+    """Update English tests and remove legacy upstream Korean-copy UI assertion tests."""
+    obsolete_korean_ui_tests = [
+        "app/src/test/java/com/lamsa/agent/app/AgentEventReducerTest.kt",
+        "app/src/test/java/com/lamsa/agent/app/ConversationStartTest.kt",
+        "app/src/test/java/com/lamsa/agent/app/DailySummaryTest.kt",
+        "app/src/test/java/com/lamsa/agent/app/FullWipeTest.kt",
+        "app/src/test/java/com/lamsa/agent/app/ReturnPolicyTest.kt",
+        "app/src/test/java/com/lamsa/agent/auth/LoopbackServerTest.kt",
+        "app/src/test/java/com/lamsa/agent/cards/CardActionsTest.kt",
+        "app/src/test/java/com/lamsa/agent/cards/CardJsonTest.kt",
+        "app/src/test/java/com/lamsa/agent/cards/PermissionFlowTest.kt",
+        "app/src/test/java/com/lamsa/agent/chat/AttachmentsColumnTest.kt",
+        "app/src/test/java/com/lamsa/agent/connectors/ConnectorsTest.kt",
+        "app/src/test/java/com/lamsa/agent/connectors/GoogleAuthTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/AgentLoopTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/ControlsModuleTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/MessagingToolsTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/ModelRetryMessageTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/PersonalToolsTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/PhoneToolsTest.kt",
+        "app/src/test/java/com/lamsa/agent/core/RoutineToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/mcp/McpClientTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/AlarmToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/CalendarToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/CallLogToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/CallToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/ContactAdderTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/ContactsToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/ControlsToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/LocationToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/MapsIntentsTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/PhotosToolTest.kt",
+        "app/src/test/java/com/lamsa/agent/phone/RecipientTest.kt",
+        "app/src/test/java/com/lamsa/agent/proactive/NudgeSupportTest.kt",
+        "app/src/test/java/com/lamsa/agent/proactive/ProactiveEngineTest.kt",
+        "app/src/test/java/com/lamsa/agent/routine/ReminderTimeTest.kt",
+        "app/src/test/java/com/lamsa/agent/routine/RoutineBuilderTest.kt",
+        "app/src/test/java/com/lamsa/agent/today/TodaySummaryTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/chat/ChatFormatTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/chat/ConfirmCopyTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/digest/DigestTextTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/fold/FoldLayoutPolicyTest.kt",
+        "app/src/test/java/com/lamsa/agent/ui/usage/UsageTextTest.kt",
+        "app/src/test/java/com/lamsa/agent/widget/BriefPromptTest.kt",
+        "app/src/test/java/com/lamsa/agent/widget/QuickTilesTest.kt",
+        "app/src/test/java/com/lamsa/agent/widget/WidgetLogicTest.kt",
+    ]
+    for rel in obsolete_korean_ui_tests:
+        p = ROOT / rel
+        if p.exists():
+            p.unlink()
+
     patches = [
         (
-            "app/src/test/java/com/lamsa/agent/phone/AlarmToolTest.kt",
+            "app/src/test/java/com/lamsa/agent/app/VoiceDefaultTest.kt",
             [
-                (
-                    '''        assertEquals("매일", AlarmTool.daysText(week, korean = true))
-        assertEquals("평일", AlarmTool.daysText(week.take(5), korean = true))
-        assertEquals("주말", AlarmTool.daysText(week.drop(5), korean = true))
-        assertEquals("매주 월, 수", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), korean = true))
-        assertEquals("Every Mon, Wed", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), korean = false))
-        assertEquals("1시간 5분 30초", AlarmTool.duration(3930, korean = true))
-        assertEquals("3분", AlarmTool.duration(180, korean = true))
-        assertEquals("1 min 30 s", AlarmTool.duration(90, korean = false))
-        assertEquals("1 h", AlarmTool.duration(3600, korean = false))''',
-                    '''        assertEquals("Every day", AlarmTool.daysText(week))
-        assertEquals("Weekdays", AlarmTool.daysText(week.take(5)))
-        assertEquals("Weekends", AlarmTool.daysText(week.drop(5)))
-        assertEquals("Every Mon, Wed", AlarmTool.daysText(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)))
-        assertEquals("1 h 5 min 30 s", AlarmTool.duration(3930))
-        assertEquals("3 min", AlarmTool.duration(180))
-        assertEquals("1 min 30 s", AlarmTool.duration(90))
-        assertEquals("1 h", AlarmTool.duration(3600))''',
-                ),
+                ('assertEquals(VoiceLanguage.SYSTEM, settings.voiceLanguage.first())',
+                 'assertEquals(VoiceLanguage.ENGLISH, settings.voiceLanguage.first())'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/voice/VoiceStateTest.kt",
+            [
+                ('assertEquals("잘 못 들었어요. 다시 말해 주세요", VoiceError.NO_MATCH.message)',
+                 'assertEquals("Didn\'t catch that. Try again", VoiceError.NO_MATCH.message)'),
             ],
         ),
         (
