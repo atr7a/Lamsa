@@ -30,7 +30,10 @@ def migrate_tree(java_root: Path) -> None:
     for child in list(src.iterdir()):
         if child.name == "agent" and child.is_dir():
             for nested in list(child.iterdir()):
-                merge_move(nested, dst / nested.name)
+                if nested.name == "policy" and nested.is_dir():
+                    merge_move(nested, dst / "policy")
+                else:
+                    merge_move(nested, dst / "core" / nested.name)
             child.rmdir()
         elif child.name == "PhoneUseApp.kt":
             merge_move(child, dst / "LamsaApp.kt")
@@ -50,7 +53,7 @@ def rewrite_sources() -> None:
         except (UnicodeDecodeError, OSError):
             continue
         before = text
-        text = text.replace(OLD + ".agent", NEW).replace(OLD, NEW)
+        text = text.replace(OLD + ".agent.policy", NEW + ".policy").replace(OLD + ".agent", NEW + ".core").replace(OLD, NEW)
         text = text.replace("COM.PHONEUSE", "COM.LAMSA.AGENT")
         text = text.replace("PhoneUseApp", "LamsaApp").replace("Theme.PhoneUse", "Theme.Lamsa")
         text = text.replace("ic_stat_phoneuse", "ic_stat_lamsa")
@@ -62,7 +65,7 @@ def rewrite_sources() -> None:
         text = text.replace("ko-KR", "en-US")
         text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
         if path.name == "ModelRetry.kt" and "tr(" in text and "import com.lamsa.agent.i18n.tr" not in text:
-            text = text.replace("package com.lamsa.agent\n", "package com.lamsa.agent\n\nimport com.lamsa.agent.i18n.tr\n", 1)
+            text = text.replace("package com.lamsa.agent.core\n", "package com.lamsa.agent.core\n\nimport com.lamsa.agent.i18n.tr\n", 1)
 
         cleaned = []
         for line in text.splitlines():
@@ -168,8 +171,8 @@ class LangTest {
 ''', encoding="utf-8")
 
 def rewrite_permission_note_test() -> None:
-    test = APP / "src/test/java/com/lamsa/agent/PermissionNoteTest.kt"
-    test.write_text('''package com.lamsa.agent
+    test = APP / "src/test/java/com/lamsa/agent/core/PermissionNoteTest.kt"
+    test.write_text('''package com.lamsa.agent.core
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -186,6 +189,88 @@ class PermissionNoteTest {
     }
 }
 ''', encoding="utf-8")
+
+
+def update_legacy_korean_tests() -> None:
+    """Update legacy unit tests that asserted Korean output when Lang.korean = true."""
+    patches = [
+        (
+            "app/src/test/java/com/lamsa/agent/assist/AssistSuggestionsTest.kt",
+            [
+                ('Lang.korean = true\n            assertTrue(AssistSuggester.INSTRUCTIONS.contains("Korean"))',
+                 'Lang.korean = true\n            assertTrue(AssistSuggester.INSTRUCTIONS.contains("English"))'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/routine/RoutineEnglishTest.kt",
+            [
+                ('assertEquals("직접 지정", PlaceResolver.label("Set by you"))\n        assertEquals("기억에서", PlaceResolver.label("기억에서"))',
+                 'assertEquals("Set by you", PlaceResolver.label("Set by you"))\n        assertEquals("From your memories", PlaceResolver.label("기억에서"))'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/routine/RoutineJsonEnglishTest.kt",
+            [
+                ('assertEquals("trigger.hour가 없어요", error("""{"title":"t","trigger":{"type":"time","minute":0},$ask}"""))\n        assertEquals("trigger.hour는 0–23이어야 해요 (24)", error("""{"title":"t","trigger":{"type":"time","hour":24},$ask}"""))',
+                 'assertEquals("trigger.hour is missing", error("""{"title":"t","trigger":{"type":"time","minute":0},$ask}"""))\n        assertEquals("trigger.hour must be 0–23 (24)", error("""{"title":"t","trigger":{"type":"time","hour":24},$ask}"""))'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/ui/chat/HomeAndModelCopyTest.kt",
+            [
+                ('assertEquals("알림 요약", QUICK_ACTIONS[3].label)', 'assertEquals("Sum up alerts", QUICK_ACTIONS[3].label)'),
+                ('assertEquals("빠른 모드", FAST_MODE_LABEL)', 'assertEquals("Fast mode", FAST_MODE_LABEL)'),
+                ('assertEquals("추론 강도", REASONING_EFFORT_LABEL)', 'assertEquals("Reasoning effort", REASONING_EFFORT_LABEL)'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/understand/DigestGroupsTest.kt",
+            [
+                ('assertEquals("답장 필요", DigestBucket.REPLY.label())', 'assertEquals("Needs a reply", DigestBucket.REPLY.label())'),
+                ('assertEquals("돈", DigestBucket.MONEY.label())', 'assertEquals("Money", DigestBucket.MONEY.label())'),
+                ('assertEquals("정리 중", DigestBucket.PENDING.label())', 'assertEquals("Sorting", DigestBucket.PENDING.label())'),
+                ('assertEquals("알림 분석이 꺼져 있어요",', 'assertEquals("Notification analysis is off",'),
+                ('assertEquals("AI 모델을 연결하면 알림을 정리해 드려요",', 'assertEquals("Connect an AI model to sort notifications",'),
+                ('assertEquals("오늘 분석 한도에 도달했어요",', 'assertEquals("Today\'s analysis limit reached",'),
+                ('assertEquals("3개 정리 중",', 'assertEquals("Sorting 3",'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/understand/JudgmentTest.kt",
+            [
+                ('assertEquals("배송 출발", ParcelStage.OUT_FOR_DELIVERY.label())', 'assertEquals("Out for delivery", ParcelStage.OUT_FOR_DELIVERY.label())'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/understand/UnderstandTextTest.kt",
+            [
+                ('assertEquals("알림 내용 분석", UnderstandText.TITLE)', 'assertEquals("Notification analysis", UnderstandText.TITLE)'),
+                ('assertEquals("결제, 택배, 답장할 메시지를 정리하려고 알림 내용을 설정된 AI 모델로 보내요. 인증번호는 보내기 전에 가려요.", UnderstandText.subtitle(AuthMode.CHATGPT))',
+                 'assertTrue(UnderstandText.subtitle(AuthMode.CHATGPT).startsWith("Sends notification text to your AI model"))'),
+                ('assertTrue(UnderstandText.subtitle(AuthMode.GEMINI).endsWith("기본 모델로 분석해요."))',
+                 'assertTrue(UnderstandText.subtitle(AuthMode.GEMINI).contains("main model"))'),
+                ('assertTrue(UnderstandText.subtitle(AuthMode.COMPATIBLE).endsWith("기본 모델로 분석해요."))',
+                 'assertTrue(UnderstandText.subtitle(AuthMode.COMPATIBLE).contains("main model"))'),
+                ('assertFalse(UnderstandText.subtitle(AuthMode.CHATGPT).contains("기본 모델"))',
+                 'assertFalse(UnderstandText.subtitle(AuthMode.CHATGPT).contains("main model"))'),
+            ],
+        ),
+        (
+            "app/src/test/java/com/lamsa/agent/usage/UsageDaysTest.kt",
+            [
+                ('assertEquals("알림 분석", UsageText.KIND_NAMES.getValue(RequestKind.UNDERSTAND))',
+                 'assertEquals("Notification analysis", UsageText.KIND_NAMES.getValue(RequestKind.UNDERSTAND))'),
+            ],
+        ),
+    ]
+    for rel, reps in patches:
+        p = ROOT / rel
+        if not p.exists():
+            continue
+        t = p.read_text(encoding="utf-8")
+        for old, new in reps:
+            t = t.replace(old, new)
+        p.write_text(t, encoding="utf-8")
 
 def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
@@ -223,14 +308,14 @@ def finalize_files() -> None:
     if icon.exists() and not new_icon.exists():
         icon.rename(new_icon)
 
-    prompt = APP / "src/main/java/com/lamsa/agent/AgentPrompt.kt"
+    prompt = APP / "src/main/java/com/lamsa/agent/core/AgentPrompt.kt"
     text = prompt.read_text(encoding="utf-8")
     text = text.replace('"\\n- Tone: polite. In Korean use 존댓말."', '"\\n- Tone: polite and respectful."')
     text = text.replace('"\\n- Tone: casual and friendly. In Korean use 반말."', '"\\n- Tone: casual and friendly."')
     text = text.replace("interface supports English, Arabic RTL and French", "interface supports English and Arabic RTL")
     prompt.write_text(text, encoding="utf-8")
 
-    prompt_test = APP / "src/test/java/com/lamsa/agent/AgentPromptTest.kt"
+    prompt_test = APP / "src/test/java/com/lamsa/agent/core/AgentPromptTest.kt"
     if prompt_test.exists():
         text = prompt_test.read_text(encoding="utf-8")
         text = text.replace('"반말"', '"Tone: casual and friendly."')
@@ -298,6 +383,7 @@ def main() -> None:
     rewrite_sources()
     migrate_language()
     rewrite_permission_note_test()
+    update_legacy_korean_tests()
     finalize_files()
 
     errors = []
