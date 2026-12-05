@@ -1,6 +1,7 @@
 package com.phoneuse.routine
 
 import com.phoneuse.i18n.Region
+import com.phoneuse.i18n.tr
 import java.time.DayOfWeek
 
 /** The builder's "언제" chips (board RoutineBuilder). */
