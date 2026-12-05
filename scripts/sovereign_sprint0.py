@@ -571,6 +571,14 @@ ENGLISH_REPLACEMENTS.extend([
     ("다음 곡을", "next track"),
     ("이전 곡을", "previous track"),
     ("정지를", "stop"),
+    ("짧게", "Short"),
+    ("보통", "Normal"),
+    ("자세히", "Detailed"),
+    ("지민님", "Jimin"),
+    ("말투와 호칭", "Tone and name"),
+    ("나에 대해 알려주기", "About me"),
+    ("존댓말", "polite tone"),
+    ("반말", "casual tone"),
 ])
 def replace_legacy_language_text(text: str) -> str:
     for source, target in sorted(ENGLISH_REPLACEMENTS, key=lambda pair: len(pair[0]), reverse=True):
@@ -612,6 +620,23 @@ def rewrite_sources() -> None:
         text = text.replace("Locale.KOREA", "Locale.US")
         text = text.replace("ko-KR", "en-US")
         text = text.replace("DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM", "DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH")
+        if path.name == "AgentPrompt.kt":
+            text = text.replace("private val en: String, private val ko: String, val verbosity: String", "private val en: String, val verbosity: String")
+            text = text.replace('SHORT("Short", "Short", "low")', 'SHORT("Short", "low")')
+            text = text.replace('NORMAL("Normal", "Normal", "medium")', 'NORMAL("Normal", "medium")')
+            text = text.replace('LONG("Detailed", "Detailed", "high")', 'LONG("Detailed", "high")')
+
+        cleaned = []
+        for line in text.splitlines():
+            stripped = line.lstrip()
+            if HANGUL.search(line) and stripped.startswith(("//", "/*", "*", "*/")):
+                continue
+            if HANGUL.search(line) and "//" in line:
+                code, comment = line.split("//", 1)
+                if HANGUL.search(comment):
+                    line = code.rstrip()
+            cleaned.append(line)
+        text = "\n".join(cleaned) + ("\n" if text.endswith("\n") else "")
 
         if text != before:
             path.write_text(text, encoding="utf-8")
@@ -723,6 +748,7 @@ def finalize_files() -> None:
 ''', encoding="utf-8")
     for obsolete in (
         APP / "src/main/res/values-ko",
+        APP / "src/main/res/values-fr",
         APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
         APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt",
         APP / "src/test/java/com/lamsa/agent/i18n/LangArabicTest.kt",
@@ -848,9 +874,21 @@ def main() -> None:
             if HANGUL.search(match.group(2)):
                 errors.append("Korean tr() argument: " + str(path.relative_to(ROOT)))
                 break
+    for path in list(APP.rglob("*.kt")) + list(APP.rglob("*.xml")):
+        try:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if HANGUL.search(line):
+                    errors.append(f"Hangul remains: {path.relative_to(ROOT)}:{number}: {line.strip()[:140]}")
+        except (UnicodeDecodeError, OSError):
+            continue
+    for obsolete in (APP / "src/main/res/values-ko", APP / "src/main/res/values-fr",
+                     APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
+                     APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt"):
+        if obsolete.exists():
+            errors.append("obsolete locale resource remains: " + str(obsolete.relative_to(ROOT)))
     if errors:
-        raise RuntimeError("Sprint 0 source checks failed:\n" + "\n".join(errors[:30]))
-    print("Sprint 0 source transformation complete.")
+        raise RuntimeError("Sprint 0 source checks failed:\n" + "\n".join(errors[:120]))
+    print("Sprint 0 English/Arabic source transformation complete.")
 
 if __name__ == "__main__":
     main()
