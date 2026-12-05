@@ -410,9 +410,9 @@ def finalize_files() -> None:
     gradle = APP / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     text = text.replace('namespace = "com.phoneuse"', 'namespace = "com.lamsa.agent"')
-    text = text.replace('it.systemProperty("user.language", "en")', 'it.systemProperty("user.language", "ko")')
-    text = text.replace('it.systemProperty("user.country", "US")', 'it.systemProperty("user.country", "KR")')
-    text = text.replace('it.systemProperty("user.country", "KR")', 'it.systemProperty("user.country", "KR")\n            it.jvmArgs("-Duser.language=en", "-Duser.country=US")')
+    text = re.sub(r'it.systemProperty\\("user.language", "[^"]*"\\)', 'it.systemProperty("user.language", "en")', text)
+    text = re.sub(r'it.systemProperty\\("user.country", "[^"]*"\\)', 'it.systemProperty("user.country", "US")', text)
+    text = re.sub(r'it.jvmArgs\\([^\\n]*\\)', 'it.jvmArgs("-Duser.language=en", "-Duser.country=US")', text)
     gradle.write_text(text, encoding="utf-8")
 
     manifest = APP / "src/main/AndroidManifest.xml"
@@ -429,6 +429,7 @@ def finalize_files() -> None:
         APP / "src/main/res/values-ko",
         APP / "src/main/java/com/lamsa/agent/i18n/KoreanStrings.kt",
         APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt",
+        APP / "src/test/java/com/lamsa/agent/i18n/LangArabicTest.kt",
     ):
         if obsolete.is_dir():
             shutil.rmtree(obsolete)
@@ -444,7 +445,7 @@ def finalize_files() -> None:
     text = prompt.read_text(encoding="utf-8")
     text = text.replace('"\\n- Tone: polite. In Korean use 존댓말."', '"\\n- Tone: polite and respectful."')
     text = text.replace('"\\n- Tone: casual and friendly. In Korean use 반말."', '"\\n- Tone: casual and friendly."')
-    text = text.replace("interface supports English and Arabic RTL", "interface supports English, Arabic RTL and French")
+    text = text.replace("interface supports English and Arabic RTL", "interface supports English and Arabic RTL")
     prompt.write_text(text, encoding="utf-8")
 
     prompt_test = APP / "src/test/java/com/lamsa/agent/AgentPromptTest.kt"
@@ -454,31 +455,6 @@ def finalize_files() -> None:
         text = text.replace('"존댓말"', '"Tone: polite and respectful."')
         text = text.replace('"App language: Korean"', '"App language: English"')
         prompt_test.write_text(text, encoding="utf-8")
-
-    french = APP / "src/main/java/com/lamsa/agent/i18n/FrenchStrings.kt"
-    text = french.read_text(encoding="utf-8")
-    text = text.replace('"Autonomy and tools" to "Autonomie et outils",', '''"Back" to "Retour",
-        "Close" to "Fermer",
-        "Cancel" to "Annuler",
-        "Save" to "Enregistrer",
-        "Edit" to "Modifier",
-        "Delete" to "Supprimer",
-        "Send" to "Envoyer",
-        "Stop" to "Arrêter",
-        "Notifications" to "Notifications",
-        "Routines" to "Routines",
-        "Open" to "Ouvrir",
-        "Copy" to "Copier",
-        "Off" to "Désactivé",
-        "Settings" to "Paramètres",
-        "Memory" to "Mémoire",
-        "Photos" to "Photos",
-        "Calendar" to "Calendrier",
-        "Location" to "Localisation",
-        "Voice" to "Voix",
-        "Today" to "Aujourd’hui",
-        "Autonomy and tools" to "Autonomie et outils",''')
-    french.write_text(text, encoding="utf-8")
 
     readme = """<div align="center">
 
