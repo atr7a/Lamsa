@@ -25,7 +25,7 @@ interface ReminderScheduler {
     fun oneShot(at: Instant, text: String): Boolean
 
     companion object {
-        const val PERMISSION_NEEDED = "권한 필요: 알림"
+        const val PERMISSION_NEEDED = "Permission needed: notifications"
         val PERMISSIONS = listOf("android.permission.POST_NOTIFICATIONS")
     }
 }
@@ -65,7 +65,7 @@ object ReminderTime {
             now.toLocalDate().plusDays(1) -> tr("Tomorrow $clock", "내일 $clock")
             else -> tr(
                 "${day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH))} $clock",
-                "${day.monthValue}월 ${day.dayOfMonth}일 $clock",
+                "${day.monthValue}/${day.dayOfMonth} $clock",
             )
         }
     }
