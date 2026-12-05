@@ -1,0 +1,68 @@
+package com.lamsa.agent.control
+
+interface ShizukuCommandExecutor {
+    fun isAvailable(): Boolean
+    fun exec(command: String): Result<String>
+}
+
+/**
+ * Optional Shizuku power backend (no Root, no Termux) gated behind user opt-in and a safe command prefix allowlist.
+ */
+class ShizukuBackend(
+    private val executor: ShizukuCommandExecutor?,
+    private val enabledProvider: () -> Boolean = { false },
+) {
+    fun isReady(): Boolean = enabledProvider() && (executor?.isAvailable() == true)
+
+    fun runAllowedCommand(command: String): Result<String> {
+        if (!enabledProvider()) {
+            return Result.failure(IllegalStateException("Shizuku power layer is disabled in Lamsa Settings."))
+        }
+        val exec = executor ?: return Result.failure(IllegalStateException("Shizuku service is not bound."))
+        if (!exec.isAvailable()) {
+            return Result.failure(IllegalStateException("Shizuku is not running or permission not granted."))
+        }
+        val trimmed = command.trim()
+        if (!isAllowedCommand(trimmed)) {
+            return Result.failure(IllegalArgumentException("Command blocked by Shizuku allowlist: $trimmed"))
+        }
+        return exec.exec(trimmed)
+    }
+
+    companion object {
+        private val ALLOWED_PREFIXES = listOf(
+            "input tap ",
+            "input swipe ",
+            "input keyevent ",
+            "dumpsys ",
+            "pm list ",
+            "pm disable-user ",
+            "pm enable ",
+            "settings get ",
+            "settings put ",
+        )
+
+        fun isAllowedCommand(cmd: String): Boolean {
+            if (cmd.contains(";") || cmd.contains("&&") || cmd.contains("||") || cmd.contains("|") || cmd.contains("`") || cmd.contains("$(")) {
+                return false
+            }
+            return ALLOWED_PREFIXES.any { cmd.startsWith(it) }
+        }
+    }
+}
+
+/**
+ * Automatic controller selector: uses Shizuku when enabled & bound, otherwise falls back cleanly to Accessibility.
+ */
+class HybridDeviceController(
+    private val shizuku: ShizukuBackend,
+    private val accessibilityTap: (Int, Int) -> Result<String>,
+) {
+    fun tap(x: Int, y: Int): Result<String> {
+        if (shizuku.isReady()) {
+            val res = shizuku.runAllowedCommand("input tap $x $y")
+            if (res.isSuccess) return res
+        }
+        return accessibilityTap(x, y)
+    }
+}
