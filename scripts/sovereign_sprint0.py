@@ -273,6 +273,7 @@ ENGLISH_REPLACEMENTS = [
     ("시작", "Start"),
     ("끝", "End"),
 ];
+ENGLISH_REPLACEMENTS.extend([
     ("완료: 끝", "Done: End"),
     ("실패: 앗", "Failed: Oh no"),
     ("중단됨", "Stopped"),
@@ -570,6 +571,7 @@ ENGLISH_REPLACEMENTS = [
     ("다음 곡을", "next track"),
     ("이전 곡을", "previous track"),
     ("정지를", "stop"),
+])
 def replace_legacy_language_text(text: str) -> str:
     for source, target in sorted(ENGLISH_REPLACEMENTS, key=lambda pair: len(pair[0]), reverse=True):
         text = text.replace(source, target)
