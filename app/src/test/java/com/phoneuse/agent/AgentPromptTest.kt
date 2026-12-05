@@ -22,7 +22,7 @@ class AgentPromptTest {
         val note = AgentPrompt.memoryNote(memories, memoryOn = true)!!
 
         // Personalization comes first, before the rules.
-        val rules = prompt.indexOf("You are OpenPhoneUse")
+        val rules = prompt.indexOf("You are Lamsa")
         assertTrue(rules > 0)
         for (s in listOf("지민님", "반말", "Answer length: short", "개발자, 판교 근무, 등산 좋아함")) {
             val at = prompt.indexOf(s)
