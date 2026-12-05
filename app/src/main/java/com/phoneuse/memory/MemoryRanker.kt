@@ -1,18 +1,12 @@
 package com.phoneuse.memory
 
-/** Splitting Korean/English text into match terms, shared by memory ranking and the FTS queries. */
+/** Splitting English and Arabic text into match terms, shared by memory ranking and the FTS queries. */
 object MemoryText {
-    /** Particles and endings dropped from the end of a word, longest first, so "엄마가" matches "엄마". */
-    private val SUFFIXES = listOf(
-        "에서는", "으로는", "에게서", "이랑", "한테", "에게", "께서", "에서", "으로", "까지", "부터", "처럼", "보다",
-        "이나", "이는", "은", "는", "이", "가", "을", "를", "에", "의", "와", "과", "도", "로", "랑", "만", "께", "요",
-    )
+    /** English terms are kept intact so proper names are not stemmed. */
+    private val SUFFIXES = emptyList<String>()
 
     /** Words that say nothing about what to look up. */
-    private val STOP = setOf(
-        "뭐", "뭐가", "뭘", "좀", "그", "저", "나", "내", "제", "어떻게", "무엇", "어디", "언제", "누가", "왜", "있어", "없어",
-        "해줘", "알려줘", "어때", "그리고", "근데", "the", "a", "an", "and", "or", "to", "of", "is", "in",
-    )
+    private val STOP = setOf("the", "a", "an", "and", "or", "to", "of", "is", "in", "at", "on", "for")
 
     /** Distinct lowercase stems of [text], in order; one-letter words (except digits) are dropped. */
     fun terms(text: String): List<String> {
@@ -27,12 +21,7 @@ object MemoryText {
         return out.toList()
     }
 
-    private fun stem(word: String): String {
-        for (s in SUFFIXES) {
-            if (word.length >= s.length + 2 && word.endsWith(s)) return word.dropLast(s.length)
-        }
-        return word
-    }
+    private fun stem(word: String): String = word
 
     /**
      * An FTS4 MATCH expression: each term as a prefix query, OR-ed. Terms hold only letters and digits and are
@@ -90,9 +79,9 @@ object MemoryRanker {
     /** One prompt line: id (for forget), kind, text, optional date/due and a guess marker. */
     fun line(m: Memory): String = buildString {
         append("- [").append(m.id).append("] (").append(m.kind.label).append(") ").append(m.text)
-        m.date?.takeIf { it.isNotBlank() }?.let { append(" · 날짜 ").append(it) }
-        m.due?.takeIf { it.isNotBlank() }?.let { append(" · 기한 ").append(it) }
-        if (m.confidence == Confidence.GUESS) append(" (확실하지 않음)")
+        m.date?.takeIf { it.isNotBlank() }?.let { append(" · date ").append(it) }
+        m.due?.takeIf { it.isNotBlank() }?.let { append(" · due ").append(it) }
+        if (m.confidence == Confidence.GUESS) append(" (unconfirmed)")
     }
 
     fun block(selected: List<Scored>): String = selected.joinToString("\n") { line(it.memory) }
