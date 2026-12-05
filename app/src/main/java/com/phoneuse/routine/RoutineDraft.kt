@@ -1,25 +1,24 @@
 package com.phoneuse.routine
 
 import com.phoneuse.i18n.Region
-import com.phoneuse.i18n.tr
 import java.time.DayOfWeek
 
 /** The builder's "언제" chips (board RoutineBuilder). */
-enum class TriggerKind(private val en: String, private val ko: String) {
-    TIME("Time", "시간"),
-    PLACE("Place", "장소"),
-    NOTIFICATION("On notification", "알림이 오면"),
-    DEVICE("Charger, earphones, car", "충전·이어폰·차"),
-    BEFORE_EVENT("Before event", "일정 전");
+enum class TriggerKind(val label: String) {
+    TIME("Time"),
+    PLACE("Place"),
+    NOTIFICATION("On notification"),
+    DEVICE("Charger, earphones, car"),
+    BEFORE_EVENT("Before event");
 
-    val label: String get() = tr(en, ko)
+
 }
 
 /** The builder's "할 일" kinds. */
-enum class ActionKind(private val en: String, private val ko: String) {
-    ASK("Ask", "부탁하기"),
-    NOTIFY("Notify only", "알림만"),
-    OPEN_APP("Open app", "앱 열기");
+enum class ActionKind(val label: String) {
+    ASK("Ask"),
+    NOTIFY("Notify only"),
+    OPEN_APP("Open app");
 
     val label: String get() = tr(en, ko)
 }
