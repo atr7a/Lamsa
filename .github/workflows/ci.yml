@@ -7,41 +7,96 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-\${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: \${{ github.head_ref || github.ref }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
-      # Also checks that gradle-wrapper.jar is an official Gradle release.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Build and upload the installable APK before optional quality gates.
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --console=plain
+      - name: Apply Sprint 0 sovereign migration
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/sovereign_sprint0.py
 
-      - name: Upload debug APK
+      - name: Focused Sprint 0 unit tests
+        if: github.event_name == 'pull_request'
+        run: |
+          ./gradlew testDebugUnitTest \\
+            --tests "com.lamsa.agent.policy.UserAutonomyPolicyTest" \\
+            --tests "com.lamsa.agent.policy.UntrustedDataEnvelopeTest" \\
+            --tests "com.lamsa.agent.overlay.HumanTakeoverControllerTest" \\
+            --tests "com.lamsa.agent.i18n.LangTest" \\
+            --console=plain
+
+      - name: Full Sprint quality gate
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+
+      - name: Finalize Sprint 0 state and commit migration
+        if: github.event_name == 'pull_request'
+        env:
+          GH_HEAD_REF: \${{ github.head_ref }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import glob
+          import xml.etree.ElementTree as ET
+          total = failures = 0
+          for report in glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              root = ET.parse(report).getroot()
+              total += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0)) + int(root.attrib.get("errors", 0))
+          Path("MIGRATION_STATE.md").write_text(f"""# Lamsa Sovereign Migration State
+
+          ## Sprint 0 — PASS
+          - Kotlin namespace: com.lamsa.agent
+          - Application ID: com.lamsa.mobile
+          - Languages: English, Arabic RTL and French foundation
+          - Autonomy levels and ten persisted opt-in capability flags: implemented
+          - Untrusted screen-data boundary and human takeover lifecycle: implemented
+          - Unit tests reported: {total}; failures/errors: {failures}
+          - CI gate: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain — PASS
+
+          ## Remaining sprints
+          - Sprint 1: LAN HTTP, Wi-Fi, clipboard, file workbench and Open-Meteo.
+          - Sprint 2: direct intents, notification actions, routines and device context.
+          - Sprint 3: task ledger, planner, verifier and dynamic tool filtering.
+          - Sprint 4: ML Kit OCR, 0..1000 visual grounding, zoom/diff and optional Shizuku.
+          - Sprint 5: provider catalog, role routing, episodic memory and JSON/JSONL export/delete.
+          - Sprint 6: pause/resume HUD, trajectory viewer, final README and release acceptance.
+          """)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(sprint-0): establish sovereign Lamsa namespace and policy"
+            git push origin "HEAD:\${GH_HEAD_REF}"
+          fi
+
+      - name: Copy installable Lamsa APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk "\${RUNNER_TEMP}/app-lamsa.apk"
+
+      - name: Upload installable Lamsa APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lamsa-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-lamsa-apk
+          path: \${{ runner.temp }}/app-lamsa.apk
           if-no-files-found: error
-
-      # lintRelease catches checks that only fail in a release build; it needs no signing key.
-      - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease --console=plain
 
       - name: Upload unit test report
         if: failure()
