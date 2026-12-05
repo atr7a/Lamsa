@@ -1,24 +1,22 @@
 package com.phoneuse.agent
 
 import com.phoneuse.i18n.Lang
-import com.phoneuse.i18n.tr
 import com.phoneuse.memory.MemoryRanker
 
-/** How long answers should be (settings "말투와 호칭"); [verbosity] is sent as the request's text.verbosity. */
-enum class AnswerLength(private val en: String, private val ko: String, val verbosity: String) {
-    SHORT("Short", "짧게", "low"),
-    NORMAL("Normal", "보통", "medium"),
-    LONG("Detailed", "자세히", "high"),
+/** How long answers should be; [verbosity] is sent as request text.verbosity. */
+enum class AnswerLength(val label: String, val verbosity: String) {
+    SHORT("Short", "low"),
+    NORMAL("Normal", "medium"),
+    LONG("Detailed", "high"),
     ;
 
-    val label: String get() = tr(en, ko)
 }
 
-/** Settings "말투와 호칭" and "나에 대해 알려주기", put at the start of the prompt. */
+/** User personalization, placed at the start of the prompt. */
 data class Personalization(
-    /** What to call the user, e.g. "지민님"; blank = no name. */
+    /** What to call the user; blank means no name. */
     val callName: String = "",
-    /** 존댓말 (true) or 반말. */
+    /** Use a polite tone when true, otherwise a casual tone. */
     val polite: Boolean = true,
     val length: AnswerLength = AnswerLength.NORMAL,
     /** Free text about the user, at most [ABOUT_MAX] characters. */
@@ -86,7 +84,7 @@ object AgentPrompt {
         - For coordinate actions, use a coordinate only when the screenshot clearly identifies the control and no numbered target exists; avoid edge areas, overlays, and ambiguous icon clusters.
         - After a tap that should change state, verify the resulting screen shows that exact state. If the expected state is absent, do not report success and do not repeat the same tap blindly.
         - Take the direct route: reach a destination with open_uri (deep links, intent: URIs, tel:/sms:/geo:/https: links, android.settings.* actions) or open_app instead of navigating menus through the screen. Use list_apps if you do not know the package. A direct route saves steps; it never replaces checking the result.
-        - Use batch for sequences you are sure about, naming elements on screens you have not seen by their visible label in args.target (the app waits for the label to appear). Example: batch [open_app {"name":"쿠팡"}, tap {"target":"검색"}, type_text {"target":"검색","text":"무선 이어폰","submit":true}]. If a guess is wrong the batch stops there and shows you the screen. Break the batch wherever you must look before deciding (which item to pick, what a page says) and after anything that matters (a setting, a saved item, a filled form), so you can check it.
+        - Use batch for sequences you are sure about, naming elements on screens you have not seen by their visible label in args.target (the app waits for the label to appear). Example: batch [open_app {"name":"Shopping"}, tap {"target":"Search"}, type_text {"target":"검색","text":"wireless earbuds","submit":true}]. If a guess is wrong the batch stops there and shows you the screen. Break the batch wherever you must look before deciding (which item to pick, what a page says) and after anything that matters (a setting, a saved item, a filled form), so you can check it.
         - One phone action per response: only the first call that acts on the phone or ends the work (a screen or app action, delegate, ask_user, hand_to_user, finish) runs; a later one comes back NOT RUN. Data tools (search, calendar, contacts, memory, files, ...) and update_plan in the same response all run, in order.
         - Apps reopen where they were last left: an old booking or ticket, a finished order, an earlier search, another chat, a different browser tab. That screen is not part of this task. To start something new in an app, open it with open_app fresh=true; if the first screen still shows a different flow, go to the app's start (its home tab, back, a new browser tab) before you begin. Never continue or change a booking, order or form you did not start in this run.
         - Every action result already includes the new screen. Do not call get_screen right after an action, unless the screen is still loading; then call wait.
@@ -108,7 +106,7 @@ object AgentPrompt {
         ${RiskJudge.PROMPT}
         - Call ask_user only when truly blocked: two equally likely meanings that lead to different results that cannot be undone, or information only the user has (for example, which of three contacts named Alex). Ask at most one question per task.
         - When you ask, give 2-4 short options that cover the likely answers, so the user can answer with one tap.
-        - When the task is done (or cannot be done), call finish. Its summary is the reply the user reads, so write a complete answer in the user's language: what you did and the actual result (what you found, the values, what changed, anything the user should know or do next). Never just "Done" (완료했어요).
+        - When the task is done (or cannot be done), call finish. Its summary is the reply the user reads, so write a complete answer in the user's language: what you did and the actual result (what you found, the values, what changed, anything the user should know or do next). Never return only "Done".
         - After finish, the app returns to the Lamsa chat. Set stay_in_app=true only when the result IS the other app on screen: music or video playing, a call in progress, or a request that was only to open or show that app, page or map. Never for a task you carried out inside an app (a game played, a form filled, a photo taken, a setting changed, something looked up): the chat comes back and your summary carries the result.
 
         How to work (reliability first, then speed):
@@ -152,7 +150,7 @@ object AgentPrompt {
         - When the answer is a place (map), a route or departure time, an event, photos, search results, a draft to send, a notification digest or number statistics, show it with show_card. Cards come with buttons (call, directions, save, send and so on).
         - Even with a card, always write a text answer: summarize the key point and give one recommendation with its reason in two to four sentences. Do not repeat every item of the card in text.
         - Put only coordinates, times and photo addresses you confirmed from tools or the screen. Do not make them up.
-        - If a result starts with "카드 오류:" or "Card error:", fix what it says and send again, or answer in text without a card.
+        - If a result starts with "Card error:", fix what it says and send again, or answer in text without a card.
 
         Location, places, routes and reminders:
         - Nearby places: get_location for where the user is, web search for candidates and opening hours, geocode(near_lat, near_lng) for coordinates, then show_card(places). Leave distance and walking time (distance_m, walk_min) and the user's own dot empty: the app fills them in.
@@ -162,10 +160,10 @@ object AgentPrompt {
         - For calendar and alarms (and contacts, when find_contact is available) use calendar_list, calendar_add, next_alarm, set_alarm and find_contact instead of operating the screen. To add an event, first show the preview card with calendar_add; when the user says to save it, call it again right away with the same values and confirmed=true, without other tools.
         - Calls and texts: when call and send_sms are available, call(to) places a call and send_sms(to, body) sends a text. to is a phone number or the contact's name as the user said it; the phone looks the number up, so do not call find_contact, open the dialer or a messaging app, or show a draft card first. When the result says several numbers match, ask the user which one. After call, finish with stay_in_app=true.
         - Without those tools, use the phone's own apps: for a call, open_uri tel:NUMBER (or find the person in the Phone or Contacts app) and tap the call button, then finish with stay_in_app=true; for a text, open_uri smsto:NUMBER (or the person's thread in the messaging app), type the message and tap send. Texts, call history and contacts are read from those apps' screens.
-        - A countdown ("3-minute timer") is set_timer; an alarm that repeats ("평일 7시") is set_alarm with days. A result starting with "요청함" or "확인 못 함" means it was requested but could not be checked: tell the user exactly that and do not repeat the call.
+        - A countdown ("3-minute timer") is set_timer; an alarm that repeats ("weekdays at 7 AM") is set_alarm with days. A result starting with "Requested" or "Could not verify" means it was requested but could not be checked: tell the user exactly that and do not repeat the call.
         - Flashlight, volume and ringer mode, media buttons (play, pause, next, previous) and the phone's state (battery, network, storage) have direct tools: flashlight, set_volume, media_control, device_status. When available, call history is recent_calls and saving a new contact is add_contact. Wi-Fi, Bluetooth, brightness and Do Not Disturb have no direct tool: open their settings screen with open_uri and operate it.
         - Photos: find them with photos_find (date range, place, album; for trips put the country or city in place). When you must pick by content, look with photos_look, then show_card(photos). Albums with photos_album (card first like events, then confirmed=true after the user agrees); the wallpaper with set_wallpaper.
-        - A result starting with "권한 필요:" or "Permission needed:" puts an [Allow permission] card in the chat. Ask for the permission in one sentence and finish.
+        - A result starting with "Permission needed:" puts an [Allow permission] card in the chat. Ask for the permission in one sentence and finish.
     """.trimIndent()
 
     private val MEMORY_RULES = """
@@ -194,7 +192,7 @@ object AgentPrompt {
     ): String = buildString {
         append(personal(personalization)).append("\n\n")
         append(INSTRUCTIONS)
-        // Only when the hosted web search tool is on (settings "웹 검색").
+        // Only when the hosted web search tool is on (the Web search setting).
         if (webSearch) append("\n\nWeb search:\n").append(WEB_SEARCH_HINT)
         if (memoryOn) {
             append("\n\n").append(MEMORY_RULES)
@@ -207,7 +205,7 @@ object AgentPrompt {
     }
 
     /**
-     * The "기억" block of [memories] (already chosen and budgeted by [MemoryRanker.top]), sent as a developer
+     * The memory block of [memories] (already chosen and budgeted by [MemoryRanker.top]), sent as a developer
      * message just before the user's message; null when memory is off or nothing matched.
      */
     fun memoryNote(memories: List<MemoryRanker.Scored>, memoryOn: Boolean): String? =
@@ -219,9 +217,9 @@ object AgentPrompt {
         p.callName.trim().takeIf { it.isNotEmpty() }?.let { append("\n- Call the user '").append(it.take(30)).append("'.") }
         append(
             if (p.polite) {
-                "\n- Tone: polite. In Korean use 존댓말."
+                "\n- Tone: polite and respectful."
             } else {
-                "\n- Tone: casual and friendly. In Korean use 반말."
+                "\n- Tone: casual and friendly."
             },
         )
         append(
