@@ -1,7 +1,6 @@
 package com.phoneuse.agent
 
 import com.phoneuse.files.FileToolException
-import com.phoneuse.i18n.tr
 import com.phoneuse.files.FileTools
 import com.phoneuse.model.ToolSpec
 import com.phoneuse.risk.RiskCategory
@@ -21,7 +20,7 @@ internal class FileModule(private val files: FileTools?, private val gate: UserG
     override val specs: List<ToolSpec> get() = SPECS
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
-        val tools = files ?: return fail("모든 파일 접근 권한이 필요해요")
+        val tools = files ?: return fail("All files access permission is required")
         return try {
             when (name) {
                 "list_dir" -> ok(tools.listDir(args.requireStr("path"), args.int("limit") ?: DEFAULT_LIST_LIMIT, args.int("offset") ?: 0))
@@ -67,21 +66,18 @@ internal class FileModule(private val files: FileTools?, private val gate: UserG
         private const val TRASH_KO = "휴지통으로 이동: "
         private val MORE_TAIL = Regex("""\s*(?:\(\+(\d{1,9}) more\)|\(외 (\d{1,9})개\))$""")
 
-        /** The DELETE card's summary; [parseTrash] reads it back in either language. */
+        /** The DELETE card summary; [parseTrash] reads the English summary back. */
         fun trashSummary(paths: List<String>): String {
             val shown = paths.take(MAX_SHOWN).joinToString(", ") { clip(it) }
             val extra = paths.size - MAX_SHOWN
-            val more = if (extra > 0) tr(" (+$extra more)", "(외 ${extra}개)") else ""
-            return tr(TRASH_EN, TRASH_KO) + shown + more
+            val more = if (extra > 0) " (+$extra more)" else ""
+            return TRASH_EN + shown + more
         }
 
         /** Paths and the count of paths not listed, or null when [summary] is not a trash summary. */
         fun parseTrash(summary: String): Pair<List<String>, Int>? {
-            val list = when {
-                summary.startsWith(TRASH_KO) -> summary.removePrefix(TRASH_KO)
-                summary.startsWith(TRASH_EN) -> summary.removePrefix(TRASH_EN)
-                else -> return null
-            }
+            if (!summary.startsWith(TRASH_EN)) return null
+            val list = summary.removePrefix(TRASH_EN)
             val more = MORE_TAIL.find(list)
             val body = if (more != null) list.substring(0, more.range.first) else list
             val extra = more?.let { (it.groups[1] ?: it.groups[2])?.value?.toInt() } ?: 0
