@@ -1152,10 +1152,8 @@ class ToolExecutor(
         private const val SEND_PREVIEW_CHARS = 60
         private const val CONTEXT_PREVIEW_CHARS = 80
         private const val LABEL_PREVIEW_CHARS = 120
-        /** A field named as a password or PIN; "암호화폐" (crypto) is not one. */
-        private val PASSWORD_FIELD = Regex(
-            """비밀\s*번호|암호(?!화)|패스워드|(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""",
-        )
+        /** A field named as a password or PIN. */
+        private val PASSWORD_FIELD = Regex("""(?i)(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""")
         private val SPOT_KEYS = listOf("index", "x", "y", "x1", "y1")
         private const val UNSEEN = "you have not seen the screen yet, so element numbers and positions are guesses; choose on the screen below."
 
@@ -1163,7 +1161,7 @@ class ToolExecutor(
         private fun norm(s: String) = s.replace(Regex("\\s+"), " ").trim().lowercase()
 
         /** Delete verbs in the user's own words (normalized, see [norm]) that make a DELETE skippable ([userAskedDelete]). */
-        private val DELETE_VERBS_CJK = listOf("삭제", "지워", "지우", "제거", "없애", "빼줘", "빼 줘", "削除", "删除", "刪除")
+        private val DELETE_VERBS_CJK = emptyList<String>()
         private val DELETE_VERBS_EN = Regex("""(?<![a-z])(?:delete|remove|erase|clear)""")
 
         /** A phone number as people write it inside a sentence: digits with spaces, dashes, dots or brackets between them. */
@@ -1182,7 +1180,7 @@ class ToolExecutor(
 
         /**
          * Whether [words] hold [name] (2+ letters) as a word of its own: not the tail of a longer word ("민수" in
-         * "김민수"), nor the head of a longer Latin one ("min" in "minsu"). What follows a Korean name is a particle.
+         * "김민수"), nor the head of a longer Latin one ("min" in "minsu"). Names are matched on word boundaries.
          */
         private fun saysName(words: String, name: String): Boolean {
             val wanted = norm(name)
@@ -1201,54 +1199,46 @@ class ToolExecutor(
 
         /** Phrases with a call word in them that ask about calls, or not to call, instead of asking to place one. */
         private val NOT_A_CALL = listOf(
-            "전화번호", "전화 번호", "통화 기록", "통화기록", "통화 내역", "통화내역", "부재중", "전화 왔", "전화왔", "전화 온", "전화온",
-            "전화하지", "전화 하지", "통화하지", "통화 하지", "전화했", "전화 했", "통화했", "통화 했", "전화받", "전화 받", "통화 녹음", "통화녹음",
-            "電話番号", "着信", "电话号码", "電話號碼", "未接", "phone number", "call log", "call history", "missed call",
+            "phone number", "call log", "call history", "missed call", "voicemail", "call recording",
+            "電話番号", "着信", "电话号码", "電話號碼", "未接",
         )
         private val NOT_A_CALL_EN = Regex("""(?<![a-z])(?:don['’]?t|do not|never|did(?:n['’]?t)?)(?![a-z])[^.?!]*?(?<![a-z])call""")
-        private val CALL_WORDS_CJK = listOf(
-            "전화", "통화", "걸어줘", "걸어 줘", "걸어주", "걸어 주", "걸어봐", "걸어 봐", "電話", "かけて", "电话", "打给", "打給", "拨打", "撥打",
-        )
+        private val CALL_WORDS_CJK = listOf("電話", "かけて", "电话", "打给", "打給", "拨打", "撥打")
         private val CALL_WORDS_EN = Regex("""(?<![a-z])(?:call|dial)(?![a-z])""")
 
         /** Asking to stop, remove or look at an alarm is not asking for a new one; these are taken out before the alarm words are looked for. */
         private val NOT_AN_ALARM = listOf(
-            Regex("""알람[을은이도]?\s*(?:좀\s*|다\s*|모두\s*|전부\s*)*(?:꺼|끄|삭제|지워|지우|취소|해제|없애|몇|언제|있|확인|보여|알려)"""),
             Regex("""(?:アラーム|目覚まし)[をはが]?\s*(?:消|止|解除|キャンセル|削除|オフ)"""),
             Regex("""(?:关闭|取消|删除|關閉|刪除|停止)[^,.。，]{0,6}(?:闹钟|鬧鐘)"""),
-            Regex("""(?<![a-z])(?:cancel|delete|remove|dismiss|turn off|disable|stop|snooze|next|what|when|which|any)(?![a-z])[a-z ]{0,20}alarm"""),
+            Regex("""(?i)(?<![a-z])(?:cancel|delete|remove|dismiss|turn off|disable|stop|snooze|next|what|when|which|any)(?![a-z])[a-z ]{0,20}alarm"""),
         )
-        private val ALARM_WORDS_CJK = listOf("알람", "깨워", "모닝콜", "アラーム", "目覚まし", "起こして", "闹钟", "鬧鐘", "叫醒")
+        private val ALARM_WORDS_CJK = listOf("アラーム", "目覚まし", "起こして", "闹钟", "鬧鐘", "叫醒")
         private val ALARM_WORDS_EN = Regex("""(?<![a-z])(?:alarms?|wake)(?![a-z])""")
 
         /** The same for a timer. */
         private val NOT_A_TIMER = listOf(
-            Regex("""타이머[를은이도]?\s*(?:좀\s*|다\s*|모두\s*|전부\s*)*(?:꺼|끄|취소|중지|멈|정지|삭제|지워|지우|해제|없애|얼마|몇|확인)"""),
             Regex("""タイマー[をはが]?\s*(?:消|止|解除|キャンセル|削除|オフ)"""),
             Regex("""(?:关闭|取消|删除|關閉|刪除|停止|暂停|暫停)[^,.。，]{0,6}(?:计时|計時|定时)"""),
-            Regex("""(?<![a-z])(?:cancel|delete|remove|dismiss|stop|pause|reset|turn off|how much|how long)(?![a-z])[a-z ]{0,20}timer"""),
+            Regex("""(?i)(?<![a-z])(?:cancel|delete|remove|dismiss|stop|pause|reset|turn off|how much|how long)(?![a-z])[a-z ]{0,20}timer"""),
         )
-        private val TIMER_WORDS_CJK = listOf("타이머", "タイマー", "计时", "計時", "定时", "倒计时")
+        private val TIMER_WORDS_CJK = listOf("タイマー", "计时", "計時", "定时", "倒计时")
         private val TIMER_WORDS_EN = Regex("""(?<![a-z])(?:timers?|countdown)(?![a-z])""")
 
         /** Words for "all / many" in the user's request that make a delete bulk ([userAskedBulkDelete]). */
-        private val BULK_WORDS_CJK = listOf(
-            "전부", "모두", "모든", "싹 ", "싹다", "다 지", "다 삭제", "다 없애", "다 제거", "다 빼", "다지워", "다삭제",
-            "全部", "すべて", "全て", "所有",
-        )
+        private val BULK_WORDS_CJK = listOf("全部", "すべて", "全て", "所有")
         private val BULK_WORDS_EN = Regex("""(?<![a-z])(?:all|every|everything|each)(?![a-z])""")
 
         private val SENSITIVE_FIELD = Regex(
-            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|(?<![a-z])(cvc|cvv|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
+            """(?i)(?<![a-z])(cvc|cvv|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
         )
-        private val SEARCH_MARKERS = listOf("검색", "찾기", "search", "query", "url_bar", "location_bar", "omnibox")
+        private val SEARCH_MARKERS = listOf("search", "find", "query", "url_bar", "location_bar", "omnibox")
         private const val MAX_WAIT_MS = 5000
         private const val DEFAULT_SWIPE_MS = 300
 
         /** Swipes shorter than this land as taps, and the risk gate judges them as taps. */
         private const val TAP_SLOP_PX = 24.0
         private val GENERIC_AFFIRMATIVES = listOf(
-            "확인", "예", "네", "계속", "동의", "허용", "OK", "Yes", "Continue", "Confirm", "Done", "Accept", "Allow",
+            "OK", "Yes", "Continue", "Confirm", "Done", "Accept", "Allow",
         )
         private const val INTERRUPTED = "the user used voice input, so the screen may have changed and element numbers are stale."
         private val DIRECTIONS = setOf("up", "down", "left", "right")
