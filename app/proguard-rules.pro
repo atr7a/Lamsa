@@ -5,7 +5,7 @@
 -dontwarn com.anthropic.**
 
 # Our own @Serializable classes and anything the accessibility/MCP layers look up by name.
--keep class com.phoneuse.** { *; }
+-keep class com.lamsa.agent.** { *; }
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
 
 # Map tiles.

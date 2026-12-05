@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.phoneuse"
+    namespace = "com.lamsa.agent"
     compileSdk = 37
 
     defaultConfig {

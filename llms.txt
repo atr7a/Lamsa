@@ -5,7 +5,7 @@
 ## Project status
 - Development fork; not a production-certified security product.
 - Application ID: `com.lamsa.mobile`.
-- Kotlin namespace retained for compatibility: `com.phoneuse`.
+- Kotlin namespace retained for compatibility: `com.lamsa.agent`.
 - Primary docs: `README.md`, `docs/ARCHITECTURE_AR.md`, `docs/SECURITY_MODEL_AR.md`, `docs/ROADMAP_AR.md`, `AGENTS.md`.
 - Arabic UI and RTL are partial. Untranslated labels intentionally fall back to English.
 - Arabic and French OTP/secret/risk patterns have focused tests; complete multilingual coverage is not claimed.

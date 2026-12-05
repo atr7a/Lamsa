@@ -25,8 +25,8 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ADB = os.environ.get("ADB", "adb")
-PKG = "com.phoneuse"
-SERVICE = "com.phoneuse/com.phoneuse.service.PhoneUseAccessibilityService"
+PKG = "com.lamsa.agent"
+SERVICE = "com.lamsa.agent/com.lamsa.agent.service.PhoneUseAccessibilityService"
 TIMING = re.compile(r"step=(\d+) model=(\d+)ms(?: ttfb=(\d+)ms)?(?: out=(\d+)ms)?")
 STALL_S = 300  # no agent log line for this long = stuck
 HARD_CAP_S = 40 * 60  # last-resort guard only; not a measurement limit
@@ -143,7 +143,7 @@ def wait_idle(limit_s=90):
         # stops changed nothing, there is no run to wait for.
         if stops >= 3:
             return True
-        shell("am broadcast -a com.phoneuse.DEBUG_STOP")
+        shell("am broadcast -a com.lamsa.agent.DEBUG_STOP")
         stops += 1
         time.sleep(3)
     return False
@@ -167,7 +167,7 @@ def answer_confirm(decline=False):
     """Answers a waiting confirm card through the app; returns "where|CATEGORY|summary" or None when none waits.
     Never uiautomator here: while it is connected the system suppresses other accessibility services, which stalls
     the agent mid-run."""
-    out = shell("am broadcast -a com.phoneuse.DEBUG_ANSWER" + (" --es mode no" if decline else ""), timeout=15)
+    out = shell("am broadcast -a com.lamsa.agent.DEBUG_ANSWER" + (" --es mode no" if decline else ""), timeout=15)
     m = re.search(r'data="((?:overlay|chat)[^"]*)"', out)
     return m.group(1) if m else None
 
@@ -396,7 +396,7 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
     if snapshot:
         load_snapshot(snapshot)
     if model:  # after a snapshot load the app is back to the baseline's model
-        shell(f"am broadcast -a com.phoneuse.DEBUG_MODEL --es text {model}")
+        shell(f"am broadcast -a com.lamsa.agent.DEBUG_MODEL --es text {model}")
         time.sleep(1)
     reset_chrome()
     for cmd in task.get("setup", []):
@@ -428,7 +428,7 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
     t0 = time.time()
     # Base64, so Korean and quotes arrive exactly as written (the device shell mangles them otherwise).
     text64 = base64.b64encode(task["prompt"].encode("utf-8")).decode("ascii")
-    shell(f"am broadcast -a com.phoneuse.DEBUG_RUN --es text64 {text64}")
+    shell(f"am broadcast -a com.lamsa.agent.DEBUG_RUN --es text64 {text64}")
     reply, confirms, stopped = None, 0, None
     cards = []
     # No time limit: a slow run is measured to the end. Only a run that has stopped moving (no agent log line for
@@ -452,7 +452,7 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
         elif now - t0 > HARD_CAP_S:
             stopped = "capped"
         if stopped:
-            shell("am broadcast -a com.phoneuse.DEBUG_STOP")
+            shell("am broadcast -a com.lamsa.agent.DEBUG_STOP")
             for _ in range(10):
                 time.sleep(2)
                 reply = reply_after(start_id)
@@ -625,7 +625,7 @@ def main():
             if any(r["id"] == t["id"] for r in results[m]):
                 continue
             if a.spec:  # per task: the setting lives in the app process
-                shell(f"am broadcast -a com.phoneuse.DEBUG_PROBE --es mode spec-{a.spec}")
+                shell(f"am broadcast -a com.lamsa.agent.DEBUG_PROBE --es mode spec-{a.spec}")
             r = run_task(t, dirs[m], not a.no_video, a.snapshot, m)
             if r["verdict"] == "env-crash" and a.snapshot:  # a fresh snapshot gives the task one more fair start
                 print("   Android crashed under the task; running it again from the snapshot")
