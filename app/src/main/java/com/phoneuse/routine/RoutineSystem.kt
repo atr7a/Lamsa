@@ -102,7 +102,7 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
     /** What the user is told when routines.json could not be read. */
     fun brokenText(aside: File): String = tr(
         "Couldn't read the routines file, so I started with an empty list. The old file was kept as ${aside.name}.",
-        "루틴 파일을 읽지 못해 빈 목록으로 시작했어요. 예전 파일은 ${aside.name}로 남겨 뒀어요.",
+        "The routines file could not be read, so an empty list was started. The old file was kept as ${aside.name}.",
     )
 
     // ---- scheduling ----------------------------------------------------------------------------
@@ -415,7 +415,7 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
     private fun skipPaused(r: Routine) {
         val text = tr(
             "Didn't run: paused after reaching the usage limit for your ChatGPT plan or this app",
-            "실행하지 않았어요: ChatGPT 요금제 또는 이 앱의 사용량 한도에 도달해서 잠시 멈췄어요",
+            "Not run: the ChatGPT plan or this app usage limit was reached, so the routine was paused.",
         )
         if (r.lastResult == text) return
         post(r, text, manageUsage = true)
