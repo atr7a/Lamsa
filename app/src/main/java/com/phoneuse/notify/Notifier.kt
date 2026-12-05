@@ -17,7 +17,6 @@ import com.phoneuse.R
 import com.phoneuse.app.ChatCard
 import com.phoneuse.app.QuietChannel
 import com.phoneuse.auth.PlanConfig
-import com.phoneuse.i18n.tr
 import com.phoneuse.ui.LaunchTargets
 import com.phoneuse.ui.LaunchToken
 import com.phoneuse.ui.MainActivity
