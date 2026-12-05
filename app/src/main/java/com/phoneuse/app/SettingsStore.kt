@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.phoneuse.agent.AnswerLength
 import com.phoneuse.agent.Personalization
+import com.phoneuse.agent.policy.AutonomyLevel
+import com.phoneuse.agent.policy.ToolCapability
 import com.phoneuse.security.KeystoreSecretBox
 import com.phoneuse.security.SecretBox
 import kotlinx.coroutines.Dispatchers
@@ -188,6 +190,26 @@ class SettingsStore internal constructor(
     /** Settings "답 소리 내어 읽기": replies are read aloud when a run ends; off by default. */
     val readAloud: Flow<Boolean> = store.data.map { it[READ_ALOUD] ?: false }
     val screenContent: Flow<ScreenContent> = store.data.map { prefs -> enumOf(prefs[SCREEN_CONTENT], ScreenContent.ALL) }
+
+    /** User-selected autonomy is advisory; Guardian confirmations and Android permissions still apply. */
+    val userAutonomyLevel: Flow<AutonomyLevel> =
+        store.data.map { prefs -> enumOf(prefs[AUTONOMY_LEVEL], AutonomyLevel.GUIDED) }
+
+    /** Only explicitly enabled capabilities appear in this set; all ten default to off. */
+    val enabledToolCapabilities: Flow<Set<ToolCapability>> = store.data.map { prefs ->
+        ToolCapability.entries.filterTo(linkedSetOf()) { prefs[toolEnabledKey(it)] == true }
+    }
+
+    fun toolEnabled(capability: ToolCapability): Flow<Boolean> =
+        store.data.map { prefs -> prefs[toolEnabledKey(capability)] ?: false }
+
+    suspend fun setUserAutonomyLevel(level: AutonomyLevel) {
+        store.edit { it[AUTONOMY_LEVEL] = level.name }
+    }
+
+    suspend fun setToolEnabled(capability: ToolCapability, enabled: Boolean) {
+        store.edit { it[toolEnabledKey(capability)] = enabled }
+    }
 
     val notificationsAsked: Flow<Boolean> = store.data.map { it[NOTIF_ASKED] ?: false }
 
@@ -478,9 +500,12 @@ class SettingsStore internal constructor(
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
         private val SCREEN_CONTENT = stringPreferencesKey("screen_content")
+        private val AUTONOMY_LEVEL = stringPreferencesKey("autonomy_level")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
+
+        private fun toolEnabledKey(capability: ToolCapability) = booleanPreferencesKey("tool_${capability.preferenceKey}_enabled")
 
         private fun secretKey(name: String) = stringPreferencesKey("secret_$name")
     }

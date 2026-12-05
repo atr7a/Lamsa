@@ -8,9 +8,11 @@ import com.phoneuse.app.QuietHours
 import com.phoneuse.app.ScreenContent
 import com.phoneuse.app.UnfoldedLayout
 import com.phoneuse.app.VoiceLanguage
+import com.phoneuse.agent.policy.AutonomyLevel
+import com.phoneuse.agent.policy.ToolCapability
 
 /** The settings that open a choice dialog. */
-enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN }
+enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY }
 
 val RETENTION_LABELS get() = listOf(30 to tr("30 days", "30일"), 90 to tr("90 days", "90일"), 365 to tr("1 year", "1년"), 0 to tr("Forever", "무기한"))
 val ASSIST_LABELS get() = listOf(AssistAction.SUGGEST to tr("Ideas for this screen", "이 화면으로 할 일"), AssistAction.TYPE to tr("Talk right away", "바로 말하기"))
@@ -40,3 +42,35 @@ fun summaryLabel(minute: Int): String = if (minute < 0) tr("Off", "끄기") else
 
 /** "23:00–07:00", or "끄기". */
 fun quietLabel(q: QuietHours): String = if (!q.on) tr("Off", "끄기") else "${hhmm(q.startMin)}–${hhmm(q.endMin)}"
+
+val AUTONOMY_LEVEL_LABELS get() = listOf(
+    AutonomyLevel.GUIDED to tr("Guided", "موجّه"),
+    AutonomyLevel.AUTONOMOUS to tr("Autonomous", "مستقل"),
+    AutonomyLevel.FULL_POWER_USER to tr("Full Power-User", "تحكم متقدم كامل"),
+)
+
+fun toolCapabilityTitle(tool: ToolCapability): String = when (tool) {
+    ToolCapability.LAN_HTTP -> tr("LAN router access", "الوصول إلى الراوتر المحلي")
+    ToolCapability.WIFI_SCANNER -> tr("Wi-Fi diagnostics", "تشخيص Wi-Fi")
+    ToolCapability.FILE_WORKBENCH -> tr("File workbench", "ورشة إدارة الملفات")
+    ToolCapability.NOTIFICATION_BRAIN -> tr("Notification actions", "إجراءات الإشعارات")
+    ToolCapability.CLIPBOARD_MEMORY -> tr("Clipboard memory", "ذاكرة الحافظة")
+    ToolCapability.DIRECT_INTENT -> tr("Direct Android intents", "أوامر Android المباشرة")
+    ToolCapability.ROUTINE_ENGINE -> tr("Routine automation", "أتمتة الروتينات")
+    ToolCapability.DEVICE_CONTEXT -> tr("Device and live context", "سياق الجهاز المباشر")
+    ToolCapability.FLOATING_VISION -> tr("Floating vision", "الرؤية العائمة")
+    ToolCapability.SHIZUKU_POWER -> tr("Shizuku power tools", "أدوات Shizuku المتقدمة")
+}
+
+fun toolCapabilityDescription(tool: ToolCapability): String = when (tool) {
+    ToolCapability.LAN_HTTP -> tr("Local network HTTP access; router authentication remains user-controlled.", "اتصال HTTP بالشبكة المحلية؛ تبقى مصادقة الراوتر تحت تحكمك.")
+    ToolCapability.WIFI_SCANNER -> tr("Read Wi-Fi details and scan only when Android permits it.", "قراءة تفاصيل Wi-Fi والمسح ضمن أذونات Android.")
+    ToolCapability.FILE_WORKBENCH -> tr("File operations remain scoped to granted storage access.", "تظل عمليات الملفات ضمن صلاحيات التخزين الممنوحة.")
+    ToolCapability.NOTIFICATION_BRAIN -> tr("Notification access and replies require Android authorization.", "يتطلب الوصول للإشعارات والردود تفويض Android.")
+    ToolCapability.CLIPBOARD_MEMORY -> tr("Clipboard history is opt-in and secret values must be redacted.", "سجل الحافظة اختياري ويجب حجب القيم السرية.")
+    ToolCapability.DIRECT_INTENT -> tr("Launch approved Android activities without bypassing confirmation gates.", "فتح أنشطة Android المسموحة دون تجاوز بوابات التأكيد.")
+    ToolCapability.ROUTINE_ENGINE -> tr("Scheduled actions remain subject to the same execution policy.", "تخضع الإجراءات المجدولة لسياسة التنفيذ نفسها.")
+    ToolCapability.DEVICE_CONTEXT -> tr("Device and location details are collected only with their permissions.", "لا تُجمع تفاصيل الجهاز والموقع إلا بالأذونات اللازمة.")
+    ToolCapability.FLOATING_VISION -> tr("Screen capture respects secure-window and Android restrictions.", "يحترم التقاط الشاشة قيود النوافذ الآمنة وAndroid.")
+    ToolCapability.SHIZUKU_POWER -> tr("Requires a separately authorized Shizuku service; no root bypass.", "يتطلب خدمة Shizuku مفوضة بشكل مستقل؛ دون تجاوز Root.")
+}
