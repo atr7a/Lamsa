@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft neon glow halo inside the 66dp adaptive safe zone -->
+    <path
+        android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"
+        android:fillAlpha="0.22"
+        android:fillColor="#8B5CF6" />
+    <!-- Primary 3D Neon-Violet L Ribbon -->
+    <path
+        android:pathData="M41,30 L49,30 C51.2,30 52.5,31.5 52,33.8 L45.5,63.5 C45,65.5 46.2,66.8 48.2,66.8 L67.5,64.2 C70.2,63.8 72.5,66.2 72,69 C71.5,72 69,74.2 65.8,74.8 L42.5,78 C37.2,78.6 33.4,74.2 34.6,68.8 L41,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="34"
+                android:startY="30"
+                android:endX="72"
+                android:endY="78">
+                <item android:color="#FFF5D0FE" android:offset="0.0" />
+                <item android:color="#FFC084FC" android:offset="0.4" />
+                <item android:color="#FF8B5CF6" android:offset="0.78" />
+                <item android:color="#FF6366F1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Highlight ridge -->
+    <path
+        android:pathData="M43.5,32 L46.8,32 L41.5,64.5 C41.2,66.4 42.5,67.8 44.4,67.6 L66.2,65.2"
+        android:strokeWidth="1.6"
+        android:strokeColor="#F8F7FF"
+        android:strokeAlpha="0.65"
+        android:strokeLineCap="round" />
+</vector>

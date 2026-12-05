@@ -71,3 +71,12 @@ Lamsa is an Android fork based on OpenPhoneUse. Changes that affect screen acces
 Use JDK 17 and Android SDK compatible with `compileSdk 37`.
 
 Production release signing must use a Lamsa-specific key stored outside the repository. Configure the four `RELEASE_*` GitHub Actions secrets and the repository variable `LAMSA_RELEASE_CERT_SHA256` with the independently verified SHA-256 fingerprint of that certificate. Do not reuse the upstream certificate fingerprint by default.
+
+## Verifying CI Before Any Sprint
+
+Before starting any Sprint, verify CI status with the GitHub CLI (MCP tools do not expose Actions logs):
+
+```bash
+gh run list --branch <branch> --limit 1
+gh run view <run-id> --log-failed
+```

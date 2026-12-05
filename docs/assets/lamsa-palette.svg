@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 120" width="720" height="120">
+  <rect width="720" height="120" rx="20" fill="#0B0816" stroke="#312852" stroke-width="1.5"/>
+  <text x="28" y="34" fill="#F8F7FF" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Lamsa Neon-Violet Dark Glass Design System</text>
+  <g transform="translate(28, 48)">
+    <rect x="0" y="0" width="120" height="48" rx="12" fill="#0B0816" stroke="#312852" stroke-width="1.5"/>
+    <text x="60" y="29" text-anchor="middle" fill="#B8B0D3" font-family="monospace" font-size="12">#0B0816</text>
+    <rect x="136" y="0" width="120" height="48" rx="12" fill="#1A152E" stroke="#312852" stroke-width="1.5"/>
+    <text x="196" y="29" text-anchor="middle" fill="#F8F7FF" font-family="monospace" font-size="12">#1A152E</text>
+    <rect x="272" y="0" width="120" height="48" rx="12" fill="#6366F1"/>
+    <text x="332" y="29" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="12">#6366F1</text>
+    <rect x="408" y="0" width="120" height="48" rx="12" fill="#8B5CF6"/>
+    <text x="468" y="29" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="12">#8B5CF6</text>
+    <rect x="544" y="0" width="120" height="48" rx="12" fill="#C084FC"/>
+    <text x="604" y="29" text-anchor="middle" fill="#0B0816" font-family="monospace" font-size="12">#C084FC</text>
+  </g>
+</svg>

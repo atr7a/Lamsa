@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- No texts, calls, call log or contacts permissions: next to accessibility they make Galaxy phones block the
-         install as a suspected phishing app ("악성 앱으로 의심"). The agent uses the Phone, Messages and Contacts apps
+         install as a suspected phishing app. The agent uses the Phone, Messages and Contacts apps
          through the screen instead, and phone.Declared leaves out the tools that would need them. -->
     <!-- In-app voice input (SpeechRecognizer without the system dialog). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -63,23 +63,35 @@
 
     <application
         android:localeConfig="@xml/locales_config"
-        android:name=".PhoneUseApp"
+        android:name=".LamsaApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config">
 
+        <property
+            android:name="android.app.appfunctions.APP_FUNCTIONS"
+            android:resource="@xml/lamsa_app_functions" />
+
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.StitchMainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale"
             android:exported="true"
-            android:theme="@style/Theme.PhoneUse"
+            android:theme="@style/Theme.Lamsa"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale"
+            android:exported="true"
+            android:theme="@style/Theme.Lamsa"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -101,8 +113,8 @@
             android:name=".service.PhoneUseAccessibilityService"
             android:exported="false"
             android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -115,8 +127,8 @@
             android:name=".assist.PhoneUseVoiceService"
             android:exported="true"
             android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
             <intent-filter>
                 <action android:name="android.service.voice.VoiceInteractionService" />
@@ -150,7 +162,6 @@
         <receiver
             android:name=".routine.ReminderReceiver"
             android:exported="false" />
-        <!-- Settings "오늘 요약 받기": the daily summary alarm. -->
         <receiver
             android:name=".app.DailySummaryReceiver"
             android:exported="false" />
@@ -160,8 +171,8 @@
             android:name=".phone.PhoneUseNotificationListener"
             android:exported="true"
             android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -189,11 +200,9 @@
         <receiver
             android:name=".notify.NotifyActionReceiver"
             android:exported="false" />
-        <!-- "알아서 챙기기": the 15-minute check and a nudge swiped away or put off. -->
         <receiver
             android:name=".proactive.ProactiveReceiver"
             android:exported="false" />
-        <!-- "잠금 해제 후 실행": runs the routine once the user unlocked and tapped the notification. -->
         <activity
             android:name=".routine.RoutineRunActivity"
             android:excludeFromRecents="true"
@@ -202,8 +211,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Home-screen widgets (com.phoneuse.widget). The system delivers widget updates, so the receivers are
-             exported; every tap that starts something carries a LaunchToken that is checked before acting. -->
+        <!-- Home-screen widgets (com.lamsa.agent.widget). -->
         <receiver
             android:name=".widget.AskBarWidgetReceiver"
             android:exported="true"
@@ -270,7 +278,6 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_memory_info" />
         </receiver>
-        <!-- The widgets' compact ask / follow-up / remember sheet, over the home screen with the keyboard up. -->
         <activity
             android:name=".widget.QuickAskActivity"
             android:excludeFromRecents="true"
@@ -278,15 +285,13 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
-        <!-- The quick-actions tile editor; the launcher starts it when a grid is placed or reconfigured. It only
-             edits the tiles' text. -->
         <activity
             android:name=".widget.QuickActionsConfigActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/widget_actions_label"
             android:taskAffinity=""
-            android:theme="@style/Theme.PhoneUse"
+            android:theme="@style/Theme.Lamsa"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
