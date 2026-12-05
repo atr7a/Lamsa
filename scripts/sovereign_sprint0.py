@@ -123,7 +123,7 @@ object Lang {
 
     val name: String get() = if (arabic) "Arabic" else "English"
     val tag: String get() = if (arabic) "ar" else "en"
-    val locale: Locale get() = Locale.forLanguageTag(tag)
+    val locale: Locale get() = if (arabic) Locale.forLanguageTag("ar") else Locale.US
 }
 
 /** English source strings with an optional Arabic catalogue. */
@@ -402,6 +402,7 @@ def finalize_files() -> None:
     if prompt_test.exists():
         text = prompt_test.read_text(encoding="utf-8")
         text = text.replace('"You are OpenPhoneUse"', '"You are Lamsa"')
+        text = text.replace('\\"사용자 추가 지시\\"', '\\"User instruction\\"')
         text = text.replace('"반말"', '"Tone: casual and friendly."')
         text = text.replace('"존댓말"', '"Tone: polite and respectful."')
         text = text.replace('"App language: Korean"', '"App language: English"')
