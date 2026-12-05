@@ -718,9 +718,9 @@ class AgentLoopTest {
             }
         }
         val third = texts(model.inputs[2])
-        val fullScreen = "# Screen\n<untrusted_screen_data>\napp: com.app"
+        val fullScreen = "<untrusted_screen_data> app: com.app"
         assertEquals(third.toString(), 1, third.count { fullScreen in it })
-        val digest = "# Screen\n[earlier screen: com.app · A | B | C | D]"
+        val digest = "<untrusted_screen_data> [earlier screen: com.app · A | B | C | D]"
         assertEquals(third.toString(), 2, third.count { digest in it })
         // The newest one is the last tool result, and the result line before a cut screen stays.
         assertTrue(third.last().startsWith("OK\n\nSeen before") && third.last().contains(fullScreen))
