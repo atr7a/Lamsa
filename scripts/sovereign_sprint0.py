@@ -57,11 +57,6 @@ def replace_legacy_language_text(text: str) -> str:
     # Never translate partial substrings; preserve source text for exact review.
     return text
 
-def replace_legacy_language_text(text: str) -> str:
-    for source, target in sorted(ENGLISH_REPLACEMENTS, key=lambda pair: len(pair[0]), reverse=True):
-        text = text.replace(source, target)
-    return text
-
 def rewrite_sources() -> None:
     suffixes = {".kt", ".kts", ".xml", ".gradle", ".properties", ".toml", ".md", ".txt", ".py", ".yml", ".yaml", ".json", ".pro"}
     for path in ROOT.rglob("*"):
