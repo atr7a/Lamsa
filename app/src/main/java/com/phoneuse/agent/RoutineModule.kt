@@ -48,11 +48,11 @@ internal class RoutineModule(private val access: RoutineAccess?) : ToolModule {
         var placeAddress: String? = null
         val trigger = raw["trigger"] as? JsonObject
         if (trigger != null && trigger.text("type")?.lowercase() == "place") {
-            if (!a.placesSupported) return fail("이 기기에서 못 씀: 장소 루틴은 Google Play 서비스가 필요해요. 사용자에게 그렇게 말하고 다른 트리거(시간 등)를 제안하세요.")
+            if (!a.placesSupported) return fail("Place routines are unavailable because Google Play services are not installed. Explain this and suggest a time-based trigger.")
             if (trigger.number("lat") == null || trigger.number("lng") == null) {
-                val name = trigger.text("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return fail("루틴 오류: trigger.name이 비었어요")
+                val name = trigger.text("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return fail("Routine error: trigger.name is empty")
                 val found = PlaceResolver(a.places, a.memories).resolve(name) ?: return fail(
-                    "장소 '$name'의 위치를 기억에서도 지도 검색에서도 찾지 못했어요. 사용자에게 주소를 물어본 뒤 lat/lng를 넣어 다시 부르세요.",
+                    "Could not find '$name' in saved places or map search. Ask for an address, then retry with latitude and longitude.",
                 )
                 placeFrom = found.from
                 placeAddress = found.address
@@ -67,7 +67,7 @@ internal class RoutineModule(private val access: RoutineAccess?) : ToolModule {
         if (sentence != null) routine = JsonObject(routine + ("sentence" to JsonPrimitive(sentence.take(MAX_SENTENCE))))
         val parsed = when (val p = RoutineJson.parse(routine, fromModel = true)) {
             is RoutineParse.Ok -> p.routine
-            is RoutineParse.Error -> return fail("루틴 오류: ${p.reason}. 고쳐서 다시 부르세요.")
+            is RoutineParse.Error -> return fail("Routine error: ${p.reason}. Correct it and try again.")
         }
         val permission = try {
             a.permissionFor(parsed)
@@ -76,12 +76,12 @@ internal class RoutineModule(private val access: RoutineAccess?) : ToolModule {
         }
         val card = RoutineCard(RoutineJson.encode(parsed, forModel = true), placeFrom, placeAddress, permission)
         val steps = RoutineText.steps(parsed.action).joinToString(", ") { it.text }
-        val need = permission?.let { tr(" This routine also needs the ${it.label} permission to fire (the [Allow permission] button under the card).", " 이 루틴이 울리려면 ${it.label} 권한도 필요해요(카드 아래 [권한 허용]).") }.orEmpty()
+        val need = permission?.let { tr(" This routine also needs the ${it.label} permission to fire (the [Allow permission] button under the card).", " This routine also needs ${it.label} permission to run (use the [Allow permission] button).") }.orEmpty()
         return ToolResult(
             tr(
                 "OK: a preview card is showing (${RoutineText.whenText(parsed.trigger)} -> $steps). Not saved yet: the user must tap [Save routine] on the card.$need Tell them briefly, then call finish.",
-                "OK: 미리보기 카드를 띄웠어요 (${RoutineText.whenText(parsed.trigger)} → $steps). 아직 저장 안 됐어요: 사용자가 카드의 " +
-                    "[루틴 저장]을 눌러야 저장돼요.$need 짧게 안내하고 finish 하세요.",
+                "OK: a preview card is showing (${RoutineText.whenText(parsed.trigger)} → $steps). It is not saved yet; the user must tap " +
+                    "[Save routine].$need Explain briefly, then finish.",
             ),
             null, null, null,
             card = card,
@@ -104,7 +104,7 @@ internal class RoutineModule(private val access: RoutineAccess?) : ToolModule {
         val SPECS: List<ToolSpec> = listOf(
             ToolSpec(
                 "make_routine",
-                "Make a routine (automation) from what the user said, e.g. \"회사 도착하면 무음으로\", \"매일 7시 반에 브리핑\". " +
+                "Make a routine (automation) from what the user said, e.g. \"When I arrive at work, switch to silent\", \"Prepare a briefing every day at 7:30 AM\". " +
                     "Shows a preview card; nothing is saved until the user taps the card's save button. " +
                     "routine: {title, trigger, conditions?, action}. trigger is one of " +
                     "{type:\"time\", hour, minute, days?:[\"mon\"..\"sun\"]} | " +
