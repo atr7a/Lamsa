@@ -710,7 +710,6 @@ ENGLISH_REPLACEMENTS.extend([
     ("삭제", "Delete"),
     ("검색", "Search"),
     ("설정", "Settings"),
-])
     ("모델 usage limit in 도달했어요. 한도가 초기화된 뒤 다시 시도하거나 Settings에서 모델이나 로그인 방식을 바꿔 주세요.", "The model usage limit has been reached. Try again after it resets, or change the model or sign-in method in Settings."),
     ("인증|Password|Security|코드", "Authentication|Password|Security code"),
     ("사용자 추가 지시", "User instruction"),
@@ -835,6 +834,7 @@ ENGLISH_REPLACEMENTS.extend([
     ("items[$i].name이 비었어요", "items[$i].name is empty"),
     ("items[$i].distance_m가 잘못됐어요", "items[$i].distance_m is invalid"),
     ("items[$i].walk_min이 잘못됐어요", "items[$i].walk_min is invalid"),
+])
 def replace_legacy_language_text(text: str) -> str:
     for source, target in sorted(ENGLISH_REPLACEMENTS, key=lambda pair: len(pair[0]), reverse=True):
         text = text.replace(source, target)
