@@ -1,11 +1,18 @@
 package com.lamsa.agent.i18n
 
+import android.content.Context
 import android.os.LocaleList
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.util.Locale
 
-/** English is the default app language; Arabic is the optional secondary locale. */
+/** English is the default app language; Arabic is the optional secondary UI locale (AR | EN). */
 object Lang {
-    @Volatile var arabic: Boolean = isArabic(Locale.getDefault())
+    private const val PREFS = "lamsa_ui_locale_prefs"
+    private const val KEY_LOCALE = "ui_locale"
+
+    var arabic: Boolean by mutableStateOf(isArabic(Locale.getDefault()))
 
     @Deprecated("Korean locale was removed; English is the default.")
     var korean: Boolean
@@ -16,6 +23,24 @@ object Lang {
     var french: Boolean
         get() = false
         set(_) {}
+
+    fun loadPersistedLocale(context: Context) {
+        val saved = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LOCALE, null)
+        if (saved == "ar") arabic = true
+        else if (saved == "en") arabic = false
+    }
+
+    /** Switches ONLY Lamsa's in-app UI language immediately and persists it without touching phone locale. */
+    fun setUiLanguage(context: Context, useArabic: Boolean) {
+        arabic = useArabic
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LOCALE, if (useArabic) "ar" else "en")
+            .apply()
+    }
 
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
@@ -42,9 +67,5 @@ object Lang {
 /** English source strings with an optional Arabic catalogue. */
 fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
 
-/**
- * Transitional overload for source files whose legacy Korean argument is ignored.
- * The first argument is the canonical English key; Arabic translation remains available through [tr].
- */
 @Deprecated("Use tr(en); legacy Korean strings are no longer used.")
 fun tr(en: String, @Suppress("UNUSED_PARAMETER") legacy: String): String = tr(en)
