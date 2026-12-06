@@ -18,5 +18,11 @@ docs/internal/
 keystore.properties
 *.jks
 *.keystore
+*.keystore.base64
 .env
 galaxy-test/
+.aistudio/
+.build-outputs/
+.playwright-cli/
+node_modules/
+*.log

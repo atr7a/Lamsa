@@ -1,0 +1,5 @@
+{
+  "name": "Lamsa Android Agent",
+  "description": "Local-first Android personal AI agent workspace, live Gradle build & test console, and debug APK download server.",
+  "requestFramePermissions": []
+}

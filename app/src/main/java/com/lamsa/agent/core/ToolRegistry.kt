@@ -26,6 +26,7 @@ internal object ToolRegistry {
             ControlsModule(d.phone?.controls),
             PeopleModule(d.phone?.callLog, d.phone?.contactAdder, d.gate, d.userGaveContact),
             d.coding?.let { CodingModule(it, d.confirming) },
+            *d.extraModules.toTypedArray(),
             ConnectorModule(d.connectors, d.confirming),
         )
     }

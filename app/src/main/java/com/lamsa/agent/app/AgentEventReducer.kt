@@ -24,6 +24,8 @@ fun reduce(state: AgentUiState, event: AgentEvent): AgentUiState = when (event) 
     is AgentEvent.Forgot -> withLine(state, tr("Forgot: ${event.memory.text}", "기억 지움: ${event.memory.text}"))
     is AgentEvent.DeviceTaskDone -> state
     is AgentEvent.TextDelta -> state
+    is AgentEvent.ThinkingDelta -> state.copy(phase = AgentPhase.THINKING)
+    is AgentEvent.ToolBadge -> withLine(state.copy(phase = AgentPhase.ACTING), "${event.badge.source}: ${event.badge.toolName}")
     AgentEvent.TextReset -> state
     AgentEvent.DeviceUse -> state
     is AgentEvent.Finished -> withLine(state.copy(phase = AgentPhase.IDLE, card = null), tr("Done: ${event.summary}", "완료: ${event.summary}"))

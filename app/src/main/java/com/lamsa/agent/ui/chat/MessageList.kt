@@ -112,6 +112,8 @@ fun MessageList(
     onOpenMemory: () -> Unit = {},
     /** The card the unfolded result pane shows (PaneCard.key); it is not repeated in the conversation. */
     paneCardKey: String? = null,
+    sessionState: com.lamsa.agent.app.SovereignSessionState = com.lamsa.agent.app.SovereignSessionState(),
+    onStop: () -> Unit = {},
 ) {
     val onCardAction = rememberCardActionRunner(onCardPrompt)
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
@@ -124,7 +126,7 @@ fun MessageList(
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
     ) {
         if (live) {
-            item(key = "live") { LiveAnswer(streaming, liveSteps, liveSearches) }
+            item(key = "live") { LiveAnswer(streaming, liveSteps, liveSearches, sessionState, onStop) }
         }
         items(messages.asReversed(), key = { it.id }) { m ->
             when (m.role) {
@@ -214,19 +216,41 @@ private fun UserMessage(m: ChatMessage) {
 
 @Composable
 fun UserBubble(text: String) {
+    val trimmed = text.trimStart()
+    val slashToken = if (trimmed.startsWith("/")) {
+        val idx = trimmed.indexOfFirst { it.isWhitespace() }
+        if (idx == -1) trimmed else trimmed.substring(0, idx)
+    } else null
+    val remainder = if (slashToken != null) trimmed.removePrefix(slashToken).trimStart() else text
+
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Text(
-            text,
+        Column(
             modifier = Modifier
                 .widthIn(max = maxWidth * 0.78f)
                 .clip(BubbleShape)
                 .background(pu.bubble)
                 .copyOnLongPress(text)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            fontSize = 15.sp,
-            lineHeight = 22.5.sp,
-            color = pu.text,
-        )
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (slashToken != null) {
+                val matchedColor = com.lamsa.agent.skills.DynamicSlashCommandRegistry.BUILT_IN_COMMANDS
+                    .firstOrNull { it.command.equals(slashToken, ignoreCase = true) }
+                    ?.badgeColorHex ?: 0xFF6D28D9L
+                SlashCommandBadgePill(
+                    command = slashToken,
+                    badgeColorHex = matchedColor,
+                )
+            }
+            if (remainder.isNotBlank()) {
+                Text(
+                    remainder,
+                    fontSize = 15.sp,
+                    lineHeight = 22.5.sp,
+                    color = pu.text,
+                )
+            }
+        }
     }
 }
 
@@ -503,10 +527,19 @@ private fun StepLines(steps: List<StepLog>, modifier: Modifier = Modifier) {
     }
 }
 
-/** The in-progress answer: the blue "작업 중" row (once there are steps), streamed text, then "생각 중…". */
+/** The in-progress answer: live thinking trace + MCP badges + steps + streamed text. */
 @Composable
-private fun LiveAnswer(streaming: String, steps: List<StepLog>, searches: Int) {
+private fun LiveAnswer(
+    streaming: String,
+    steps: List<StepLog>,
+    searches: Int,
+    sessionState: com.lamsa.agent.app.SovereignSessionState = com.lamsa.agent.app.SovereignSessionState(),
+    onStop: () -> Unit = {},
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (sessionState.isActive || sessionState.thinkingText.isNotBlank() || sessionState.toolBadges.isNotEmpty()) {
+            LiveThinkingTraceCard(session = sessionState, onStop = onStop)
+        }
         if (steps.isNotEmpty()) LiveStepsRow(steps)
         if (searches > 0) SearchLine(searches)
         if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming), Modifier.fillMaxWidth(), color = pu.text2)

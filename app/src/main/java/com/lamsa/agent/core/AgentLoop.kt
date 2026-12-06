@@ -48,6 +48,12 @@ sealed interface AgentEvent {
      */
     data class TextDelta(val text: String) : AgentEvent
 
+    /** Live streamed reasoning/thinking delta separated from final answer text. */
+    data class ThinkingDelta(val text: String) : AgentEvent
+
+    /** Real-time badge emitted when a native tool or MCP server tool starts, succeeds, fails, or is blocked. */
+    data class ToolBadge(val badge: com.lamsa.agent.app.LiveToolBadgeEvent) : AgentEvent
+
     /**
      * The model call is being retried: discard the [TextDelta]s and [Searching]s received since the last
      * [Thinking] or reset.
@@ -409,7 +415,43 @@ class AgentLoop(
                     r.screen?.let { current = it }
                     continue
                 }
+                val badgeSource = if (com.lamsa.agent.mcp.McpRegistry.isMcpTool(call.name)) {
+                    "MCP · ${call.name.removePrefix("mcp__").substringBefore("__")}"
+                } else {
+                    "Lamsa"
+                }
+                val toolStartMs = System.currentTimeMillis()
+                emit(
+                    AgentEvent.ToolBadge(
+                        com.lamsa.agent.app.LiveToolBadgeEvent(
+                            id = call.callId,
+                            toolName = call.name,
+                            source = badgeSource,
+                            status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
+                            detail = description,
+                            timestampMs = toolStartMs,
+                        ),
+                    ),
+                )
                 val result = executor.execute(call, current)
+                val toolDurationMs = (System.currentTimeMillis() - toolStartMs).coerceAtLeast(0L)
+                val badgeStatus = when {
+                    result.output.startsWith("BLOCKED:") -> com.lamsa.agent.app.ToolBadgeStatus.BLOCKED
+                    result.output.startsWith("ERROR:") -> com.lamsa.agent.app.ToolBadgeStatus.FAILED
+                    else -> com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED
+                }
+                emit(
+                    AgentEvent.ToolBadge(
+                        com.lamsa.agent.app.LiveToolBadgeEvent(
+                            id = call.callId,
+                            toolName = call.name,
+                            source = badgeSource,
+                            status = badgeStatus,
+                            detail = result.output.lineSequence().firstOrNull().orEmpty().take(120),
+                            durationMs = toolDurationMs,
+                        ),
+                    ),
+                )
                 // Debug builds only: arguments and outputs carry typed text, messages and screen contents.
                 if (BuildConfig.DEBUG) {
                     TRACE.info("step=$step call=${call.name} args=${call.argumentsJson.take(300)} -> ${result.output.take(1500).replace('\n', '|')}")
@@ -568,6 +610,10 @@ class AgentLoop(
                         streamed.set(true)
                         events.trySend(AgentEvent.TextDelta(it))
                     },
+                    onThinkingDelta = {
+                        streamed.set(true)
+                        events.trySend(AgentEvent.ThinkingDelta(it))
+                    },
                     onSearch = {
                         // Search results are text the user did not write (see ToolExecutor.markThirdParty).
                         executor.markThirdParty()
@@ -633,10 +679,11 @@ class AgentLoop(
     private suspend fun callModel(
         input: List<InputItem>,
         onTextDelta: (String) -> Unit,
+        onThinkingDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
         onRetry: () -> Unit,
     ): ModelTurn = try {
-        ModelRetry.call(onRetry, random) { model.next(instructions, input, tools, onTextDelta, onSearch) }
+        ModelRetry.call(onRetry, random) { model.next(instructions, input, tools, onTextDelta, onSearch, onThinkingDelta) }
     } catch (e: ModelException) {
         val status = e.status
         when {

@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lamsa Android Agent — Build &amp; Verification Console</title>
+  <meta name="description" content="Local-first Android personal AI agent workspace, live Gradle build and test console, and debug APK download." />
+  <meta property="og:title" content="Lamsa Android Agent — Build &amp; Verification Console" />
+  <meta property="og:description" content="Local-first Android personal AI agent workspace, live Gradle build and test console, and debug APK download." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #eff6ff;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --font-sans: 'Plus Jakarta Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    html[dir="rtl"] body {
+      font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--bg-surface);
+      border-inline-end: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      padding: 4px 12px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: start;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .nav-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
+    .nav-btn[aria-current="page"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-btn:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sidebar-meta {
+      margin-top: auto;
+      padding: 16px 12px 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .breadcrumbs {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .breadcrumbs span.sep {
+      color: var(--text-muted);
+      font-weight: 400;
+      margin: 0 8px;
+    }
+    .breadcrumbs span.muted {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .topbar-link {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 4px 0;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar-link:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--bg-subtle); }
+
+    .content {
+      padding: 32px;
+      max-width: 1200px;
+      width: 100%;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .page-subtitle {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+      max-width: 68ch;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 8px;
+      gap: 4px;
+    }
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .kpi-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+    .kpi-foot {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .panel-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .input {
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      min-width: 240px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th {
+      text-align: start;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: var(--bg-canvas); }
+    .num { text-align: end; }
+    .status-pass { color: var(--green); font-weight: 600; }
+    .status-fail { color: var(--red); font-weight: 600; }
+    .status-warn { color: var(--amber); font-weight: 600; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: 0; }
+    .toggle-info strong { display: block; font-size: 14px; font-weight: 600; }
+    .toggle-info span { font-size: 13px; color: var(--text-secondary); }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .switch input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .sim-output {
+      margin-top: 16px;
+      padding: 16px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      direction: ltr;
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .file-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 6px;
+      text-align: start;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
+    .file-btn[aria-current="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #bfdbfe;
+      font-weight: 600;
+    }
+
+    pre.code-view {
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow: auto;
+      max-height: 540px;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .slash-preview {
+      margin-top: 14px;
+      padding: 14px 16px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .slash-token {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #c7d2fe;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { border-inline-end: 0; border-bottom: 1px solid var(--border); padding: 16px; }
+      .nav-list { flex-direction: row; overflow-x: auto; }
+      .sidebar-meta { display: none; }
+      .topbar { padding: 14px 16px; }
+      .topbar-nav { display: none; }
+      .content { padding: 20px 16px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand" data-i18n="brand">Lamsa</div>
+      <nav class="nav-list" aria-label="Workspace sections">
+        <button class="nav-btn" data-view="overview" aria-current="page" data-i18n="navOverview">Build &amp; Test Verification</button>
+        <button class="nav-btn" data-view="capabilities" data-i18n="navCapabilities">Zero-Placebo Capabilities</button>
+        <button class="nav-btn" data-view="skills" data-i18n="navSkills">Slash Skills &amp; 6-Level Router</button>
+        <button class="nav-btn" data-view="sources" data-i18n="navSources">Kotlin Source Inspector</button>
+      </nav>
+      <div class="sidebar-meta">
+        <div id="meta-app-id" class="mono">com.lamsa.mobile</div>
+        <div id="meta-sdk" class="mono">compileSdk 37 · minSdk 30</div>
+        <div id="meta-files" class="mono">Loading workspace…</div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="breadcrumbs">
+          <span data-i18n="brand">Lamsa</span>
+          <span class="sep" aria-hidden="true">/</span>
+          <span class="muted" id="crumb-section" data-i18n="navOverview">Build &amp; Test Verification</span>
+        </div>
+
+        <nav class="topbar-nav" aria-label="Quick links">
+          <button class="topbar-link" data-view="overview" data-i18n="topBuild">Build</button>
+          <button class="topbar-link" data-view="capabilities" data-i18n="topPolicy">Policy</button>
+          <button class="topbar-link" data-view="skills" data-i18n="topRouter">Router</button>
+          <button class="topbar-link" data-view="sources" data-i18n="topSources">Sources</button>
+        </nav>
+
+        <a class="btn btn-primary" href="/api/download/apk" id="download-apk-btn" data-i18n="downloadApk">Download APK</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title" id="view-title" data-i18n="overviewTitle">Android Build &amp; Verification Console</h1>
+            <p class="page-subtitle" id="view-subtitle" data-i18n="overviewSubtitle">
+              Live status read directly from the compiled Lamsa Android workspace, Gradle debug APK artifact, and JUnit test reports.
+            </p>
+          </div>
+          <div class="segmented" role="group" aria-label="Language">
+            <button class="seg-btn" id="lang-en" aria-pressed="true">English</button>
+            <button class="seg-btn" id="lang-ar" aria-pressed="false">العربية</button>
+          </div>
+        </div>
+
+        <!-- VIEW 1: OVERVIEW -->
+        <section id="view-overview">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiApk">Debug APK Artifact</div>
+              <div class="kpi-value mono" id="kpi-apk-size">—</div>
+              <div class="kpi-foot" id="kpi-apk-status">Checking artifact…</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiTests">Unit Tests Executed</div>
+              <div class="kpi-value mono" id="kpi-tests-count">—</div>
+              <div class="kpi-foot" id="kpi-tests-status">Parsing JUnit XML…</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiSuites">Test Suites</div>
+              <div class="kpi-value mono" id="kpi-suites-count">—</div>
+              <div class="kpi-foot" id="kpi-suites-time">—</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiKotlin">Kotlin Modules</div>
+              <div class="kpi-value mono" id="kpi-kotlin-count">—</div>
+              <div class="kpi-foot" id="kpi-kotlin-tests">—</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="artifactTitle">Compiled Android Artifact</h2>
+                <div class="panel-meta mono" id="apk-path-meta">app/build/outputs/apk/debug/app-debug.apk</div>
+              </div>
+              <div class="toolbar">
+                <a class="btn btn-secondary" href="/api/lint-report" target="_blank" rel="noopener" id="lint-report-btn" data-i18n="openLint">Open Lint Report</a>
+                <button class="btn btn-secondary" id="refresh-btn" data-i18n="refresh">Refresh Data</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <tbody>
+                  <tr>
+                    <th data-i18n="colAppId">Application ID</th>
+                    <td class="mono" id="detail-appid">—</td>
+                    <th data-i18n="colSdk">SDK Targets</th>
+                    <td class="mono" id="detail-sdk">—</td>
+                  </tr>
+                  <tr>
+                    <th data-i18n="colSha">APK SHA-256</th>
+                    <td class="mono" id="detail-sha" colspan="3">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="suitesTitle">JUnit Verification Suites</h2>
+                <div class="panel-meta" id="suites-summary">Loaded from app/build/test-results/testDebugUnitTest</div>
+              </div>
+              <div class="toolbar">
+                <input class="input" id="suite-search" type="search" placeholder="Filter suites by name or package…" />
+                <div class="segmented" role="group" aria-label="Filter suites">
+                  <button class="seg-btn" data-suite-filter="all" aria-pressed="true" data-i18n="filterAll">All</button>
+                  <button class="seg-btn" data-suite-filter="new" aria-pressed="false" data-i18n="filterNew">Lamsa 2.0 Core</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="colSuite">Suite</th>
+                    <th data-i18n="colPackage">Package</th>
+                    <th class="num" data-i18n="colTests">Tests</th>
+                    <th class="num" data-i18n="colDuration">Time (s)</th>
+                    <th data-i18n="colResult">Result</th>
+                  </tr>
+                </thead>
+                <tbody id="suites-tbody">
+                  <tr><td colspan="5">Loading test reports…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CAPABILITY ENFORCER -->
+        <section id="view-capabilities" class="hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="capTitle">Zero-Placebo Capability Access Gate</h2>
+                <div class="panel-meta" data-i18n="capDesc">
+                  Every switch starts disabled (deny-by-default). Toggle capabilities below to verify how Lamsa filters LLM tool declarations and blocks unauthorized calls at runtime.
+                </div>
+              </div>
+              <div class="toolbar">
+                <button class="btn btn-secondary" id="cap-deny-all" data-i18n="denyAll">Reset Deny-All</button>
+                <button class="btn btn-secondary" id="cap-enable-safe" data-i18n="enableSafe">Enable Safe Defaults</button>
+              </div>
+            </div>
+
+            <div id="capability-toggles"></div>
+
+            <div class="sim-output" id="cap-simulation-output"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: SLASH SKILLS & 6-LEVEL ROUTER -->
+        <section id="view-skills" class="hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="slashTitle">Interactive Slash Command Parser</h2>
+                <div class="panel-meta" data-i18n="slashDesc">
+                  Type a slash skill (e.g. /pdf, /weather, /docx, /backup, /research) to preview structured command resolution backed by the 100-source GitHub skills vault.
+                </div>
+              </div>
+            </div>
+            <div class="toolbar">
+              <input class="input" id="slash-input" style="flex: 1; min-width: 280px;" value="/weather Algiers 36.7538, 3.0588" />
+              <button class="btn btn-secondary" data-sample="/pdf Summarize Q4 budget report">/pdf</button>
+              <button class="btn btn-secondary" data-sample="/backup Encrypt vault to Google Drive">/backup</button>
+              <button class="btn btn-secondary" data-sample="/docx Draft engineering changelog">/docx</button>
+            </div>
+            <div class="slash-preview" id="slash-preview"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="routerTitle">6-Level Interaction Router Escalation</h2>
+                <div class="panel-meta" data-i18n="routerDesc">
+                  Deterministic execution order with stale-node rejection, post-action screen hash verification, and Shizuku capability gating.
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Level</th>
+                    <th data-i18n="colMechanism">Mechanism</th>
+                    <th data-i18n="colGuard">Safety &amp; Verification Rule</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono">L1</td>
+                    <td>Direct Intent / AppFunctions / Deep Link</td>
+                    <td>Fastest deterministic route; verifies post-action screen hash delta.</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">L2</td>
+                    <td>AccessibilityNodeInfo + ACTION_CLICK</td>
+                    <td>Climbs to nearest clickable ancestor; drops stale nodes if screen hash changed.</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">L3</td>
+                    <td>GestureDescription on visible bounds</td>
+                    <td>Dispatches precise tap on computed node center bounds when click action fails.</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">L4</td>
+                    <td>Hybrid Vision (Set-of-Mark 0..1000 + AutoZoom 2x + OCR)</td>
+                    <td>Normalizes 0..1000 SoM coordinates with 2x crop grounding.</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">L5</td>
+                    <td>Shizuku Power Shell (input / am / pm)</td>
+                    <td>Strictly gated by ToolCapability.SHIZUKU_POWER (deny-by-default).</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">L6</td>
+                    <td>Web Automation (WebView JS Bridge / Playwright MCP)</td>
+                    <td>Final web fallback for browser workflows with post-action check.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SOURCE INSPECTOR -->
+        <section id="view-sources" class="hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" data-i18n="sourceTitle">Kotlin Module Inspector</h2>
+                <div class="panel-meta mono" id="source-active-path">Select a file from app/src/main/java</div>
+              </div>
+            </div>
+            <div class="split-layout">
+              <div class="file-list" id="source-file-list"></div>
+              <pre class="code-view" id="source-code-view">Select a Kotlin module to inspect its implementation.</pre>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        brand: 'Lamsa',
+        navOverview: 'Build & Test Verification',
+        navCapabilities: 'Zero-Placebo Capabilities',
+        navSkills: 'Slash Skills & 6-Level Router',
+        navSources: 'Kotlin Source Inspector',
+        topBuild: 'Build',
+        topPolicy: 'Policy',
+        topRouter: 'Router',
+        topSources: 'Sources',
+        downloadApk: 'Download APK',
+        overviewTitle: 'Android Build & Verification Console',
+        overviewSubtitle: 'Live status read directly from the compiled Lamsa Android workspace, Gradle debug APK artifact, and JUnit test reports.',
+        kpiApk: 'Debug APK Artifact',
+        kpiTests: 'Unit Tests Executed',
+        kpiSuites: 'Test Suites',
+        kpiKotlin: 'Kotlin Modules',
+        artifactTitle: 'Compiled Android Artifact',
+        openLint: 'Open Lint Report',
+        refresh: 'Refresh Data',
+        colAppId: 'Application ID',
+        colSdk: 'SDK Targets',
+        colSha: 'APK SHA-256',
+        suitesTitle: 'JUnit Verification Suites',
+        filterAll: 'All',
+        filterNew: 'Lamsa 2.0 Core',
+        colSuite: 'Suite',
+        colPackage: 'Package',
+        colTests: 'Tests',
+        colDuration: 'Time (s)',
+        colResult: 'Result',
+        capTitle: 'Zero-Placebo Capability Access Gate',
+        capDesc: 'Every switch starts disabled (deny-by-default). Toggle capabilities below to verify how Lamsa filters LLM tool declarations and blocks unauthorized calls at runtime.',
+        denyAll: 'Reset Deny-All',
+        enableSafe: 'Enable Safe Defaults',
+        slashTitle: 'Interactive Slash Command Parser',
+        slashDesc: 'Type a slash skill (e.g. /pdf, /weather, /docx, /backup, /research) to preview structured command resolution backed by the 100-source GitHub skills vault.',
+        routerTitle: '6-Level Interaction Router Escalation',
+        routerDesc: 'Deterministic execution order with stale-node rejection, post-action screen hash verification, and Shizuku capability gating.',
+        colMechanism: 'Mechanism',
+        colGuard: 'Safety & Verification Rule',
+        sourceTitle: 'Kotlin Module Inspector',
+      },
+      ar: {
+        brand: 'لمسة',
+        navOverview: 'البناء والتحقق من الاختبارات',
+        navCapabilities: 'بوابة الصلاحيات الفعلية',
+        navSkills: 'أوامر المهارات وموجّه التحكم',
+        navSources: 'مستعرض كود Kotlin',
+        topBuild: 'البناء',
+        topPolicy: 'الصلاحيات',
+        topRouter: 'الموجّه',
+        topSources: 'المصدر',
+        downloadApk: 'تنزيل APK',
+        overviewTitle: 'لوحة بناء والتحقق لمشروع لمسة (Android)',
+        overviewSubtitle: 'قراءة حية ومباشرة من مساحة عمل أندرويد، حزمة التطبيق المبنية app-debug.apk، وتقارير اختبارات JUnit.',
+        kpiApk: 'حزمة التطبيق APK',
+        kpiTests: 'الاختبارات المنفّذة',
+        kpiSuites: 'حزم الاختبارات',
+        kpiKotlin: 'ملفات Kotlin',
+        artifactTitle: 'مخرجات بناء أندرويد',
+        openLint: 'فتح تقرير Lint',
+        refresh: 'تحديث البيانات',
+        colAppId: 'معرّف التطبيق',
+        colSdk: 'إصدارات SDK',
+        colSha: 'بصمة SHA-256',
+        suitesTitle: 'نتائج اختبارات JUnit',
+        filterAll: 'الكل',
+        filterNew: 'مزايا لمسة 2.0',
+        colSuite: 'الحزمة',
+        colPackage: 'المسار',
+        colTests: 'العدد',
+        colDuration: 'الزمن (ث)',
+        colResult: 'النتيجة',
+        capTitle: 'بوابة الصلاحيات Zero-Placebo',
+        capDesc: 'تبدأ جميع الصلاحيات معطّلة افتراضياً (Deny-by-Default). جرّب تبديل المفاتيح لرؤية كيف تُخفي لمسة الأدوات عن النموذج وترفض استدعاءها فعلياً.',
+        denyAll: 'إعادة ضبط الرفض الافتراضي',
+        enableSafe: 'تفعيل الأدوات الآمنة',
+        slashTitle: 'محلل أوامر المهارات التفاعلي /',
+        slashDesc: 'اكتب أمر مهارة مثل /weather أو /pdf أو /backup لمعاينة التحليل المنظّم للأمر وربطه بسجل مهارات GitHub.',
+        routerTitle: 'موجّه التفاعل الذكي ذو 6 مستويات',
+        routerDesc: 'تصعيد حتمي للأداء مع إسقاط العقد القديمة والتحقق من تغيّر الشاشة بعد التنفيذ وتقييد Shizuku.',
+        colMechanism: 'آلية التنفيذ',
+        colGuard: 'قاعدة التحقق والأمان',
+        sourceTitle: 'مستعرض وحدات Kotlin الحية',
+      },
+    };
+
+    const CAPABILITIES = [
+      { id: 'WEATHER_OPEN_METEO', tool: 'get_weather', label: 'Open-Meteo Weather (No API Key)', safeDefault: true },
+      { id: 'DOCUMENT_FORMATS', tool: 'read_document / create_document', label: 'Universal Documents (PDF, DOCX, XLSX, ZIP)', safeDefault: true },
+      { id: 'GOOGLE_DRIVE_MCP', tool: 'drive_list / drive_upload / drive_read', label: 'Google Drive MCP & Lamsa Backups', safeDefault: false },
+      { id: 'AUTO_SYNC', tool: 'sync_backup_vault', label: 'AES-256-GCM Auto-Sync (Drive / Private Gist)', safeDefault: false },
+      { id: 'MEDIA_DOWNLOAD', tool: 'download_media', label: 'Media & File Downloader (yt-dlp bridge)', safeDefault: false },
+      { id: 'SHIZUKU_POWER', tool: 'shizuku_shell', label: 'Shizuku Power Shell (Level 5 Router)', safeDefault: false },
+    ];
+
+    const SLASH_CATALOG = {
+      '/weather': { source: 'local://open-meteo', vault: '.lamsa_internal/skills_vault/open-meteo', capability: 'WEATHER_OPEN_METEO' },
+      '/pdf': { source: 'anthropics/skills · pdf', vault: '.lamsa_internal/skills_vault/anthropics-pdf', capability: 'DOCUMENT_FORMATS' },
+      '/docx': { source: 'anthropics/skills · docx', vault: '.lamsa_internal/skills_vault/anthropics-docx', capability: 'DOCUMENT_FORMATS' },
+      '/xlsx': { source: 'anthropics/skills · xlsx', vault: '.lamsa_internal/skills_vault/anthropics-xlsx', capability: 'DOCUMENT_FORMATS' },
+      '/backup': { source: 'lamsa/builtin · encrypted-sync', vault: '.lamsa_internal/skills_vault/backup-sync', capability: 'AUTO_SYNC' },
+      '/research': { source: 'mcp://open-research-610', vault: '.lamsa_internal/skills_vault/web-research', capability: 'WEB_FETCH' },
+    };
+
+    const NEW_SUITES = new Set([
+      'ZeroPlaceboAndWeatherTest',
+      'ThinkingAndMultiApiTest',
+      'McpDriveDocsCryptoSyncTest',
+      'MediaMultimodalSkillsRouterTest',
+    ]);
+
+    let currentLang = 'en';
+    let currentView = 'overview';
+    let suiteFilter = 'all';
+    let workspaceData = null;
+    const capState = Object.fromEntries(CAPABILITIES.map((c) => [c.id, false]));
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const mb = bytes / (1024 * 1024);
+      return `${mb.toFixed(2)} MB`;
+    }
+
+    function applyLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
+      document.getElementById('lang-ar').setAttribute('aria-pressed', String(lang === 'ar'));
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      switchView(currentView);
+    }
+
+    function switchView(view) {
+      currentView = view;
+      ['overview', 'capabilities', 'skills', 'sources'].forEach((id) => {
+        document.getElementById(`view-${id}`).classList.toggle('hidden', id !== view);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.setAttribute('aria-current', btn.dataset.view === view ? 'page' : 'false');
+      });
+      const dict = I18N[currentLang];
+      const crumbMap = {
+        overview: dict.navOverview,
+        capabilities: dict.navCapabilities,
+        skills: dict.navSkills,
+        sources: dict.navSources,
+      };
+      document.getElementById('crumb-section').textContent = crumbMap[view];
+    }
+
+    function renderSuites() {
+      if (!workspaceData) return;
+      const q = (document.getElementById('suite-search').value || '').trim().toLowerCase();
+      const tbody = document.getElementById('suites-tbody');
+      tbody.textContent = '';
+      const filtered = workspaceData.suites.filter((s) => {
+        if (suiteFilter === 'new' && !NEW_SUITES.has(s.name)) return false;
+        if (!q) return true;
+        return s.name.toLowerCase().includes(q) || s.packageName.toLowerCase().includes(q);
+      });
+      if (filtered.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.textContent = currentLang === 'ar' ? 'لا توجد حزم مطابقة للبحث.' : 'No test suites match the current filter.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      for (const s of filtered) {
+        const tr = document.createElement('tr');
+        const passed = s.failures === 0 && s.errors === 0;
+        const cells = [
+          { text: s.name, cls: 'mono' },
+          { text: s.packageName, cls: 'mono' },
+          { text: String(s.tests), cls: 'mono num' },
+          { text: s.timeSec.toFixed(3), cls: 'mono num' },
+          { text: passed ? 'PASS' : `FAIL (${s.failures + s.errors})`, cls: passed ? 'status-pass' : 'status-fail' },
+        ];
+        for (const c of cells) {
+          const td = document.createElement('td');
+          td.textContent = c.text;
+          td.className = c.cls;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderCapabilities() {
+      const container = document.getElementById('capability-toggles');
+      container.textContent = '';
+      for (const cap of CAPABILITIES) {
+        const row = document.createElement('div');
+        row.className = 'toggle-row';
+        const info = document.createElement('div');
+        info.className = 'toggle-info';
+        const title = document.createElement('strong');
+        title.textContent = cap.label;
+        const sub = document.createElement('span');
+        sub.className = 'mono';
+        sub.textContent = `${cap.id} · ${cap.tool}`;
+        info.append(title, sub);
+
+        const label = document.createElement('label');
+        label.className = 'switch';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(capState[cap.id]);
+        checkbox.addEventListener('change', () => {
+          capState[cap.id] = checkbox.checked;
+          renderCapabilities();
+        });
+        const statusText = document.createElement('span');
+        statusText.className = capState[cap.id] ? 'status-pass' : 'status-fail';
+        statusText.textContent = capState[cap.id] ? 'ALLOWED' : 'BLOCKED';
+        label.append(checkbox, statusText);
+
+        row.append(info, label);
+        container.appendChild(row);
+      }
+
+      const offered = CAPABILITIES.filter((c) => capState[c.id]).map((c) => c.tool);
+      const blocked = CAPABILITIES.filter((c) => !capState[c.id]).map((c) => `${c.tool} -> BLOCKED: Capability ${c.id} is disabled in SettingsStore`);
+      document.getElementById('cap-simulation-output').textContent = [
+        `ToolExecutor.offered (${offered.length} active):`,
+        offered.length ? `  - ${offered.join('\n  - ')}` : '  (none — strict deny-by-default)',
+        '',
+        `ZeroPlaceboCapabilityEnforcer runtime gate (${blocked.length} blocked):`,
+        blocked.length ? `  - ${blocked.join('\n  - ')}` : '  (all simulated capabilities currently enabled)',
+      ].join('\n');
+    }
+
+    function renderSlashPreview() {
+      const raw = (document.getElementById('slash-input').value || '').trim();
+      const box = document.getElementById('slash-preview');
+      box.textContent = '';
+      const firstSpace = raw.indexOf(' ');
+      const cmd = (firstSpace === -1 ? raw : raw.slice(0, firstSpace)).toLowerCase();
+      const rest = firstSpace === -1 ? '' : raw.slice(firstSpace + 1).trim();
+      const entry = SLASH_CATALOG[cmd];
+
+      if (!cmd.startsWith('/')) {
+        box.textContent = 'Start your message with "/" to trigger structured skill resolution (e.g. /weather, /pdf, /backup).';
+        return;
+      }
+      const token = document.createElement('span');
+      token.className = 'slash-token';
+      token.textContent = cmd;
+      const detail = document.createElement('span');
+      detail.className = 'mono';
+      if (entry) {
+        detail.textContent = `Source: ${entry.source} · Vault: ${entry.vault} · Gate: ${entry.capability} · Prompt: "${rest || '(none)'}"`;
+      } else {
+        detail.textContent = `Custom skill "${cmd}" -> searches .lamsa_internal/skills_vault & 100 GitHub skill repos · Prompt: "${rest || '(none)'}"`;
+      }
+      box.append(token, detail);
+    }
+
+    async function loadSourceFile(relPath, activeBtn) {
+      document.querySelectorAll('.file-btn').forEach((b) => b.setAttribute('aria-current', 'false'));
+      if (activeBtn) activeBtn.setAttribute('aria-current', 'true');
+      const view = document.getElementById('source-code-view');
+      view.textContent = 'Loading Kotlin source…';
+      try {
+        const res = await fetch(`/api/source?path=${encodeURIComponent(relPath)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unable to load source');
+        document.getElementById('source-active-path').textContent = `${data.path} (${data.lines} lines)`;
+        view.textContent = data.content;
+      } catch (err) {
+        view.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function loadWorkspace() {
+      try {
+        const res = await fetch('/api/workspace');
+        workspaceData = await res.json();
+        const { android, apk, counts, lintReportAvailable, featuredSources } = workspaceData;
+
+        document.getElementById('meta-app-id').textContent = android.applicationId;
+        document.getElementById('meta-sdk').textContent = `compileSdk ${android.compileSdk} · minSdk ${android.minSdk}`;
+        document.getElementById('meta-files').textContent = `${counts.mainKotlinFiles} main .kt · ${counts.testKotlinFiles} test .kt`;
+
+        document.getElementById('kpi-apk-size').textContent = apk.exists ? formatBytes(apk.sizeBytes) : 'Not built';
+        document.getElementById('kpi-apk-status').textContent = apk.exists
+          ? `Built ${new Date(apk.updatedAt).toLocaleString()}`
+          : 'Run ./gradlew assembleDebug';
+
+        document.getElementById('kpi-tests-count').textContent = String(counts.totalTests);
+        const testStatus = document.getElementById('kpi-tests-status');
+        testStatus.textContent = counts.totalFailures === 0 ? '0 failures · All passing' : `${counts.totalFailures} failure(s)`;
+        testStatus.className = `kpi-foot ${counts.totalFailures === 0 ? 'status-pass' : 'status-fail'}`;
+
+        document.getElementById('kpi-suites-count').textContent = String(counts.testSuites);
+        document.getElementById('kpi-suites-time').textContent = `Total ${counts.totalDurationSec}s`;
+
+        document.getElementById('kpi-kotlin-count').textContent = String(counts.mainKotlinFiles);
+        document.getElementById('kpi-kotlin-tests').textContent = `${counts.testKotlinFiles} JUnit test files`;
+
+        document.getElementById('detail-appid').textContent = `${android.applicationId} (v${android.versionName} / ${android.versionCode})`;
+        document.getElementById('detail-sdk').textContent = `compileSdk ${android.compileSdk} · targetSdk ${android.targetSdk} · minSdk ${android.minSdk}`;
+        document.getElementById('detail-sha').textContent = apk.sha256 || 'N/A';
+        document.getElementById('lint-report-btn').classList.toggle('hidden', !lintReportAvailable);
+
+        const list = document.getElementById('source-file-list');
+        list.textContent = '';
+        featuredSources.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'file-btn';
+          btn.textContent = item.label;
+          btn.title = `${item.group} — app/src/${item.path}`;
+          btn.addEventListener('click', () => loadSourceFile(item.path, btn));
+          list.appendChild(btn);
+          if (idx === 0) loadSourceFile(item.path, btn);
+        });
+
+        renderSuites();
+      } catch (err) {
+        document.getElementById('kpi-apk-status').textContent = `Error: ${err.message}`;
+      }
+    }
+
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    document.getElementById('lang-en').addEventListener('click', () => applyLang('en'));
+    document.getElementById('lang-ar').addEventListener('click', () => applyLang('ar'));
+    document.getElementById('refresh-btn').addEventListener('click', loadWorkspace);
+    document.getElementById('suite-search').addEventListener('input', renderSuites);
+    document.querySelectorAll('[data-suite-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        suiteFilter = btn.dataset.suiteFilter;
+        document.querySelectorAll('[data-suite-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderSuites();
+      });
+    });
+    document.getElementById('cap-deny-all').addEventListener('click', () => {
+      CAPABILITIES.forEach((c) => { capState[c.id] = false; });
+      renderCapabilities();
+    });
+    document.getElementById('cap-enable-safe').addEventListener('click', () => {
+      CAPABILITIES.forEach((c) => { capState[c.id] = c.safeDefault; });
+      renderCapabilities();
+    });
+    document.getElementById('slash-input').addEventListener('input', renderSlashPreview);
+    document.querySelectorAll('[data-sample]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('slash-input').value = btn.dataset.sample;
+        renderSlashPreview();
+      });
+    });
+
+    renderCapabilities();
+    renderSlashPreview();
+    loadWorkspace();
+  </script>
+</body>
+</html>

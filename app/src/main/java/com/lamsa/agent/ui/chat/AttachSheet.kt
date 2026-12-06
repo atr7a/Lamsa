@@ -135,7 +135,7 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
         }
     }
 
-    val many = rememberAttachmentPicker(ActivityResultContracts.PickMultipleVisualMedia(Attachment.MAX_PER_MESSAGE), vm, ::images)
+    val many = rememberAttachmentPicker(ActivityResultContracts.PickMultipleVisualMedia(Attachment.MAX_PER_CATEGORY), vm, ::images)
     val one = rememberAttachmentPicker(ActivityResultContracts.PickVisualMedia(), vm) { draft, uri -> images(draft, listOfNotNull(uri)) }
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
     val camera = rememberAttachmentPicker(ActivityResultContracts.TakePicture(), vm) { draft, saved ->
@@ -369,13 +369,15 @@ fun AttachmentImage(attachment: Attachment, modifier: Modifier, shape: RoundedCo
 @Composable
 fun UserAttachments(list: List<Attachment>) {
     val images = list.filter { it.kind == AttachmentKind.IMAGE }
-    val files = list.filter { it.kind == AttachmentKind.TEXT }
+    val files = list.filter { it.kind != AttachmentKind.IMAGE }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (images.size == 1) {
             AttachmentImage(images[0], Modifier.size(176.dp, 140.dp), RoundedCornerShape(16.dp))
         } else if (images.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (a in images) AttachmentImage(a, Modifier.size(76.dp), RoundedCornerShape(12.dp), maxEdge = 76.dp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(images, key = { it.id }) { a ->
+                    AttachmentImage(a, Modifier.size(76.dp), RoundedCornerShape(12.dp), maxEdge = 76.dp)
+                }
             }
         }
         for (f in files) FileChip(f.name.orEmpty(), Modifier.widthIn(max = 260.dp).heightIn(min = 44.dp))

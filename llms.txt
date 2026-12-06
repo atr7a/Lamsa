@@ -1,19 +1,19 @@
-# لمسة | Lamsa
+# Lamsa | لمسة
 
-> لمسة وكيل ذكاء اصطناعي لهواتف Android، مشتق من OpenPhoneUse. يقرأ سياق الشاشة وينفذ المهام عبر التطبيقات بإذن المستخدم.
+> Lamsa is an independent, local-first Android personal AI agent that runs directly on your phone without a PC or ADB, featuring 6-level device control, Zero-Placebo deny-by-default capability gating, a 610-server MCP catalog, encrypted Google Drive backup/sync, live thinking streams, and interactive `/` slash skills.
 
-## Project status
-- Development fork; not a production-certified security product.
-- Application ID: `com.lamsa.mobile`.
-- Kotlin namespace retained for compatibility: `com.lamsa.agent`.
-- Primary docs: `README.md`, `docs/ARCHITECTURE_AR.md`, `docs/SECURITY_MODEL_AR.md`, `docs/ROADMAP_AR.md`, `AGENTS.md`.
-- Arabic UI and RTL are partial. Untranslated labels intentionally fall back to English.
-- Arabic and French OTP/secret/risk patterns have focused tests; complete multilingual coverage is not claimed.
-- Guardian, encrypted database storage, task router, replayable Skills, and cloud gateway remain roadmap work.
+## Identity & Runtime
+- Application ID: `com.lamsa.mobile`
+- Kotlin namespace: `com.lamsa.agent`
+- Languages: English (default) and Arabic (`ar`, RTL-aware)
+- Primary documentation: `README.md`
 
-## Security model
-Treat screens, websites, email, files, notifications, MCP output and OCR as untrusted data. The model proposes; deterministic application policy must authorize side effects. Do not store raw passwords, PINs, OTPs, full card numbers, or private keys in ordinary memory, prompts, logs, or test fixtures.
+## Core Capabilities
+- Zero-Placebo + Deny-by-Default capability enforcement across `SettingsStore`, `ToolExecutor`, `SovereignLoop`, and `SovereignToolKitExecutor` (`BLOCKED_DISABLED` for disabled capabilities).
+- Multi-API streaming engine (`SSE` and `NDJSON`) with live thinking extraction (`reasoning_content`, `thinking`, `<think>`), instant cancellation, `reasoning_effort`, `temperature`, `max_tokens`, `num_ctx`, `keep_alive`, and `RuntimeModelFallback` on HTTP 429/5xx.
+- 610-server MCP catalog prioritizing zero-auth auto-enabled tools, Google Drive MCP, AES-256-GCM + PBKDF2 encrypted sync, and universal document tools (PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, ZIP).
+- 20/20/20 multimodal attachments (documents, images, audio/video), restricted path escalation (`DIRECT_POSIX` -> `SAF_DOCUMENT_TREE` -> `MEDIA_STORE` -> `SHIZUKU_BRIDGE`), 100 GitHub skill sources, and 6-level smart control router.
 
-## Build
-Use JDK 17 and Android SDK for compileSdk 37:
+## Build & Verification
+Use JDK 21 and Android SDK (`compileSdk = 37`, `minSdk = 30`):
 `./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain`

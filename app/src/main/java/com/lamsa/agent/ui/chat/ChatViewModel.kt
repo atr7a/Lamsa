@@ -3,6 +3,7 @@ package com.lamsa.agent.ui.chat
 import com.lamsa.agent.app.AgentRunner
 import com.lamsa.agent.app.ChatCard
 import com.lamsa.agent.app.Source
+import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.chat.Attachment
 import com.lamsa.agent.chat.ChatMessage
 import com.lamsa.agent.chat.ChatRepository
@@ -33,6 +34,9 @@ interface ChatRunner {
     /** Web searches of the current run so far. */
     val liveSearches: StateFlow<Int> get() = NO_SEARCHES
 
+    /** Live thinking trace, MCP/tool badges, and elapsed timer state. */
+    val sessionState: StateFlow<SovereignSessionState> get() = IDLE_SESSION
+
     /**
      * Returns true when a run started. A null [conversationId] makes the runner create one. [fromCard] marks text
      * sent by a result-card button, which never authorizes a send by itself and never carries [attachments].
@@ -52,6 +56,7 @@ interface ChatRunner {
 }
 
 private val NO_SEARCHES: StateFlow<Int> = MutableStateFlow(0)
+private val IDLE_SESSION: StateFlow<SovereignSessionState> = MutableStateFlow(SovereignSessionState())
 
 internal class AttachmentDraft {
     val files = MutableStateFlow<List<Attachment>>(emptyList())
@@ -66,6 +71,7 @@ fun AgentRunner.asChatRunner(): ChatRunner {
         override val streamingText = runner.streamingText
         override val liveSteps = runner.liveSteps
         override val liveSearches = runner.liveSearches
+        override val sessionState = runner.sessionState
         override val card = runner.chatGate.card
         override fun send(conversationId: Long?, text: String, fromCard: Boolean, attachments: List<Attachment>) =
             (if (fromCard) Source.CARD else Source.APP).let { source -> runner.send(conversationId, text, source, source.allowed(attachments)) }
@@ -107,6 +113,7 @@ class ChatViewModel(
     val streamingText: StateFlow<String> get() = runner.streamingText
     val liveSteps: StateFlow<List<StepLog>> get() = runner.liveSteps
     val liveSearches: StateFlow<Int> get() = runner.liveSearches
+    val sessionState: StateFlow<SovereignSessionState> get() = runner.sessionState
     val card: StateFlow<ChatCard?> get() = runner.card
 
     /**

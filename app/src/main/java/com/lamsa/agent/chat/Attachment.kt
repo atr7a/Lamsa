@@ -8,13 +8,14 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-enum class AttachmentKind { IMAGE, TEXT }
+enum class AttachmentKind { IMAGE, TEXT, DOCUMENT, AUDIO, VIDEO }
 
 /**
  * Something the user attached to a message. An IMAGE is a downscaled JPEG the app copied into its own storage;
  * [file] is its name inside `files/attachments` (resolved by [AttachmentFiles.resolve]), so it outlives the
- * picker's URI grant and a moved data folder. [name] is set for PDF pages. A TEXT is a file's extracted text (at
- * most [MAX_TEXT_CHARS]) with the file [name]. [id] is unique per attachment (list keys; two files may share a name).
+ * picker's URI grant and a moved data folder. [name] is set for PDF pages or named files. A TEXT/DOCUMENT holds
+ * extracted text (at most [MAX_TEXT_CHARS]) with the file [name]. AUDIO and VIDEO hold local media metadata/paths
+ * and optional transcripts. [id] is unique per attachment.
  */
 @Serializable
 data class Attachment(
@@ -22,23 +23,36 @@ data class Attachment(
     val file: String? = null,
     val name: String? = null,
     val text: String? = null,
+    val mimeType: String? = null,
     val id: String = UUID.randomUUID().toString(),
 ) {
     companion object {
         const val MAX_TEXT_CHARS = 20_000
 
-        /** Album, camera and screenshot attachments together. */
-        const val MAX_PER_MESSAGE = 4
+        /** Up to 20 documents + 20 images + 20 audio/video media files per message. */
+        const val MAX_PER_CATEGORY = 20
+        const val MAX_PER_MESSAGE = 60
 
-        fun image(file: String, name: String? = null) = Attachment(AttachmentKind.IMAGE, file = file, name = name)
+        fun image(file: String, name: String? = null, mimeType: String? = "image/jpeg") =
+            Attachment(AttachmentKind.IMAGE, file = file, name = name, mimeType = mimeType)
 
-        fun text(name: String, text: String) = Attachment(AttachmentKind.TEXT, name = name, text = text.take(MAX_TEXT_CHARS))
+        fun text(name: String, text: String, mimeType: String? = "text/plain") =
+            Attachment(AttachmentKind.TEXT, name = name, text = text.take(MAX_TEXT_CHARS), mimeType = mimeType)
+
+        fun document(name: String, text: String, file: String? = null, mimeType: String? = null) =
+            Attachment(AttachmentKind.DOCUMENT, file = file, name = name, text = text.take(MAX_TEXT_CHARS), mimeType = mimeType)
+
+        fun audio(name: String, file: String? = null, transcript: String? = null, mimeType: String? = "audio/mpeg") =
+            Attachment(AttachmentKind.AUDIO, file = file, name = name, text = transcript?.take(MAX_TEXT_CHARS), mimeType = mimeType)
+
+        fun video(name: String, file: String? = null, notes: String? = null, mimeType: String? = "video/mp4") =
+            Attachment(AttachmentKind.VIDEO, file = file, name = name, text = notes?.take(MAX_TEXT_CHARS), mimeType = mimeType)
 
         /** A new conversation's title: the text, or what was attached when the message is only that. */
         fun title(text: String, attachments: List<Attachment>, maxChars: Int = 30): String = when {
             text.isNotBlank() || attachments.isEmpty() -> text.take(maxChars)
-            attachments.all { it.kind == AttachmentKind.IMAGE && it.name == null } -> tr("Photo", "사진")
-            else -> (attachments.firstNotNullOfOrNull { it.name } ?: tr("File", "파일")).take(maxChars)
+            attachments.all { it.kind == AttachmentKind.IMAGE && it.name == null } -> tr("Photo")
+            else -> (attachments.firstNotNullOfOrNull { it.name } ?: tr("File")).take(maxChars)
         }
     }
 }

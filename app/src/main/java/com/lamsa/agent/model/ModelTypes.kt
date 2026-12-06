@@ -91,6 +91,8 @@ data class ModelOptions(
     val webSearch: Boolean = false,
     val promptCacheKey: String? = null,
     val verbosity: String? = null,
+    val temperature: Float? = null,
+    val maxTokens: Int? = null,
 )
 
 interface ModelAuth {

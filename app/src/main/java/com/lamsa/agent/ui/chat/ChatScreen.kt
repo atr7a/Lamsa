@@ -124,6 +124,7 @@ fun ChatScreen(
     val streaming by vm.streamingText.collectAsState()
     val liveSteps by vm.liveSteps.collectAsState()
     val liveSearches by vm.liveSearches.collectAsState()
+    val sessionState by vm.sessionState.collectAsState()
     // Only the card of the run shown here; another chat's question shows as the banner below.
     val card by vm.cardHere.collectAsState()
     val anyCard by vm.card.collectAsState()
@@ -132,6 +133,11 @@ fun ChatScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { AttachmentStore(context) }
+    val slashRegistry = remember(context) { com.lamsa.agent.skills.DynamicSlashCommandRegistry { context.filesDir } }
+    var activeSlashCommand by remember { mutableStateOf<com.lamsa.agent.skills.SlashCommandEntry?>(null) }
+    val slashSuggestions = remember(input.text, activeSlashCommand) {
+        if (activeSlashCommand == null) slashRegistry.suggestionsFor(input.text) else emptyList()
+    }
     var attachOpen by paneState::attachOpen
     val focus = remember { FocusRequester() }
     var focusRequest by remember { mutableStateOf(0) }
@@ -158,11 +164,18 @@ fun ChatScreen(
     }
 
     fun submit() {
-        val t = input.text
+        val raw = input.text.trim()
+        val activeCmd = activeSlashCommand
+        val t = if (activeCmd != null) {
+            if (raw.isEmpty()) activeCmd.command else "${activeCmd.command} $raw"
+        } else {
+            input.text
+        }
         if (t.isBlank() && pending.isEmpty()) return
         when {
             vm.send(t) -> {
                 onInput(TextFieldValue(""))
+                activeSlashCommand = null
                 attachOpen = false
             }
             pending.isNotEmpty() && (running || card != null) ->
@@ -236,6 +249,8 @@ fun ChatScreen(
                     onRestoreMemory = onRestoreMemory,
                     onOpenMemory = onOpenMemory,
                     paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(messages)?.key else null,
+                    sessionState = sessionState,
+                    onStop = { vm.stop() },
                     // A card button that needs the agent sends its text as the next message here.
                     onCardPrompt = { text ->
                         if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
@@ -281,6 +296,33 @@ fun ChatScreen(
             ) {
                 AttachSheet(attach)
             }
+            AnimatedVisibility(
+                visible = slashSuggestions.isNotEmpty(),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut() + slideOutVertically { it / 3 },
+            ) {
+                SlashCommandAutocompletePopup(
+                    suggestions = slashSuggestions,
+                    onSelect = { entry ->
+                        activeSlashCommand = entry
+                        onInput(TextFieldValue(""))
+                        focusRequest++
+                    },
+                )
+            }
+            activeSlashCommand?.let { selected ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SlashCommandBadgePill(
+                        command = selected.command,
+                        skillName = selected.title,
+                        badgeColorHex = selected.badgeColorHex,
+                        onRemove = { activeSlashCommand = null },
+                    )
+                }
+            }
             Composer(
                 conversationId = current,
                 value = input,
@@ -291,6 +333,7 @@ fun ChatScreen(
                     card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
                     progress && runningHere -> tr("Instruct differently", "다르게 지시")
                     runningHere -> tr("You can instruct while I work", "작업 중에도 지시할 수 있어요")
+                    activeSlashCommand != null -> tr("Add details for ${activeSlashCommand?.command}", "أضف تفاصيل لـ ${activeSlashCommand?.command}")
                     attachOpen || pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
                     home -> tr("Ask me anything", "무엇이든 말해 주세요")
                     else -> tr("Message or task", "메시지 또는 할 일")
@@ -303,7 +346,7 @@ fun ChatScreen(
                 focusRequester = focus,
                 attachOpen = attachOpen,
                 onAttach = { attachOpen = !attachOpen },
-                hasAttachments = pending.isNotEmpty(),
+                hasAttachments = pending.isNotEmpty() || activeSlashCommand != null,
             )
         }
     }

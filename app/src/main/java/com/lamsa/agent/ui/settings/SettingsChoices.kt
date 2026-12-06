@@ -9,23 +9,31 @@ import com.lamsa.agent.app.ScreenContent
 import com.lamsa.agent.app.UnfoldedLayout
 import com.lamsa.agent.app.VoiceLanguage
 import com.lamsa.agent.policy.AutonomyLevel
+import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.policy.ToolCapability
 
 /** The settings that open a choice dialog. */
-enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY }
+enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY, AUTO_SYNC }
 
-val RETENTION_LABELS get() = listOf(30 to tr("30 days", "30일"), 90 to tr("90 days", "90일"), 365 to tr("1 year", "1년"), 0 to tr("Forever", "무기한"))
-val ASSIST_LABELS get() = listOf(AssistAction.SUGGEST to tr("Ideas for this screen", "이 화면으로 할 일"), AssistAction.TYPE to tr("Talk right away", "바로 말하기"))
-val SPEED_LABELS get() = listOf(ControlSpeed.FAST to tr("Fast", "빠르게"), ControlSpeed.NORMAL to tr("Normal", "보통"), ControlSpeed.SLOW to tr("Slow", "천천히"))
-val FONT_LABELS get() = listOf(FontSize.DEFAULT to tr("Default", "기본"), FontSize.LARGE to tr("Large", "크게"), FontSize.LARGEST to tr("Largest", "아주 크게"))
-val UNFOLDED_LABELS get() = listOf(UnfoldedLayout.SIDE_BY_SIDE to tr("Chat + result side by side", "대화 + 결과 나란히"), UnfoldedLayout.CHAT_ONLY to tr("Chat only", "대화만"))
-val VOICE_LABELS get() = listOf(VoiceLanguage.ARABIC to "العربية", VoiceLanguage.ENGLISH to "English", VoiceLanguage.SYSTEM to tr("Device language", "기기 언어"))
-val SCREEN_LABELS get() = listOf(ScreenContent.ALL to tr("Everything", "전부"), ScreenContent.TEXT_ONLY to tr("Text only", "글자만"))
+val RETENTION_LABELS get() = listOf(30 to tr("30 days", "30 يوماً"), 90 to tr("90 days", "90 يوماً"), 365 to tr("1 year", "سنة واحدة"), 0 to tr("Forever", "دائماً"))
+val ASSIST_LABELS get() = listOf(AssistAction.SUGGEST to tr("Ideas for this screen", "اقتراحات لهذه الشاشة"), AssistAction.TYPE to tr("Talk right away", "تحدث مباشرة"))
+val SPEED_LABELS get() = listOf(ControlSpeed.FAST to tr("Fast", "سريع"), ControlSpeed.NORMAL to tr("Normal", "عادي"), ControlSpeed.SLOW to tr("Slow", "بطيء"))
+val FONT_LABELS get() = listOf(FontSize.DEFAULT to tr("Default", "افتراضي"), FontSize.LARGE to tr("Large", "كبير"), FontSize.LARGEST to tr("Largest", "أكبر"))
+val UNFOLDED_LABELS get() = listOf(UnfoldedLayout.SIDE_BY_SIDE to tr("Chat + result side by side", "المحادثة والنتائج جنباً إلى جنب"), UnfoldedLayout.CHAT_ONLY to tr("Chat only", "المحادثة فقط"))
+val VOICE_LABELS get() = listOf(VoiceLanguage.ARABIC to "العربية", VoiceLanguage.ENGLISH to "English", VoiceLanguage.SYSTEM to tr("Device language", "لغة الجهاز"))
+val SCREEN_LABELS get() = listOf(ScreenContent.ALL to tr("Everything", "الكل"), ScreenContent.TEXT_ONLY to tr("Text only", "نص فقط"))
 
-/** "오늘 요약 받기" times (minutes of the day); -1 = off. */
+val AUTO_SYNC_LABELS get() = listOf(
+    "off" to tr("Off", "متوقف"),
+    "google_drive" to tr("Google Drive (Lamsa Backups)", "Google Drive (Lamsa Backups)"),
+    "github_gist" to tr("GitHub Private Gist", "GitHub Gist خاص"),
+    "saf_local" to tr("SAF Encrypted Export", "ملف SAF مشفر"),
+)
+
+/** Daily summary times (minutes of the day); -1 = off. */
 val SUMMARY_OPTIONS = listOf(-1, 7 * 60, 8 * 60, 12 * 60, 18 * 60, 20 * 60, 21 * 60, 22 * 60)
 
-/** "방해하지 않는 시간" spans; the first is off. */
+/** Quiet hours spans; the first is off. */
 val QUIET_OPTIONS = listOf(
     QuietHours(on = false),
     QuietHours(true, 22 * 60, 7 * 60),
@@ -38,10 +46,9 @@ fun <T> label(options: List<Pair<T, String>>, value: T): String = options.firstO
 
 private fun hhmm(minute: Int) = "%02d:%02d".format(minute / 60, minute % 60)
 
-fun summaryLabel(minute: Int): String = if (minute < 0) tr("Off", "끄기") else hhmm(minute)
+fun summaryLabel(minute: Int): String = if (minute < 0) tr("Off", "متوقف") else hhmm(minute)
 
-/** "23:00–07:00", or "끄기". */
-fun quietLabel(q: QuietHours): String = if (!q.on) tr("Off", "끄기") else "${hhmm(q.startMin)}–${hhmm(q.endMin)}"
+fun quietLabel(q: QuietHours): String = if (!q.on) tr("Off", "متوقف") else "${hhmm(q.startMin)}–${hhmm(q.endMin)}"
 
 val AUTONOMY_LEVEL_LABELS get() = listOf(
     AutonomyLevel.GUIDED to tr("Guided", "موجّه"),
@@ -73,4 +80,20 @@ fun toolCapabilityDescription(tool: ToolCapability): String = when (tool) {
     ToolCapability.DEVICE_CONTEXT -> tr("Device and location details are collected only with their permissions.", "لا تُجمع تفاصيل الجهاز والموقع إلا بالأذونات اللازمة.")
     ToolCapability.FLOATING_VISION -> tr("Screen capture respects secure-window and Android restrictions.", "يحترم التقاط الشاشة قيود النوافذ الآمنة وAndroid.")
     ToolCapability.SHIZUKU_POWER -> tr("Requires a separately authorized Shizuku service; no root bypass.", "يتطلب خدمة Shizuku مفوضة بشكل مستقل؛ دون تجاوز Root.")
+}
+
+fun extendedCapabilityTitle(cap: ExtendedCapability): String = when (cap) {
+    ExtendedCapability.WEATHER_OPEN_METEO -> tr("Live Weather (Open-Meteo)", "الطقس الحي (Open-Meteo)")
+    ExtendedCapability.MEDIA_DOWNLOAD -> tr("Media & URL Downloader", "تنزيل الوسائط والملفات")
+    ExtendedCapability.GOOGLE_DRIVE_MCP -> tr("Google Drive MCP", "تكامل Google Drive MCP")
+    ExtendedCapability.DOCUMENT_FORMATS -> tr("Universal Documents (PDF/DOCX/XLSX)", "المستندات الشاملة (PDF/DOCX/XLSX)")
+    ExtendedCapability.AUTO_SYNC -> tr("Encrypted Auto-Sync", "المزامنة المشفرة التلقائية")
+}
+
+fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) {
+    ExtendedCapability.WEATHER_OPEN_METEO -> tr("Fetch live Open-Meteo forecasts using validated coordinates (no API key required).", "جلب الطقس المباشر عبر Open-Meteo بإحداثيات مدققة دون مفتاح API.")
+    ExtendedCapability.MEDIA_DOWNLOAD -> tr("Download media and direct URLs into Lamsa Downloads with filename sanitization and size caps.", "تنزيل الوسائط والروابط المباشرة مع تعقيم الأسماء وحدود الحجم.")
+    ExtendedCapability.GOOGLE_DRIVE_MCP -> tr("Browse Drive folders, manage Lamsa Backups, and read/upload files.", "استعراض مجلدات Drive وإدارة مجلد Lamsa Backups وقراءة/رفع الملفات.")
+    ExtendedCapability.DOCUMENT_FORMATS -> tr("Create and read PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, and ZIP.", "إنشاء وقراءة ملفات PDF وDOCX وXLSX وCSV وJSON وMarkdown وHTML وZIP.")
+    ExtendedCapability.AUTO_SYNC -> tr("Automatically sync AES-256-GCM encrypted backups and API key vaults across reinstalls.", "مزامنة النسخ الاحتياطية وخزنة المفاتيح بتشفير AES-256-GCM.")
 }

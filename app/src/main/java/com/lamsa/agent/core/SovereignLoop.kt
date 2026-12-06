@@ -106,6 +106,7 @@ class SovereignLoop(
     private val maxDoomPivots: Int = 2,
     private val maxToolOutputChars: Int = 2_400,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
 ) {
     suspend fun run(
         goal: String,
@@ -189,6 +190,25 @@ class SovereignLoop(
                             checkpoints.add(cpId)
                             trace.add(LoopTraceEvent(step, "checkpoint", cpId, clock()))
                         }
+                    }
+
+                    val gateVerdict = capabilityEnforcer?.checkTool(call.toolName)
+                    if (gateVerdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
+                        val denied = SovereignToolOutput(
+                            toolName = call.toolName,
+                            success = false,
+                            output = gateVerdict.reason,
+                        )
+                        history.add(denied)
+                        trace.add(
+                            LoopTraceEvent(
+                                step = step,
+                                phase = "blocked",
+                                detail = "${call.toolName}: ${gateVerdict.reason}",
+                                timestampMs = clock(),
+                            ),
+                        )
+                        continue
                     }
 
                     val rawResult = dispatcher.execute(call)

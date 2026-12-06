@@ -173,6 +173,13 @@ class AgentRunner(
     /** Web searches the current run has made so far ("웹 n곳 확인"); reset with [streamingText]. */
     val liveSearches: StateFlow<Int> = _liveSearches.asStateFlow()
 
+    /** Real-time thinking trace, MCP/tool badges, live timer, and instant stream cancellation state. */
+    val sessionCoordinator = SovereignSessionCoordinator()
+    val sessionState: StateFlow<SovereignSessionState> = sessionCoordinator.state
+
+    /** Dynamic `/` slash command + `.lamsa_internal/skills_vault` SKILL.md registry. */
+    val slashRegistry = com.lamsa.agent.skills.DynamicSlashCommandRegistry { context.filesDir }
+
     private val _currentTask = MutableStateFlow("")
 
     /** The message of the current run, or of the last run once it ended (the home-screen task widget's title). */
@@ -284,6 +291,12 @@ class AgentRunner(
             val o = OverlaySession(onStop = { stop() }, onSteer = { steer(it) })
             overlay = o
             session = o
+            val parsedSlash = slashRegistry.parse(text)
+            sessionCoordinator.startRun(parsedSlash)
+            sessionCoordinator.registerAbortHook {
+                runCatching { http.dispatcher.runningCalls().forEach { it.cancel() } }
+                runCatching { http.dispatcher.queuedCalls().forEach { it.cancel() } }
+            }
             // Lazy: the job is published before it can run, so stop() can never miss it.
             scope.launch(start = CoroutineStart.LAZY) { run(conversationId, text, source, o, files, routine, suggested) }
                 .also { job = it }
@@ -299,6 +312,7 @@ class AgentRunner(
         launched.invokeOnCompletion {
             runSlot.release(launched) {
                 started.releaseNow()
+                sessionCoordinator.finishRun()
                 rawStream = ""
                 _streamingText.value = ""
                 _liveSteps.value = emptyList()
@@ -310,11 +324,13 @@ class AgentRunner(
     }
 
     fun stop() {
+        sessionCoordinator.abortImmediately()
         job?.cancel()
     }
 
     /** Stops the run and waits until it has ended: its reply, memories and tips are written (or dropped) by then. */
     suspend fun stopAndWait() {
+        sessionCoordinator.abortImmediately()
         job?.cancelAndJoin()
     }
 
@@ -397,8 +413,14 @@ class AgentRunner(
             // One image budget per request: this message's photos first, then the newest earlier ones
             // (re-read from app storage).
             val budget = ImageBudget()
+            val parsedSlash = slashRegistry.parse(text)
+            val modelPromptText = if (parsedSlash != null) {
+                slashRegistry.buildInjectedPrompt(parsedSlash, text)
+            } else {
+                text
+            }
             val message = withContext(Dispatchers.IO) {
-                HistoryBuilder.userItem(text, attachments, withContent = true, loadImage = budget.load(attachmentStore::loadImage))
+                HistoryBuilder.userItem(modelPromptText, attachments, withContent = true, loadImage = budget.load(attachmentStore::loadImage))
             }
             // A routine run starts only from its saved prompt; earlier runs stay in the chat for display.
             val history = if (!source.usesHistory()) {
@@ -465,8 +487,10 @@ class AgentRunner(
                 settings.fastMode.first(),
                 settings.reasoningEffort.first().name.lowercase(),
                 webSearch = settings.webSearch.first(),
-                promptCacheKey = "phoneuse-conversation-$id",
+                promptCacheKey = "lamsa-conversation-$id",
                 verbosity = personalization.length.verbosity,
+                temperature = settings.inferenceTemperature.first(),
+                maxTokens = settings.inferenceMaxTokens.first(),
             )
             val model = backend.client(options, http)
             // The fast helper (delegate): the provider's light model at low effort, unless the run already uses it
@@ -495,6 +519,20 @@ class AgentRunner(
                     Log.w(TAG, "reading the third-party flag failed", e)
                     true
                 },
+            )
+            val capabilityGate = settings.capabilityGateSnapshot()
+            val capabilityEnforcer = com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer(capabilityGate)
+            val downloadsDir = java.io.File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir,
+                "Lamsa",
+            )
+            val workspaceDir = java.io.File(context.filesDir, "workspaces")
+            val sovereignModules = com.lamsa.agent.tools.AndroidSovereignToolBridges.buildAllSovereignModules(
+                context = context,
+                workspaceDir = workspaceDir,
+                downloadsDir = downloadsDir,
+                http = http,
+                capabilityGate = capabilityGate,
             )
             val loop = AgentLoop(
                 model,
@@ -531,6 +569,8 @@ class AgentRunner(
                     fixedSend = routine?.fixedSend,
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
+                    capabilityEnforcer = capabilityEnforcer,
+                    extraModules = sovereignModules,
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).
@@ -558,15 +598,23 @@ class AgentRunner(
                         rawStream = ""
                         _streamingText.value = ""
                     }
+                    is AgentEvent.ThinkingDelta -> {
+                        sessionCoordinator.appendThinking(event.text)
+                    }
+                    is AgentEvent.ToolBadge -> {
+                        sessionCoordinator.recordToolBadge(event.badge)
+                    }
                     AgentEvent.TextReset -> {
                         st.turnSearches.clear()
                         _liveSearches.value = st.searchCount()
                         rawStream = ""
                         _streamingText.value = ""
+                        sessionCoordinator.resetAnswerTurn()
                     }
                     is AgentEvent.TextDelta -> {
                         rawStream += event.text
                         _streamingText.value = WebSearch.stripMarks(rawStream)
+                        sessionCoordinator.appendAnswer(event.text)
                     }
                     // Handled before the loop touches the device, so touches are blocked in time.
                     AgentEvent.DeviceUse -> {

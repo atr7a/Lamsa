@@ -81,4 +81,8 @@ class ToolDeps internal constructor(
     val userAskedTimer: () -> Boolean = { false },
     /** Whether the user's own words this run give this contact's number, name and email (see ToolExecutor.userGaveContact). */
     val userGaveContact: (name: String, number: String, email: String?) -> Boolean = { _, _, _ -> false },
+    /** Zero-Placebo capability enforcer backed by live SettingsStore toggles. */
+    val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
+    /** Additional sovereign tool modules (weather, media downloader, document formats, Drive MCP, restricted paths). */
+    val extraModules: List<ToolModule> = emptyList(),
 )

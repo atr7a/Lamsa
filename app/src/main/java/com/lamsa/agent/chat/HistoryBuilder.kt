@@ -67,9 +67,21 @@ object HistoryBuilder {
                     if (image != null) images += image
                     if (a.name != null) marks += fileMark(a.name) else if (image == null) marks += PHOTO_MARK
                 }
-                AttachmentKind.TEXT ->
+                AttachmentKind.TEXT, AttachmentKind.DOCUMENT ->
                     if (withContent) files.append("\n\n").append(fileMark(a.name.orEmpty())).append("\n").append(a.text.orEmpty())
                     else marks += fileMark(a.name.orEmpty())
+                AttachmentKind.AUDIO ->
+                    if (withContent && !a.text.isNullOrBlank()) {
+                        files.append("\n\n[audio: ").append(a.name.orEmpty()).append("]\n").append(a.text)
+                    } else {
+                        marks += "[audio: ${a.name.orEmpty()}]"
+                    }
+                AttachmentKind.VIDEO ->
+                    if (withContent && !a.text.isNullOrBlank()) {
+                        files.append("\n\n[video: ").append(a.name.orEmpty()).append("]\n").append(a.text)
+                    } else {
+                        marks += "[video: ${a.name.orEmpty()}]"
+                    }
             }
         }
         val body = (marks + listOfNotNull(text.takeIf { it.isNotEmpty() })).joinToString(" ")
@@ -80,13 +92,13 @@ object HistoryBuilder {
         val sb = StringBuilder(message.text)
         if (message.steps.isNotEmpty()) {
             val summary = message.steps.takeLast(MAX_STEPS).joinToString("; ") { it.text }
-            sb.append("\n(수행한 단계: ").append(summary).append(')')
+            sb.append("\n(Steps taken: ").append(summary).append(')')
         }
         // The cards' content is not in the text; without it later turns could not refer to "this event".
-        for (card in message.cards) sb.append("\n(보여준 카드: ").append(CardJson.summary(card)).append(')')
+        for (card in message.cards) sb.append("\n(Shown card: ").append(CardJson.summary(card)).append(')')
         // Domains only: a page's title and path are text the user did not write.
         val domains = message.sources.mapNotNull { CardJson.domain(it.url) }.distinct()
-        if (domains.isNotEmpty()) sb.append("\n(출처: ").append(domains.joinToString("; ")).append(')')
+        if (domains.isNotEmpty()) sb.append("\n(Sources: ").append(domains.joinToString("; ")).append(')')
         return sb.toString()
     }
 }

@@ -20,4 +20,16 @@ interface ModelClient {
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
     ): ModelTurn = next(instructions, input, tools, onTextDelta)
+
+    /**
+     * Like [next], also emitting live chain-of-thought reasoning deltas separated from the final answer.
+     */
+    suspend fun next(
+        instructions: String,
+        input: List<InputItem>,
+        tools: List<ToolSpec>,
+        onTextDelta: (String) -> Unit,
+        onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
+    ): ModelTurn = next(instructions, input, tools, onTextDelta, onSearch)
 }

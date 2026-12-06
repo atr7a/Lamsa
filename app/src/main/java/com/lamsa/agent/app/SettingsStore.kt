@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,6 +13,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.lamsa.agent.core.AnswerLength
 import com.lamsa.agent.core.Personalization
 import com.lamsa.agent.policy.AutonomyLevel
+import com.lamsa.agent.policy.CapabilityAccessGate
+import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.policy.ToolCapability
 import com.lamsa.agent.security.KeystoreSecretBox
 import com.lamsa.agent.security.SecretBox
@@ -205,6 +208,68 @@ class SettingsStore internal constructor(
 
     suspend fun setToolEnabled(capability: ToolCapability, enabled: Boolean) {
         store.edit { it[toolEnabledKey(capability)] = enabled }
+    }
+
+    /** Extended sovereign capabilities (weather, media download, Drive MCP, documents, auto-sync); all deny-by-default. */
+    val enabledExtendedCapabilities: Flow<Set<ExtendedCapability>> = store.data.map { prefs ->
+        ExtendedCapability.entries.filterTo(linkedSetOf()) { prefs[extendedEnabledKey(it)] == true }
+    }
+
+    fun extendedCapabilityEnabled(capability: ExtendedCapability): Flow<Boolean> =
+        store.data.map { prefs -> prefs[extendedEnabledKey(capability)] ?: false }
+
+    suspend fun setExtendedCapabilityEnabled(capability: ExtendedCapability, enabled: Boolean) {
+        store.edit { it[extendedEnabledKey(capability)] = enabled }
+    }
+
+    /** Builds a snapshot [CapabilityAccessGate] directly from current DataStore preferences. */
+    suspend fun capabilityGateSnapshot(): CapabilityAccessGate {
+        val prefs = store.data.first()
+        val core = ToolCapability.entries.filterTo(linkedSetOf()) { prefs[toolEnabledKey(it)] == true }
+        val ext = ExtendedCapability.entries.filterTo(linkedSetOf()) { prefs[extendedEnabledKey(it)] == true }
+        return CapabilityAccessGate.fromSets(core, ext)
+    }
+
+    /** Ollama / LAN context window (`num_ctx`, default 8192). */
+    val ollamaNumCtx: Flow<Int> = store.data.map { (it[OLLAMA_NUM_CTX] ?: 8192).coerceIn(1024, 131_072) }
+
+    suspend fun setOllamaNumCtx(numCtx: Int) {
+        store.edit { it[OLLAMA_NUM_CTX] = numCtx.coerceIn(1024, 131_072) }
+    }
+
+    /** Ollama `keep_alive` duration (e.g. "10m", "30m", "-1"). */
+    val ollamaKeepAlive: Flow<String> = store.data.map { it[OLLAMA_KEEP_ALIVE]?.ifBlank { "10m" } ?: "10m" }
+
+    suspend fun setOllamaKeepAlive(keepAlive: String) {
+        store.edit { it[OLLAMA_KEEP_ALIVE] = keepAlive.trim().ifBlank { "10m" } }
+    }
+
+    /** Inference temperature (0.0..2.0, default 0.2). */
+    val inferenceTemperature: Flow<Float> = store.data.map { (it[INFERENCE_TEMPERATURE] ?: 0.2f).coerceIn(0.0f, 2.0f) }
+
+    suspend fun setInferenceTemperature(value: Float) {
+        store.edit { it[INFERENCE_TEMPERATURE] = value.coerceIn(0.0f, 2.0f) }
+    }
+
+    /** Inference max output tokens (256..65536, default 4096). */
+    val inferenceMaxTokens: Flow<Int> = store.data.map { (it[INFERENCE_MAX_TOKENS] ?: 4096).coerceIn(256, 65_536) }
+
+    suspend fun setInferenceMaxTokens(value: Int) {
+        store.edit { it[INFERENCE_MAX_TOKENS] = value.coerceIn(256, 65_536) }
+    }
+
+    /** Auto-sync target: "NONE", "GOOGLE_DRIVE", or "GITHUB_GIST". */
+    val autoSyncTarget: Flow<String> = store.data.map { it[AUTO_SYNC_TARGET] ?: "NONE" }
+
+    suspend fun setAutoSyncTarget(target: String) {
+        store.edit { it[AUTO_SYNC_TARGET] = target }
+    }
+
+    /** Last recorded yt-dlp binary/extractor update tag. */
+    val ytDlpVersion: Flow<String> = store.data.map { it[YT_DLP_VERSION] ?: "bundled" }
+
+    suspend fun setYtDlpVersion(version: String) {
+        store.edit { it[YT_DLP_VERSION] = version }
     }
 
     val notificationsAsked: Flow<Boolean> = store.data.map { it[NOTIF_ASKED] ?: false }
@@ -497,11 +562,19 @@ class SettingsStore internal constructor(
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
         private val SCREEN_CONTENT = stringPreferencesKey("screen_content")
         private val AUTONOMY_LEVEL = stringPreferencesKey("autonomy_level")
+        private val OLLAMA_NUM_CTX = intPreferencesKey("ollama_num_ctx")
+        private val OLLAMA_KEEP_ALIVE = stringPreferencesKey("ollama_keep_alive")
+        private val INFERENCE_TEMPERATURE = floatPreferencesKey("inference_temperature")
+        private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
+        private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
+        private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
 
         private fun toolEnabledKey(capability: ToolCapability) = booleanPreferencesKey("tool_${capability.preferenceKey}_enabled")
+
+        private fun extendedEnabledKey(capability: ExtendedCapability) = booleanPreferencesKey("ext_${capability.preferenceKey}_enabled")
 
         private fun secretKey(name: String) = stringPreferencesKey("secret_$name")
     }

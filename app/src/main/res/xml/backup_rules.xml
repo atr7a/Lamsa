@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="datastore/" />
+    <include domain="file" path=".lamsa_internal/" />
+    <exclude domain="sharedpref" path="lamsa_keystore_secrets.xml" />
+    <exclude domain="sharedpref" path="androidx.security.crypto.EncryptedSharedPreferences.xml" />
+    <exclude domain="file" path="attachments/" />
+</full-backup-content>

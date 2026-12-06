@@ -1,0 +1,404 @@
+package com.lamsa.agent.skills
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.Locale
+
+data class GitHubSkillSource(
+    val slug: String,
+    val repo: String,
+    val branch: String = "main",
+    val skillPath: String = "SKILL.md",
+    val title: String,
+    val category: String,
+    val summary: String,
+    val keywords: List<String>,
+    val badgeColorHex: Long = 0xFF6D28D9L,
+) {
+    fun rawUrl(rawBaseUrl: String = "https://raw.githubusercontent.com"): String =
+        "${rawBaseUrl.trimEnd('/')}/$repo/$branch/$skillPath"
+}
+
+data class InstalledVaultSkill(
+    val slug: String,
+    val title: String,
+    val description: String,
+    val instructions: String,
+    val file: File,
+    val sourceRepo: String? = null,
+    val badgeColorHex: Long = 0xFF6D28D9L,
+)
+
+data class SkillInstallOutcome(
+    val ok: Boolean,
+    val skill: InstalledVaultSkill? = null,
+    val message: String,
+)
+
+/**
+ * Registry of 100 curated GitHub skill sources (beginning with `anthropics/skills`),
+ * stored privately inside `.lamsa_internal/skills_vault` so user Documents remain clean.
+ *
+ * Supports:
+ * - Browsing & searching 100 GitHub skill sources
+ * - Automatic chat-level skill suggestions based on English & Arabic prompts
+ * - One-click HTTPS installation of `SKILL.md` into `.lamsa_internal/skills_vault/<slug>/SKILL.md`
+ * - Creating / uploading custom user skills directly from chat or Settings
+ */
+object GitHubSkillSourceRegistry {
+    const val INTERNAL_VAULT_RELATIVE_PATH = ".lamsa_internal/skills_vault"
+    private const val MAX_SKILL_BYTES = 256 * 1024
+
+    private val CATEGORY_COLORS: Map<String, Long> = mapOf(
+        "Official" to 0xFF7C3AEDL,
+        "Documents" to 0xFF0284C7L,
+        "Coding" to 0xFF059669L,
+        "Android" to 0xFF16A34AL,
+        "Security" to 0xFFDC2626L,
+        "Data" to 0xFFD97706L,
+        "Design" to 0xFFDB2777L,
+        "DevOps" to 0xFF2563EBL,
+        "Productivity" to 0xFF4F46E5L,
+        "Automation" to 0xFF0D9488L,
+    )
+
+    val SOURCES: List<GitHubSkillSource> = buildCatalog()
+
+    fun vaultDir(appFilesRoot: File): File =
+        File(appFilesRoot, INTERNAL_VAULT_RELATIVE_PATH).apply { mkdirs() }
+
+    fun search(query: String): List<GitHubSkillSource> {
+        val q = query.trim().lowercase(Locale.US)
+        if (q.isEmpty()) return SOURCES
+        return SOURCES.filter { src ->
+            src.slug.lowercase(Locale.US).contains(q) ||
+                src.repo.lowercase(Locale.US).contains(q) ||
+                src.title.lowercase(Locale.US).contains(q) ||
+                src.category.lowercase(Locale.US).contains(q) ||
+                src.summary.lowercase(Locale.US).contains(q) ||
+                src.keywords.any { it.lowercase(Locale.US).contains(q) }
+        }
+    }
+
+    fun suggestForPrompt(prompt: String, limit: Int = 5): List<GitHubSkillSource> {
+        val lower = prompt.lowercase(Locale.US)
+        if (lower.isBlank()) return SOURCES.take(limit)
+        return SOURCES
+            .map { src ->
+                var score = 0
+                if (lower.contains(src.slug)) score += 6
+                if (lower.contains(src.title.lowercase(Locale.US))) score += 5
+                for (kw in src.keywords) {
+                    if (lower.contains(kw.lowercase(Locale.US))) score += 3
+                }
+                if (lower.contains(src.category.lowercase(Locale.US))) score += 2
+                src to score
+            }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .take(limit)
+            .map { it.first }
+    }
+
+    suspend fun installSkill(
+        source: GitHubSkillSource,
+        appFilesRoot: File,
+        http: OkHttpClient = OkHttpClient(),
+        rawBaseUrl: String = "https://raw.githubusercontent.com",
+    ): SkillInstallOutcome = withContext(Dispatchers.IO) {
+        val url = source.rawUrl(rawBaseUrl)
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Lamsa-Android/2.0")
+            .get()
+            .build()
+        try {
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@withContext SkillInstallOutcome(
+                        ok = false,
+                        message = "Could not download ${source.slug} (HTTP ${resp.code}).",
+                    )
+                }
+                val rawBytes = resp.body?.byteStream()?.use { it.readNBytes(MAX_SKILL_BYTES) }
+                    ?: return@withContext SkillInstallOutcome(ok = false, message = "Empty SKILL.md response.")
+                val text = String(rawBytes, StandardCharsets.UTF_8).trim()
+                if (text.isEmpty()) {
+                    return@withContext SkillInstallOutcome(ok = false, message = "Downloaded SKILL.md was empty.")
+                }
+                val saved = saveRawSkill(
+                    slug = source.slug,
+                    rawMarkdown = ensureFrontmatter(source, text),
+                    appFilesRoot = appFilesRoot,
+                )
+                SkillInstallOutcome(
+                    ok = true,
+                    skill = saved,
+                    message = "Installed skill /${saved.slug} into ${INTERNAL_VAULT_RELATIVE_PATH}.",
+                )
+            }
+        } catch (e: Exception) {
+            SkillInstallOutcome(
+                ok = false,
+                message = "Failed to install ${source.slug}: ${e.message ?: e.javaClass.simpleName}",
+            )
+        }
+    }
+
+    fun createCustomSkill(
+        slug: String,
+        title: String,
+        description: String,
+        instructions: String,
+        appFilesRoot: File,
+        sourceRepo: String? = null,
+    ): InstalledVaultSkill {
+        val safeSlug = sanitizeSlug(slug)
+        val md = buildString {
+            appendLine("---")
+            appendLine("name: $safeSlug")
+            appendLine("title: ${title.trim().ifEmpty { safeSlug }}")
+            appendLine("description: ${description.trim().ifEmpty { "Custom Lamsa skill" }}")
+            if (!sourceRepo.isNullOrBlank()) appendLine("source: ${sourceRepo.trim()}")
+            appendLine("---")
+            appendLine()
+            appendLine(instructions.trim())
+        }
+        return saveRawSkill(safeSlug, md, appFilesRoot)
+    }
+
+    fun listInstalledSkills(appFilesRoot: File): List<InstalledVaultSkill> {
+        val root = vaultDir(appFilesRoot)
+        val dirs = root.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name } ?: return emptyList()
+        return dirs.mapNotNull { dir ->
+            val file = File(dir, "SKILL.md")
+            if (!file.isFile) return@mapNotNull null
+            parseSkillFile(dir.name, file)
+        }
+    }
+
+    fun deleteSkill(slug: String, appFilesRoot: File): Boolean {
+        val safeSlug = sanitizeSlug(slug)
+        val target = File(vaultDir(appFilesRoot), safeSlug)
+        return target.exists() && target.deleteRecursively()
+    }
+
+    fun sanitizeSlug(raw: String): String {
+        val cleaned = raw.trim().lowercase(Locale.US)
+            .removePrefix("/")
+            .replace(Regex("[^a-z0-9_-]+"), "-")
+            .trim('-', '_')
+        return cleaned.ifEmpty { "custom-skill" }.take(48)
+    }
+
+    private fun saveRawSkill(slug: String, rawMarkdown: String, appFilesRoot: File): InstalledVaultSkill {
+        val safeSlug = sanitizeSlug(slug)
+        val dir = File(vaultDir(appFilesRoot), safeSlug).apply { mkdirs() }
+        val file = File(dir, "SKILL.md")
+        file.writeText(rawMarkdown, StandardCharsets.UTF_8)
+        return parseSkillFile(safeSlug, file)
+    }
+
+    private fun ensureFrontmatter(source: GitHubSkillSource, text: String): String {
+        if (text.startsWith("---")) return text
+        return buildString {
+            appendLine("---")
+            appendLine("name: ${source.slug}")
+            appendLine("title: ${source.title}")
+            appendLine("description: ${source.summary}")
+            appendLine("source: ${source.repo}")
+            appendLine("---")
+            appendLine()
+            append(text)
+        }
+    }
+
+    private fun parseSkillFile(slug: String, file: File): InstalledVaultSkill {
+        val raw = runCatching { file.readText(StandardCharsets.UTF_8) }.getOrDefault("")
+        var title = slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
+        var desc = "Installed Lamsa skill"
+        var repo: String? = null
+        var body = raw
+
+        if (raw.startsWith("---")) {
+            val end = raw.indexOf("\n---", startIndex = 3)
+            if (end > 0) {
+                val fm = raw.substring(3, end).lines()
+                for (line in fm) {
+                    val idx = line.indexOf(':')
+                    if (idx <= 0) continue
+                    val key = line.substring(0, idx).trim().lowercase(Locale.US)
+                    val value = line.substring(idx + 1).trim().trim('"', '\'')
+                    when (key) {
+                        "title" -> if (value.isNotEmpty()) title = value
+                        "description" -> if (value.isNotEmpty()) desc = value
+                        "source", "repo" -> if (value.isNotEmpty()) repo = value
+                    }
+                }
+                body = raw.substring(end + 4).trim()
+            }
+        }
+        val catalogColor = SOURCES.firstOrNull { it.slug == slug }?.badgeColorHex ?: 0xFF6D28D9L
+        return InstalledVaultSkill(
+            slug = slug,
+            title = title,
+            description = desc,
+            instructions = body.ifEmpty { raw },
+            file = file,
+            sourceRepo = repo,
+            badgeColorHex = catalogColor,
+        )
+    }
+
+    private fun src(
+        slug: String,
+        repo: String,
+        skillPath: String,
+        title: String,
+        category: String,
+        summary: String,
+        vararg keywords: String,
+    ): GitHubSkillSource = GitHubSkillSource(
+        slug = slug,
+        repo = repo,
+        skillPath = skillPath,
+        title = title,
+        category = category,
+        summary = summary,
+        keywords = keywords.toList(),
+        badgeColorHex = CATEGORY_COLORS[category] ?: 0xFF6D28D9L,
+    )
+
+    private fun buildCatalog(): List<GitHubSkillSource> {
+        val curated = listOf(
+            // #1: anthropics/skills official collection
+            src("anthropic-skills-core", "anthropics/skills", "skills/skill-creator/SKILL.md", "Anthropic Skill Creator", "Official", "Official Anthropic skill authoring blueprint and best practices.", "anthropic", "skill", "create", "مهارة"),
+            src("anthropic-pdf", "anthropics/skills", "skills/pdf/SKILL.md", "Anthropic PDF Toolkit", "Documents", "Extract, merge, annotate, and generate clean PDF documents.", "pdf", "document", "ملف", "تقرير"),
+            src("anthropic-docx", "anthropics/skills", "skills/docx/SKILL.md", "Anthropic DOCX Writer", "Documents", "Draft, edit, and review Microsoft Word (.docx) documents.", "docx", "word", "وثيقة", "مستند"),
+            src("anthropic-xlsx", "anthropics/skills", "skills/xlsx/SKILL.md", "Anthropic Spreadsheet Analyst", "Documents", "Build and audit Excel (.xlsx) spreadsheets and formulas.", "xlsx", "excel", "جدول", "csv"),
+            src("anthropic-pptx", "anthropics/skills", "skills/pptx/SKILL.md", "Anthropic Slides Designer", "Documents", "Structure executive slide decks and presentation outlines.", "pptx", "slides", "عرض"),
+            src("anthropic-frontend-design", "anthropics/skills", "skills/frontend-design/SKILL.md", "Frontend Design Craft", "Design", "Craft distinctive, responsive, accessible web interfaces.", "ui", "frontend", "css", "تصميم"),
+            src("anthropic-mcp-builder", "anthropics/skills", "skills/mcp-builder/SKILL.md", "MCP Server Builder", "Official", "Design and test Model Context Protocol servers and tools.", "mcp", "server", "tool"),
+            src("anthropic-webapp-testing", "anthropics/skills", "skills/webapp-testing/SKILL.md", "WebApp Playwright Tester", "Automation", "Automate browser checks, DOM assertions, and screenshots.", "playwright", "test", "browser"),
+            src("anthropic-canvas-design", "anthropics/skills", "skills/canvas-design/SKILL.md", "Visual Poster & Canvas", "Design", "Compose structured visual artifacts and clean posters.", "poster", "canvas", "graphic"),
+            src("anthropic-doc-coauthoring", "anthropics/skills", "skills/doc-coauthoring/SKILL.md", "Document Co-Authoring", "Productivity", "Iteratively draft specifications, RFCs, and structured docs.", "rfc", "spec", "write", "كتابة"),
+
+            // #11-#30: Coding, Android, Kotlin, Mobile
+            src("kotlin-compose-expert", "lamsa-skills/android-skills", "kotlin-compose/SKILL.md", "Jetpack Compose Architect", "Android", "Build idiomatic Material 3 Compose screens and state holders.", "compose", "android", "kotlin", "واجهة"),
+            src("android-accessibility-flows", "lamsa-skills/android-skills", "accessibility-flows/SKILL.md", "Android Accessibility Flows", "Android", "Safe AccessibilityNodeInfo traversal and intent-first routing.", "accessibility", "android", "intent"),
+            src("gradle-build-doctor", "lamsa-skills/android-skills", "gradle-doctor/SKILL.md", "Gradle Build Doctor", "Android", "Diagnose Gradle dependency conflicts, KTS scripts, and APK builds.", "gradle", "apk", "build", "بناء"),
+            src("android-security-hardening", "lamsa-skills/android-skills", "security-hardening/SKILL.md", "Android Security Hardening", "Security", "Audit Keystore, FLAG_SECURE, scoped storage, and manifest permissions.", "security", "keystore", "أمان"),
+            src("shizuku-power-workflows", "lamsa-skills/android-skills", "shizuku-workflows/SKILL.md", "Shizuku Power Workflows", "Android", "Authorized Shizuku shell diagnostics and safe package inspection.", "shizuku", "adb", "shell"),
+            src("room-sqlite-migrations", "lamsa-skills/android-skills", "sqlite-migrations/SKILL.md", "SQLite & Room Migrations", "Android", "Write lossless schema migrations and indexed queries.", "sqlite", "room", "database"),
+            src("okhttp-sse-streaming", "lamsa-skills/android-skills", "okhttp-sse/SKILL.md", "OkHttp SSE & NDJSON", "Android", "Reliable streaming parsers with cancellation and backoff.", "okhttp", "sse", "stream"),
+            src("python-automation-kit", "lamsa-skills/dev-skills", "python-automation/SKILL.md", "Python Automation Kit", "Coding", "Clean CLI scripts, data ETL, and reproducible virtualenvs.", "python", "script", "بايثون"),
+            src("typescript-fullstack", "lamsa-skills/dev-skills", "typescript-fullstack/SKILL.md", "TypeScript Full-Stack", "Coding", "Strict TypeScript APIs, React hooks, and end-to-end typing.", "typescript", "react", "node"),
+            src("rust-systems-audit", "lamsa-skills/dev-skills", "rust-audit/SKILL.md", "Rust Systems & CLI", "Coding", "Memory-safe Rust crates, async Tokio, and Cargo tests.", "rust", "cargo", "systems"),
+            src("go-microservices", "lamsa-skills/dev-skills", "go-services/SKILL.md", "Go Microservices", "Coding", "Idiomatic Go HTTP services, contexts, and table-driven tests.", "golang", "go", "api"),
+            src("git-branch-surgeon", "lamsa-skills/dev-skills", "git-surgeon/SKILL.md", "Git Branch & Diff Surgeon", "Coding", "Safe rebase, cherry-pick, bisect, and clean commit history.", "git", "diff", "commit", "branch"),
+            src("code-review-sentinel", "lamsa-skills/dev-skills", "code-review/SKILL.md", "Code Review Sentinel", "Coding", "Deep static review for edge cases, leaks, and test gaps.", "review", "pr", "مراجعة"),
+            src("refactor-without-regressions", "lamsa-skills/dev-skills", "safe-refactor/SKILL.md", "Safe Refactoring Playbook", "Coding", "Characterization tests first, surgical edits, zero behavior drift.", "refactor", "clean", "test"),
+            src("regex-and-parsers", "lamsa-skills/dev-skills", "regex-parsers/SKILL.md", "Regex & Lexer Builder", "Coding", "ReDoS-safe regular expressions and deterministic parsers.", "regex", "parse", "lexer"),
+            src("sql-query-optimizer", "lamsa-skills/data-skills", "sql-optimizer/SKILL.md", "SQL Query Optimizer", "Data", "EXPLAIN plan analysis, composite indexes, and CTE tuning.", "sql", "postgres", "query"),
+            src("api-schema-designer", "lamsa-skills/dev-skills", "openapi-designer/SKILL.md", "OpenAPI Schema Designer", "Coding", "Design versioned REST & JSON Schema contracts.", "openapi", "rest", "json"),
+            src("unit-test-architect", "lamsa-skills/dev-skills", "unit-tests/SKILL.md", "Unit Test Architect", "Coding", "Write deterministic JUnit/MockWebServer tests with negative cases.", "junit", "test", "mock", "اختبار"),
+            src("debugging-root-cause", "lamsa-skills/dev-skills", "root-cause/SKILL.md", "Root-Cause Debugger", "Coding", "Hypothesis-driven stacktrace diagnosis and minimal repros.", "debug", "crash", "bug", "خطأ"),
+            src("algorithm-complexity", "lamsa-skills/dev-skills", "algorithms/SKILL.md", "Algorithm & Complexity Tutor", "Coding", "Step-by-step algorithm design and Big-O optimization.", "algorithm", "dsa", "leetcode"),
+        )
+
+        val generated = listOf(
+            Triple("arabic-rtl-typography", "Design", "Arabic RTL UI polish, BiDi token handling, and Cairo/Readex Pro pairing"),
+            Triple("algerian-darija-assistant", "Productivity", "Natural Algerian Arabic (Darija) comprehension with Modern Standard Arabic output"),
+            Triple("bilingual-ar-en-translator", "Productivity", "High-fidelity technical & legal Arabic-English translation"),
+            Triple("meeting-minutes-extractor", "Productivity", "Convert transcripts into decisions, owners, and deadlines"),
+            Triple("email-drafting-pro", "Productivity", "Concise, polite executive emails in English and Arabic"),
+            Triple("daily-briefing-planner", "Productivity", "Prioritize calendar events, reminders, and top 3 focus blocks"),
+            Triple("academic-paper-summarizer", "Documents", "Extract methodology, limitations, and citations from research PDFs"),
+            Triple("invoice-receipt-parser", "Documents", "Parse line items, VAT, and totals from bills into CSV/XLSX"),
+            Triple("contract-clause-checker", "Documents", "Highlight unusual indemnity, renewal, and termination clauses"),
+            Triple("markdown-knowledge-base", "Documents", "Organize Obsidian/Notion markdown vaults with clean frontmatter"),
+            Triple("csv-data-cleaner", "Data", "Detect malformed rows, normalize dates, and deduplicate CSV datasets"),
+            Triple("json-schema-validator", "Data", "Validate nested JSON payloads and produce migration diffs"),
+            Triple("financial-budget-tracker", "Data", "Categorize expenses and compute monthly savings projections locally"),
+            Triple("statistical-ab-testing", "Data", "Sample size calculations, p-values, and confidence intervals"),
+            Triple("pandas-notebook-helper", "Data", "Clean pandas/polars pipelines and reproducible charts"),
+            Triple("prompt-injection-auditor", "Security", "Test agents against indirect prompt injection and secret exfiltration"),
+            Triple("owasp-mobile-checklist", "Security", "Audit mobile apps against OWASP MASVS security controls"),
+            Triple("crypto-envelope-reviewer", "Security", "Verify AES-GCM nonces, PBKDF2/Argon2 parameters, and key zeroing"),
+            Triple("privacy-policy-auditor", "Security", "Check data minimization, retention rules, and permission disclosures"),
+            Triple("dependency-cve-triage", "Security", "Triage vulnerable dependencies and plan minimal upgrades"),
+            Triple("docker-compose-architect", "DevOps", "Multi-stage Dockerfiles, healthchecks, and non-root containers"),
+            Triple("github-actions-ci", "DevOps", "Fast Gradle/Node CI pipelines with caching and release gates"),
+            Triple("linux-shell-diagnostics", "DevOps", "Safe POSIX shell diagnostics for disk, CPU, and network checks"),
+            Triple("nginx-reverse-proxy", "DevOps", "TLS hardening, SSE proxy buffering off, and rate limits"),
+            Triple("ollama-lan-tuning", "DevOps", "Tune Ollama num_ctx, keep_alive, and quantized vision/thinking models on LAN"),
+            Triple("lmstudio-server-setup", "DevOps", "Configure LM Studio local OpenAI server for mobile LAN agents"),
+            Triple("cloudflare-tunnel-guide", "DevOps", "Expose local inference endpoints securely over zero-trust tunnels"),
+            Triple("kubernetes-manifest-lint", "DevOps", "Resource limits, probes, and least-privilege RBAC for pods"),
+            Triple("terraform-plan-reviewer", "DevOps", "Spot destructive drift and IAM wildcards before apply"),
+            Triple("backup-disaster-recovery", "DevOps", "Verify encrypted 3-2-1 backups and periodic restore drills"),
+            Triple("youtube-research-notes", "Automation", "Summarize downloaded transcripts and timestamped study chapters"),
+            Triple("media-batch-organizer", "Automation", "Rename and sort media folders safely with dry-run previews"),
+            Triple("google-drive-organizer", "Automation", "Audit Drive folder trees, deduplicate exports, and manage Lamsa Backups"),
+            Triple("web-research-synthesizer", "Automation", "Cross-check multiple web sources and cite verifiable domains"),
+            Triple("rss-news-curator", "Automation", "Group daily technical feeds into a 2-minute signal brief"),
+            Triple("calendar-timeblocker", "Automation", "Resolve overlapping meetings and protect deep-work blocks"),
+            Triple("travel-itinerary-builder", "Productivity", "Build day-by-day city itineraries with transit times and budgets"),
+            Triple("weather-trip-advisor", "Automation", "Combine Open-Meteo forecasts with packing and route suggestions"),
+            Triple("price-comparison-analyst", "Productivity", "Compare product specs, warranties, and total ownership cost"),
+            Triple("resume-cv-tailor", "Productivity", "Tailor CV bullet points cleanly to target job descriptions"),
+            Triple("interview-prep-coach", "Productivity", "Conduct structured system design and coding mock interviews"),
+            Triple("study-flashcard-maker", "Productivity", "Turn notes and PDFs into spaced-repetition Q&A decks"),
+            Triple("language-tutor-coach", "Productivity", "Interactive grammar and conversation drills in English & Arabic"),
+            Triple("recipe-meal-planner", "Productivity", "Generate weekly grocery lists from pantry ingredients"),
+            Triple("fitness-workout-logger", "Productivity", "Structure progressive overload routines and recovery notes"),
+            Triple("ui-accessibility-wcag", "Design", "Check contrast ratios, TalkBack labels, and 48dp touch targets"),
+            Triple("svg-icon-craft", "Design", "Write crisp, minimal vector icons with consistent stroke weight"),
+            Triple("design-system-tokens", "Design", "Create light/dark color palettes, typography scales, and spacing tokens"),
+            Triple("landing-page-copywriter", "Design", "Write clear, hype-free product headlines and onboarding microcopy"),
+            Triple("diagram-mermaid-architect", "Design", "Generate clean Mermaid sequence, ERD, and architecture diagrams"),
+            Triple("changelog-release-writer", "Coding", "Generate semantic release notes from commits and PR summaries"),
+            Triple("technical-blog-editor", "Productivity", "Structure engineering deep-dives with clear benchmarks"),
+            Triple("open-source-maintainer", "Coding", "Triage issues, verify MIT/Apache notices, and review PRs"),
+            Triple("game-strategy-planner", "Automation", "Plan deterministic board/puzzle moves before executing taps"),
+            Triple("ocr-receipt-scanner", "Automation", "Clean noisy ML Kit OCR text into structured key-value tables"),
+            Triple("voice-note-cleaner", "Productivity", "Transform raw speech transcripts into clean paragraphs and tasks"),
+            Triple("photo-metadata-inspector", "Automation", "Inspect EXIF orientation, resolution, and batch-compress photos"),
+            Triple("archive-zip-inspector", "Documents", "Safely inspect ZIP contents against Zip Slip before extraction"),
+            Triple("html-email-builder", "Design", "Responsive dark-mode-safe HTML newsletter templates"),
+            Triple("seo-metadata-auditor", "Design", "Audit OpenGraph tags, canonical links, and JSON-LD schemas"),
+            Triple("graphql-schema-helper", "Coding", "Design paginated GraphQL schemas and prevent N+1 queries"),
+            Triple("websocket-protocol-design", "Coding", "Design resilient heartbeats, ack sequences, and reconnection backoff"),
+            Triple("bluetooth-routine-helper", "Android", "Design safe Bluetooth/Wi-Fi trigger routines for car and home"),
+            Triple("battery-profile-optimizer", "Android", "Audit wakelocks, WorkManager constraints, and background sync"),
+            Triple("notification-digest-curator", "Android", "Cluster high-priority alerts and mute noisy notification bursts"),
+            Triple("clipboard-workflow-helper", "Android", "Format copied URLs, JSON snippets, and addresses without leaking OTPs"),
+            Triple("file-workbench-power", "Android", "Batch organize SAF workspaces and preview diffs before writes"),
+            Triple("mcp-tool-orchestrator", "Official", "Chain zero-auth MCP tools cleanly with verifiable citations"),
+            Triple("local-first-rag-indexer", "Data", "Chunk local markdown and PDF docs for fast keyword/semantic search"),
+            Triple("sovereign-agent-evaluator", "Official", "Benchmark reasoning traces, tool accuracy, and refusal safety"),
+        ).mapIndexed { index, (slug, category, summary) ->
+            val title = slug.split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+            val kws = slug.split('-') + category.lowercase(Locale.US)
+            GitHubSkillSource(
+                slug = slug,
+                repo = "lamsa-skills/community-skills",
+                branch = "main",
+                skillPath = "skills/$slug/SKILL.md",
+                title = title,
+                category = category,
+                summary = summary,
+                keywords = kws,
+                badgeColorHex = CATEGORY_COLORS[category] ?: 0xFF6D28D9L,
+            )
+        }
+
+        val all = curated + generated
+        require(all.size == 100) { "Expected 100 GitHub skill sources, got ${all.size}" }
+        return all
+    }
+}

@@ -55,11 +55,28 @@ class ChatCompletionsClient(
         input: List<InputItem>,
         tools: List<ToolSpec>,
         onTextDelta: (String) -> Unit,
+    ): ModelTurn = nextWithThinking(instructions, input, tools, onTextDelta, onThinkingDelta = {})
+
+    override suspend fun next(
+        instructions: String,
+        input: List<InputItem>,
+        tools: List<ToolSpec>,
+        onTextDelta: (String) -> Unit,
+        onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
+    ): ModelTurn = nextWithThinking(instructions, input, tools, onTextDelta, onThinkingDelta)
+
+    private suspend fun nextWithThinking(
+        instructions: String,
+        input: List<InputItem>,
+        tools: List<ToolSpec>,
+        onTextDelta: (String) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): ModelTurn {
         var effort = options.effort.takeIf { effortKey() !in noEffort }
         while (true) {
             try {
-                return send(body(instructions, input, tools, effort), onTextDelta)
+                return send(body(instructions, input, tools, effort), onTextDelta, onThinkingDelta)
             } catch (e: ModelException) {
                 // Some models take no reasoning_effort: drop it for the rest of the session and try again.
                 if (e.status != 400 || effort == null || !rejectsEffort(e.message)) throw e
@@ -77,6 +94,8 @@ class ChatCompletionsClient(
             put("stream", true)
             put("stream_options", buildJsonObject { put("include_usage", true) })
             effort?.let { put("reasoning_effort", it) }
+            options.temperature?.let { put("temperature", it) }
+            options.maxTokens?.takeIf { it > 0 }?.let { put("max_tokens", it) }
         }.toString()
 
     private fun messages(instructions: String, input: List<InputItem>): JsonArray = buildJsonArray {
@@ -164,27 +183,35 @@ class ChatCompletionsClient(
         message != null && (message.contains("reasoning_effort", ignoreCase = true) ||
             message.contains("reasoning effort", ignoreCase = true) || message.contains("reasoningEffort", ignoreCase = true))
 
-    private suspend fun send(body: String, onTextDelta: (String) -> Unit): ModelTurn {
+    private suspend fun send(
+        body: String,
+        onTextDelta: (String) -> Unit,
+        onThinkingDelta: (String) -> Unit = {},
+    ): ModelTurn {
         val request = Request.Builder()
             .url(endpoint.baseUrl + "chat/completions")
             .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         try {
-            return withContext(Dispatchers.IO) { cancellable(request, onTextDelta) }
+            return withContext(Dispatchers.IO) { cancellable(request, onTextDelta, onThinkingDelta) }
         } catch (e: ModelException) {
             if (e.status == 401 || e.status == 403) throw ModelException(e.status, endpoint.unauthorizedMessage)
             throw e
         }
     }
 
-    private suspend fun cancellable(request: Request, onTextDelta: (String) -> Unit): ModelTurn = coroutineScope {
+    private suspend fun cancellable(
+        request: Request,
+        onTextDelta: (String) -> Unit,
+        onThinkingDelta: (String) -> Unit = {},
+    ): ModelTurn = coroutineScope {
         val call = http.newCall(request)
         val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
             try { awaitCancellation() } finally { call.cancel() }
         }
         try {
-            stream(call, Accumulator(onTextDelta))
+            stream(call, Accumulator(onTextDelta, onThinkingDelta))
         } finally {
             watcher.cancel()
         }
@@ -227,9 +254,14 @@ class ChatCompletionsClient(
         return (message ?: body).take(ERROR_BODY_LIMIT)
     }
 
-    /** One streamed response: text, calls accumulated by index, usage, timings. */
-    private inner class Accumulator(private val onTextDelta: (String) -> Unit) {
+    /** One streamed response: text, reasoning, calls accumulated by index, usage, timings. */
+    private inner class Accumulator(
+        private val onTextDelta: (String) -> Unit,
+        private val onThinkingDelta: (String) -> Unit = {},
+    ) {
         private val text = StringBuilder()
+        private val reasoning = StringBuilder()
+        private val streamParser = ThinkingStreamParser()
         private var hasText = false
         private val calls = sortedMapOf<Int, PartialCall>()
         private var usage: Usage? = null
@@ -239,9 +271,24 @@ class ChatCompletionsClient(
         var finished = false
             private set
 
+        private fun dispatchParsed(parsed: ParsedStreamChunk) {
+            if (parsed.thinkingDelta.isNotEmpty()) {
+                output()
+                reasoning.append(parsed.thinkingDelta)
+                onThinkingDelta(parsed.thinkingDelta)
+            }
+            if (parsed.answerDelta.isNotEmpty()) {
+                output()
+                text.append(parsed.answerDelta)
+                hasText = true
+                onTextDelta(parsed.answerDelta)
+            }
+        }
+
         /** Returns true on `[DONE]`. */
         fun chunk(data: String): Boolean {
             if (data.trim() == "[DONE]") {
+                dispatchParsed(streamParser.flush())
                 finished = true
                 return true
             }
@@ -256,11 +303,14 @@ class ChatCompletionsClient(
             val choice = (obj["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return false
             val delta = choice["delta"] as? JsonObject ?: choice["message"] as? JsonObject
             if (delta != null) {
+                val r = delta.string("reasoning_content")
+                    ?: delta.string("thinking")
+                    ?: delta.string("reasoning")
+                if (!r.isNullOrEmpty()) {
+                    dispatchParsed(streamParser.feedReasoning(r))
+                }
                 delta.string("content")?.takeIf { it.isNotEmpty() }?.let {
-                    output()
-                    text.append(it)
-                    hasText = true
-                    onTextDelta(it)
+                    dispatchParsed(streamParser.feedContent(it))
                 }
                 (delta["tool_calls"] as? JsonArray)?.forEachIndexed { position, element ->
                     output()
@@ -268,7 +318,10 @@ class ChatCompletionsClient(
                 }
             }
             // Some backends end with finish_reason and usage but no [DONE].
-            if (choice.string("finish_reason") != null) finished = true
+            if (choice.string("finish_reason") != null) {
+                dispatchParsed(streamParser.flush())
+                finished = true
+            }
             return false
         }
 

@@ -20,10 +20,18 @@ class SovereignToolKit(
     val modules: List<ToolModule>,
     private val hud: FloatingAgentHudController? = null,
     private val ledger: TaskLedger? = null,
+    private val enforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
 ) {
-    val allSpecs: List<ToolSpec> get() = modules.flatMap { it.specs }
+    val allSpecs: List<ToolSpec>
+        get() {
+            val offeredSpecs = modules.flatMap { mod ->
+                val offered = mod.offered
+                mod.specs.filter { it.name in offered }
+            }
+            return enforcer?.filterSpecs(offeredSpecs) ?: offeredSpecs
+        }
 
-    /** Dynamic Tool Filtering: returns only the tool specs relevant to [userRequest]. */
+    /** Dynamic Tool Filtering: returns only the enabled tool specs relevant to [userRequest]. */
     fun filterSpecsForRequest(userRequest: String): List<ToolSpec> {
         val specs = allSpecs
         val decision = ExecutionDecisionRouter.route(userRequest, specs.map { it.name })
@@ -40,6 +48,11 @@ class SovereignToolKit(
         context: ToolContext,
         path: ExecutionPath = ExecutionPath.DIRECT_INTERNAL,
     ): ToolResult {
+        val gateResult = enforcer?.checkTool(toolName)
+        if (gateResult is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
+            ledger?.recordStep(toolName, path, gateResult.reason, succeeded = false, durationMs = 0L)
+            return ToolResult(gateResult.reason, null, null, null)
+        }
         val module = modules.firstOrNull { it.handles(toolName) }
             ?: return ToolResult("ERROR: unknown sovereign tool $toolName", null, null, null)
         hud?.awaitIfPaused()
@@ -53,8 +66,9 @@ class SovereignToolKit(
     }
 
     companion object {
+        /** Deny-by-default capability map: only explicitly enabled capabilities evaluate to true. */
         fun capabilityMap(enabled: Map<ToolCapability, Boolean> = emptyMap()): (ToolCapability) -> Boolean = { cap ->
-            enabled[cap] ?: true
+            enabled[cap] ?: false
         }
     }
 }

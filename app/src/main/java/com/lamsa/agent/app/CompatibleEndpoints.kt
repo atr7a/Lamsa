@@ -12,11 +12,12 @@ object CompatibleEndpoints {
     data class Preset(val name: String, val baseUrl: String, val needsKey: Boolean = true)
 
     val PRESETS = listOf(
+        Preset("NVIDIA NIM", "https://integrate.api.nvidia.com/v1/"),
         Preset("OpenRouter", "https://openrouter.ai/api/v1/"),
         Preset("Groq", "https://api.groq.com/openai/v1/"),
-        Preset("Mistral", "https://api.mistral.ai/v1/"),
-        Preset("Together", "https://api.together.xyz/v1/"),
         Preset("DeepSeek", "https://api.deepseek.com/v1/"),
+        Preset("Together", "https://api.together.xyz/v1/"),
+        Preset("Mistral", "https://api.mistral.ai/v1/"),
         Preset("Ollama", "http://localhost:11434/v1/", needsKey = false),
         Preset("LM Studio", "http://localhost:1234/v1/", needsKey = false),
     )
@@ -24,10 +25,28 @@ object CompatibleEndpoints {
     /** The hosts plain http may reach; keep in step with network_security_config.xml. */
     val CLEARTEXT_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
+    /** True for loopback and private RFC1918 LAN hosts (e.g. Ollama / LM Studio on home Wi-Fi). */
+    fun isAllowedCleartextHost(host: String): Boolean {
+        val h = host.lowercase()
+        if (h in CLEARTEXT_HOSTS || h.endsWith(".local")) return true
+        val parts = h.split('.')
+        if (parts.size == 4) {
+            val octets = parts.map { it.toIntOrNull() }
+            if (octets.all { it != null && it in 0..255 }) {
+                val a = octets[0]!!
+                val b = octets[1]!!
+                if (a == 10) return true
+                if (a == 192 && b == 168) return true
+                if (a == 172 && b in 16..31) return true
+            }
+        }
+        return false
+    }
+
     sealed interface Parsed {
         data class Ok(val baseUrl: String) : Parsed
         data object Invalid : Parsed
-        /** http to a host other than [CLEARTEXT_HOSTS]: Android would refuse it, so ask for https. */
+        /** http to a host other than loopback or private LAN: ask for https. */
         data object NeedsHttps : Parsed
     }
 
@@ -39,7 +58,7 @@ object CompatibleEndpoints {
         val text = raw.trim()
         if (text.isEmpty()) return Parsed.Invalid
         val url = text.toHttpUrlOrNull() ?: return Parsed.Invalid
-        if (url.scheme == "http" && url.host.lowercase() !in CLEARTEXT_HOSTS) return Parsed.NeedsHttps
+        if (url.scheme == "http" && !isAllowedCleartextHost(url.host)) return Parsed.NeedsHttps
         val segments = url.pathSegments.filter { it.isNotEmpty() }.toMutableList()
         when {
             segments.takeLast(2) == listOf("chat", "completions") -> repeat(2) { segments.removeAt(segments.lastIndex) }

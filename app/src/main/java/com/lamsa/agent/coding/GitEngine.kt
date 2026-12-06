@@ -44,11 +44,21 @@ class GitEngine(
     }
 
     fun initRepo(projectDir: File): String {
+        if (!projectDir.exists()) projectDir.mkdirs()
         if (hasNativeGit(projectDir)) {
             val res = terminal.execute(projectDir, "git init")
-            ensureNativeIdentity(projectDir)
-            auditLog?.record(AuditCategory.GIT, "init", projectDir.name, "exit=${res.exitCode}")
-            return res.output.ifBlank { "Initialized Git repository" }
+            val gitDir = File(projectDir, ".git")
+            if (res.exitCode == 0 && gitDir.isDirectory) {
+                ensureNativeIdentity(projectDir)
+                auditLog?.record(AuditCategory.GIT, "init", projectDir.name, "exit=0")
+                return res.output.ifBlank { "Initialized Git repository" }
+            }
+            auditLog?.record(
+                AuditCategory.GIT,
+                "init_native_fallback",
+                projectDir.name,
+                "exit=${res.exitCode}, hasGitDir=${gitDir.isDirectory}",
+            )
         }
         val vcsDir = File(projectDir, ".lamsa/vcs").apply { mkdirs() }
         val headFile = File(vcsDir, "HEAD")

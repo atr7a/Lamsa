@@ -48,6 +48,21 @@ class SovereignToolKitExecutor(
     private val http: OkHttpClient = OkHttpClient(),
     private val phoneActionHandler: ((action: String, target: String, payload: String) -> String)? = null,
     private val uiNodesProvider: (() -> List<VisionGroundingEngine.UiNodeBounds>)? = null,
+    private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
+    private val weatherTool: OpenMeteoWeatherTool? = null,
+    private val mediaDownloadTool: MediaDownloadTool? = null,
+    private val documentTool: DocumentFormatTool? = null,
+    private val pathResolver: com.lamsa.agent.files.RestrictedPathAccessResolver? = null,
+    private val interactionRouter: com.lamsa.agent.control.SixLevelInteractionRouter? = null,
+    private val lanHttpTool: LanHttpTool? = null,
+    private val wifiScannerTool: WifiScannerTool? = null,
+    private val fileWorkbenchTool: FileWorkbenchToolModule? = null,
+    private val notificationBrainTool: NotificationBrainTool? = null,
+    private val clipboardMemoryTool: ClipboardMemoryTool? = null,
+    private val directIntentTool: DirectIntentTool? = null,
+    private val deviceAndContextTool: DeviceAndContextTool? = null,
+    private val routineEngineTool: RoutineEngineTool? = null,
+    private val shizukuPowerTool: ShizukuPowerTool? = null,
 ) : SovereignToolDispatcher {
 
     private val codingTools = CodingTools(workspaceRoot)
@@ -60,6 +75,10 @@ class SovereignToolKitExecutor(
     private val mediaExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "mp4", "mkv", "heic")
 
     override suspend fun execute(call: SovereignToolCall): SovereignToolOutput {
+        val gateVerdict = capabilityEnforcer?.checkTool(call.toolName)
+        if (gateVerdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
+            return SovereignToolOutput(call.toolName, success = false, output = gateVerdict.reason)
+        }
         return try {
             when (call.toolName.trim().lowercase()) {
                 "read_file" -> {
@@ -171,11 +190,198 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = out)
                 }
 
+                "get_weather", "open_meteo_weather" -> {
+                    val tool = weatherTool ?: OpenMeteoWeatherTool(
+                        gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL,
+                    )
+                    val lat = call.arguments["lat"]?.toDoubleOrNull() ?: call.arguments["latitude"]?.toDoubleOrNull()
+                    val lon = call.arguments["lon"]?.toDoubleOrNull() ?: call.arguments["longitude"]?.toDoubleOrNull()
+                    val label = call.arguments["label"].orEmpty()
+                    val out = tool.fetchFormatted(lat, lon, label)
+                    SovereignToolOutput(call.toolName, success = out.startsWith("OK:"), output = out)
+                }
+
+                "download_media", "download_url" -> {
+                    val tool = mediaDownloadTool ?: MediaDownloadTool(
+                        outputDirProvider = { File(workspaceRoot, "downloads") },
+                        gateProvider = { capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL },
+                        http = http,
+                    )
+                    val url = call.arguments["url"].orEmpty()
+                    val filename = call.arguments["filename"]
+                    val audioOnly = call.arguments["audio_only"].equals("true", ignoreCase = true)
+                    val quality = call.arguments["quality"]
+                    val res = if (call.toolName.equals("download_media", ignoreCase = true)) {
+                        tool.downloadMedia(url, filename, audioOnly, quality)
+                    } else {
+                        tool.downloadDirectUrl(url, filename)
+                    }
+                    SovereignToolOutput(call.toolName, success = res.ok, output = res.message)
+                }
+
+                "read_document" -> {
+                    val tool = documentTool ?: DocumentFormatTool(
+                        workspaceRoot = workspaceRoot,
+                        gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL,
+                    )
+                    val path = call.arguments["path"].orEmpty()
+                    val target = File(workspaceRoot.canonicalFile, path).canonicalFile
+                    require(target.path.startsWith(workspaceRoot.canonicalFile.path + File.separator)) {
+                        "Path escapes workspace root: $path"
+                    }
+                    SovereignToolOutput(call.toolName, success = true, output = tool.readDocument(target))
+                }
+
+                "create_document" -> {
+                    val tool = documentTool ?: DocumentFormatTool(
+                        workspaceRoot = workspaceRoot,
+                        gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL,
+                    )
+                    val path = call.arguments["path"].orEmpty()
+                    val content = call.arguments["content"].orEmpty()
+                    val title = call.arguments["title"].orEmpty()
+                    val target = File(workspaceRoot.canonicalFile, path).canonicalFile
+                    require(target.path.startsWith(workspaceRoot.canonicalFile.path + File.separator)) {
+                        "Path escapes workspace root: $path"
+                    }
+                    val created = tool.createDocument(target, content, title)
+                    SovereignToolOutput(call.toolName, success = true, output = "OK: Created ${created.name} (${created.length()} bytes)")
+                }
+
+                "resolve_restricted_path", "open_local_file" -> {
+                    val resolver = pathResolver ?: com.lamsa.agent.files.RestrictedPathAccessResolver(
+                        gateProvider = { capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL },
+                    )
+                    val path = call.arguments["path"].orEmpty()
+                    val res = resolver.resolveAndRead(path)
+                    val text = buildString {
+                        append(res.message)
+                        if (!res.contentPreview.isNullOrEmpty()) append("\n\n").append(res.contentPreview)
+                    }
+                    SovereignToolOutput(call.toolName, success = res.ok, output = text)
+                }
+
+                "six_level_interact" -> {
+                    val router = interactionRouter ?: com.lamsa.agent.control.SixLevelInteractionRouter(
+                        gateProvider = { capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL },
+                    )
+                    val res = router.execute(
+                        com.lamsa.agent.control.InteractionRequest(
+                            goal = call.arguments["goal"].orEmpty(),
+                            targetLabel = call.arguments["target"],
+                            deepLinkOrIntentUri = call.arguments["uri"],
+                            webUrlOrJs = call.arguments["web"],
+                        ),
+                    )
+                    SovereignToolOutput(call.toolName, success = res.ok, output = res.summary)
+                }
+
+                "lan_http_request", "lan_ping" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = lanHttpTool ?: LanHttpTool(
+                        baseClient = http,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.LAN_HTTP) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "wifi_scan_channels" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = wifiScannerTool ?: WifiScannerTool(
+                        source = null,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.WIFI_SCANNER) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                FileWorkbenchToolModule.TOOL_EXTRACT,
+                FileWorkbenchToolModule.TOOL_REGEX_SEARCH,
+                FileWorkbenchToolModule.TOOL_DUPLICATES,
+                -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = fileWorkbenchTool ?: FileWorkbenchToolModule(workspaceRoot, gate)
+                    dispatchToolModule(tool, call)
+                }
+
+                "notification_brain_summary", "notification_direct_reply" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = notificationBrainTool ?: NotificationBrainTool(
+                        source = null,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.NOTIFICATION_BRAIN) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "clipboard_read", "clipboard_write", "clipboard_history" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = clipboardMemoryTool ?: ClipboardMemoryTool(
+                        port = null,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.CLIPBOARD_MEMORY) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "direct_intent_action" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = directIntentTool ?: DirectIntentTool(
+                        launcher = null,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.DIRECT_INTENT) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "device_context_control" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = deviceAndContextTool ?: DeviceAndContextTool(
+                        bridge = null,
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.DEVICE_CONTEXT) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "activate_profile", "parse_automation_rule" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = routineEngineTool ?: RoutineEngineTool(
+                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.ROUTINE_ENGINE) },
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
+                "shizuku_exec" -> {
+                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
+                    val tool = shizukuPowerTool ?: ShizukuPowerTool(
+                        backend = com.lamsa.agent.control.ShizukuBackend(
+                            executor = null,
+                            enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.SHIZUKU_POWER) },
+                        ),
+                    )
+                    dispatchToolModule(tool, call)
+                }
+
                 else -> SovereignToolOutput(call.toolName, success = false, output = "Unknown tool '${call.toolName}'.")
             }
         } catch (t: Throwable) {
             SovereignToolOutput(call.toolName, success = false, output = "Tool error (${call.toolName}): ${t.message}")
         }
+    }
+
+    private suspend fun dispatchToolModule(
+        module: com.lamsa.agent.core.ToolModule,
+        call: SovereignToolCall,
+    ): SovereignToolOutput {
+        val argsJson = kotlinx.serialization.json.buildJsonObject {
+            call.arguments.forEach { (k, v) ->
+                put(k, kotlinx.serialization.json.JsonPrimitive(v))
+            }
+        }
+        val dummyContext = object : com.lamsa.agent.core.ToolContext {
+            override val screen: com.lamsa.agent.screen.CompressedScreen? = null
+            override suspend fun settled(head: String, afterTool: String?, launched: String?): com.lamsa.agent.core.ToolResult =
+                com.lamsa.agent.core.ToolResult(head, null, null, null)
+        }
+        val result = module.run(call.toolName.trim().lowercase(), argsJson, dummyContext)
+        val ok = !result.output.startsWith("BLOCKED") && !result.output.startsWith("ERROR")
+        return SovereignToolOutput(call.toolName, success = ok, output = result.output)
     }
 
     /** Real live web search via DuckDuckGo Instant Answer JSON API. */

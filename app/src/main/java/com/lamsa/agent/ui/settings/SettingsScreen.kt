@@ -206,6 +206,12 @@ fun SettingsScreen(
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
     val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
     val enabledToolCapabilities by settings.enabledToolCapabilities.collectAsState(emptySet())
+    val enabledExtendedCapabilities by settings.enabledExtendedCapabilities.collectAsState(emptySet())
+    val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
+    val ytDlpVersion by settings.ytDlpVersion.collectAsState("not-checked")
+    var skillsDialog by remember { mutableStateOf(false) }
+    var vaultPinDialog by remember { mutableStateOf(false) }
+    var updatingYtDlp by remember { mutableStateOf(false) }
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
@@ -314,6 +320,56 @@ fun SettingsScreen(
                         scope.launch { settings.setToolEnabled(capability, enabled) }
                     }
                 }
+                com.lamsa.agent.policy.ExtendedCapability.entries.forEach { cap ->
+                    SwitchRow(
+                        extendedCapabilityTitle(cap),
+                        extendedCapabilityDescription(cap),
+                        cap in enabledExtendedCapabilities,
+                    ) { enabled ->
+                        scope.launch { settings.setExtendedCapabilityEnabled(cap, enabled) }
+                    }
+                }
+            }
+
+            Section(tr("Sync, Skills & Media Engine", "المزامنة والمهارات ومحرك الوسائط"))
+            Group {
+                ValueRow(
+                    tr("Encrypted auto-sync target", "وجهة المزامنة المشفرة"),
+                    label(AUTO_SYNC_LABELS, autoSyncTarget),
+                    onClick = { choice = Choice.AUTO_SYNC },
+                    first = true,
+                    sub = tr("AES-256-GCM + PBKDF2 portable backups across reinstalls", "نسخ مشفرة بـ AES-256-GCM تحفظ بياناتك بعد إعادة التثبيت"),
+                )
+                SubRow(
+                    tr("Portable API Key Vault (PIN)", "خزنة مفاتيح API المشفرة (PIN)"),
+                    tr("Seal or verify your encrypted cross-device key vault", "تشفير أو التحقق من خزنة مفاتيحك المحمولة"),
+                    onClick = { vaultPinDialog = true },
+                )
+                val installedSkillsCount = remember(skillsDialog) {
+                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
+                }
+                SubRow(
+                    tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
+                    tr("$installedSkillsCount installed · 100 GitHub sources (anthropics/skills+)", "$installedSkillsCount مثبتة · 100 مصدر GitHub"),
+                    onClick = { skillsDialog = true },
+                )
+                SubRow(
+                    tr("Update yt-dlp", "تحديث yt-dlp"),
+                    if (updatingYtDlp) tr("Checking engine…", "جارٍ التحقق…") else tr("Engine: $ytDlpVersion", "المحرك: $ytDlpVersion"),
+                    onClick = {
+                        if (!updatingYtDlp) {
+                            updatingYtDlp = true
+                            scope.launch {
+                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.lamsa.agent.tools.MediaDownloadTool.checkOrUpdateYtDlp(context)
+                                }
+                                settings.setYtDlpVersion(res.version)
+                                updatingYtDlp = false
+                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                )
             }
 
             Section(tr("Phone control", "폰 조작"))
@@ -486,11 +542,121 @@ fun SettingsScreen(
                     "الوضع الموجّه يطلب التأكيد قبل التغييرات المحلية. المستقل ينفّذ التغييرات القابلة للعكس. والتحكم المتقدم يقلل الأسئلة الروتينية. تبقى التأكيدات الحساسة وأذونات Android إلزامية في جميع الأوضاع.",
                 ),
             ) { level -> scope.launch { settings.setUserAutonomyLevel(level) } }
+            Choice.AUTO_SYNC -> ChoiceDialog(
+                tr("Encrypted auto-sync target", "وجهة المزامنة المشفرة"),
+                AUTO_SYNC_LABELS,
+                autoSyncTarget,
+                close,
+                note = tr(
+                    "Backups are encrypted locally with AES-256-GCM + PBKDF2 using your PIN/Passphrase before leaving the device.",
+                    "تُشفّر النسخ محلياً بـ AES-256-GCM + PBKDF2 باستخدام رمز PIN قبل مغادرة الجهاز.",
+                ),
+            ) { v -> scope.launch { settings.setAutoSyncTarget(v) } }
             Choice.SCREEN -> ChoiceDialog(
-                tr("Screen content sent to the model", "모델에 보내는 화면 내용"), SCREEN_LABELS, screenContent, close,
-                note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen. Screens made only of images get harder to handle.", "‘글자만’이면 화면 캡처는 보내지 않고 화면의 글자와 구조만 보내요. 그림으로만 된 화면은 다루기 어려워져요."),
+                tr("Screen content sent to the model", "محتوى الشاشة المرسل للنموذج"), SCREEN_LABELS, screenContent, close,
+                note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen.", "عند اختيار نص فقط لا تُرسل لقطات الشاشة بل النص والبنية فقط."),
             ) { v -> scope.launch { settings.setScreenContent(v) } }
         }
+    }
+    if (vaultPinDialog) {
+        var pin by remember { mutableStateOf("") }
+        var status by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { vaultPinDialog = false },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("Portable API Key Vault (AES-256-GCM)", "خزنة المفاتيح المشفرة (AES-256-GCM)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        tr(
+                            "Encrypt your provider API keys with a portable PIN/Passphrase (PBKDF2-SHA256) so they survive reinstalls in Lamsa Backups.",
+                            "شفّر مفاتيح API الخاصة بك برمز PIN محمول (PBKDF2-SHA256) لاستعادتها بعد إعادة التثبيت.",
+                        ),
+                        fontSize = 13.sp,
+                        color = c.textSub,
+                    )
+                    CompatibleField(pin, { pin = it; status = null }, tr("PIN or Passphrase (min 4 chars)", "رمز PIN أو عبارة مرور (4 أحرف على الأقل)"), secret = true)
+                    status?.let { Text(it, fontSize = 12.5.sp, color = c.accentText) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            val keys = mapOf(
+                                "compatible" to settings.providerKey(AuthMode.COMPATIBLE).first(),
+                                "openai" to settings.providerKey(AuthMode.API_KEY).first(),
+                                "claude" to settings.providerKey(AuthMode.CLAUDE).first(),
+                                "gemini" to settings.providerKey(AuthMode.GEMINI).first(),
+                            ).filterValues { it.isNotBlank() }
+                            val vault = com.lamsa.agent.security.PortableApiKeyVault(
+                                providerKeys = keys,
+                                customEndpoints = mapOf("compatible" to settings.compatibleBaseUrl.first()).filterValues { it.isNotBlank() },
+                            )
+                            val sealed = com.lamsa.agent.security.PortableBackupCrypto.encryptApiKeyVault(vault, pin)
+                            val targetFile = java.io.File(context.filesDir, ".lamsa_internal/portable_vault.enc.json")
+                            targetFile.parentFile?.mkdirs()
+                            targetFile.writeText(sealed, Charsets.UTF_8)
+                            status = tr("Sealed ${keys.size} key(s) into portable AES-256-GCM vault.", "تم تشفير ${keys.size} مفتاح(مفاتيح) داخل الخزنة المحمولة.")
+                        } catch (e: Exception) {
+                            status = e.message ?: tr("Encryption failed", "فشل التشفير")
+                        }
+                    }
+                }) { Text(tr("Seal Vault", "تشفير الخزنة"), color = c.accentText, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { vaultPinDialog = false }) { Text(tr("Close", "إغلاق"), color = c.text) }
+            },
+        )
+    }
+    if (skillsDialog) {
+        var query by remember { mutableStateOf("") }
+        var installMsg by remember { mutableStateOf<String?>(null) }
+        val filtered = remember(query) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.search(query).take(12) }
+        AlertDialog(
+            onDismissRequest = { skillsDialog = false },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("Skills Vault · 100 GitHub Sources", "خزنة المهارات · 100 مصدر GitHub"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompatibleField(query, { query = it }, tr("Search anthropics/skills, pdf, kotlin…", "ابحث في anthropics/skills أو pdf…"), secret = false)
+                    installMsg?.let { Text(it, fontSize = 12.sp, color = c.accentText) }
+                    Column(
+                        Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (src in filtered) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(c.bg)
+                                    .clickable(role = Role.Button) {
+                                        scope.launch {
+                                            val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
+                                            installMsg = outcome.message
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("/${src.slug} · ${src.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+                                    Text("${src.repo} — ${src.summary}", fontSize = 11.5.sp, color = c.textSub, maxLines = 2)
+                                }
+                                Text(tr("Install", "تثبيت"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { skillsDialog = false }) { Text(tr("Done", "تم"), color = c.text) }
+            },
+        )
     }
     shorten?.let { (days, count) ->
         AlertDialog(
@@ -964,30 +1130,132 @@ private fun CompatibleServerFields(settings: SettingsStore, account: AccountInfo
     CompatibleField(urlText, { urlText = it; saved = false; urlError = null }, "https://…/v1", secret = false)
     CompatibleField(
         keyText, { keyText = it; saved = false },
-        if (preset?.needsKey == false) tr("API key (leave empty for a local server)", "API 키 (로컬 서버는 비워 두세요)") else tr("API key", "API 키"),
+        if (preset?.needsKey == false) tr("API key (leave empty for a local server)", "مفتاح API (اتركه فارغاً للخادم المحلي)") else tr("API key", "مفتاح API"),
         secret = true,
     )
+    var probeStatus by remember { mutableStateOf<String?>(null) }
+    var fetchedModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var probing by remember { mutableStateOf(false) }
+    val ollamaNumCtx by settings.ollamaNumCtx.collectAsState(8192)
+    val ollamaKeepAlive by settings.ollamaKeepAlive.collectAsState("10m")
+    val infTemp by settings.inferenceTemperature.collectAsState(0.2f)
+    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(4096)
+    var numCtxText by rememberSaveable(ollamaNumCtx) { mutableStateOf(ollamaNumCtx.toString()) }
+    var keepAliveText by rememberSaveable(ollamaKeepAlive) { mutableStateOf(ollamaKeepAlive) }
+    var tempText by rememberSaveable(infTemp) { mutableStateOf(infTemp.toString()) }
+    var maxTokensText by rememberSaveable(infMaxTokens) { mutableStateOf(infMaxTokens.toString()) }
+    val apiEngine = remember { com.lamsa.agent.model.UnifiedMultiApiEngine() }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            CompatibleField(tempText, { tempText = it; saved = false }, "temperature (0.0 - 2.0)", secret = false)
+        }
+        Box(Modifier.weight(1f)) {
+            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "max_tokens (4096)", secret = false)
+        }
+    }
+
     urlError?.let { Text(it, fontSize = 12.5.sp, color = c.danger) }
-    PuButton(if (saved) tr("Saved", "저장됨") else tr("Save", "저장"), {
+    PuButton(if (saved) tr("Saved", "تم الحفظ") else tr("Save", "حفظ"), {
         when (val parsed = com.lamsa.agent.app.CompatibleEndpoints.parse(urlText)) {
             is com.lamsa.agent.app.CompatibleEndpoints.Parsed.Ok -> scope.launch {
                 settings.setCompatibleBaseUrl(parsed.baseUrl)
                 settings.setProviderKey(AuthMode.COMPATIBLE, keyText)
+                numCtxText.toIntOrNull()?.let { settings.setOllamaNumCtx(it) }
+                if (keepAliveText.isNotBlank()) settings.setOllamaKeepAlive(keepAliveText)
+                tempText.toFloatOrNull()?.let { settings.setInferenceTemperature(it) }
+                maxTokensText.toIntOrNull()?.let { settings.setInferenceMaxTokens(it) }
                 urlText = parsed.baseUrl
                 saved = true
                 onAccountChanged()
             }
             com.lamsa.agent.app.CompatibleEndpoints.Parsed.NeedsHttps -> urlError = tr(
-                "Plain http works only for a server on this phone (localhost). Use https for other servers.",
-                "http 주소는 이 폰 안의 서버(localhost)만 쓸 수 있어요. 다른 서버는 https 주소를 넣어 주세요.",
+                "Plain http works for localhost and private LAN IPs (Ollama / LM Studio). Use https for public servers.",
+                "يعمل http مع الخادم المحلي والشبكة المحلية LAN فقط. استخدم https للخوادم العامة.",
             )
             com.lamsa.agent.app.CompatibleEndpoints.Parsed.Invalid -> urlError =
-                tr("Enter the server address, e.g. https://openrouter.ai/api/v1", "서버 주소를 넣어 주세요. 예: https://openrouter.ai/api/v1")
+                tr("Enter the server address, e.g. https://integrate.api.nvidia.com/v1", "أدخل عنوان الخادم مثل https://integrate.api.nvidia.com/v1")
         }
     }, Modifier.fillMaxWidth(), height = 44.dp, radius = 12.dp, fontSize = 14)
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PuButton(
+            if (probing) tr("Working…", "جارٍ…") else tr("Fetch Models", "جلب النماذج"),
+            {
+                if (!probing && urlText.isNotBlank()) {
+                    probing = true
+                    probeStatus = null
+                    scope.launch {
+                        val isOllama = urlText.contains("11434") || urlText.contains("ollama", ignoreCase = true)
+                        val proto = if (isOllama) {
+                            com.lamsa.agent.model.ProviderProtocol.OLLAMA_NDJSON
+                        } else {
+                            com.lamsa.agent.model.ProviderProtocol.OPENAI_SSE
+                        }
+                        apiEngine.fetchModels(urlText.trim(), keyText.trim(), proto).fold(
+                            onSuccess = { list ->
+                                fetchedModels = list
+                                probeStatus = if (list.isEmpty()) {
+                                    tr("No models returned from endpoint.", "لم يُعثر على نماذج من هذا الخادم.")
+                                } else {
+                                    tr(
+                                        "Fetched ${list.size} model(s): ${list.take(5).joinToString(", ")}",
+                                        "تم جلب ${list.size} نموذجاً: ${list.take(5).joinToString(", ")}",
+                                    )
+                                }
+                            },
+                            onFailure = { err ->
+                                fetchedModels = emptyList()
+                                probeStatus = tr("Fetch failed: ${err.message}", "فشل الجلب: ${err.message}")
+                            },
+                        )
+                        probing = false
+                    }
+                }
+            },
+            Modifier.weight(1f),
+            height = 40.dp,
+            radius = 10.dp,
+            fontSize = 13,
+        )
+        PuButton(
+            tr("Test + Tools", "اختبار + أدوات"),
+            {
+                if (!probing && urlText.isNotBlank()) {
+                    probing = true
+                    probeStatus = null
+                    scope.launch {
+                        val candidateModel = fetchedModels.firstOrNull() ?: settings.model.first().ifBlank { "gpt-4o-mini" }
+                        val res = apiEngine.testConnectionAndToolCalling(urlText.trim(), keyText.trim(), candidateModel)
+                        probeStatus = "${if (res.ok) "OK" else "ERR"} (${res.latencyMs}ms, tools=${res.toolCallingSupported}): ${res.message}"
+                        probing = false
+                    }
+                }
+            },
+            Modifier.weight(1f),
+            height = 40.dp,
+            radius = 10.dp,
+            fontSize = 13,
+        )
+    }
+
+    if (urlText.contains("11434") || urlText.contains("ollama", ignoreCase = true) || urlText.contains("1234")) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                CompatibleField(numCtxText, { numCtxText = it; saved = false }, "Ollama num_ctx (8192)", secret = false)
+            }
+            Box(Modifier.weight(1f)) {
+                CompatibleField(keepAliveText, { keepAliveText = it; saved = false }, "keep_alive (10m)", secret = false)
+            }
+        }
+    }
+
+    probeStatus?.let {
+        Text(it, fontSize = 12.sp, lineHeight = 17.sp, color = c.textSub)
+    }
     if (account.compatibleBaseUrl.isNotBlank() && !account.hasModel) {
         Text(
-            tr("Next, choose a model from the model menu on the chat screen.", "이제 대화 화면의 모델 메뉴에서 모델을 골라 주세요."),
+            tr("Next, choose a model from the model menu on the chat screen.", "الآن اختر نموذجاً من قائمة النماذج في شاشة المحادثة."),
             fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub,
         )
     }

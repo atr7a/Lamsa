@@ -51,3 +51,15 @@ internal fun str(description: String? = null) = buildJsonObject {
 }
 
 internal fun num() = buildJsonObject { put("type", "number") }
+
+object ToolSchema {
+    fun obj(
+        properties: Map<String, JsonObject> = emptyMap(),
+        required: List<String> = emptyList(),
+    ): JsonObject = schema(required = required, props = properties)
+
+    fun str(description: String): JsonObject = prop("string", description)
+
+    fun number(description: String): JsonObject = prop("number", description)
+}
+

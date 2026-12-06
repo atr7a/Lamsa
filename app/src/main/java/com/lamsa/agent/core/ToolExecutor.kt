@@ -90,6 +90,10 @@ class ToolExecutor(
     appContext: android.content.Context? = null,
     /** Settings "AI 안전 검사": the acting model's inline risk declaration counts (see [RiskJudge]); false = keywords only. */
     private val inlineRisk: Boolean = false,
+    /** Zero-Placebo capability enforcer tied to live SettingsStore switches. */
+    private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
+    /** Additional sovereign tool modules (weather, media download, docs, Drive MCP, path access). */
+    extraModules: List<ToolModule> = emptyList(),
     /** Builds the run's tool modules; tests may add one (see [ToolRegistry] for adding a module for real). */
     registry: (ToolDeps) -> List<ToolModule> = ToolRegistry::modules,
 ) {
@@ -225,14 +229,18 @@ class ToolExecutor(
             userFixedSend = ::userFixedSend, userAskedDelete = ::userAskedDelete,
             userAskedCall = ::userAskedCall, userAskedAlarm = ::userAskedAlarm, userAskedTimer = ::userAskedTimer,
             userGaveContact = ::userGaveContact,
+            capabilityEnforcer = capabilityEnforcer,
+            extraModules = extraModules,
         ),
     )
 
     /** Tools whose output is the user's own words or data (see [ToolModule.userText]). */
     private val userText: Set<String> = modules.flatMapTo(HashSet()) { it.userText }
 
-    /** Every module's offered tools, in registry order (the model prompt; see ToolSpecsPinTest). */
-    val specs: List<ToolSpec> = modules.flatMap { m -> m.offered.let { offered -> m.specs.filter { it.name in offered } } }
+    /** Every module's offered tools, in registry order, filtered by [capabilityEnforcer] (Zero-Placebo). */
+    val specs: List<ToolSpec> = modules
+        .flatMap { m -> m.offered.let { offered -> m.specs.filter { it.name in offered } } }
+        .let { raw -> capabilityEnforcer?.filterSpecs(raw) ?: raw }
 
     /** [DeviceController.interruptions] when the screen was last read; a newer count makes indices stale. */
     private var seenInterruptions: Int? = null
@@ -323,8 +331,12 @@ class ToolExecutor(
             error(e.message ?: e.toString())
         }
 
-    /** Routes the call to the first module that takes it (a module refuses a tool this run does not offer). */
+    /** Routes the call to the first module that takes it, enforcing Zero-Placebo capability checks first. */
     private suspend fun dispatch(call: InputItem.FunctionCall, args: JsonObject, current: CompressedScreen?): ToolResult {
+        val verdict = capabilityEnforcer?.checkTool(call.name)
+        if (verdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
+            return ToolResult(verdict.reason, null, null, null)
+        }
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
         return module.run(call.name, args, CallContext(current))
     }
