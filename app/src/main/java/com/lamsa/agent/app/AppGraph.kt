@@ -158,7 +158,7 @@ object AppGraph {
         )
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()
-        val workspaceMgr = WorkspaceManager(File(app.filesDir, "workspaces"), auditLog)
+        val workspaceMgr = WorkspaceManager(com.lamsa.agent.workspace.ChatWorkspaceBindingStore.resolveVisibleWorkspaceRoot(app), auditLog)
         val terminal = SandboxTerminal(auditLog) { sandboxMode.value }
         val gitEngine = GitEngine(terminal, networkAllowlist, auditLog)
         val taskQueue = TaskQueueManager(File(app.filesDir, "lamsa_task_queue.json"))
@@ -180,7 +180,6 @@ object AppGraph {
                     sqliteChats, startedAt,
                     com.lamsa.agent.i18n.tr(
                         "This request was interrupted (the app stopped) and may not have finished.",
-                        "앱이 멈춰서 이 요청이 중간에 끊겼어요. 끝나지 않았을 수 있어요.",
                     ),
                 )
             } catch (e: CancellationException) {
@@ -213,7 +212,6 @@ object AppGraph {
         }
     }
 
-    /** Settings "음성으로 말하기", read at once by the voice input buttons; null until the settings first load. */
     lateinit var voiceLanguage: StateFlow<VoiceLanguage?>
         private set
 
@@ -226,9 +224,6 @@ object AppGraph {
     private fun keptConversations(): Set<Long> =
         setOfNotNull(runner.activeConversation.value.takeIf { runner.running.value }, shownConversation)
 
-    /**
-     * usage after the wipe), then wipes. Runs in this process scope, so leaving the screen never cuts it short.
-     */
     suspend fun wipeAll(context: Context): List<String> {
         val app = context.applicationContext
         return scope.async {
