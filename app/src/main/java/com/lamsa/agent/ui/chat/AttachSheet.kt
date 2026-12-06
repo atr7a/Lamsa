@@ -67,12 +67,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** What the four tiles of the attach sheet do; see [rememberAttachActions]. */
+/** What the tiles of the attach sheet do; see [rememberAttachActions]. */
 class AttachActions(
     val camera: () -> Unit,
     val album: () -> Unit,
     val screen: () -> Unit,
     val file: () -> Unit,
+    val folder: () -> Unit = {},
     /** True while picked items are being copied in. */
     val busy: () -> Boolean,
 )
@@ -86,6 +87,21 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
     val importingDrafts = remember { mutableStateListOf<AttachmentDraft>() }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri: Uri? ->
+        if (treeUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            val convId = com.lamsa.agent.app.AppGraph.shownConversation ?: 0L
+            val binding = com.lamsa.agent.workspace.ChatWorkspaceBindingStore(context).bindFolder(convId, treeUri)
+            paneState.attachOpen = false
+            toast(if (com.lamsa.agent.i18n.Lang.arabic) "تم ربط مجلد العمل: ${binding.displayName}" else "Workspace folder linked: ${binding.displayName}")
+        }
+    }
+
     fun importing(draft: AttachmentDraft, block: suspend () -> List<Attachment>) {
         scope.launch {
             importingDrafts.add(draft)
@@ -97,14 +113,13 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
                     val extra = vm.attachTo(draft, added)
                     if (extra.isNotEmpty()) {
                         store.discard(extra)
-                        if (visible) toast(tr("Up to ${Attachment.MAX_PER_MESSAGE} at a time, so ${extra.size} left out", "한 번에 ${Attachment.MAX_PER_MESSAGE}개까지라 ${extra.size}개는 빠졌어요"))
+                        if (visible) toast(tr("Up to ${Attachment.MAX_PER_MESSAGE} at a time, so ${extra.size} left out"))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A provider that throws must not take the app down.
-                toast(tr("Couldn't attach", "첨부하지 못했어요"))
+                toast(tr("Couldn't attach"))
             } finally {
                 importingDrafts.remove(draft)
             }
@@ -116,7 +131,7 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
         val take = uris.take(draft.room)
         if (take.size < uris.size) toast(FULL)
         importing(draft) {
-            take.mapNotNull { store.importImage(it) }.also { if (it.size < take.size) toast(tr("Couldn't read the photo", "사진을 읽지 못했어요")) }
+            take.mapNotNull { store.importImage(it) }.also { if (it.size < take.size) toast(tr("Couldn't read the photo")) }
         }
     }
 
@@ -130,7 +145,7 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
             file.delete()
             return@rememberAttachmentPicker
         }
-        importing(draft) { listOfNotNull(store.importCameraShot(file)).also { if (it.isEmpty()) toast(tr("Couldn't read the photo", "사진을 읽지 못했어요")) } }
+        importing(draft) { listOfNotNull(store.importCameraShot(file)).also { if (it.isEmpty()) toast(tr("Couldn't read the photo")) } }
     }
     val document = rememberAttachmentPicker(ActivityResultContracts.OpenDocument(), vm) { draft, uri ->
         if (uri == null) return@rememberAttachmentPicker
@@ -152,7 +167,6 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
             camera = {
                 ifRoom { draft ->
                     val (file, uri) = store.cameraTarget()
-                    // A shot whose result never came back is not needed any more.
                     shot?.let { File(it).delete() }
                     shot = file.path
                     try {
@@ -160,7 +174,7 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
                     } catch (e: ActivityNotFoundException) {
                         shot = null
                         file.delete()
-                        toast(tr("No camera app found", "카메라 앱이 없어요"))
+                        toast(tr("No camera app found"))
                     }
                 }
             },
@@ -185,8 +199,15 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
                     try {
                         document(draft, DOCUMENT_TYPES)
                     } catch (e: ActivityNotFoundException) {
-                        toast(tr("No file app found", "파일 앱이 없어요"))
+                        toast(tr("No file app found"))
                     }
+                }
+            },
+            folder = {
+                try {
+                    pickFolder.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    toast(tr("No folder picker available"))
                 }
             },
             busy = { vm.attachmentDraft() in importingDrafts },
@@ -219,13 +240,12 @@ private fun <I, O> rememberAttachmentPicker(
     }
 }
 
-private val FULL get() = tr("You can attach up to ${Attachment.MAX_PER_MESSAGE} at a time", "한 번에 ${Attachment.MAX_PER_MESSAGE}개까지 붙일 수 있어요")
+private val FULL get() = tr("You can attach up to ${Attachment.MAX_PER_MESSAGE} at a time")
 
 private val DOCUMENT_TYPES = arrayOf(
     "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream",
 )
 
-/** The ChatPhoto board's sheet above the composer: 카메라 / 앨범 / 방금 화면 / 파일. */
 @Composable
 fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
     val c = pu
@@ -238,10 +258,11 @@ fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AttachTile(PuIcons.Camera, tr("Camera", "카메라"), actions.camera, Modifier.weight(1f))
-        AttachTile(PuIcons.Photo, tr("Album", "앨범"), actions.album, Modifier.weight(1f))
-        AttachTile(PuIcons.Screen, tr("Last screen", "방금 화면"), actions.screen, Modifier.weight(1f))
-        AttachTile(PuIcons.File, tr("File", "파일"), actions.file, Modifier.weight(1f))
+        AttachTile(PuIcons.Camera, tr("Camera"), actions.camera, Modifier.weight(1f))
+        AttachTile(PuIcons.Photo, tr("Album"), actions.album, Modifier.weight(1f))
+        AttachTile(PuIcons.Screen, tr("Last screen"), actions.screen, Modifier.weight(1f))
+        AttachTile(PuIcons.File, tr("File"), actions.file, Modifier.weight(1f))
+        AttachTile(PuIcons.File, if (com.lamsa.agent.i18n.Lang.arabic) "مجلد عمل" else "Folder", actions.folder, Modifier.weight(1f))
     }
 }
 
@@ -258,7 +279,7 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
     }
 }
 
@@ -282,7 +303,7 @@ fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachm
                         .clip(CircleShape)
                         .background(c.primary)
                         .clickable(role = Role.Button, onClick = { onRemove(a) })
-                        .semantics { contentDescription = tr("Remove attachment", "첨부 빼기") },
+                        .semantics { contentDescription = tr("Remove attachment") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(PuIcons.Close, null, tint = c.onPrimary, modifier = Modifier.size(12.dp))
@@ -330,7 +351,7 @@ fun AttachmentImage(attachment: Attachment, modifier: Modifier, shape: RoundedCo
         val file = AttachmentFiles.resolve(attachment, File(context.filesDir, AttachmentFiles.DIR)) ?: return@produceState
         value = withContext(Dispatchers.IO) { AttachmentStore.thumbnail(file.path, px)?.asImageBitmap() }
     }
-    val label = attachment.name ?: tr("Attached photo", "첨부한 사진")
+    val label = attachment.name ?: tr("Attached photo")
     Box(
         modifier.clip(shape).background(c.sunken).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -344,7 +365,7 @@ fun AttachmentImage(attachment: Attachment, modifier: Modifier, shape: RoundedCo
     }
 }
 
-/** The photos and files of a user message, right-aligned above its bubble (ChatPhoto board). */
+/** The photos and files of a user message, right-aligned above its bubble. */
 @Composable
 fun UserAttachments(list: List<Attachment>) {
     val images = list.filter { it.kind == AttachmentKind.IMAGE }
