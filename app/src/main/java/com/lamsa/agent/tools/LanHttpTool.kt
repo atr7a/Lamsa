@@ -55,6 +55,9 @@ class LanHttpTool(
     private val client: OkHttpClient = baseClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        // Redirects are followed manually below so every hop is revalidated against the LAN allowlist.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .cookieJar(object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
                 val list = cookieStore.computeIfAbsent(url.host) { mutableListOf() }
@@ -165,12 +168,40 @@ class LanHttpTool(
             } else {
                 builder.get()
             }
-            client.newCall(builder.build()).execute().use { resp ->
-                val raw = resp.body?.string().orEmpty()
-                val contentType = resp.header("Content-Type").orEmpty()
-                val parsedResp = parseResponse(resp.code, contentType, raw)
-                formatResponse(parsedResp)
+            var request = builder.build()
+            var redirects = 0
+            while (true) {
+                val resp = client.newCall(request).execute()
+                if (resp.isRedirect) {
+                    val status = resp.code
+                    val currentUrl = resp.request.url
+                    val location = resp.header("Location")
+                    val nextUrl = location?.let(currentUrl::resolve)
+                    resp.close()
+                    if (nextUrl == null) return@withContext "ERROR: LAN redirect response had no valid Location header."
+                    if (nextUrl.scheme != "http" && nextUrl.scheme != "https") {
+                        return@withContext "BLOCKED: unsupported LAN redirect scheme '" + nextUrl.scheme + "'."
+                    }
+                    if (!allowExternalHosts && !isPrivateLanHost(nextUrl.host)) {
+                        return@withContext "BLOCKED: LAN redirect target '" + nextUrl.host + "' is not a private LAN address."
+                    }
+                    if (redirects++ >= 5) return@withContext "ERROR: LAN request exceeded the 5-redirect safety limit."
+                    val crossOrigin = currentUrl.host != nextUrl.host || currentUrl.port != nextUrl.port
+                    val nextMethod = if (status == 303 || ((status == 301 || status == 302) && request.method == "POST")) "GET" else request.method
+                    val nextBody = if (nextMethod == "GET") null else request.body
+                    val nextBuilder = request.newBuilder().url(nextUrl).method(nextMethod, nextBody)
+                    if (crossOrigin) nextBuilder.removeHeader("Authorization")
+                    request = nextBuilder.build()
+                    continue
+                }
+                resp.use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    val contentType = response.header("Content-Type").orEmpty()
+                    val parsedResp = parseResponse(response.code, contentType, raw)
+                    return@withContext formatResponse(parsedResp) + "\\nFinal URL: " + response.request.url
+                }
             }
+            "ERROR: LAN redirect handling stopped unexpectedly."
         }
         parsed.getOrElse { "ERROR: LAN HTTP request failed: ${it.message}" }
     }
