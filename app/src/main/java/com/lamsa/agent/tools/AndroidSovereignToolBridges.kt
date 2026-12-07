@@ -92,6 +92,7 @@ object AndroidSovereignToolBridges {
         // Extended sovereign modules: Media Download, Universal Documents, Restricted Path Escalation, Videos, Coding Power Tools
         MediaDownloadTool(
             outputDirProvider = { downloadsDir },
+            appContext = context.applicationContext,
             gateProvider = { capabilityGate },
             http = http,
         ),
