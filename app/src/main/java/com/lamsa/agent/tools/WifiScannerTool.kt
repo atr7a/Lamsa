@@ -25,6 +25,7 @@ data class WifiScanEntry(
 interface WifiScannerSource {
     fun currentConnection(): WifiConnectionSnapshot?
     fun scanResults(): List<WifiScanEntry>
+    fun diagnosticStatus(): String? = null
 }
 
 data class ChannelRecommendation(
