@@ -363,7 +363,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            SectionLabel(tr("Add your own", "مباشرة"), top = 8)
+            SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
             val custom = servers.filter { it.preset == null }
             if (custom.isNotEmpty()) {
                 Card {
