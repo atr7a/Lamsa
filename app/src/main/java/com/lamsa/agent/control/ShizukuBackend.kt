@@ -2,6 +2,7 @@ package com.lamsa.agent.control
 
 interface ShizukuCommandExecutor {
     fun isAvailable(): Boolean
+    fun unavailableReason(): String = "Shizuku is not running or permission has not been granted."
     fun exec(command: String): Result<String>
 }
 
@@ -20,7 +21,7 @@ class ShizukuBackend(
         }
         val exec = executor ?: return Result.failure(IllegalStateException("Shizuku service is not bound."))
         if (!exec.isAvailable()) {
-            return Result.failure(IllegalStateException("Shizuku is not running or permission not granted."))
+            return Result.failure(IllegalStateException(exec.unavailableReason()))
         }
         val trimmed = command.trim()
         if (!isAllowedCommand(trimmed)) {
