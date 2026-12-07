@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.LiveToolBadgeEvent
+import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.app.ToolBadgeStatus
 import com.lamsa.agent.i18n.tr
@@ -61,9 +62,10 @@ import java.util.Locale
 fun LiveThinkingTraceCard(
     session: SovereignSessionState,
     onStop: () -> Unit,
+    steps: List<StepLog> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    val hasContent = session.isActive || session.thinkingText.isNotBlank() || session.toolBadges.isNotEmpty()
+    val hasContent = session.isActive || session.thinkingText.isNotBlank() || session.toolBadges.isNotEmpty() || steps.isNotEmpty()
     if (!hasContent) return
 
     val c = pu
@@ -155,6 +157,43 @@ fun LiveThinkingTraceCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
+
+                if (steps.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(PuIcons.Step, contentDescription = null, tint = c.textSub, modifier = Modifier.size(15.dp))
+                        Text(
+                            tr("Working · ${steps.last().text}", "العمل · ${steps.last().text}"),
+                            modifier = Modifier.weight(1f),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            tr("${steps.size} steps", "${steps.size} خطوات"),
+                            style = MonoStyle,
+                            fontSize = 11.sp,
+                            color = c.textSub,
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        steps.takeLast(8).forEach { step ->
+                            Text(
+                                text = "• ${step.text}",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = c.textSub,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
 
                 if (session.toolBadges.isNotEmpty()) {
                     FlowRow(
