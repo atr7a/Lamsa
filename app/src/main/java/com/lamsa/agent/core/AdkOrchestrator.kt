@@ -98,7 +98,7 @@ class AdkOrchestrator(
                 role = "Executor",
                 preferredModel = "google/gemma-4-31b-it:free",
                 instruction = "Execute each step directly using authorized native tools, AppFunctions, or MCP tools. Never bypass OS security or skip confirmation on financial/destructive/credential actions.",
-                toolNames = listOf("read_file", "edit_file", "list_files", "search_code", "lan_http", "direct_intent", "shizuku_power", "mcp_call"),
+                toolNames = listOf("read_file", "edit_file", "list_files", "search_code", "direct_intent", "shizuku_power", "mcp_call"),
             )
             val critic = LamsaAgentSpec(
                 name = "lamsa_critic",
