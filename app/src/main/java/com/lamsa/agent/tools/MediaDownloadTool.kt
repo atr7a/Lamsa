@@ -123,7 +123,7 @@ class MediaDownloadTool(
                 return@withContext MediaDownloadOutcome(
                     ok = false,
                     engine = "yt-dlp",
-                    message = "Streaming platform (${parsed.host}) requires the yt-dlp engine. Open Lamsa Settings -> Media Downloader -> Update yt-dlp to initialize it.",
+                    message = "Streaming platform (${parsed.host}) cannot be extracted by the built-in direct HTTP engine. Provide a direct media URL (.mp4/.mp3/.m3u8) instead — do not loop on Settings Update yt-dlp.",
                 )
             }
         }
@@ -146,7 +146,7 @@ class MediaDownloadTool(
         val outDir = outputDirProvider().apply { mkdirs() }
         val req = Request.Builder()
             .url(parsed)
-            .header("User-Agent", "Lamsa-Android/2.0")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
             .get()
             .build()
         try {
@@ -387,8 +387,8 @@ class MediaDownloadTool(
             } catch (_: ClassNotFoundException) {
                 YtDlpUpdateOutcome(
                     ok = true,
-                    version = "http-direct (yt-dlp plugin ready)",
-                    message = "Direct HTTP media engine active. Optional arm64-v8a yt-dlp module can be bundled without code changes.",
+                    version = "http-direct (direct URLs active)",
+                    message = "Direct HTTP media engine active (MP4/MP3/ZIP/documents). Optional yt-dlp native plugin is not bundled in this APK.",
                 )
             } catch (e: Exception) {
                 YtDlpUpdateOutcome(

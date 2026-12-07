@@ -30,10 +30,10 @@ class DocumentFormatTool(
     override val specs: List<ToolSpec> = listOf(
         ToolSpec(
             name = TOOL_READ,
-            description = "Read and extract readable text from PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, or ZIP files inside the workspace.",
+            description = "Read and extract readable text from PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, or ZIP files inside the workspace or /storage/emulated/0/Download.",
             parameters = ToolSchema.obj(
                 properties = mapOf(
-                    "path" to ToolSchema.str("Relative path inside workspace (e.g. reports/summary.docx)."),
+                    "path" to ToolSchema.str("Relative path inside workspace or absolute path under /storage/emulated/0/ (e.g. /storage/emulated/0/Download/report.md)."),
                 ),
                 required = listOf("path"),
             ),
@@ -63,7 +63,7 @@ class DocumentFormatTool(
                 TOOL_READ -> {
                     val path = (args["path"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
                     if (path.isBlank()) return ToolResult("ERROR: path is required.", null, null, null)
-                    val file = resolveSafe(path)
+                    val file = resolveReadable(path)
                     "OK: Read ${file.name}:\n${readDocument(file)}"
                 }
                 TOOL_CREATE -> {
@@ -121,6 +121,26 @@ class DocumentFormatTool(
             }
             else -> file.readText(Charsets.UTF_8)
         }
+    }
+
+    private fun resolveReadable(rawPath: String): File {
+        val cleaned = rawPath.trim().removePrefix("file://")
+        require(!cleaned.contains("..")) { "Path traversal is not allowed: $rawPath" }
+        val direct = File(cleaned)
+        if (direct.isAbsolute) {
+            val canon = direct.canonicalFile
+            val root = workspaceRoot.canonicalFile
+            val allowed = canon.path.startsWith(root.path + File.separator) ||
+                canon.path == root.path ||
+                canon.path.startsWith("/storage/emulated/0/")
+            require(allowed) { "Path escapes allowed storage roots: $rawPath" }
+            if (canon.exists()) return canon
+        }
+        val inWorkspace = resolveSafe(cleaned)
+        if (inWorkspace.exists()) return inWorkspace
+        val inDownload = File("/storage/emulated/0/Download", cleaned.removePrefix("/"))
+        if (inDownload.exists()) return inDownload
+        return inWorkspace
     }
 
     private fun resolveSafe(relativePath: String): File {
