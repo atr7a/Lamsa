@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.sp
 import com.lamsa.agent.chat.Attachment
 import com.lamsa.agent.chat.AttachmentFiles
 import com.lamsa.agent.chat.AttachmentKind
-import com.lamsa.agent.chat.AttachmentFiles
 import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.ui.cards.VideoCardView
 import com.lamsa.agent.files.AttachmentStore
