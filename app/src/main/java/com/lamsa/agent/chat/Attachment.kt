@@ -104,6 +104,10 @@ object AttachmentFiles {
         for (a in attachments) resolve(a, dir)?.delete()
     }
 
+    /** Total bytes currently stored as regular files in the private attachment directory. */
+    fun totalBytes(dir: File): Long =
+        dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+
     /**
      * Deletes files in [dir] that no message refers to ([referenced] file names) and that are older than [maxAgeMs];
      * younger ones may belong to a draft or a message being stored. Returns how many were deleted.
