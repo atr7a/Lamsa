@@ -351,7 +351,7 @@ class SovereignToolKitExecutor(
                     val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
                     val tool = shizukuPowerTool ?: ShizukuPowerTool(
                         backend = com.lamsa.agent.control.ShizukuBackend(
-                            executor = null,
+                            executor = com.lamsa.agent.control.RikkaShizukuExecutor(),
                             enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.SHIZUKU_POWER) },
                         ),
                     )
