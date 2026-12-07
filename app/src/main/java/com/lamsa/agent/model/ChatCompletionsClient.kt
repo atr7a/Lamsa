@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -177,6 +178,16 @@ class ChatCompletionsClient(
         })
     }
 
+    /** Some compatible gateways return content blocks instead of the usual plain string. */
+    private fun contentText(value: JsonElement): String = when (value) {
+        is JsonPrimitive -> value.contentOrNull.orEmpty()
+        is JsonArray -> value.mapNotNull { part ->
+            val obj = part as? JsonObject
+            (obj?.get("text") as? JsonPrimitive)?.contentOrNull
+        }.joinToString("")
+        else -> ""
+    }
+
     private fun effortKey() = endpoint.baseUrl + "|" + options.model
 
     private fun rejectsEffort(message: String?): Boolean =
@@ -309,7 +320,7 @@ class ChatCompletionsClient(
                 if (!r.isNullOrEmpty()) {
                     dispatchParsed(streamParser.feedReasoning(r))
                 }
-                delta.string("content")?.takeIf { it.isNotEmpty() }?.let {
+                delta["content"]?.let(::contentText)?.takeIf { it.isNotEmpty() }?.let {
                     dispatchParsed(streamParser.feedContent(it))
                 }
                 (delta["tool_calls"] as? JsonArray)?.forEachIndexed { position, element ->
