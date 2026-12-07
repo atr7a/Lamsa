@@ -196,6 +196,7 @@ fun SettingsScreen(
     val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
     val enabledToolCapabilities by settings.enabledToolCapabilities.collectAsState(emptySet())
     val enabledExtendedCapabilities by settings.enabledExtendedCapabilities.collectAsState(emptySet())
+    val assistantToolsEnabled by settings.assistantToolsEnabled.collectAsState(false)
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     var skillsDialog by remember { mutableStateOf(false) }
     var vaultPinDialog by remember { mutableStateOf(false) }
@@ -297,26 +298,26 @@ fun SettingsScreen(
                     ),
                 )
                 SwitchRow(
-                    toolCapabilityTitle(ToolCapability.SHIZUKU_POWER),
-                    toolCapabilityDescription(ToolCapability.SHIZUKU_POWER),
-                    ToolCapability.SHIZUKU_POWER in enabledToolCapabilities,
+                    tr("Enable assistant tools", "تفعيل أدوات المساعد"),
+                    tr(
+                        "One switch enables the standard on-device, file, web, media, document and routine tools. Android permissions are still requested when needed; sensitive actions still require confirmation.",
+                        "مفتاح واحد يفعّل أدوات الهاتف والملفات والويب والوسائط والمستندات والروتين. أذونات Android تُطلب عند الحاجة، وتبقى العمليات الحساسة بحاجة إلى تأكيد.",
+                    ),
+                    assistantToolsEnabled,
+                    first = true,
                 ) { enabled ->
-                    scope.launch { settings.setToolEnabled(ToolCapability.SHIZUKU_POWER, enabled) }
+                    scope.launch { settings.setAssistantToolsEnabled(enabled) }
                 }
-                SwitchRow(
-                    extendedCapabilityTitle(ExtendedCapability.GOOGLE_DRIVE_MCP),
-                    extendedCapabilityDescription(ExtendedCapability.GOOGLE_DRIVE_MCP),
-                    ExtendedCapability.GOOGLE_DRIVE_MCP in enabledExtendedCapabilities,
-                ) { enabled ->
-                    scope.launch { settings.setExtendedCapabilityEnabled(ExtendedCapability.GOOGLE_DRIVE_MCP, enabled) }
-                }
-                SwitchRow(
-                    extendedCapabilityTitle(ExtendedCapability.AUTO_SYNC),
-                    extendedCapabilityDescription(ExtendedCapability.AUTO_SYNC),
-                    ExtendedCapability.AUTO_SYNC in enabledExtendedCapabilities,
-                ) { enabled ->
-                    scope.launch { settings.setExtendedCapabilityEnabled(ExtendedCapability.AUTO_SYNC, enabled) }
-                }
+                Text(
+                    tr(
+                        "Shizuku, Google account connectors and automatic cloud backup remain separately configured because they require privileged-service or account consent.",
+                        "يبقى Shizuku وموصلات الحسابات والنسخ السحابي التلقائي بإعداد منفصل لأنها تحتاج خدمة ذات امتيازات أو موافقة حساب.",
+                    ),
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = c.textSub,
+                )
             }
 
             Section(tr("Sync & Skills", "المزامنة والمهارات"))
