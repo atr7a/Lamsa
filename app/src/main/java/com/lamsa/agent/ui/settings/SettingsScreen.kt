@@ -194,8 +194,6 @@ fun SettingsScreen(
     val readAloud by settings.readAloud.collectAsState(false)
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
     val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
-    val enabledToolCapabilities by settings.enabledToolCapabilities.collectAsState(emptySet())
-    val enabledExtendedCapabilities by settings.enabledExtendedCapabilities.collectAsState(emptySet())
     val assistantToolsEnabled by settings.assistantToolsEnabled.collectAsState(false)
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     var skillsDialog by remember { mutableStateOf(false) }
