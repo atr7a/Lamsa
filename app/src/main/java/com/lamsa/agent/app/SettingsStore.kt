@@ -618,8 +618,6 @@ class SettingsStore internal constructor(
         const val KEY_PLAN_HOST = "chatgpt_plan_host"
 
         private val AUTONOMY_AUTO_CORE_TOOLS = listOf(
-            ToolCapability.LAN_HTTP,
-            ToolCapability.WIFI_SCANNER,
             ToolCapability.FILE_WORKBENCH,
             ToolCapability.NOTIFICATION_BRAIN,
             ToolCapability.CLIPBOARD_MEMORY,
