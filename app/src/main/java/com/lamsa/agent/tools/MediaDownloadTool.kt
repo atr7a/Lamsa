@@ -40,6 +40,27 @@ data class YtDlpUpdateOutcome(
     val message: String,
 )
 
+/** Process-wide, serialized initialization for the bundled yt-dlp and FFmpeg runtimes. */
+private object YtDlpRuntime {
+    private val initLock = Any()
+    private val updateLock = Any()
+    @Volatile private var initialized = false
+
+    fun ensureInitialized(context: Context) = synchronized(initLock) {
+        if (initialized) return@synchronized
+        val appContext = context.applicationContext
+        val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+        val instance = ytClass.getMethod("getInstance").invoke(null)
+        ytClass.getMethod("init", Context::class.java).invoke(instance, appContext)
+        val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
+        val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
+        ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, appContext)
+        initialized = true
+    }
+
+    fun <T> withUpdateLock(block: () -> T): T = synchronized(updateLock) { block() }
+}
+
 /**
  * Sovereign media & URL downloader tool (`download_media`, `download_url`).
  *
@@ -152,10 +173,11 @@ class MediaDownloadTool(
             .build()
         try {
             http.newCall(req).execute().use { resp ->
+                val finalUrl = resp.request.url
                 if (!resp.isSuccessful) {
                     return@withContext MediaDownloadOutcome(
                         ok = false,
-                        message = "Download failed with HTTP ${resp.code}.",
+                        message = "Download failed with HTTP ${resp.code} at $finalUrl.",
                     )
                 }
                 val contentLength = resp.header("Content-Length")?.toLongOrNull()
@@ -166,7 +188,7 @@ class MediaDownloadTool(
                     )
                 }
                 val mimeType = resp.header("Content-Type")?.substringBefore(';')?.trim()
-                val isHlsManifest = parsed.encodedPath.substringAfterLast('/', "").substringBefore('?').endsWith(".m3u8", ignoreCase = true) ||
+                val isHlsManifest = finalUrl.encodedPath.substringAfterLast('/', "").substringBefore('?').endsWith(".m3u8", ignoreCase = true) ||
                     mimeType.equals("application/vnd.apple.mpegurl", ignoreCase = true) ||
                     mimeType.equals("application/x-mpegURL", ignoreCase = true)
                 if (isHlsManifest) {
@@ -179,7 +201,7 @@ class MediaDownloadTool(
                 }
                 val rawName = preferredFileName?.takeIf { it.isNotBlank() }
                     ?: extractDispositionFilename(resp.header("Content-Disposition"))
-                    ?: parsed.pathSegments.lastOrNull()?.takeIf { it.isNotBlank() }
+                    ?: finalUrl.pathSegments.lastOrNull()?.takeIf { it.isNotBlank() }
                     ?: "download${extensionForMime(mimeType)}"
                 val safeName = sanitizeFilename(rawName, fallbackExt = extensionForMime(mimeType))
                 val target = resolveUniqueFile(outDir, safeName)
@@ -223,7 +245,7 @@ class MediaDownloadTool(
                     bytesWritten = total,
                     mimeType = mimeType,
                     engine = "http",
-                    message = "Downloaded ${target.name} ($total bytes) to ${target.absolutePath}$locationNote",
+                    message = "Downloaded ${target.name} ($total bytes) from $finalUrl to ${target.absolutePath}$locationNote",
                 )
             }
         } catch (e: Exception) {
@@ -248,12 +270,9 @@ class MediaDownloadTool(
             val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
             val reqClass = Class.forName("com.yausername.youtubedl_android.YoutubeDLRequest")
             val context = appContext ?: return null
+            // This is guarded by a process-wide lock; extraction never re-initializes the Python runtime.
+            YtDlpRuntime.ensureInitialized(context)
             val instance = ytClass.getMethod("getInstance").invoke(null)
-            // The library is bundled, but its Python/yt-dlp runtime must be initialized once per process.
-            ytClass.getMethod("init", Context::class.java).invoke(instance, context.applicationContext)
-            val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
-            val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
-            ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, context.applicationContext)
 
             val req = reqClass.getConstructor(String::class.java).newInstance(url)
             val addOption = reqClass.getMethod("addOption", String::class.java, String::class.java)
@@ -401,28 +420,21 @@ class MediaDownloadTool(
             return if ('.' in truncated || fallbackExt.isEmpty()) truncated else truncated + fallbackExt
         }
 
-        fun checkOrUpdateYtDlp(context: Context): YtDlpUpdateOutcome {
-            return try {
+        fun checkOrUpdateYtDlp(context: Context): YtDlpUpdateOutcome = YtDlpRuntime.withUpdateLock {
+            try {
+                YtDlpRuntime.ensureInitialized(context)
                 val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
                 val instance = ytClass.getMethod("getInstance").invoke(null)
                 val appContext = context.applicationContext
 
-                // Initialize the runtime before updating it. FFmpeg is required for audio extraction.
-                ytClass.getMethod("init", Context::class.java).invoke(instance, appContext)
-                val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
-                val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
-                ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, appContext)
-
                 // youtubedl-android 0.17+ exposes updateYoutubeDL(Context, UpdateChannel).
-                // Resolve the enum from the actual runtime class to avoid compile-time coupling
-                // to optional library internals and never call a stale one-argument signature first.
+                // Resolve the enum from the actual runtime class and never call a stale signature first.
                 val updateMethod = ytClass.methods.firstOrNull { method ->
                     method.name == "updateYoutubeDL" &&
                         method.parameterTypes.size == 2 &&
                         Context::class.java.isAssignableFrom(method.parameterTypes[0]) &&
                         method.parameterTypes[1].isEnum
                 } ?: ytClass.methods.firstOrNull { method ->
-                    // Compatibility for older library versions only.
                     method.name == "updateYoutubeDL" &&
                         method.parameterTypes.contentEquals(arrayOf(Context::class.java))
                 } ?: throw NoSuchMethodException("No supported updateYoutubeDL(Context, UpdateChannel) method")
