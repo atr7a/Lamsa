@@ -1,20 +1,15 @@
 package com.lamsa.agent.tools
 
-import android.Manifest
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.BatteryManager
-import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
@@ -42,16 +37,6 @@ object AndroidSovereignToolBridges {
         http: OkHttpClient,
         capabilityGate: CapabilityAccessGate,
     ): List<ToolModule> = listOf(
-        // 1. LAN HTTP / Router
-        LanHttpTool(
-            baseClient = http,
-            enabledProvider = { capabilityGate.isEnabled(ToolCapability.LAN_HTTP) },
-        ),
-        // 2. Wi-Fi Scanner
-        WifiScannerTool(
-            source = AndroidWifiScannerSource(context.applicationContext),
-            enabledProvider = { capabilityGate.isEnabled(ToolCapability.WIFI_SCANNER) },
-        ),
         // 3. File Workbench (ZIP / Regex / SHA-256 duplicates)
         FileWorkbenchToolModule(
             workspaceRoot = workspaceDir,
@@ -116,51 +101,6 @@ object AndroidSovereignToolBridges {
             http = http,
         ),
     )
-
-    private class AndroidWifiScannerSource(private val context: Context) : WifiScannerSource {
-        @Suppress("DEPRECATION")
-        override fun currentConnection(): WifiConnectionSnapshot? = runCatching {
-            val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
-            val info = wm.connectionInfo ?: return null
-            val dhcp = wm.dhcpInfo
-            val gw = dhcp?.gateway?.takeIf { it != 0 }?.let { ip ->
-                "${ip and 0xff}.${ip shr 8 and 0xff}.${ip shr 16 and 0xff}.${ip shr 24 and 0xff}"
-            }
-            WifiConnectionSnapshot(
-                ssid = info.ssid?.trim('"').orEmpty().ifBlank { "<unknown>" },
-                gatewayIp = gw,
-                rssiDbm = info.rssi,
-                linkSpeedMbps = info.linkSpeed,
-                frequencyMhz = info.frequency,
-            )
-        }.getOrNull()
-
-        override fun diagnosticStatus(): String? {
-            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                return "Android requires Location permission to reveal the connected SSID and Wi-Fi scan results. Grant it in Lamsa > Settings > Phone permissions."
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val location = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                if (location?.isLocationEnabled == false) {
-                    return "Android may hide SSID and scan results while Location services are turned off."
-                }
-            }
-            return "Using Android's latest cached scan results; the OS may throttle refresh requests."
-        }
-
-        @Suppress("DEPRECATION", "MissingPermission")
-        override fun scanResults(): List<WifiScanEntry> = runCatching {
-            val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return emptyList()
-            wm.scanResults.orEmpty().map { r ->
-                WifiScanEntry(
-                    ssid = r.SSID.orEmpty().ifBlank { "<hidden>" },
-                    bssid = r.BSSID.orEmpty(),
-                    frequencyMhz = r.frequency,
-                    levelDbm = r.level,
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
 
     private class AndroidClipboardPort(private val context: Context) : ClipboardPort {
         override fun read(): String? = runCatching {
