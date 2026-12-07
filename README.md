@@ -78,7 +78,7 @@ flowchart LR
 
 ### Inline Media Cards & Universal Documents
 
-- **In-Chat Video Player (`VideoCardView`)**: Media3 ExoPlayer plays gallery `content://` URIs, direct progressive MP4 streams and HLS (`.m3u8`) in chat, with scrubbing, ±10s seek, Play/Pause and in-app fullscreen. `extract_video_stream` currently recognizes direct links and sources exposed in static HTML; JavaScript-only and DRM-protected sites may not expose a playable stream. The optional yt-dlp Android library is not bundled in this APK, so platform extraction/audio-only downloads are not advertised as available.
+- **In-Chat Video Player (`VideoCardView`)**: Media3 ExoPlayer plays gallery `content://` URIs, direct progressive MP4 streams and HLS (`.m3u8`) in chat, with scrubbing, ±10s seek, Play/Pause and in-app fullscreen. `extract_video_stream` currently recognizes direct links and sources exposed in static HTML; JavaScript-only and DRM-protected sites may not expose a playable stream. The APK now bundles `youtubedl-android` 0.18.1 (yt-dlp + FFmpeg) for platform extraction and MP3 audio extraction; downloads are capped at 250 MiB per item and playlists are disabled.
 - **Universal Document Engine**: On-device creation and reading across `PDF`, `DOCX`, `XLSX`, `CSV`, `JSON`, `Markdown`, `HTML`, `TXT`, and `ZIP` (including full Arabic filename & `/storage/emulated/0/Download` support).
 - **20 / 20 / 20 Multimodal & Path Escalation**: Attach up to 20 documents, 20 images, and 20 audio/video files per prompt, with automatic restricted-path escalation (`DIRECT_POSIX` -> `SAF_DOCUMENT_TREE` -> `MEDIA_STORE` -> `SHIZUKU_BRIDGE`).
 
