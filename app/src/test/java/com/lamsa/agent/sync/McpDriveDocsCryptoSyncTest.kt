@@ -29,13 +29,27 @@ class McpDriveDocsCryptoSyncTest {
     val tmp = TemporaryFolder()
 
     @Test
-    fun massiveMcpCatalogHas610ServersPrioritizingZeroAuthAutoEnabled() {
-        assertEquals(610, MassiveMcpCatalog.TARGET_CATALOG_SIZE)
-        assertEquals(610, MassiveMcpCatalog.totalCount())
+    fun curatedMcpCatalogContainsNativeToolsRemoteEndpointsAndRealOpenSourceRecipes() {
+        assertEquals(MassiveMcpCatalog.TARGET_CATALOG_SIZE, MassiveMcpCatalog.totalCount())
+        assertTrue("Catalog should contain a useful set of curated entries", MassiveMcpCatalog.totalCount() >= 20)
+        assertEquals(
+            "Catalogue IDs must be unique",
+            MassiveMcpCatalog.totalCount(),
+            MassiveMcpCatalog.entries.map { it.id }.distinct().size,
+        )
 
-        val autoEnabled = MassiveMcpCatalog.autoEnabledEntries()
-        assertTrue("Expected substantial zero-auth auto-enabled MCP catalog", autoEnabled.size >= 400)
-        assertTrue(autoEnabled.all { !it.requiresAuth && it.autoEnabled })
+        val native = MassiveMcpCatalog.entries.filter { it.transport == com.lamsa.agent.mcp.McpTransportKind.LOCAL_KOTLIN }
+        assertTrue(native.isNotEmpty())
+        assertTrue(native.all { it.verifiedLive && it.endpointUrl == null })
+
+        val remote = MassiveMcpCatalog.entries.filter { it.canConnectFromApp }
+        assertTrue(remote.isNotEmpty())
+        assertTrue(remote.all { it.endpointUrl?.startsWith("https://") == true && !it.autoEnabled })
+
+        val recipes = MassiveMcpCatalog.entries.filter { it.selfHostedOnly }
+        assertTrue("Expected open-source self-host recipes", recipes.size >= 8)
+        assertTrue(recipes.all { it.sourceRepository?.startsWith("https://github.com/") == true })
+        assertTrue(recipes.all { it.toMcpServer() == null })
 
         val matches = MassiveMcpCatalog.recommendForPrompt("weather forecast open-meteo")
         assertTrue(matches.isNotEmpty())
