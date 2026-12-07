@@ -90,7 +90,7 @@ fun VideoCardView(
 
             override fun onPlayerError(error: PlaybackException) {
                 isPlaying = false
-                errorMsg = error.message ?: "Playback failed (\${error.errorCodeName})"
+                errorMsg = error.message ?: "Playback failed (${error.errorCodeName})"
             }
         }
         player.addListener(listener)
@@ -211,7 +211,7 @@ fun VideoCardView(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "\${formatVideoClock(positionMs)} / \${formatVideoClock(durationMs)}",
+                text = "${formatVideoClock(positionMs)} / ${formatVideoClock(durationMs)}",
                 color = c.textSub,
                 fontSize = 12.sp,
             )
