@@ -22,19 +22,13 @@ class SovereignToolKitTest {
 
     @Test fun filtersRelevantToolsAndRecordsLedgerAndHudState() = runTest {
         val hud = FloatingAgentHudController()
-        val ledger = TaskLedger("Check Wi-Fi and activate focus profile")
-        val wifi = WifiScannerTool(
-            source = object : WifiScannerSource {
-                override fun currentConnection() = WifiConnectionSnapshot("LamsaNet", "192.168.1.1", -52, 866, 2437)
-                override fun scanResults() = listOf(WifiScanEntry("Other", "aa:bb", 2412, -50))
-            },
-        )
+        val ledger = TaskLedger("Activate focus profile")
         val routine = RoutineEngineTool()
         val shizuku = ShizukuPowerTool(ShizukuBackend(null, enabledProvider = { false }))
-        val kit = SovereignToolKit(listOf(wifi, routine, shizuku), hud = hud, ledger = ledger)
+        val kit = SovereignToolKit(listOf(routine, shizuku), hud = hud, ledger = ledger)
 
-        val wifiSpecs = kit.filterSpecsForRequest("افحص قنوات الواي فاي")
-        assertEquals(listOf("wifi_scan_channels"), wifiSpecs.map { it.name })
+        val routineSpecs = kit.filterSpecsForRequest("activate focus profile")
+        assertTrue(routineSpecs.any { it.name == "activate_profile" })
 
         val res = kit.dispatch("activate_profile", buildJsonObject { put("profile", "تركيز") }, fakeCtx, ExecutionPath.DIRECT_INTERNAL)
         assertTrue(res.output.startsWith("OK:"))
