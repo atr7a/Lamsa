@@ -97,6 +97,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
+    implementation(libs.youtubedl.library)
+    implementation(libs.youtubedl.ffmpeg)
     implementation(libs.anthropic.java)
     implementation(libs.kotlin.reflect)
     implementation("dev.rikka.shizuku:api:13.1.5")
