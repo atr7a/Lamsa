@@ -65,6 +65,7 @@ fun VideoCardView(
     val context = LocalContext.current
     val player = remember(card.uri) { ExoPlayer.Builder(context).build() }
     var isPlaying by remember(card.uri) { mutableStateOf(false) }
+    var isLooping by remember(card.uri) { mutableStateOf(false) }
     var isSeeking by remember(card.uri) { mutableStateOf(false) }
     var durationMs by remember(card.uri) { mutableLongStateOf(((card.durationSec ?: 0).coerceAtLeast(0) * 1000L)) }
     var positionMs by remember(card.uri) { mutableLongStateOf(0L) }
@@ -232,6 +233,15 @@ fun VideoCardView(
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                         player.play()
                     }
+                }
+                Spacer(Modifier.width(5.dp))
+                VideoChipButton(
+                    label = if (isLooping) "🔁 1" else "🔁",
+                    bg = if (isLooping) c.accent else c.chip,
+                    fg = if (isLooping) Color.White else c.text,
+                ) {
+                    isLooping = !isLooping
+                    player.repeatMode = if (isLooping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                 }
                 Spacer(Modifier.width(5.dp))
                 VideoChipButton("+10s", c.chip, c.text) {
