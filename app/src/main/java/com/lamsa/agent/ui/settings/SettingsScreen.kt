@@ -390,7 +390,8 @@ fun SettingsScreen(
                             exporting = true
                             scope.launch {
                                 val message = try {
-                                    tr("Saved to Downloads · ${onExport()}", "تم الحفظ في التنزيلات · ${onExport()}")
+                                    val exportedFile = onExport()
+                                    tr("Saved to Downloads · $exportedFile", "تم الحفظ في التنزيلات · $exportedFile")
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
