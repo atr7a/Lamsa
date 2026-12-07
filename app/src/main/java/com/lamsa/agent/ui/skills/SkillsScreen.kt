@@ -82,6 +82,20 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
 
     fun refreshSkills() {
         customSkills = installer.listInstalled()
+        // Migrate skills installed by older app versions so slash commands see every on-disk SKILL.md.
+        val vaultSlugs = GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).map { it.slug }.toSet()
+        customSkills.filterNot { it.name in vaultSlugs }.forEach { skill ->
+            runCatching {
+                GitHubSkillSourceRegistry.createCustomSkill(
+                    slug = skill.name,
+                    title = skill.name,
+                    description = skill.description,
+                    instructions = skill.instructions,
+                    appFilesRoot = context.filesDir,
+                    sourceRepo = "legacy-local-import",
+                )
+            }
+        }
     }
 
     fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
