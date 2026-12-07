@@ -58,6 +58,8 @@ private object YtDlpRuntime {
         initialized = true
     }
 
+    fun isInitialized(): Boolean = initialized
+
     fun <T> withUpdateLock(block: () -> T): T = synchronized(updateLock) { block() }
 }
 
@@ -418,6 +420,26 @@ class MediaDownloadTool(
                 cleaned
             }
             return if ('.' in truncated || fallbackExt.isEmpty()) truncated else truncated + fallbackExt
+        }
+
+        /** Status probe only: it never initializes or updates the extractor. */
+        fun engineStatus(context: Context): String = try {
+            val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+            Class.forName("com.yausername.ffmpeg.FFmpeg")
+            if (!YtDlpRuntime.isInitialized()) {
+                "yt-dlp bundled; initialization has not succeeded in this process."
+            } else {
+                val instance = ytClass.getMethod("getInstance").invoke(null)
+                val version = ytClass.getMethod("version", Context::class.java)
+                    .invoke(instance, context.applicationContext)?.toString()?.takeIf { it.isNotBlank() }
+                    ?: "unknown"
+                "yt-dlp ready ($version)."
+            }
+        } catch (_: ClassNotFoundException) {
+            "Direct HTTP only; yt-dlp/FFmpeg is not bundled in this APK."
+        } catch (e: Exception) {
+            val root = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e.cause ?: e
+            "yt-dlp status unavailable: ${root.message ?: root.javaClass.simpleName}"
         }
 
         fun checkOrUpdateYtDlp(context: Context): YtDlpUpdateOutcome = YtDlpRuntime.withUpdateLock {
