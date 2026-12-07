@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.sp
 import com.lamsa.agent.connectors.Connectors
 import com.lamsa.agent.connectors.GoogleOAuth
 import com.lamsa.agent.mcp.McpException
+import com.lamsa.agent.mcp.MassiveMcpCatalog
+import com.lamsa.agent.mcp.McpTransportKind
 import com.lamsa.agent.mcp.McpPreset
 import com.lamsa.agent.mcp.McpServer
 import com.lamsa.agent.ui.theme.ButtonKind
@@ -297,7 +299,71 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            SectionLabel(tr("Add your own", "직접 추가"), top = 8)
+            val nativeTools = MassiveMcpCatalog.entries.filter { it.transport == McpTransportKind.LOCAL_KOTLIN }
+            SectionLabel(tr("Built into Lamsa", "مدمجة داخل لمسة"), top = 8)
+            Card {
+                nativeTools.forEachIndexed { i, entry ->
+                    AccountRow(
+                        letter = entry.icon,
+                        title = entry.name,
+                        sub = entry.description,
+                        button = tr("Built-in", "مدمجة"),
+                        primary = false,
+                        first = i == 0,
+                        enabled = false,
+                    ) {}
+                }
+            }
+
+            val mcpCatalog = MassiveMcpCatalog.entries.filter { it.transport != McpTransportKind.LOCAL_KOTLIN }
+            SectionLabel(tr("Open-source MCP catalogue", "كتالوج MCP مفتوح المصدر"), top = 8)
+            Text(
+                tr(
+                    "Hosted endpoints are tested when you connect. Open-source server projects without a hosted endpoint are source recipes: host them with Streamable HTTP or SSE first. This Android client does not launch stdio processes.",
+                    "تُختبر الخوادم المستضافة عند الاتصال. المشاريع التي لا تملك عنواناً مستضافاً هي مصادر مفتوحة تحتاج إلى استضافة عبر HTTP أو SSE أولاً. هذا الإصدار من التطبيق لا يشغّل عمليات stdio محلياً.",
+                ),
+                Modifier.padding(horizontal = 4.dp),
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                color = c.textSub,
+            )
+            Card {
+                mcpCatalog.forEachIndexed { i, entry ->
+                    val connected = entry.endpointUrl?.let { address -> servers.firstOrNull { it.url == address } }
+                    val actionKey = "catalog:\u0024{entry.id}"
+                    AccountRow(
+                        letter = entry.icon,
+                        title = entry.name,
+                        sub = when {
+                            entry.selfHostedOnly -> tr(
+                                "Open-source project · requires a hosted HTTP endpoint",
+                                "مشروع مفتوح المصدر · يحتاج خادماً مستضافاً عبر HTTP",
+                            )
+                            connected != null -> status[connected.id] ?: tr("Added · test tools", "أضيف · اختبر الأدوات")
+                            entry.requiresAuth -> tr("Hosted endpoint · sign-in or credentials may be required", "خادم مستضاف · قد يحتاج إلى تسجيل الدخول أو بيانات اعتماد")
+                            else -> tr("Hosted endpoint · connection is tested on add", "خادم مستضاف · يُختبر الاتصال عند الإضافة")
+                        },
+                        button = when {
+                            connected != null -> tr("Manage", "إدارة")
+                            entry.selfHostedOnly -> tr("Source", "المصدر")
+                            else -> tr("Connect", "اتصال")
+                        },
+                        primary = connected == null && !entry.selfHostedOnly,
+                        first = i == 0,
+                        loading = busy == actionKey,
+                    ) {
+                        when {
+                            connected != null -> serverDialog = connected.id
+                            entry.canConnectFromApp -> act(actionKey) {
+                                add(entry.endpointUrl!!, null)
+                            }
+                            entry.sourceRepository != null -> openBrowser(context, entry.sourceRepository)
+                        }
+                    }
+                }
+            }
+
+            SectionLabel(tr("Add your own", "مباشرة"), top = 8)
             val custom = servers.filter { it.preset == null }
             if (custom.isNotEmpty()) {
                 Card {
