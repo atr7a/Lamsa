@@ -2,7 +2,6 @@ package com.lamsa.agent.ui.cards
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +35,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.lamsa.agent.cards.CardAction
 import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.i18n.tr
@@ -43,8 +51,9 @@ import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.delay
 
 /**
- * Interactive inline video player card rendered directly inside the Lamsa chat stream.
- * Supports local gallery content:// URIs and direct http(s):// .mp4/.m3u8 streams with scrubbing.
+ * Interactive in-chat Media3/ExoPlayer card.
+ * Handles Android content:// gallery URIs, direct progressive HTTP media and HLS (.m3u8).
+ * Playback state belongs to one player per card URI and is released when the card leaves composition.
  */
 @Composable
 fun VideoCardView(
@@ -54,31 +63,66 @@ fun VideoCardView(
 ) {
     val c = pu
     val context = LocalContext.current
-    var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var durationMs by remember { mutableIntStateOf((card.durationSec ?: 0) * 1000) }
-    var positionMs by remember { mutableIntStateOf(0) }
-    var isSeeking by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val player = remember(card.uri) { ExoPlayer.Builder(context).build() }
+    var isPlaying by remember(card.uri) { mutableStateOf(false) }
+    var isSeeking by remember(card.uri) { mutableStateOf(false) }
+    var durationMs by remember(card.uri) { mutableLongStateOf(((card.durationSec ?: 0).coerceAtLeast(0) * 1000L)) }
+    var positionMs by remember(card.uri) { mutableLongStateOf(0L) }
+    var errorMsg by remember(card.uri) { mutableStateOf<String?>(null) }
+    var fullScreen by remember(card.uri) { mutableStateOf(false) }
 
-    LaunchedEffect(isPlaying, videoViewRef) {
-        while (isPlaying) {
-            val vv = videoViewRef
-            if (vv != null && !isSeeking) {
-                runCatching {
-                    val dur = vv.duration
-                    if (dur > 0) durationMs = dur
-                    positionMs = vv.currentPosition.coerceAtLeast(0)
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val actualDuration = player.duration
+                if (actualDuration != C.TIME_UNSET && actualDuration > 0L) {
+                    durationMs = actualDuration
+                }
+                if (playbackState == Player.STATE_ENDED) {
+                    isPlaying = false
+                    positionMs = durationMs
                 }
             }
-            delay(350)
+
+            override fun onPlayerError(error: PlaybackException) {
+                isPlaying = false
+                errorMsg = error.message ?: "Playback failed (\${error.errorCodeName})"
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
         }
     }
 
-    DisposableEffect(card.uri) {
-        onDispose {
-            runCatching { videoViewRef?.stopPlayback() }
+    LaunchedEffect(player, card.uri) {
+        errorMsg = null
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
+        player.prepare()
+    }
+
+    LaunchedEffect(isPlaying, isSeeking, player) {
+        while (isPlaying) {
+            if (!isSeeking) {
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+                val actualDuration = player.duration
+                if (actualDuration != C.TIME_UNSET && actualDuration > 0L) {
+                    durationMs = actualDuration
+                }
+            }
+            delay(300L)
         }
+    }
+
+    fun seekTo(targetMs: Long) {
+        val bounded = if (durationMs > 0L) targetMs.coerceIn(0L, durationMs) else targetMs.coerceAtLeast(0L)
+        positionMs = bounded
+        player.seekTo(bounded)
     }
 
     CardBox(modifier = modifier, label = card.title) {
@@ -111,29 +155,25 @@ fun VideoCardView(
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            AndroidView(
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoURI(Uri.parse(card.uri))
-                        setOnPreparedListener { mp ->
-                            errorMsg = null
-                            if (mp.duration > 0) durationMs = mp.duration
-                            seekTo(1)
+            if (fullScreen) {
+                // Move the video surface into the dialog; a Media3 player should have one video surface at a time.
+                Text(tr("Playing in full screen", "الفيديو في وضع ملء الشاشة"), color = Color.White, fontSize = 12.sp)
+            } else {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = player
+                            useController = false
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         }
-                        setOnCompletionListener {
-                            isPlaying = false
-                            positionMs = durationMs
-                        }
-                        setOnErrorListener { _, what, extra ->
-                            isPlaying = false
-                            errorMsg = "Playback error ($what/$extra)"
-                            true
-                        }
-                        videoViewRef = this
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(210.dp),
-            )
+                    },
+                    update = { view ->
+                        if (view.player !== player) view.player = player
+                    },
+                    modifier = Modifier.fillMaxWidth().height(210.dp),
+                )
+            }
             errorMsg?.let { err ->
                 Text(
                     text = err,
@@ -146,18 +186,18 @@ fun VideoCardView(
             }
         }
 
-        val maxFloat = durationMs.coerceAtLeast(1).toFloat()
+        val safeDuration = durationMs.coerceAtLeast(1L)
         Slider(
-            value = positionMs.coerceIn(0, durationMs.coerceAtLeast(1)).toFloat(),
-            onValueChange = { v ->
+            value = positionMs.coerceIn(0L, safeDuration).toFloat(),
+            onValueChange = { value ->
                 isSeeking = true
-                positionMs = v.toInt()
+                positionMs = value.toLong()
             },
             onValueChangeFinished = {
-                runCatching { videoViewRef?.seekTo(positionMs) }
+                seekTo(positionMs)
                 isSeeking = false
             },
-            valueRange = 0f..maxFloat,
+            valueRange = 0f..safeDuration.toFloat(),
             colors = SliderDefaults.colors(
                 thumbColor = c.accent,
                 activeTrackColor = c.accent,
@@ -171,45 +211,41 @@ fun VideoCardView(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "${formatVideoClock(positionMs)} / ${formatVideoClock(durationMs)}",
+                text = "\${formatVideoClock(positionMs)} / \${formatVideoClock(durationMs)}",
                 color = c.textSub,
                 fontSize = 12.sp,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VideoChipButton("-10s", c.chip, c.text) {
-                    val target = (positionMs - 10_000).coerceAtLeast(0)
-                    positionMs = target
-                    runCatching { videoViewRef?.seekTo(target) }
+                    seekTo(positionMs - 10_000L)
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 VideoChipButton(
                     label = if (isPlaying) tr("Pause") else tr("Play"),
                     bg = c.accent,
                     fg = Color.White,
                 ) {
-                    val vv = videoViewRef ?: return@VideoChipButton
-                    if (isPlaying) {
-                        runCatching { vv.pause() }
-                        isPlaying = false
+                    errorMsg = null
+                    if (player.isPlaying) {
+                        player.pause()
                     } else {
-                        errorMsg = null
-                        runCatching {
-                            vv.start()
-                            isPlaying = true
-                        }
+                        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                        player.play()
                     }
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 VideoChipButton("+10s", c.chip, c.text) {
-                    val target = (positionMs + 10_000).coerceAtMost(durationMs.coerceAtLeast(positionMs))
-                    positionMs = target
-                    runCatching { videoViewRef?.seekTo(target) }
+                    seekTo(positionMs + 10_000L)
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
+                VideoChipButton("⛶", c.chip, c.accentText) {
+                    fullScreen = true
+                }
+                Spacer(Modifier.width(5.dp))
                 VideoChipButton(tr("Open"), c.chip, c.accentText) {
                     runCatching {
+                        val targetUri = Uri.parse(card.sourceUrl ?: card.uri)
                         val intent = Intent(Intent.ACTION_VIEW).apply {
-                            val targetUri = Uri.parse(card.sourceUrl ?: card.uri)
                             if (card.uri.startsWith("content://")) {
                                 setDataAndType(Uri.parse(card.uri), "video/*")
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -219,8 +255,52 @@ fun VideoCardView(
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         context.startActivity(intent)
-                    }
+                    }.onFailure { errorMsg = it.message ?: tr("Couldn't open the video") }
                 }
+            }
+        }
+    }
+
+    if (fullScreen) {
+        Dialog(
+            onDismissRequest = { fullScreen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(card.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        tr("Close", "إغلاق"),
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { fullScreen = false }.padding(8.dp),
+                    )
+                }
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = player
+                            useController = true
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        }
+                    },
+                    update = { view ->
+                        if (view.player !== player) view.player = player
+                    },
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                )
             }
         }
     }
@@ -239,9 +319,9 @@ private fun VideoChipButton(label: String, bg: Color, fg: Color, onClick: () -> 
     }
 }
 
-private fun formatVideoClock(ms: Int): String {
-    val totalSec = (ms / 1000).coerceAtLeast(0)
-    val min = totalSec / 60
-    val sec = totalSec % 60
+private fun formatVideoClock(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val min = totalSec / 60L
+    val sec = totalSec % 60L
     return "%d:%02d".format(min, sec)
 }
