@@ -11,7 +11,7 @@
 [![Android API 30+](https://img.shields.io/badge/Android-API%2030%2B%20(compileSdk%2037)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#get-started)
 [![Kotlin Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#architecture)
 [![Shizuku Ready](https://img.shields.io/badge/Shizuku-API%20v13.1-0EA5E9?style=for-the-badge&logo=gnubash&logoColor=white)](#6-level-control-router)
-[![MCP Ecosystem](https://img.shields.io/badge/MCP-22%20Curated%20Entries-2563EB?style=for-the-badge&logo=openapiinitiative&logoColor=white)](#mcp--encrypted-cloud-sync)
+[![MCP Ecosystem](https://img.shields.io/badge/MCP-32%20Curated%20Entries-2563EB?style=for-the-badge&logo=openapiinitiative&logoColor=white)](#mcp--encrypted-cloud-sync)
 [![MIT License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 <br />
@@ -25,7 +25,7 @@
 
 **Lamsa** (`com.lamsa.mobile`) turns an Android phone into a self-contained AI engineering workstation and autonomous personal operator—with **no desktop bridge, no ADB cable, and zero bloated `.gguf` weights**.
 
-Built natively in Kotlin and Jetpack Compose, Lamsa brings together **OpenCode / Claude Code / Codex-class developer tools**, a **6-level Android device control router** with official **Shizuku** integration, **inline playable video and photo cards**, **per-provider isolated API keys**, **live SSE/NDJSON thinking streams**, a **22-entry curated MCP directory**, and **AES-256-GCM encrypted Google Drive sync**.
+Built natively in Kotlin and Jetpack Compose, Lamsa brings together **OpenCode / Claude Code / Codex-class developer tools**, a **6-level Android device control router** with official **Shizuku** integration, **inline playable video and photo cards**, **per-provider isolated API keys**, **live SSE/NDJSON thinking streams**, a **32-entry curated MCP directory**, and **AES-256-GCM encrypted Google Drive sync**.
 
 ## Architecture
 
@@ -89,8 +89,8 @@ flowchart LR
 
 ### MCP & Encrypted Cloud Sync
 
-- **Curated MCP Directory (22 entries)**: Six native Lamsa tool groups, seven user-triggered hosted HTTP endpoints, and nine open-source self-hosting recipes. Notion appears once in the Accounts section. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect.
-- **Google Drive & AES-256-GCM Backups**: Connect your Google account in **Connectors** for Drive access and user-initiated encrypted backup/restore (`AES-256-GCM` + `PBKDF2WithHmacSHA256`) to `Lamsa Backups`, plus a portable PIN-protected API Key Vault. Background periodic sync is not claimed by this build.
+- **Curated MCP Directory (32 entries)**: Six native Lamsa tool groups, 17 hosted HTTP endpoint entries, and nine open-source self-hosting recipes. Native tools are local Kotlin modules, not remote MCP servers. Notion appears once in the Accounts section. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect.
+- **Google Drive connector & encrypted-backup foundation**: Connect your Google account in **Connectors** to use Drive tools. `AutoSyncManager` and the AES-256-GCM portable envelope exist, but full app-state capture/restore (including conversation attachments) is not yet wired end-to-end; do not rely on it for reinstall recovery. Background periodic sync is not claimed by this build.
 - **100 Skill Entries**: Ten upstream entries from `anthropics/skills` plus 90 Lamsa-bundled instruction packs, stored in `.lamsa_internal/skills_vault` and invoked in chat as `/` **Command Chips**. Bundled packs are not represented as external GitHub sources.
 
 ## Get Started
