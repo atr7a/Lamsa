@@ -298,6 +298,7 @@ class AgentLoop(
         // The screen of the last step may still change (see Speculation); the next model call watches it.
         var watch: ScreenWatch? = null
         var overflowRetried = false
+        val doomLoop = DoomLoopDetector(maxConsecutiveRepeats = 2)
         while (true) {
             addSteering(input)
             if (step >= maxSteps) throw Fail(tr("Step limit exceeded", "단계 한도 초과"))
@@ -377,6 +378,12 @@ class AgentLoop(
             if (turn.text != null) {
                 emit(AgentEvent.Log(turn.text))
                 input += InputItem.AssistantText(turn.text)
+                val textLoop = doomLoop.recordAssistantText(turn.text)
+                if (textLoop.blocked) {
+                    input += InputItem.UserText(
+                        textLoop.pivotHint ?: "Repetition loop detected: stop repeating the same statement and call finish with your verified results.",
+                    )
+                }
             }
             val runs = runnable(turn.calls)
             var ended = false
@@ -388,6 +395,20 @@ class AgentLoop(
                     input += call
                     addOutput(InputItem.FunctionOutput(call.callId, if (ended) AFTER_FINISH else ONE_ACTION), null)
                     continue
+                }
+                if (call.name != "finish") {
+                    val toolLoop = doomLoop.recordAndEvaluate(call.name, call.argumentsJson)
+                    if (toolLoop.blocked) {
+                        input += call
+                        addOutput(
+                            InputItem.FunctionOutput(
+                                call.callId,
+                                "BLOCKED: ${toolLoop.pivotHint}",
+                            ),
+                            null,
+                        )
+                        continue
+                    }
                 }
                 if (!deviceUsed && (call.name in ToolExecutor.DEVICE_TOOLS || call.name == "delegate")) {
                     // Before the helper's first look as well: the touch blocker and the service check come first.
@@ -587,12 +608,6 @@ class AgentLoop(
     }
 
     /**
-     * Calls the model while forwarding its text deltas as [AgentEvent.TextDelta]. The callback may run on another
-     * thread and cannot emit, so deltas (and [AgentEvent.Searching]) go through a channel that this coroutine
-     * drains; all of a turn's deltas are emitted before the turn is returned. A retry after deltas were sent
-     * emits [AgentEvent.TextReset], in order.
-     */
-    /**
      * One model call, streaming its text and searches as events. With [watch], the live screen is compared with the
      * one the model was sent for [ScreenWatch.windowMs]; if it changes within that time, the call is cancelled and this
      * returns null (the caller shows the new screen and asks again).
@@ -674,7 +689,6 @@ class AgentLoop(
             result
         }
     }
-
 
     private suspend fun callModel(
         input: List<InputItem>,
