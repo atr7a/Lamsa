@@ -19,6 +19,8 @@ object GoogleOAuth {
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/gmail.compose",
         "https://www.googleapis.com/auth/drive.readonly",
+        // Required to create/update the visible Lamsa Backups folder and encrypted backup files.
+        "https://www.googleapis.com/auth/drive.file",
     )
 
     /** Shown on the connectors screen next to the client ID field. */
