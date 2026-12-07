@@ -135,7 +135,16 @@ class AttachmentStore(context: Context) {
         val now = System.currentTimeMillis()
         val removed = AttachmentFiles.sweep(dir, referenced, now)
         AttachmentFiles.sweep(File(context.cacheDir, "camera"), emptySet(), now)
+        val usage = AttachmentFiles.totalBytes(dir)
         if (removed > 0) Log.i(TAG, "swept $removed unreferenced attachment files")
+        if (usage > MAX_ATTACHMENT_STORAGE_BYTES) {
+            Log.w(TAG, "referenced attachments use $usage bytes; new imports are paused at the storage quota")
+        }
+    }
+
+    /** Current private attachment storage usage (not the whole app data directory). */
+    suspend fun storageUsageBytes(): Long = withContext(Dispatchers.IO) {
+        AttachmentFiles.totalBytes(dir)
     }
 
     /** Deletes the files of attachments that were never sent. */
@@ -215,7 +224,8 @@ class AttachmentStore(context: Context) {
         return Bitmap.createScaledBitmap(bitmap, w, h, true).also { bitmap.recycle() }
     }
 
-    /** Writes [bitmap] as JPEG (transparency on white) and recycles it. */
+    /** Writes [bitmap] as JPEG (transparency on white), enforcing both per-file and total quotas. */
+    @Synchronized
     private fun save(bitmap: Bitmap, name: String? = null): Attachment {
         val opaque = if (bitmap.hasAlpha()) {
             Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also { out ->
@@ -230,11 +240,25 @@ class AttachmentStore(context: Context) {
         }
         val file = File(dir, "${UUID.randomUUID()}.jpg")
         try {
-            file.outputStream().use { opaque.compress(Bitmap.CompressFormat.JPEG, ImageDownscaler.JPEG_QUALITY, it) }
+            val compressed = file.outputStream().use {
+                opaque.compress(Bitmap.CompressFormat.JPEG, ImageDownscaler.JPEG_QUALITY, it)
+            }
+            if (!compressed) throw IOException("JPEG compression failed")
+            val fileBytes = file.length()
+            if (fileBytes > MAX_SINGLE_ATTACHMENT_BYTES) {
+                throw IOException("Attachment exceeds the 20 MB per-file limit")
+            }
+            val usedBytes = AttachmentFiles.totalBytes(dir)
+            if (usedBytes > MAX_ATTACHMENT_STORAGE_BYTES) {
+                throw IOException("Attachment storage quota reached (256 MB). Remove old chat attachments before adding more.")
+            }
+            return Attachment.image(file.name, name)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
         } finally {
             opaque.recycle()
         }
-        return Attachment.image(file.name, name)
     }
 
     private suspend fun <T> io(what: String, block: () -> T?): T? = withContext(Dispatchers.IO) {
@@ -254,6 +278,8 @@ class AttachmentStore(context: Context) {
     companion object {
         private const val TAG = "AttachmentStore"
         const val PDF_PAGES = 3
+        const val MAX_ATTACHMENT_STORAGE_BYTES = 256L * 1024L * 1024L
+        const val MAX_SINGLE_ATTACHMENT_BYTES = 20L * 1024L * 1024L
         val USE_SIDE_BUTTON get() = tr("Use the side button sheet for the screen you just saw", "방금 본 화면은 측면 버튼 시트에서 쓰세요")
         val NEED_SERVICE get() = tr("Turn on the accessibility service to use the last screen", "방금 화면을 쓰려면 접근성 서비스를 켜 주세요")
         val UNSUPPORTED get() = tr("Only text or PDF files can be attached", "텍스트나 PDF 파일만 붙일 수 있어요")
