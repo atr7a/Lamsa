@@ -538,50 +538,11 @@ private fun LiveAnswer(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (sessionState.isActive || sessionState.thinkingText.isNotBlank() || sessionState.toolBadges.isNotEmpty()) {
-            LiveThinkingTraceCard(session = sessionState, onStop = onStop)
+            LiveThinkingTraceCard(session = sessionState, onStop = onStop, steps = steps)
         }
-        if (steps.isNotEmpty()) LiveStepsRow(steps)
         if (searches > 0) SearchLine(searches)
         if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming), Modifier.fillMaxWidth(), color = pu.text2)
         ThinkingDots()
-    }
-}
-
-@Composable
-private fun LiveStepsRow(steps: List<StepLog>) {
-    var open by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(pu.liveBg)
-            .border(1.dp, pu.liveBorder, shape),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clickable(onClickLabel = if (open) tr("Collapse steps", "단계 접기") else tr("Expand steps", "단계 펼치기")) { open = !open }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AgentDot()
-            Spacer(Modifier.width(10.dp))
-            Text(
-                tr("Working · ${steps.last().text}", "작업 중 · ${steps.last().text}"),
-                modifier = Modifier.weight(1f),
-                fontSize = 13.5.sp,
-                color = pu.liveText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "${steps.size}단계"), style = MonoStyle, fontSize = 12.5.sp, color = pu.liveText.copy(alpha = 0.8f))
-        }
-        AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
-            StepLines(steps, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
-        }
     }
 }
 
