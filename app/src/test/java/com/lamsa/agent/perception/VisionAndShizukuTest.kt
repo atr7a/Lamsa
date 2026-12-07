@@ -38,6 +38,32 @@ class VisionAndShizukuTest {
         assertEquals(100, swipe.last().x)
     }
 
+    @Test fun shizukuRequestsPermissionOnlyForAnAllowedExplicitCommand() {
+        var requested = false
+        val exec = object : ShizukuCommandExecutor {
+            override fun isAvailable() = false
+            override fun unavailableReason() = "permission missing"
+            override fun requestPermissionIfNeeded(): Boolean { requested = true; return true }
+            override fun exec(command: String) = Result.success("shizuku:$command")
+        }
+        val backend = ShizukuBackend(exec, enabledProvider = { true })
+        val result = backend.runAllowedCommand("input tap 10 20")
+        assertTrue(requested)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("permission request sent"))
+    }
+
+    @Test fun shizukuDoesNotRequestPermissionForBlockedCommand() {
+        var requested = false
+        val exec = object : ShizukuCommandExecutor {
+            override fun isAvailable() = false
+            override fun requestPermissionIfNeeded(): Boolean { requested = true; return true }
+            override fun exec(command: String) = Result.success("shizuku:$command")
+        }
+        val result = ShizukuBackend(exec, enabledProvider = { true }).runAllowedCommand("rm -rf /")
+        assertFalse(requested)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("allowlist"))
+    }
+
     @Test fun shizukuAllowlistBlocksShellInjectionAndFallsBackToAccessibility() {
         assertTrue(ShizukuBackend.isAllowedCommand("input tap 540 1200"))
         assertFalse(ShizukuBackend.isAllowedCommand("input tap 1 2; rm -rf /"))
