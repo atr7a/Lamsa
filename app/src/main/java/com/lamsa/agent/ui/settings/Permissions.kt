@@ -15,7 +15,7 @@ import android.widget.Toast
 import com.lamsa.agent.phone.PhoneUseNotificationListener
 import com.lamsa.agent.service.PhoneUseAccessibilityService
 
-enum class PermissionKey { ACCESSIBILITY, ALL_FILES, NOTIFICATIONS, NOTIFICATION_ACCESS, ASSISTANT, BATTERY }
+enum class PermissionKey { ACCESSIBILITY, ALL_FILES, NOTIFICATIONS, NOTIFICATION_ACCESS, WRITE_SETTINGS, DND_ACCESS, ASSISTANT, BATTERY }
 
 data class PermissionStatus(
     val key: PermissionKey,
@@ -46,6 +46,14 @@ object Permissions {
         PermissionKey.NOTIFICATION_ACCESS -> PermissionStatus(
             key, tr("Notification access", "알림 읽기"), tr("Groups incoming notifications into replies, money and parcels", "받은 알림을 답장·돈·택배로 묶어 요약해요"), PhoneUseNotificationListener.enabled(context),
             tr("Notification text stays on your phone for 7 days and goes to the model only when you ask for a summary.", "알림 내용은 폰 안에만 7일 동안 두고, 요약을 부탁할 때만 모델에 보내요."),
+        )
+        PermissionKey.WRITE_SETTINGS -> PermissionStatus(
+            key, tr("Modify system settings", "تعديل إعدادات النظام"), tr("Allows Lamsa to change screen brightness when you request it", "يسمح للمسة بتغيير سطوع الشاشة عند طلبك"), Settings.System.canWrite(context),
+            tr("Grant this special access only if you use the brightness control. Lamsa opens the Android special-app-access screen.", "امنح هذا الوصول الخاص فقط إذا كنت تستخدم التحكم في السطوع. ستفتح لمسة صفحة الوصول الخاص في أندرويد."),
+        )
+        PermissionKey.DND_ACCESS -> PermissionStatus(
+            key, tr("Do Not Disturb access", "الوصول إلى عدم الإزعاج"), tr("Allows Lamsa to enable or disable Do Not Disturb when you request it", "يسمح للمسة بتفعيل أو تعطيل عدم الإزعاج عند طلبك"), context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true,
+            tr("Grant only if you use the DND control. This is separate from notification display permission.", "امنح هذا الإذن فقط إذا كنت تستخدم التحكم في عدم الإزعاج. وهو منفصل عن إذن عرض الإشعارات."),
         )
         PermissionKey.ASSISTANT -> PermissionStatus(
             key, tr("Default digital assistant", "기본 디지털 어시스턴트"), tr("Call it with the side button", "측면 버튼으로 바로 불러요"), assistantHeld(context),
@@ -90,6 +98,8 @@ object Permissions {
                 ),
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
             )
+            PermissionKey.WRITE_SETTINGS -> listOf(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg))
+            PermissionKey.DND_ACCESS -> listOf(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             PermissionKey.ASSISTANT -> listOf(
                 Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
                 Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
