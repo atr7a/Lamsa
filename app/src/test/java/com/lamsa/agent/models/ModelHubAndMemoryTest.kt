@@ -57,6 +57,6 @@ class ModelHubAndMemoryTest {
         val cards = AppCardStore()
         cards.put(AppCard("com.whatsapp", "WhatsApp", knownShortcuts = mapOf("reply" to "RemoteInput")))
         assertEquals("WhatsApp", cards.get("com.whatsapp")?.appName)
-        assertEquals("lan_router_admin", SkillRouter.match("افحص الراوتر 192.168.1.1")?.skillId)
+        assertEquals("file_workbench", SkillRouter.match("ابحث عن الملفات المكررة")?.skillId)
     }
 }
