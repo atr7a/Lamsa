@@ -30,23 +30,34 @@ class ShizukuBackend(
     }
 
     companion object {
+        private val ALLOWED_EXACT = setOf("id", "whoami", "pwd")
         private val ALLOWED_PREFIXES = listOf(
             "input tap ",
             "input swipe ",
             "input keyevent ",
             "dumpsys ",
             "pm list ",
+            "pm path ",
             "pm disable-user ",
             "pm enable ",
             "settings get ",
             "settings put ",
+            "ls ",
+            "find ",
+            "du ",
+            "stat ",
+            "head ",
+            "tail ",
+            "cat ",
+            "grep ",
+            "wc ",
         )
 
         fun isAllowedCommand(cmd: String): Boolean {
             if (cmd.contains(";") || cmd.contains("&&") || cmd.contains("||") || cmd.contains("|") || cmd.contains("`") || cmd.contains("$(")) {
                 return false
             }
-            return ALLOWED_PREFIXES.any { cmd.startsWith(it) }
+            return cmd in ALLOWED_EXACT || ALLOWED_PREFIXES.any { cmd.startsWith(it) }
         }
     }
 }

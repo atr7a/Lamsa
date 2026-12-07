@@ -2,15 +2,18 @@ package com.lamsa.agent.control
 
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Real Shizuku executor backed by dev.rikka.shizuku:api.
- * Automatically checks binder availability, requests user authorization inside Shizuku when needed,
- * and executes allowlisted commands through Shizuku's privileged shell process.
+ * Drains stdout and stderr concurrently BEFORE waiting for exit so large outputs (like dumpsys)
+ * never fill the OS pipe buffer or trigger `process hasn't exited`.
  */
 class RikkaShizukuExecutor(
     private val timeoutSeconds: Long = 15L,
+    private val maxOutputBytes: Int = 65_536,
 ) : ShizukuCommandExecutor {
 
     override fun isAvailable(): Boolean = runCatching {
@@ -37,14 +40,36 @@ class RikkaShizukuExecutor(
             String::class.java,
         ).apply { isAccessible = true }
         val process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
-        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
+
+        var stdout = ""
+        var stderr = ""
+        val outReader = thread(start = true, isDaemon = true) {
+            stdout = readBounded(process.inputStream, maxOutputBytes)
+        }
+        val errReader = thread(start = true, isDaemon = true) {
+            stderr = readBounded(process.errorStream, 16_384)
+        }
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds)
+        var exitCode: Int? = null
+        while (System.nanoTime() < deadline) {
+            exitCode = runCatching { process.exitValue() }.getOrNull()
+            if (exitCode != null) break
+            Thread.sleep(40)
+        }
+        if (exitCode == null) {
+            runCatching { process.destroyForcibly() }
+            outReader.join(500)
+            errReader.join(500)
+            if (stdout.isNotBlank()) {
+                return@runCatching "$stdout\n[truncated after ${timeoutSeconds}s timeout]"
+            }
             throw IllegalStateException("Shizuku command timed out after ${timeoutSeconds}s")
         }
-        val stdout = process.inputStream.bufferedReader().readText().trim()
-        val stderr = process.errorStream.bufferedReader().readText().trim()
-        val exitCode = process.exitValue()
+
+        outReader.join(1_000)
+        errReader.join(1_000)
+
         if (exitCode != 0 && stdout.isEmpty()) {
             throw IllegalStateException("Shizuku exit=$exitCode: ${stderr.ifBlank { "no output" }}")
         }
@@ -56,6 +81,27 @@ class RikkaShizukuExecutor(
             }
         }.ifBlank { "OK (exit=0)" }
     }
+
+    private fun readBounded(stream: InputStream, maxBytes: Int): String = runCatching {
+        val buf = ByteArray(4096)
+        val sb = StringBuilder()
+        var total = 0
+        var truncated = false
+        while (true) {
+            val n = stream.read(buf)
+            if (n <= 0) break
+            if (total < maxBytes) {
+                val keep = minOf(n, maxBytes - total)
+                sb.append(String(buf, 0, keep, Charsets.UTF_8))
+                total += keep
+                if (keep < n) truncated = true
+            } else {
+                truncated = true
+            }
+        }
+        val text = sb.toString().trim()
+        if (truncated) "$text\n[output truncated at $maxBytes bytes]" else text
+    }.getOrDefault("")
 
     companion object {
         private const val SHIZUKU_REQ_CODE = 7791
