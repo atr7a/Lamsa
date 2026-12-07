@@ -22,15 +22,15 @@ class ShizukuBackend(
             return Result.failure(IllegalStateException("Shizuku power layer is disabled in Lamsa Settings."))
         }
         val exec = executor ?: return Result.failure(IllegalStateException("Shizuku service is not bound."))
+        val trimmed = command.trim()
+        if (!isAllowedCommand(trimmed)) {
+            return Result.failure(IllegalArgumentException("Command blocked by Shizuku allowlist: $trimmed"))
+        }
         if (!exec.isAvailable()) {
             if (exec.requestPermissionIfNeeded()) {
                 return Result.failure(IllegalStateException("Shizuku permission request sent. Approve Lamsa in the Shizuku dialog, then retry the command."))
             }
             return Result.failure(IllegalStateException(exec.unavailableReason()))
-        }
-        val trimmed = command.trim()
-        if (!isAllowedCommand(trimmed)) {
-            return Result.failure(IllegalArgumentException("Command blocked by Shizuku allowlist: $trimmed"))
         }
         return exec.exec(trimmed)
     }
