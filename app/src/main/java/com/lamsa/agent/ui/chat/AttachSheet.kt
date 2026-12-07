@@ -411,7 +411,8 @@ fun AttachmentImage(attachment: Attachment, modifier: Modifier, shape: RoundedCo
 @Composable
 fun UserAttachments(list: List<Attachment>) {
     val images = list.filter { it.kind == AttachmentKind.IMAGE }
-    val files = list.filter { it.kind != AttachmentKind.IMAGE }
+    val videos = list.filter { it.kind == AttachmentKind.VIDEO }
+    val files = list.filter { it.kind != AttachmentKind.IMAGE && it.kind != AttachmentKind.VIDEO }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (images.size == 1) {
             AttachmentImage(images[0], Modifier.size(176.dp, 140.dp), RoundedCornerShape(16.dp))
@@ -422,6 +423,7 @@ fun UserAttachments(list: List<Attachment>) {
                 }
             }
         }
+        videos.forEach { VideoAttachmentPreview(it, Modifier.widthIn(max = 320.dp)) }
         for (f in files) FileChip(f.name.orEmpty(), Modifier.widthIn(max = 260.dp).heightIn(min = 44.dp))
     }
 }
