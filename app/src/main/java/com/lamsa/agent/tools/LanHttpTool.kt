@@ -198,7 +198,7 @@ class LanHttpTool(
                     val raw = response.body?.string().orEmpty()
                     val contentType = response.header("Content-Type").orEmpty()
                     val parsedResp = parseResponse(response.code, contentType, raw)
-                    return@withContext formatResponse(parsedResp) + "\\nFinal URL: " + response.request.url
+                    return@withContext formatResponse(parsedResp) + "\nFinal URL: " + response.request.url
                 }
             }
             "ERROR: LAN redirect handling stopped unexpectedly."
