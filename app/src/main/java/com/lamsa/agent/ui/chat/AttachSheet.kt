@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import com.lamsa.agent.chat.Attachment
 import com.lamsa.agent.chat.AttachmentFiles
 import com.lamsa.agent.chat.AttachmentKind
+import com.lamsa.agent.chat.AttachmentFiles
+import com.lamsa.agent.cards.VideoCard
+import com.lamsa.agent.ui.cards.VideoCardView
 import com.lamsa.agent.files.AttachmentStore
 import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
@@ -307,6 +310,8 @@ fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachm
             Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
                 if (a.kind == AttachmentKind.IMAGE) {
                     AttachmentImage(a, Modifier.size(64.dp), RoundedCornerShape(12.dp))
+                } else if (a.kind == AttachmentKind.VIDEO) {
+                    VideoAttachmentPreview(a, Modifier.widthIn(max = 260.dp))
                 } else {
                     FileChip(a.name.orEmpty(), Modifier.height(64.dp).widthIn(max = 180.dp))
                 }
@@ -354,6 +359,28 @@ fun FileChip(name: String, modifier: Modifier = Modifier) {
         Icon(PuIcons.File, null, tint = c.textSub, modifier = Modifier.size(18.dp))
         Text(name, fontSize = 13.5.sp, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** A stored app-private video attachment with the same in-chat Media3 player used by video cards. */
+@Composable
+internal fun VideoAttachmentPreview(attachment: Attachment, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val file = remember(attachment.file) {
+        AttachmentFiles.resolve(attachment, File(context.filesDir, AttachmentFiles.DIR))
+    }
+    if (file == null || !file.exists()) {
+        FileChip(attachment.name ?: tr("Missing video"), modifier.height(64.dp).widthIn(max = 220.dp))
+        return
+    }
+    VideoCardView(
+        card = VideoCard(
+            title = attachment.name ?: tr("Attached video"),
+            uri = Uri.fromFile(file).toString(),
+            subtitle = attachment.mimeType,
+        ),
+        onAction = {},
+        modifier = modifier,
+    )
 }
 
 /** A stored attachment image, cropped to fill; a plain tile with the photo icon while loading or once gone. */
