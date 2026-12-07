@@ -6,23 +6,23 @@ import org.junit.Test
 
 class MultiAgentCoreTest {
     @Test fun taskLedgerPreservesExactNumericFactsAndSubtasks() {
-        val ledger = TaskLedger("Check router and Wi-Fi channels")
-        ledger.setSubtasks(listOf("Ping router" to "Reachable", "Scan channels" to "Best channel"))
+        val ledger = TaskLedger("Check battery and activate focus profile")
+        ledger.setSubtasks(listOf("Read battery status" to "78 percent", "Activate focus profile" to "Enabled"))
         ledger.updateSubtask(1, SubtaskStatus.DONE)
-        ledger.recordNumericFact("router_ping_ms", "4")
-        ledger.recordNumericFact("best_channel", "11")
-        ledger.recordStep("lan_ping", ExecutionPath.DIRECT_INTERNAL, "192.168.1.1:80 in 4ms", true, 4L)
+        ledger.recordNumericFact("battery_percent", "78")
+        ledger.recordNumericFact("free_storage_mb", "4096")
+        ledger.recordStep("device_status", ExecutionPath.DIRECT_INTERNAL, "Battery 78%", true, 4L)
 
         val block = ledger.renderContextBlock()
-        assertTrue(block.contains("router_ping_ms = 4"))
-        assertTrue(block.contains("best_channel = 11"))
-        assertTrue(block.contains("[DONE] #1 Ping router"))
+        assertTrue(block.contains("battery_percent = 78"))
+        assertTrue(block.contains("free_storage_mb = 4096"))
+        assertTrue(block.contains("[DONE] #1 Read battery status"))
         assertEquals(1, ledger.stepsSnapshot().size)
     }
 
     @Test fun plannerDecomposesMultiStepArabicAndEnglishGoals() {
-        val tools = listOf("wifi_scan_channels", "lan_http_request", "flashlight", "tap", "get_screen")
-        val plan = PlannerAgent.buildPlan("افحص قنوات الواي فاي ثم شغل الكشاف", tools)
+        val tools = listOf("notifications_recent", "flashlight", "tap", "get_screen")
+        val plan = PlannerAgent.buildPlan("لخص الإشعارات ثم شغل الكشاف", tools)
         assertEquals(2, plan.size)
         assertEquals(ExecutionPath.DIRECT_INTERNAL, plan[0].path)
         assertEquals(ExecutionPath.DIRECT_INTERNAL, plan[1].path)
