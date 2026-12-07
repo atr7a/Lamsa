@@ -55,6 +55,59 @@ class AttachmentStore(context: Context) {
         }
     }
 
+    /** Copies a user-selected video into app-private storage so playback survives picker grant expiry. */
+    suspend fun importVideo(uri: Uri): Result = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        } catch (_: Exception) { null } ?: uri.lastPathSegment ?: tr("video", "video")
+        val mime = resolver.getType(uri) ?: "video/*"
+        val declaredSize = try {
+            resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getLong(0).takeIf { it >= 0L } else null
+            }
+        } catch (_: Exception) { null }
+        if (declaredSize != null && declaredSize > MAX_SINGLE_ATTACHMENT_BYTES) {
+            return@withContext Result.Refused(tr("Video exceeds the 20 MB limit", "الفيديو يتجاوز حد 20 ميغابايت"))
+        }
+        val target = File(dir, "${UUID.randomUUID()}.media")
+        try {
+            val currentUsage = AttachmentFiles.totalBytes(dir)
+            if (currentUsage >= MAX_ATTACHMENT_STORAGE_BYTES) {
+                return@withContext Result.Refused(tr("Attachment storage quota reached (256 MB)", "وصل التخزين إلى الحد الأقصى (256 ميغابايت)"))
+            }
+            val input = resolver.openInputStream(uri) ?: return@withContext Result.Refused(tr("Couldn't read the video", "تعذر قراءة الفيديو"))
+            var copied = 0L
+            input.use { source ->
+                target.outputStream().buffered().use { sink ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        copied += count
+                        if (copied > MAX_SINGLE_ATTACHMENT_BYTES ||
+                            currentUsage + copied > MAX_ATTACHMENT_STORAGE_BYTES
+                        ) {
+                            throw IOException("Video exceeds the available private attachment quota")
+                        }
+                        sink.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (copied == 0L) throw IOException("Empty video")
+            Result.Added(listOf(Attachment.video(name, target.name, notes = null, mimeType = mime)))
+        } catch (e: CancellationException) {
+            target.delete()
+            throw e
+        } catch (e: Exception) {
+            target.delete()
+            Log.w(TAG, "import video failed", e)
+            Result.Refused(tr("Couldn't import this video. Limit: 20 MB per file and 256 MB total.", "تعذر استيراد الفيديو. الحد 20 ميغابايت للملف و256 ميغابايت إجمالاً."))
+        }
+    }
+
     /** A new temporary file for the camera app to write to, and its content URI. */
     fun cameraTarget(): Pair<File, Uri> {
         val folder = File(context.cacheDir, "camera").apply { mkdirs() }
