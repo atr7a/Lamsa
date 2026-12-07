@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Deny cleartext HTTP by default. Remote APIs and MCP endpoints must use TLS.
-     Loopback/LAN HTTP endpoints require an explicit app-level exception and are not globally trusted. -->
+<!--
+  Cleartext is denied globally. Explicit router gateway exceptions are listed below.
+  LanHttpTool must still enforce private-address validation and revalidate every redirect.
+  Do not add wildcard/public domains here.
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.1.1</domain>
+        <domain includeSubdomains="false">192.168.0.1</domain>
+        <domain includeSubdomains="false">192.168.8.1</domain>
+        <domain includeSubdomains="false">10.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.1.1</domain>
+        <domain includeSubdomains="false">172.16.0.1</domain>
+    </domain-config>
 </network-security-config>
