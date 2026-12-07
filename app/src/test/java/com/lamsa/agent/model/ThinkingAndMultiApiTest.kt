@@ -185,6 +185,37 @@ class ThinkingAndMultiApiTest {
     }
 
     @Test
+    fun chatCompletionsAcceptsStructuredTextContentBlocks() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val body = listOf(
+                """data: {"choices":[{"delta":{"content":[{"type":"text","text":"Structured "},{"type":"text","text":"answer"}]}}]}""",
+                "",
+                """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}""",
+                "",
+                "data: [DONE]",
+                "",
+            ).joinToString("\n")
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(body))
+            val client = ChatCompletionsClient(
+                endpoint = ChatCompletionsClient.Endpoint(server.url("/v1/").toString(), "bad key"),
+                apiKey = "test",
+                options = ModelOptions(model = "test-model", fast = false, effort = "low"),
+                http = okhttp3.OkHttpClient(),
+            )
+            val deltas = StringBuilder()
+            val turn = client.next("system", listOf(InputItem.UserText("hello")), emptyList()) {
+                deltas.append(it)
+            }
+            assertEquals("Structured answer", turn.text)
+            assertEquals("Structured answer", deltas.toString())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun sovereignSessionCoordinatorTracksTimerBadgesAndAbortHook() {
         var now = 1_000L
         val coord = SovereignSessionCoordinator(clock = { now })
