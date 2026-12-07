@@ -11,7 +11,7 @@ import org.junit.Test
 class FloatingAgentHudTest {
     @Test fun distinguishesDirectInternalFromVisualScreenModes() {
         val hud = FloatingAgentHudController()
-        hud.showStep(ExecutionPath.DIRECT_INTERNAL, "LanHttpTool GET 192.168.1.1")
+        hud.showStep(ExecutionPath.DIRECT_INTERNAL, "Read device status")
         assertEquals(HudExecutionMode.DIRECT_INTERNAL_ONE_STEP, hud.state.value.mode)
         assertEquals("Direct Internal (1-Step)", FloatingAgentHudController.modeBadge(hud.state.value.mode, arabic = false))
         assertEquals("تنفيذ داخلي مباشر (خطوة واحدة)", FloatingAgentHudController.modeBadge(hud.state.value.mode, arabic = true))
