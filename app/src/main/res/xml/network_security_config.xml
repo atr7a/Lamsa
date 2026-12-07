@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Android's cleartext policy must permit dynamic private-LAN IPs: routers and local devices are not
-  limited to a fixed gateway address. This is a transport-level exception, not permission to use the
-  LAN tool against public hosts: LanHttpTool enforces private-address checks and revalidates every redirect.
-  Provider and MCP endpoints must continue to use HTTPS; direct HTTP media URLs are explicitly user-requested.
+  Cleartext is retained for user-configured local model endpoints (for example, an Ollama host on a
+  private LAN) and explicitly supplied HTTP media URLs. This is a package-wide Android transport
+  allowance, not a router-administration feature. Application endpoint validation must keep model
+  providers restricted to loopback/private LAN when HTTP is selected, and remote MCP endpoints HTTPS-only.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
