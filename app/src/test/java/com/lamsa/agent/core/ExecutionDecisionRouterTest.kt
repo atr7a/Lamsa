@@ -6,20 +6,19 @@ import org.junit.Test
 
 class ExecutionDecisionRouterTest {
     private val tools = listOf(
-        "lan_http_request", "lan_ping", "wifi_scan_channels",
         "clipboard_read", "clipboard_write", "clipboard_history",
         "list_dir", "search_files", "flashlight", "set_volume",
         "open_app", "open_uri", "get_screen", "tap",
     )
 
-    @Test fun routesRouterAndWifiTasksToDirectInternalTools() {
-        val router = ExecutionDecisionRouter.route("افحص إعدادات الراوتر 192.168.1.1", tools)
-        assertEquals(ExecutionPath.DIRECT_INTERNAL, router.path)
-        assertTrue("lan_http_request" in router.selectedTools)
+    @Test fun routesWifiSettingsToAndroidSettingsWithoutScanner() {
+        val wifi = ExecutionDecisionRouter.route("افتح إعدادات Wi-Fi", tools)
+        assertEquals(ExecutionPath.HYBRID_INTENT_PLUS_TAP, wifi.path)
+        assertTrue("open_uri" in wifi.selectedTools)
+        assertTrue(wifi.selectedTools.none { it in setOf("lan_http_request", "lan_ping", "wifi_scan_channels") })
 
-        val wifi = ExecutionDecisionRouter.route("Find the best Wi-Fi channel", tools)
-        assertEquals(ExecutionPath.DIRECT_INTERNAL, wifi.path)
-        assertTrue("wifi_scan_channels" in wifi.selectedTools)
+        val routerRequest = ExecutionDecisionRouter.route("افحص إعدادات الراوتر 192.168.1.1", tools)
+        assertTrue(routerRequest.selectedTools.none { it in setOf("lan_http_request", "lan_ping", "wifi_scan_channels") })
     }
 
     @Test fun routesHardwareControlsToDirectInternalAndAppsToHybridOrGui() {
