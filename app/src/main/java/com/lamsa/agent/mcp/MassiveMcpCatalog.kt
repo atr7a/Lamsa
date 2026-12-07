@@ -316,12 +316,12 @@ object MassiveMcpCatalog {
         McpCatalogEntry(
             id = "remote_claude_academy",
             name = "Claude Academy",
-            description = "Official Anthropic public learning MCP. Read-only search, list and fetch of courses and tutorials; no sign-in required.",
+            description = "Official Anthropic public learning MCP. Four read-only tools search, list, fetch and show courses, tutorials and use cases; no sign-in required.",
             endpointUrl = "https://academy.claude.com/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
             category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
             keywords = listOf("claude", "anthropic", "academy", "courses", "tutorials", "learning"),
-            sampleTools = listOf("search_academy", "list_content", "get_content"),
+            sampleTools = listOf("search_academy", "list_content", "get_content", "show_content"),
             icon = "🎓",
         ),
         McpCatalogEntry(
