@@ -8,8 +8,6 @@ internal object ArabicStrings {
         "Guided" to "موجّه",
         "Autonomous" to "مستقل",
         "Full Power-User" to "تحكم متقدم كامل",
-        "LAN router access" to "الوصول إلى الراوتر المحلي",
-        "Wi-Fi diagnostics" to "تشخيص Wi-Fi",
         "File workbench" to "ورشة إدارة الملفات",
         "Notification actions" to "إجراءات الإشعارات",
         "Clipboard memory" to "ذاكرة الحافظة",
