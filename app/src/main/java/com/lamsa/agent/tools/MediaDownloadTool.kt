@@ -52,6 +52,7 @@ data class YtDlpUpdateOutcome(
  */
 class MediaDownloadTool(
     private val outputDirProvider: () -> File,
+    private val appContext: Context? = null,
     private val gateProvider: () -> CapabilityAccessGate = { CapabilityAccessGate.DENY_ALL },
     private val http: OkHttpClient = OkHttpClient(),
     private val maxSizeBytes: Long = DEFAULT_MAX_BYTES,
@@ -235,21 +236,41 @@ class MediaDownloadTool(
         return try {
             val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
             val reqClass = Class.forName("com.yausername.youtubedl_android.YoutubeDLRequest")
+            val context = appContext ?: return null
             val instance = ytClass.getMethod("getInstance").invoke(null)
+            // The library is bundled, but its Python/yt-dlp runtime must be initialized once per process.
+            ytClass.getMethod("init", Context::class.java).invoke(instance, context.applicationContext)
+            val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
+            val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
+            ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, context.applicationContext)
+
             val req = reqClass.getConstructor(String::class.java).newInstance(url)
             val addOption = reqClass.getMethod("addOption", String::class.java, String::class.java)
+            val addFlag = reqClass.getMethod("addOption", String::class.java)
             addOption.invoke(req, "-o", File(outDir, "%(title).80s.%(ext)s").absolutePath)
+            addFlag.invoke(req, "--no-playlist")
+            addFlag.invoke(req, "--no-progress")
+            addOption.invoke(req, "--max-filesize", "${((maxSizeBytes + 1_048_575L) / 1_048_576L).coerceAtLeast(1L)}M")
             if (audioOnly) {
-                addOption.invoke(req, "-x", "")
+                addFlag.invoke(req, "-x")
                 addOption.invoke(req, "--audio-format", "mp3")
             } else if (!quality.isNullOrBlank()) {
-                addOption.invoke(req, "-f", quality)
+                val safeQuality = quality.takeIf { it.matches(Regex("[A-Za-z0-9_\\[\\].+/-]{1,80}")) }
+                    ?: return MediaDownloadOutcome(
+                        ok = false,
+                        engine = "yt-dlp",
+                        message = "Invalid format selector. Use a documented yt-dlp format expression.",
+                    )
+                addOption.invoke(req, "-f", safeQuality)
             }
+            val before = outDir.listFiles().orEmpty().map { it.canonicalPath }.toSet()
             val executeMethod = ytClass.getMethod("execute", reqClass)
             val response = executeMethod.invoke(instance, req)
             val exitCode = response?.javaClass?.getMethod("getExitCode")?.invoke(response) as? Int ?: -1
             if (exitCode == 0) {
-                val newest = outDir.listFiles()?.maxByOrNull { it.lastModified() }
+                val newest = outDir.listFiles()
+                    ?.filter { it.isFile && it.canonicalPath !in before }
+                    ?.maxByOrNull { it.lastModified() }
                 MediaDownloadOutcome(
                     ok = true,
                     file = newest,
@@ -375,6 +396,9 @@ class MediaDownloadTool(
                 val instance = ytClass.getMethod("getInstance").invoke(null)
                 val initMethod = ytClass.getMethod("init", Context::class.java)
                 initMethod.invoke(instance, context.applicationContext)
+                val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
+                val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
+                ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, context.applicationContext)
                 val updateMethod = ytClass.getMethod("updateYoutubeDL", Context::class.java)
                 val status = updateMethod.invoke(instance, context.applicationContext)?.toString() ?: "UPDATED"
                 val version = ytClass.getMethod("version", Context::class.java)
