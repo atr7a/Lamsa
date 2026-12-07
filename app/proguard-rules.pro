@@ -20,3 +20,7 @@
 -dontwarn com.google.auto.value.**
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
+
+# youtubedl-android is accessed reflectively by MediaDownloadTool.
+-keep class com.yausername.youtubedl_android.** { *; }
+-keep class com.yausername.ffmpeg.** { *; }
