@@ -20,13 +20,11 @@ import com.lamsa.agent.tools.ClipboardPort
 import com.lamsa.agent.tools.DeviceAndContextTool
 import com.lamsa.agent.tools.DirectIntentTool
 import com.lamsa.agent.tools.FileWorkbenchToolModule
-import com.lamsa.agent.tools.LanHttpTool
 import com.lamsa.agent.tools.NotificationBrainTool
 import com.lamsa.agent.tools.OpenMeteoWeatherTool
 import com.lamsa.agent.tools.RoutineEngineTool
 import com.lamsa.agent.tools.ShizukuPowerTool
 import com.lamsa.agent.tools.SovereignToolKitExecutor
-import com.lamsa.agent.tools.WifiScannerTool
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -45,13 +43,11 @@ class AllTenSovereignToolsAndFallbackTest {
     val tmp = TemporaryFolder()
 
     @Test
-    fun allTenSovereignToolsAreHiddenAndBlockedDisabledByDefault() = runBlocking {
+    fun allEightSovereignToolsAreHiddenAndBlockedDisabledByDefault() = runBlocking {
         val ws = tmp.newFolder("ws_denied")
         val gate = CapabilityAccessGate.DENY_ALL
         val enforcer = ZeroPlaceboCapabilityEnforcer(gate)
         val modules = listOf(
-            LanHttpTool(enabledProvider = { gate.isEnabled(ToolCapability.LAN_HTTP) }),
-            WifiScannerTool(source = null, enabledProvider = { gate.isEnabled(ToolCapability.WIFI_SCANNER) }),
             FileWorkbenchToolModule(ws, gate),
             NotificationBrainTool(source = null, enabledProvider = { gate.isEnabled(ToolCapability.NOTIFICATION_BRAIN) }),
             ClipboardMemoryTool(port = null, enabledProvider = { gate.isEnabled(ToolCapability.CLIPBOARD_MEMORY) }),
@@ -69,9 +65,7 @@ class AllTenSovereignToolsAndFallbackTest {
             extraModules = modules,
         )
 
-        val tenToolNames = listOf(
-            "lan_http_request",
-            "wifi_scan_channels",
+        val remainingToolNames = listOf(
             "file_workbench_regex_search",
             "notification_brain_summary",
             "clipboard_read",
@@ -87,7 +81,7 @@ class AllTenSovereignToolsAndFallbackTest {
             capabilityEnforcer = enforcer,
         )
 
-        for (toolName in tenToolNames) {
+        for (toolName in remainingToolNames) {
             assertFalse("Disabled tool '$toolName' must be hidden from LLM specs", executor.specs.any { it.name == toolName })
             val execRes = executor.execute(InputItem.FunctionCall("c_$toolName", toolName, "{}"), current = null)
             assertTrue(
