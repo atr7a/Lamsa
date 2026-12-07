@@ -30,7 +30,7 @@ enum class LamsaSkillCategory(val labelEn: String, val labelAr: String) {
     PRODUCTIVITY("Productivity", "الإنتاجية"),
     CODING("Coding", "البرمجة"),
     MEDIA("Vision & Media", "الوسائط"),
-    SYSTEM("System & Network", "النظام"),
+    SYSTEM("System", "النظام"),
 }
 
 data class LamsaSkillCardModel(
@@ -45,8 +45,6 @@ data class LamsaSkillCardModel(
 
 object LamsaSkillsCatalog {
     val all: List<LamsaSkillCardModel> = listOf(
-        LamsaSkillCardModel(ToolCapability.LAN_HTTP, "الشبكة والراوتر (LAN)", "LAN & Router HTTP", "قراءة وتعديل الراوتر 192.168.1.1 وفحص Ping", "Direct router GET/POST, HTML tables & Ping", LamsaSkillCategory.SYSTEM, "🌐"),
-        LamsaSkillCardModel(ToolCapability.WIFI_SCANNER, "ماسح قنوات Wi-Fi", "Wi-Fi Channel Scanner", "تحليل قنوات 1/6/11 وقوة الإشارة dBm", "Analyze 2.4 GHz channel congestion & dBm", LamsaSkillCategory.SYSTEM, "📶"),
         LamsaSkillCardModel(ToolCapability.FILE_WORKBENCH, "إدارة الملفات", "File Workbench", "ضغط وفك ZIP، بحث Regex، كشف التكرارات SHA-256", "Safe ZIP extract, Regex search & SHA-256 duplicates", LamsaSkillCategory.CODING, "📁"),
         LamsaSkillCardModel(ToolCapability.NOTIFICATION_BRAIN, "ذكاء الإشعارات", "Notification Brain", "تلخيص الإشعارات، استخراج OTP، والرد المباشر", "Summarize alerts, extract OTP & RemoteInput reply", LamsaSkillCategory.PRODUCTIVITY, "🔔"),
         LamsaSkillCardModel(ToolCapability.CLIPBOARD_MEMORY, "ذاكرة الحافظة", "Clipboard Memory", "قراءة وكتابة الحافظة مع سجل محلي وحجب الأسرار", "Read/write clipboard with redacted opt-in history", LamsaSkillCategory.PRODUCTIVITY, "📋"),
