@@ -211,6 +211,7 @@ class OpenAiResponsesClient(
         // Some OpenAI-compatible Responses gateways stream deltas but omit output[] in response.completed.
         // Preserve the text already delivered to the UI so the completed turn is not misclassified as empty.
         private val streamedAnswer = StringBuilder()
+        fun appendText(delta: String) { streamedAnswer.append(delta) }
         fun streamedText(): String = streamedAnswer.toString()
         val startedNs = System.nanoTime()
         var firstByteNs = 0L
@@ -290,7 +291,7 @@ class OpenAiResponsesClient(
                 }.getOrNull()
                 listener.output()
                 if (!delta.isNullOrEmpty()) {
-                    listener.streamedAnswer.append(delta)
+                    listener.appendText(delta)
                     listener.onTextDelta(delta)
                 }
             }
