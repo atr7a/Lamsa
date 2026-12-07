@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- set_volume's silent mode switches Do Not Disturb; works once the user allows the app under "Do Not Disturb access". -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Special access requested only when the user enables brightness control. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- set_alarm (AlarmClock.ACTION_SET_ALARM). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Asked for only when the photo tools are first used. -->
