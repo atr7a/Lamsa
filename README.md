@@ -11,7 +11,7 @@
 [![Android API 30+](https://img.shields.io/badge/Android-API%2030%2B%20(compileSdk%2037)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#get-started)
 [![Kotlin Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#architecture)
 [![Shizuku Ready](https://img.shields.io/badge/Shizuku-API%20v13.1-0EA5E9?style=for-the-badge&logo=gnubash&logoColor=white)](#6-level-control-router)
-[![MCP Ecosystem](https://img.shields.io/badge/MCP-610%20Servers-2563EB?style=for-the-badge&logo=openapiinitiative&logoColor=white)](#mcp--encrypted-cloud-sync)
+[![MCP Ecosystem](https://img.shields.io/badge/MCP-23%20Curated%20Entries-2563EB?style=for-the-badge&logo=openapiinitiative&logoColor=white)](#mcp--encrypted-cloud-sync)
 [![MIT License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 <br />
@@ -25,7 +25,7 @@
 
 **Lamsa** (`com.lamsa.mobile`) turns an Android phone into a self-contained AI engineering workstation and autonomous personal operator—with **no desktop bridge, no ADB cable, and zero bloated `.gguf` weights**.
 
-Built natively in Kotlin and Jetpack Compose, Lamsa brings together **OpenCode / Claude Code / Codex-class developer tools**, a **6-level Android device control router** with official **Shizuku** integration, **inline playable video and photo cards**, **per-provider isolated API keys**, **live SSE/NDJSON thinking streams**, a **610-server MCP catalog**, and **AES-256-GCM encrypted Google Drive sync**.
+Built natively in Kotlin and Jetpack Compose, Lamsa brings together **OpenCode / Claude Code / Codex-class developer tools**, a **6-level Android device control router** with official **Shizuku** integration, **inline playable video and photo cards**, **per-provider isolated API keys**, **live SSE/NDJSON thinking streams**, a **23-entry curated MCP directory**, and **AES-256-GCM encrypted Google Drive sync**.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ flowchart TB
     Dev["Mobile Coding Suite<br/>Patch Edit · Regex Grep · Glob · Symbol Outline · Todo · WebFetch · Git"]
     Control["6-Level Android Control Router<br/>Intents -> Accessibility -> Gestures -> Hybrid Vision -> Shizuku -> Web"]
     Media["Rich In-Chat Cards<br/>Inline Video Player (SeekBar + Streams) · Photo Grid · Maps · Docs"]
-    Cloud["610-Server MCP + Google Drive<br/>AES-256-GCM Encrypted Backups · Portable PIN Key Vault"]
+    Cloud["Curated MCP Directory<br/>Native Tools · Remote HTTP · Self-Hosted OSS Recipes"]
 
     Input --> Brain
     Brain --> Trace
@@ -89,9 +89,9 @@ flowchart LR
 
 ### MCP & Encrypted Cloud Sync
 
-- **610-Server MCP Catalog**: Prioritizes zero-auth auto-enabled tools (Open-Meteo Weather, Web Fetch, Context7, DeepWiki, Universal Documents) alongside remote HTTP/SSE servers.
-- **Google Drive MCP & AES-256-GCM Backups**: Connect your Google account in **Connectors** for direct Drive file access and automatic encrypted backups (`AES-256-GCM` + `PBKDF2WithHmacSHA256`) to `Lamsa Backups`, plus a portable PIN-protected API Key Vault.
-- **100 Curated GitHub Skill Sources**: Starting with `anthropics/skills`, stored cleanly in `.lamsa_internal/skills_vault` and invoked in chat as colored `/` **Command Chips**.
+- **Curated MCP Directory (23 entries)**: Six native Lamsa tool groups, eight user-triggered hosted HTTP endpoints, and nine open-source self-hosting recipes. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect.
+- **Google Drive & AES-256-GCM Backups**: Connect your Google account in **Connectors** for Drive access and user-initiated encrypted backup/restore (`AES-256-GCM` + `PBKDF2WithHmacSHA256`) to `Lamsa Backups`, plus a portable PIN-protected API Key Vault. Background periodic sync is not claimed by this build.
+- **100 Skill Entries**: Ten upstream entries from `anthropics/skills` plus 90 Lamsa-bundled instruction packs, stored in `.lamsa_internal/skills_vault` and invoked in chat as `/` **Command Chips**. Bundled packs are not represented as external GitHub sources.
 
 ## Get Started
 
