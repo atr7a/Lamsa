@@ -30,18 +30,11 @@ object ExecutionDecisionRouter {
             preferred.filter { it in available }.ifEmpty { preferred.toList() }
 
         return when {
-            matchesAny(q, "192.168.", "10.0.", "router", "راوتر", "مودم", "modem", "ping", "http://", "lan") ->
+            matchesAny(q, "wifi", "wi-fi", "واي فاي", "الوايفاي", "إعدادات الشبكة") ->
                 RoutingDecision(
-                    path = ExecutionPath.DIRECT_INTERNAL,
-                    selectedTools = pick("lan_http_request", "lan_ping", "wifi_scan_channels"),
-                    rationale = "Use LanHttpTool directly instead of opening a browser for LAN/router tasks.",
-                )
-
-            matchesAny(q, "wifi", "wi-fi", "واي فاي", "الوايفاي", "channel", "قناة", "ssid", "gateway", "signal", "إشارة") ->
-                RoutingDecision(
-                    path = ExecutionPath.DIRECT_INTERNAL,
-                    selectedTools = pick("wifi_scan_channels", "lan_ping", "device_status"),
-                    rationale = "Use WifiScannerTool directly to inspect Wi-Fi metrics and channel congestion.",
+                    path = ExecutionPath.HYBRID_INTENT_PLUS_TAP,
+                    selectedTools = pick("open_uri", "open_app", "tap"),
+                    rationale = "Open Android's own Wi-Fi settings; Lamsa does not scan channels or administer routers.",
                 )
 
             matchesAny(q, "clipboard", "الحافظة", "نسخ", "لصق", "copied", "paste") ->
