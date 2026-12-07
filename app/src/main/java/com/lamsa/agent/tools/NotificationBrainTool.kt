@@ -44,17 +44,6 @@ class NotificationBrainTool(
                 ),
             ),
         ),
-        ToolSpec(
-            name = "notification_direct_reply",
-            description = "Reply directly to a notification using Android RemoteInput without opening the app.",
-            parameters = schema(
-                required = listOf("key", "reply_text"),
-                props = mapOf(
-                    "key" to prop("string", "Notification key from notification_brain_summary"),
-                    "reply_text" to prop("string", "Reply message to send"),
-                ),
-            ),
-        ),
     )
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
