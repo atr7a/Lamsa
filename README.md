@@ -74,11 +74,11 @@ flowchart LR
 ```
 
 - **Official Shizuku Integration**: Ships with `dev.rikka.shizuku:api` & `ShizukuProvider` (`moe.shizuku.manager.permission.API_V23`) so Lamsa registers cleanly inside Shizuku's authorized apps list.
-- **Zero-Storage-Bloat Vision**: Screen captures are compressed in RAM only (`ByteArrayOutputStream`) and discarded immediately—never filling phone storage.
+- **Bounded Private Attachments**: User-selected chat photos/screens are stored under app-private `files/attachments` so the conversation can reopen them. A 256 MiB total quota and 20 MiB per-image limit reject new imports rather than deleting existing conversation files; orphaned unreferenced files are swept after 24 hours. Transient vision captures are handled separately.
 
 ### Inline Media Cards & Universal Documents
 
-- **In-Chat Video Player (`VideoCardView`)**: Play local gallery videos (`videos_find` via `MediaStore.Video`) and extracted web video streams (`extract_video_stream` for `.mp4`, `.m3u8`, `<video>`, `og:video`) directly inside chat with interactive `Slider` scrubbing, `-10s` / `+10s` seek, Play/Pause, and fullscreen handoff.
+- **In-Chat Video Player (`VideoCardView`)**: Media3 ExoPlayer plays gallery `content://` URIs, direct progressive MP4 streams and HLS (`.m3u8`) in chat, with scrubbing, ±10s seek, Play/Pause and in-app fullscreen. `extract_video_stream` currently recognizes direct links and sources exposed in static HTML; JavaScript-only and DRM-protected sites may not expose a playable stream. The optional yt-dlp Android library is not bundled in this APK, so platform extraction/audio-only downloads are not advertised as available.
 - **Universal Document Engine**: On-device creation and reading across `PDF`, `DOCX`, `XLSX`, `CSV`, `JSON`, `Markdown`, `HTML`, `TXT`, and `ZIP` (including full Arabic filename & `/storage/emulated/0/Download` support).
 - **20 / 20 / 20 Multimodal & Path Escalation**: Attach up to 20 documents, 20 images, and 20 audio/video files per prompt, with automatic restricted-path escalation (`DIRECT_POSIX` -> `SAF_DOCUMENT_TREE` -> `MEDIA_STORE` -> `SHIZUKU_BRIDGE`).
 
@@ -89,7 +89,7 @@ flowchart LR
 
 ### MCP & Encrypted Cloud Sync
 
-- **Curated MCP Directory (22 entries)**: Six native Lamsa tool groups, seven user-triggered hosted HTTP endpoints, and nine open-source self-hosting recipes. Notion appears once in the Accounts section. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect.
+- **Curated MCP Directory (22 entries)**: Six native Lamsa tool groups, seven user-triggered hosted HTTP endpoints, and nine open-source self-hosting recipes. Notion appears once in the Accounts section. Remote endpoints are not marked working until Lamsa successfully lists their tools; stdio-only servers must be hosted behind HTTP/SSE before Android can connect.
 - **Google Drive & AES-256-GCM Backups**: Connect your Google account in **Connectors** for Drive access and user-initiated encrypted backup/restore (`AES-256-GCM` + `PBKDF2WithHmacSHA256`) to `Lamsa Backups`, plus a portable PIN-protected API Key Vault. Background periodic sync is not claimed by this build.
 - **100 Skill Entries**: Ten upstream entries from `anthropics/skills` plus 90 Lamsa-bundled instruction packs, stored in `.lamsa_internal/skills_vault` and invoked in chat as `/` **Command Chips**. Bundled packs are not represented as external GitHub sources.
 
