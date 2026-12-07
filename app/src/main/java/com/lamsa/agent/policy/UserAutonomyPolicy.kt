@@ -10,10 +10,8 @@ enum class AutonomyLevel {
     FULL_POWER_USER,
 }
 
-/** The ten first-party capability switches exposed in Settings. */
+/** The eight first-party capability switches exposed in Settings. */
 enum class ToolCapability(val preferenceKey: String) {
-    LAN_HTTP("lan_http"),
-    WIFI_SCANNER("wifi_scanner"),
     FILE_WORKBENCH("file_workbench"),
     NOTIFICATION_BRAIN("notification_brain"),
     CLIPBOARD_MEMORY("clipboard_memory"),
