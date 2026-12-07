@@ -154,7 +154,14 @@ class SettingsStore internal constructor(
     suspend fun setCompatibleBaseUrl(baseUrl: String) {
         val prefs = store.data.first()
         val oldUrl = prefs[COMPATIBLE_BASE_URL].orEmpty()
-        if (oldUrl == baseUrl) return
+        if (oldUrl == baseUrl) {
+            store.edit { p ->
+                val providers = (p[COMPATIBLE_PROVIDERS].orEmpty().split("\\n") + baseUrl)
+                    .map(String::trim).filter(String::isNotBlank).distinct()
+                p[COMPATIBLE_PROVIDERS] = providers.joinToString("\\n")
+            }
+            return
+        }
         val oldSlot = compatibleKeySlot(oldUrl)
         val activeName = ModelProviders.secretName(AuthMode.COMPATIBLE)
         if (oldSlot != null && activeName != null) {
