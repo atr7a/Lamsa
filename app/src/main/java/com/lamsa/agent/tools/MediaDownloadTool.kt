@@ -405,33 +405,57 @@ class MediaDownloadTool(
             return try {
                 val ytClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
                 val instance = ytClass.getMethod("getInstance").invoke(null)
-                val initMethod = ytClass.getMethod("init", Context::class.java)
-                initMethod.invoke(instance, context.applicationContext)
+                val appContext = context.applicationContext
+
+                // Initialize the runtime before updating it. FFmpeg is required for audio extraction.
+                ytClass.getMethod("init", Context::class.java).invoke(instance, appContext)
                 val ffmpegClass = Class.forName("com.yausername.ffmpeg.FFmpeg")
                 val ffmpeg = ffmpegClass.getMethod("getInstance").invoke(null)
-                ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, context.applicationContext)
-                val updateMethod = ytClass.getMethod("updateYoutubeDL", Context::class.java)
-                val status = updateMethod.invoke(instance, context.applicationContext)?.toString() ?: "UPDATED"
+                ffmpegClass.getMethod("init", Context::class.java).invoke(ffmpeg, appContext)
+
+                // youtubedl-android 0.17+ exposes updateYoutubeDL(Context, UpdateChannel).
+                // Resolve the enum from the actual runtime class to avoid compile-time coupling
+                // to optional library internals and never call a stale one-argument signature first.
+                val updateMethod = ytClass.methods.firstOrNull { method ->
+                    method.name == "updateYoutubeDL" &&
+                        method.parameterTypes.size == 2 &&
+                        Context::class.java.isAssignableFrom(method.parameterTypes[0]) &&
+                        method.parameterTypes[1].isEnum
+                } ?: ytClass.methods.firstOrNull { method ->
+                    // Compatibility for older library versions only.
+                    method.name == "updateYoutubeDL" &&
+                        method.parameterTypes.contentEquals(arrayOf(Context::class.java))
+                } ?: throw NoSuchMethodException("No supported updateYoutubeDL(Context, UpdateChannel) method")
+
+                val status = if (updateMethod.parameterTypes.size == 2) {
+                    val channelType = updateMethod.parameterTypes[1]
+                    val stable = channelType.enumConstants?.firstOrNull { it.toString().equals("STABLE", ignoreCase = true) }
+                        ?: throw IllegalStateException("yt-dlp UpdateChannel.STABLE is unavailable")
+                    updateMethod.invoke(instance, appContext, stable)
+                } else {
+                    updateMethod.invoke(instance, appContext)
+                }
+
                 val version = ytClass.getMethod("version", Context::class.java)
-                    .invoke(instance, context.applicationContext)?.toString() ?: "yt-dlp-android"
+                    .invoke(instance, appContext)?.toString()?.takeIf { it.isNotBlank() }
+                    ?: "unknown"
                 YtDlpUpdateOutcome(
                     ok = true,
                     version = version,
-                    message = "yt-dlp ready ($version, status=$status).",
+                    message = "yt-dlp update completed ($version, status=${status ?: "unknown"}).",
                 )
             } catch (_: ClassNotFoundException) {
-                // A working direct-HTTP downloader is not an installed yt-dlp engine.
-                // Report this as unavailable so the UI/agent cannot claim that Update succeeded.
                 YtDlpUpdateOutcome(
                     ok = false,
                     version = "not-installed",
                     message = "yt-dlp is not bundled in this APK. Direct HTTP downloads remain available for direct file URLs only; platform extraction is unavailable.",
                 )
             } catch (e: Exception) {
+                val root = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e.cause ?: e
                 YtDlpUpdateOutcome(
                     ok = false,
                     version = "error",
-                    message = "yt-dlp update failed: ${e.message ?: e.javaClass.simpleName}",
+                    message = "yt-dlp update failed: ${root.message ?: root.javaClass.simpleName}",
                 )
             }
         }
