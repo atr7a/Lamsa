@@ -54,6 +54,7 @@ import com.lamsa.agent.cards.ParcelCard
 import com.lamsa.agent.cards.PermissionCard
 import com.lamsa.agent.cards.PermissionFlow
 import com.lamsa.agent.cards.PhotosCard
+import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.cards.PlacesCard
 import com.lamsa.agent.cards.ResultsCard
 import com.lamsa.agent.cards.RouteCard
@@ -88,6 +89,7 @@ private fun CardContent(card: CardSpec, onAction: (CardAction) -> Unit, modifier
         is RouteCard -> RouteCardView(card, onAction, modifier)
         is EventCard -> EventCardView(card, onAction, modifier)
         is PhotosCard -> PhotosCardView(card, onAction, modifier)
+        is VideoCard -> VideoCardView(card, onAction, modifier)
         is ResultsCard -> ResultsCardView(card, onAction, modifier)
         is DraftCard -> DraftCardView(card, onAction, modifier)
         is DigestCard -> DigestCardView(card, onAction, modifier)

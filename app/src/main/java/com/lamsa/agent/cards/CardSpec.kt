@@ -317,6 +317,26 @@ private val PHOTO_URI = Regex(
 
 fun isPhotoUri(uri: String): Boolean = PHOTO_URI.matches(uri)
 
+/** An inline playable video card (local gallery content:// URI or direct http(s):// stream URL). */
+@Serializable
+@SerialName("video")
+data class VideoCard(
+    val title: String,
+    val uri: String,
+    val subtitle: String? = null,
+    @SerialName("duration_sec") val durationSec: Int? = null,
+    @SerialName("source_url") val sourceUrl: String? = null,
+) : CardSpec {
+    override fun validate(): String? {
+        if (title.isBlank()) return "title is empty"
+        val u = uri.trim()
+        val ok = u.startsWith("content://") || u.startsWith("https://") || u.startsWith("http://") || u.startsWith("file://")
+        if (!ok) return "uri must be content://, file://, or http(s)://"
+        if (durationSec != null && durationSec < 0) return "duration_sec must be >= 0"
+        return null
+    }
+}
+
 private val CLOCK = Regex("""([01]?\d|2[0-3]):[0-5]\d""")
 
 internal fun isClock(s: String) = CLOCK.matches(s.trim())

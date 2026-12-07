@@ -38,7 +38,7 @@ object CardJson {
         explicitNulls = false
     }
 
-    private val KINDS = listOf("places", "route", "event", "photos", "results", "draft", "digest", "stat", "parcel")
+    private val KINDS = listOf("places", "route", "event", "photos", "video", "results", "draft", "digest", "stat", "parcel")
 
     fun parse(text: String): CardParse {
         val element = try {
@@ -113,7 +113,8 @@ object CardJson {
         is EventCard -> "일정 '${card.title}' ${card.start}–${card.end}" +
             (card.location?.let { " @ $it" } ?: "") + (card.reminderMin?.let { ", ${it}분 전 알림" } ?: "") +
             card.conflicts.mapIndexed { i, c -> "; 겹치는 일정 ${i + 1}. ${c.title} ${c.start}–${c.end}" }.joinToString("")
-        is PhotosCard -> "사진 '${card.title}' ${card.uris.size}장: " + card.uris.mapIndexed { i, u -> "${i + 1}. $u" }.joinToString(" ")
+        is PhotosCard -> "Photos '${card.title}' (${card.uris.size}): " + card.uris.mapIndexed { i, u -> "${i + 1}. $u" }.joinToString(" ")
+        is VideoCard -> "Video '${card.title}': ${card.uri}"
         // Digest, parcel and results cards carry third-party text (notifications, texts, web pages). Their history
         // line keeps only structure and our own fields; a follow-up re-reads through a tool, which taints that run.
         is ResultsCard -> "검색 결과 ${card.items.size}개: " +
@@ -136,7 +137,6 @@ object CardJson {
                 com.lamsa.agent.routine.RoutineText.steps(r.action).joinToString(", ") { it.text } + " [${tr("Save routine", "루틴 저장")}]"
         } ?: tr("Routine preview", "루틴 미리보기")
     }
-
 
     private val CLOCK = Regex("""(\d{2}/\d{2} )?\d{1,2}:\d{2}""")
     private val TRACKING = Regex("""[\d-]{6,20}""")

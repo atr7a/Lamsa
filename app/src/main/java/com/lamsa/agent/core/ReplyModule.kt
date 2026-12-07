@@ -71,7 +71,7 @@ internal class ReplyModule(private val lastLocation: () -> LatLng? = { null }) :
             ToolSpec(
                 "show_card",
                 "Show a result card under your reply: places on a map, a route with when to leave, an event preview, " +
-                    "photos, search results, a draft text, a digest of notifications, a parcel's delivery stage, or a stat. The app draws it with " +
+                    "photos, an inline playable video, search results, a draft text, a digest of notifications, a parcel's delivery stage, or a stat. The app draws it with " +
                     "action buttons. Still write a text reply: the key point and one recommendation with its reason in 2-4 " +
                     "sentences, without re-listing the card's items. Several cards may be shown in one answer.",
                 schema(required = listOf("card"), props = mapOf("card" to cardSchema)),
@@ -118,6 +118,7 @@ private val cardSchema = buildJsonObject {
             "dest{name, lat?, lng?}. " +
             "event: title, start (ISO 8601), end (ISO 8601), location?, reminder_min?, conflicts[{title, start, end}]. " +
             "photos: title, uris[1-60] (content:// URIs), filters?[{label, uris[] (subset of uris)}]. " +
+            "video: title, uri (local content:// video URI from videos_find or direct http(s):// .mp4/.m3u8 stream URL), subtitle?, duration_sec?, source_url?. " +
             "results: title, items[1-10]{title, subtitle?, meta?, url?}, sources[{title, url}]. " +
             "draft: channel: sms|email|note, to?, subject?, body. " +
             "digest: groups[{label, tone: urgent|money|info|muted, items[{who?, text, at?, action?}]}]. " +
@@ -126,8 +127,12 @@ private val cardSchema = buildJsonObject {
             "events?[{at, text}] (newest first).",
     )
     putJsonObject("properties") {
-        put("kind", enumProp("Card type.", listOf("places", "route", "event", "photos", "results", "draft", "digest", "stat", "parcel")))
+        put("kind", enumProp("Card type.", listOf("places", "route", "event", "photos", "video", "results", "draft", "digest", "stat", "parcel")))
         put("title", str())
+        put("uri", str("Video content:// URI or direct http(s):// video stream URL."))
+        put("subtitle", str())
+        put("duration_sec", buildJsonObject { put("type", "integer") })
+        put("source_url", str())
         put("center", latLng)
         put(
             "items",

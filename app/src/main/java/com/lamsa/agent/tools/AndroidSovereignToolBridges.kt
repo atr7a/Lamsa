@@ -14,7 +14,10 @@ import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
+import com.lamsa.agent.control.RikkaShizukuExecutor
 import com.lamsa.agent.control.ShizukuBackend
+import com.lamsa.agent.phone.NotificationStore
+import kotlinx.coroutines.runBlocking
 import com.lamsa.agent.core.ToolModule
 import com.lamsa.agent.files.RestrictedPathAccessResolver
 import com.lamsa.agent.policy.CapabilityAccessGate
@@ -52,13 +55,14 @@ object AndroidSovereignToolBridges {
         ),
         // 4. Notification Brain
         NotificationBrainTool(
-            source = AndroidNotificationBrainSource(),
+            source = AndroidNotificationBrainSource(context.applicationContext),
             enabledProvider = { capabilityGate.isEnabled(ToolCapability.NOTIFICATION_BRAIN) },
         ),
         // 5. Clipboard Memory
         ClipboardMemoryTool(
             port = AndroidClipboardPort(context.applicationContext),
             enabledProvider = { capabilityGate.isEnabled(ToolCapability.CLIPBOARD_MEMORY) },
+            historyOptInProvider = { capabilityGate.isEnabled(ToolCapability.CLIPBOARD_MEMORY) },
         ),
         // 6. Direct Intent
         DirectIntentTool(
@@ -81,11 +85,11 @@ object AndroidSovereignToolBridges {
         // 10. Optional Shizuku Power Tool
         ShizukuPowerTool(
             backend = ShizukuBackend(
-                executor = null,
+                executor = RikkaShizukuExecutor(),
                 enabledProvider = { capabilityGate.isEnabled(ToolCapability.SHIZUKU_POWER) },
             ),
         ),
-        // Extended sovereign modules: Media Download, Universal Documents, Restricted Path Escalation
+        // Extended sovereign modules: Media Download, Universal Documents, Restricted Path Escalation, Videos
         MediaDownloadTool(
             outputDirProvider = { downloadsDir },
             gateProvider = { capabilityGate },
@@ -97,6 +101,10 @@ object AndroidSovereignToolBridges {
         ),
         RestrictedPathAccessResolver(
             gateProvider = { capabilityGate },
+        ),
+        VideosTool(
+            context = context.applicationContext,
+            http = http,
         ),
     )
 
@@ -236,8 +244,21 @@ object AndroidSovereignToolBridges {
         }
     }
 
-    private class AndroidNotificationBrainSource : NotificationBrainSource {
-        override fun listActive(): List<ActiveNotificationItem> = emptyList()
+    private class AndroidNotificationBrainSource(private val context: Context) : NotificationBrainSource {
+        override fun listActive(): List<ActiveNotificationItem> = runCatching {
+            runBlocking { NotificationStore.get(context).recent(hours = 24) }
+                .filter { it.removedAt == null }
+                .map { n ->
+                    ActiveNotificationItem(
+                        key = n.key,
+                        packageName = n.packageName,
+                        title = n.title.ifBlank { n.appLabel },
+                        text = n.text,
+                        postedAtMs = n.postedAt,
+                        canDirectReply = false,
+                    )
+                }
+        }.getOrDefault(emptyList())
 
         override fun directReply(notificationKey: String, replyText: String): Result<String> =
             Result.failure(IllegalStateException("Enable Lamsa Notification Listener access to send direct replies."))
