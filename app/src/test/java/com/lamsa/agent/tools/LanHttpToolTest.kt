@@ -10,6 +10,8 @@ import org.junit.Test
 class LanHttpToolTest {
     @Test fun privateLanHostValidationAllowsLocalAndBlocksPublic() {
         assertTrue(LanHttpTool.isPrivateLanHost("192.168.1.1"))
+        assertTrue(LanHttpTool.isPrivateLanHost("192.168.0.102"))
+        assertTrue(LanHttpTool.isPrivateLanHost("10.0.0.42"))
         assertTrue(LanHttpTool.isPrivateLanHost("10.0.0.1"))
         assertTrue(LanHttpTool.isPrivateLanHost("127.0.0.1"))
         assertTrue(LanHttpTool.isPrivateLanHost("localhost"))
