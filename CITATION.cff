@@ -4,8 +4,10 @@ title: "Lamsa: An Independent Local-First Android Personal AI Agent"
 abstract: >-
   Lamsa is a local-first Android personal AI agent that operates directly on-device without a PC or ADB.
   It combines deterministic Zero-Placebo capability gating, a 6-level interaction control router,
-  live chain-of-thought SSE/NDJSON multi-API streaming with runtime fallback, a 610-server MCP catalog,
-  AES-256-GCM encrypted cloud backup, multimodal attachment handling, and GitHub-backed slash skills
+  live SSE/NDJSON multi-API streaming with runtime fallback, a 32-entry curated MCP directory (six native Kotlin
+  groups, 17 hosted HTTP endpoint candidates, and nine self-hosting recipes), multimodal attachment handling,
+  and GitHub-backed slash skills. Google Drive file tools and an encrypted-backup envelope exist, but full
+  app-state backup and clean-install restore are not yet wired end-to-end
   in English and Arabic (RTL).
 type: software
 version: "0.1.0"
