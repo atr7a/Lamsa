@@ -1,6 +1,8 @@
 package com.lamsa.agent.tools
 
 import com.lamsa.agent.core.ToolContext
+import com.lamsa.agent.core.ToolResult
+import com.lamsa.agent.screen.CompressedScreen
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -14,6 +16,12 @@ class CodingPowerToolsTest {
 
     @get:Rule
     val temp = TemporaryFolder()
+
+    private val fakeCtx = object : ToolContext {
+        override val screen: CompressedScreen? = null
+        override suspend fun settled(head: String, afterTool: String?, launched: String?): ToolResult =
+            ToolResult(head, null, null, null)
+    }
 
     @Test
     fun patchEditGrepGlobOutlineAndTodosWorkEndToEnd() = runBlocking {
@@ -31,12 +39,11 @@ class CodingPowerToolsTest {
             )
         }
         val tools = CodingPowerTools(ws)
-        val ctx = ToolContext()
 
-        val globRes = tools.run(CodingPowerTools.TOOL_GLOB, buildJsonObject { put("pattern", "**/*.kt") }, ctx)
+        val globRes = tools.run(CodingPowerTools.TOOL_GLOB, buildJsonObject { put("pattern", "**/*.kt") }, fakeCtx)
         assertTrue(globRes.output.contains("src/Main.kt"))
 
-        val outlineRes = tools.run(CodingPowerTools.TOOL_OUTLINE, buildJsonObject { put("path", "src/Main.kt") }, ctx)
+        val outlineRes = tools.run(CodingPowerTools.TOOL_OUTLINE, buildJsonObject { put("path", "src/Main.kt") }, fakeCtx)
         assertTrue(outlineRes.output.contains("class Calculator"))
         assertTrue(outlineRes.output.contains("fun add"))
 
@@ -47,7 +54,7 @@ class CodingPowerToolsTest {
                 put("old_string", "a + b")
                 put("new_string", "a + b + 1")
             },
-            ctx,
+            fakeCtx,
         )
         assertTrue(patchRes.output.startsWith("OK:"))
         assertTrue(src.readText().contains("a + b + 1"))
@@ -58,13 +65,13 @@ class CodingPowerToolsTest {
                 put("pattern", "a \\+ b \\+ 1")
                 put("extension", "kt")
             },
-            ctx,
+            fakeCtx,
         )
         assertTrue(grepRes.output.contains("src/Main.kt"))
 
-        val addTodo = tools.run(CodingPowerTools.TOOL_TODO, buildJsonObject { put("action", "add"); put("title", "Ship release") }, ctx)
+        val addTodo = tools.run(CodingPowerTools.TOOL_TODO, buildJsonObject { put("action", "add"); put("title", "Ship release") }, fakeCtx)
         assertTrue(addTodo.output.contains("#1"))
-        val doneTodo = tools.run(CodingPowerTools.TOOL_TODO, buildJsonObject { put("action", "done"); put("id", 1) }, ctx)
+        val doneTodo = tools.run(CodingPowerTools.TOOL_TODO, buildJsonObject { put("action", "done"); put("id", 1) }, fakeCtx)
         assertTrue(doneTodo.output.contains("done"))
     }
 }
