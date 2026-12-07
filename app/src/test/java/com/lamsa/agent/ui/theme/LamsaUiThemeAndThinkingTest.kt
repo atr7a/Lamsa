@@ -28,8 +28,8 @@ class LamsaUiThemeAndThinkingTest {
         assertFalse(ctrl.state.value.thinkingEnabled)
     }
 
-    @Test fun skillsCatalogCoversAllTenNativeCapabilities() {
-        assertEquals(10, LamsaSkillsCatalog.all.size)
+    @Test fun skillsCatalogCoversAllEightNativeCapabilities() {
+        assertEquals(8, LamsaSkillsCatalog.all.size)
         assertTrue(LamsaSkillsCatalog.filter(LamsaSkillCategory.SYSTEM).isNotEmpty())
         assertTrue(LamsaSkillsCatalog.filter(LamsaSkillCategory.CODING).isNotEmpty())
     }
