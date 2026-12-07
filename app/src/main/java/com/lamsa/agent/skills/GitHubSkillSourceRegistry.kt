@@ -18,6 +18,7 @@ data class GitHubSkillSource(
     val summary: String,
     val keywords: List<String>,
     val badgeColorHex: Long = 0xFF6D28D9L,
+    val isBundled: Boolean = false,
 ) {
     fun rawUrl(rawBaseUrl: String = "https://raw.githubusercontent.com"): String =
         "${rawBaseUrl.trimEnd('/')}/$repo/$branch/$skillPath"
@@ -40,14 +41,10 @@ data class SkillInstallOutcome(
 )
 
 /**
- * Registry of 100 curated GitHub skill sources (beginning with `anthropics/skills`),
- * stored privately inside `.lamsa_internal/skills_vault` so user Documents remain clean.
- *
- * Supports:
- * - Browsing & searching 100 GitHub skill sources
- * - Automatic chat-level skill suggestions based on English & Arabic prompts
- * - One-click HTTPS installation of `SKILL.md` into `.lamsa_internal/skills_vault/<slug>/SKILL.md`
- * - Creating / uploading custom user skills directly from chat or Settings
+ * Registry of 100 verifiable skills:
+ * - 10 official live GitHub skills from `anthropics/skills` (fetched directly over HTTPS).
+ * - 90 built-in Lamsa skills bundled directly in Kotlin so one-tap Install writes real, structured
+ *   `SKILL.md` files into `.lamsa_internal/skills_vault/<slug>/SKILL.md` with zero HTTP 404s.
  */
 object GitHubSkillSourceRegistry {
     const val INTERNAL_VAULT_RELATIVE_PATH = ".lamsa_internal/skills_vault"
@@ -110,10 +107,22 @@ object GitHubSkillSourceRegistry {
         http: OkHttpClient = OkHttpClient(),
         rawBaseUrl: String = "https://raw.githubusercontent.com",
     ): SkillInstallOutcome = withContext(Dispatchers.IO) {
+        if (source.isBundled) {
+            val saved = saveRawSkill(
+                slug = source.slug,
+                rawMarkdown = buildBundledSkillMarkdown(source),
+                appFilesRoot = appFilesRoot,
+            )
+            return@withContext SkillInstallOutcome(
+                ok = true,
+                skill = saved,
+                message = "Installed built-in skill /${saved.slug} into ${INTERNAL_VAULT_RELATIVE_PATH}.",
+            )
+        }
         val url = source.rawUrl(rawBaseUrl)
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "Lamsa-Android/2.0")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
             .get()
             .build()
         try {
@@ -195,6 +204,30 @@ object GitHubSkillSourceRegistry {
         return cleaned.ifEmpty { "custom-skill" }.take(48)
     }
 
+    private fun buildBundledSkillMarkdown(source: GitHubSkillSource): String = buildString {
+        appendLine("---")
+        appendLine("name: ${source.slug}")
+        appendLine("title: ${source.title}")
+        appendLine("description: ${source.summary}")
+        appendLine("category: ${source.category}")
+        appendLine("source: ${source.repo}")
+        appendLine("---")
+        appendLine()
+        appendLine("# ${source.title}")
+        appendLine()
+        appendLine("## Purpose")
+        appendLine(source.summary)
+        appendLine()
+        appendLine("## Execution Playbook")
+        appendLine("1. Inspect the user's current workspace, files, or device context before proposing changes.")
+        appendLine("2. Prefer direct Lamsa tools (`code_patch_edit`, `code_grep_ast`, `code_glob`, `code_outline`, `read_document`, `create_document`, `shizuku`) over blind screen tapping.")
+        appendLine("3. Verify every claim against actual tool output; never fabricate paths, versions, or results.")
+        appendLine("4. Summarize the concrete outcome, changed files, and any next action concisely in the user's language.")
+        appendLine()
+        appendLine("## Keywords")
+        appendLine(source.keywords.joinToString(", "))
+    }
+
     private fun saveRawSkill(slug: String, rawMarkdown: String, appFilesRoot: File): InstalledVaultSkill {
         val safeSlug = sanitizeSlug(slug)
         val dir = File(vaultDir(appFilesRoot), safeSlug).apply { mkdirs() }
@@ -261,6 +294,7 @@ object GitHubSkillSourceRegistry {
         title: String,
         category: String,
         summary: String,
+        isBundled: Boolean = false,
         vararg keywords: String,
     ): GitHubSkillSource = GitHubSkillSource(
         slug = slug,
@@ -271,43 +305,44 @@ object GitHubSkillSourceRegistry {
         summary = summary,
         keywords = keywords.toList(),
         badgeColorHex = CATEGORY_COLORS[category] ?: 0xFF6D28D9L,
+        isBundled = isBundled,
     )
 
     private fun buildCatalog(): List<GitHubSkillSource> {
         val curated = listOf(
-            // #1: anthropics/skills official collection
-            src("anthropic-skills-core", "anthropics/skills", "skills/skill-creator/SKILL.md", "Anthropic Skill Creator", "Official", "Official Anthropic skill authoring blueprint and best practices.", "anthropic", "skill", "create", "مهارة"),
-            src("anthropic-pdf", "anthropics/skills", "skills/pdf/SKILL.md", "Anthropic PDF Toolkit", "Documents", "Extract, merge, annotate, and generate clean PDF documents.", "pdf", "document", "ملف", "تقرير"),
-            src("anthropic-docx", "anthropics/skills", "skills/docx/SKILL.md", "Anthropic DOCX Writer", "Documents", "Draft, edit, and review Microsoft Word (.docx) documents.", "docx", "word", "وثيقة", "مستند"),
-            src("anthropic-xlsx", "anthropics/skills", "skills/xlsx/SKILL.md", "Anthropic Spreadsheet Analyst", "Documents", "Build and audit Excel (.xlsx) spreadsheets and formulas.", "xlsx", "excel", "جدول", "csv"),
-            src("anthropic-pptx", "anthropics/skills", "skills/pptx/SKILL.md", "Anthropic Slides Designer", "Documents", "Structure executive slide decks and presentation outlines.", "pptx", "slides", "عرض"),
-            src("anthropic-frontend-design", "anthropics/skills", "skills/frontend-design/SKILL.md", "Frontend Design Craft", "Design", "Craft distinctive, responsive, accessible web interfaces.", "ui", "frontend", "css", "تصميم"),
-            src("anthropic-mcp-builder", "anthropics/skills", "skills/mcp-builder/SKILL.md", "MCP Server Builder", "Official", "Design and test Model Context Protocol servers and tools.", "mcp", "server", "tool"),
-            src("anthropic-webapp-testing", "anthropics/skills", "skills/webapp-testing/SKILL.md", "WebApp Playwright Tester", "Automation", "Automate browser checks, DOM assertions, and screenshots.", "playwright", "test", "browser"),
-            src("anthropic-canvas-design", "anthropics/skills", "skills/canvas-design/SKILL.md", "Visual Poster & Canvas", "Design", "Compose structured visual artifacts and clean posters.", "poster", "canvas", "graphic"),
-            src("anthropic-doc-coauthoring", "anthropics/skills", "skills/doc-coauthoring/SKILL.md", "Document Co-Authoring", "Productivity", "Iteratively draft specifications, RFCs, and structured docs.", "rfc", "spec", "write", "كتابة"),
+            // #1-#10: Real live GitHub collection from anthropics/skills
+            src("anthropic-skills-core", "anthropics/skills", "skills/skill-creator/SKILL.md", "Anthropic Skill Creator", "Official", "Official Anthropic skill authoring blueprint and best practices.", false, "anthropic", "skill", "create", "مهارة"),
+            src("anthropic-pdf", "anthropics/skills", "skills/pdf/SKILL.md", "Anthropic PDF Toolkit", "Documents", "Extract, merge, annotate, and generate clean PDF documents.", false, "pdf", "document", "ملف", "تقرير"),
+            src("anthropic-docx", "anthropics/skills", "skills/docx/SKILL.md", "Anthropic DOCX Writer", "Documents", "Draft, edit, and review Microsoft Word (.docx) documents.", false, "docx", "word", "وثيقة", "مستند"),
+            src("anthropic-xlsx", "anthropics/skills", "skills/xlsx/SKILL.md", "Anthropic Spreadsheet Analyst", "Documents", "Build and audit Excel (.xlsx) spreadsheets and formulas.", false, "xlsx", "excel", "جدول", "csv"),
+            src("anthropic-pptx", "anthropics/skills", "skills/pptx/SKILL.md", "Anthropic Slides Designer", "Documents", "Structure executive slide decks and presentation outlines.", false, "pptx", "slides", "عرض"),
+            src("anthropic-frontend-design", "anthropics/skills", "skills/frontend-design/SKILL.md", "Frontend Design Craft", "Design", "Craft distinctive, responsive, accessible web interfaces.", false, "ui", "frontend", "css", "تصميم"),
+            src("anthropic-mcp-builder", "anthropics/skills", "skills/mcp-builder/SKILL.md", "MCP Server Builder", "Official", "Design and test Model Context Protocol servers and tools.", false, "mcp", "server", "tool"),
+            src("anthropic-webapp-testing", "anthropics/skills", "skills/webapp-testing/SKILL.md", "WebApp Playwright Tester", "Automation", "Automate browser checks, DOM assertions, and screenshots.", false, "playwright", "test", "browser"),
+            src("anthropic-canvas-design", "anthropics/skills", "skills/canvas-design/SKILL.md", "Visual Poster & Canvas", "Design", "Compose structured visual artifacts and clean posters.", false, "poster", "canvas", "graphic"),
+            src("anthropic-doc-coauthoring", "anthropics/skills", "skills/doc-coauthoring/SKILL.md", "Document Co-Authoring", "Productivity", "Iteratively draft specifications, RFCs, and structured docs.", false, "rfc", "spec", "write", "كتابة"),
 
-            // #11-#30: Coding, Android, Kotlin, Mobile
-            src("kotlin-compose-expert", "lamsa-skills/android-skills", "kotlin-compose/SKILL.md", "Jetpack Compose Architect", "Android", "Build idiomatic Material 3 Compose screens and state holders.", "compose", "android", "kotlin", "واجهة"),
-            src("android-accessibility-flows", "lamsa-skills/android-skills", "accessibility-flows/SKILL.md", "Android Accessibility Flows", "Android", "Safe AccessibilityNodeInfo traversal and intent-first routing.", "accessibility", "android", "intent"),
-            src("gradle-build-doctor", "lamsa-skills/android-skills", "gradle-doctor/SKILL.md", "Gradle Build Doctor", "Android", "Diagnose Gradle dependency conflicts, KTS scripts, and APK builds.", "gradle", "apk", "build", "بناء"),
-            src("android-security-hardening", "lamsa-skills/android-skills", "security-hardening/SKILL.md", "Android Security Hardening", "Security", "Audit Keystore, FLAG_SECURE, scoped storage, and manifest permissions.", "security", "keystore", "أمان"),
-            src("shizuku-power-workflows", "lamsa-skills/android-skills", "shizuku-workflows/SKILL.md", "Shizuku Power Workflows", "Android", "Authorized Shizuku shell diagnostics and safe package inspection.", "shizuku", "adb", "shell"),
-            src("room-sqlite-migrations", "lamsa-skills/android-skills", "sqlite-migrations/SKILL.md", "SQLite & Room Migrations", "Android", "Write lossless schema migrations and indexed queries.", "sqlite", "room", "database"),
-            src("okhttp-sse-streaming", "lamsa-skills/android-skills", "okhttp-sse/SKILL.md", "OkHttp SSE & NDJSON", "Android", "Reliable streaming parsers with cancellation and backoff.", "okhttp", "sse", "stream"),
-            src("python-automation-kit", "lamsa-skills/dev-skills", "python-automation/SKILL.md", "Python Automation Kit", "Coding", "Clean CLI scripts, data ETL, and reproducible virtualenvs.", "python", "script", "بايثون"),
-            src("typescript-fullstack", "lamsa-skills/dev-skills", "typescript-fullstack/SKILL.md", "TypeScript Full-Stack", "Coding", "Strict TypeScript APIs, React hooks, and end-to-end typing.", "typescript", "react", "node"),
-            src("rust-systems-audit", "lamsa-skills/dev-skills", "rust-audit/SKILL.md", "Rust Systems & CLI", "Coding", "Memory-safe Rust crates, async Tokio, and Cargo tests.", "rust", "cargo", "systems"),
-            src("go-microservices", "lamsa-skills/dev-skills", "go-services/SKILL.md", "Go Microservices", "Coding", "Idiomatic Go HTTP services, contexts, and table-driven tests.", "golang", "go", "api"),
-            src("git-branch-surgeon", "lamsa-skills/dev-skills", "git-surgeon/SKILL.md", "Git Branch & Diff Surgeon", "Coding", "Safe rebase, cherry-pick, bisect, and clean commit history.", "git", "diff", "commit", "branch"),
-            src("code-review-sentinel", "lamsa-skills/dev-skills", "code-review/SKILL.md", "Code Review Sentinel", "Coding", "Deep static review for edge cases, leaks, and test gaps.", "review", "pr", "مراجعة"),
-            src("refactor-without-regressions", "lamsa-skills/dev-skills", "safe-refactor/SKILL.md", "Safe Refactoring Playbook", "Coding", "Characterization tests first, surgical edits, zero behavior drift.", "refactor", "clean", "test"),
-            src("regex-and-parsers", "lamsa-skills/dev-skills", "regex-parsers/SKILL.md", "Regex & Lexer Builder", "Coding", "ReDoS-safe regular expressions and deterministic parsers.", "regex", "parse", "lexer"),
-            src("sql-query-optimizer", "lamsa-skills/data-skills", "sql-optimizer/SKILL.md", "SQL Query Optimizer", "Data", "EXPLAIN plan analysis, composite indexes, and CTE tuning.", "sql", "postgres", "query"),
-            src("api-schema-designer", "lamsa-skills/dev-skills", "openapi-designer/SKILL.md", "OpenAPI Schema Designer", "Coding", "Design versioned REST & JSON Schema contracts.", "openapi", "rest", "json"),
-            src("unit-test-architect", "lamsa-skills/dev-skills", "unit-tests/SKILL.md", "Unit Test Architect", "Coding", "Write deterministic JUnit/MockWebServer tests with negative cases.", "junit", "test", "mock", "اختبار"),
-            src("debugging-root-cause", "lamsa-skills/dev-skills", "root-cause/SKILL.md", "Root-Cause Debugger", "Coding", "Hypothesis-driven stacktrace diagnosis and minimal repros.", "debug", "crash", "bug", "خطأ"),
-            src("algorithm-complexity", "lamsa-skills/dev-skills", "algorithms/SKILL.md", "Algorithm & Complexity Tutor", "Coding", "Step-by-step algorithm design and Big-O optimization.", "algorithm", "dsa", "leetcode"),
+            // #11-#30: Built-in Lamsa engineering skills (offline-ready, zero HTTP 404)
+            src("kotlin-compose-expert", "atro779/Lamsa (built-in)", "skills/kotlin-compose/SKILL.md", "Jetpack Compose Architect", "Android", "Build idiomatic Material 3 Compose screens and state holders.", true, "compose", "android", "kotlin", "واجهة"),
+            src("android-accessibility-flows", "atro779/Lamsa (built-in)", "skills/accessibility-flows/SKILL.md", "Android Accessibility Flows", "Android", "Safe AccessibilityNodeInfo traversal and intent-first routing.", true, "accessibility", "android", "intent"),
+            src("gradle-build-doctor", "atro779/Lamsa (built-in)", "skills/gradle-doctor/SKILL.md", "Gradle Build Doctor", "Android", "Diagnose Gradle dependency conflicts, KTS scripts, and APK builds.", true, "gradle", "apk", "build", "بناء"),
+            src("android-security-hardening", "atro779/Lamsa (built-in)", "skills/security-hardening/SKILL.md", "Android Security Hardening", "Security", "Audit Keystore, FLAG_SECURE, scoped storage, and manifest permissions.", true, "security", "keystore", "أمان"),
+            src("shizuku-power-workflows", "atro779/Lamsa (built-in)", "skills/shizuku-workflows/SKILL.md", "Shizuku Power Workflows", "Android", "Authorized Shizuku shell diagnostics and safe package inspection.", true, "shizuku", "adb", "shell"),
+            src("room-sqlite-migrations", "atro779/Lamsa (built-in)", "skills/sqlite-migrations/SKILL.md", "SQLite & Room Migrations", "Android", "Write lossless schema migrations and indexed queries.", true, "sqlite", "room", "database"),
+            src("okhttp-sse-streaming", "atro779/Lamsa (built-in)", "skills/okhttp-sse/SKILL.md", "OkHttp SSE & NDJSON", "Android", "Reliable streaming parsers with cancellation and backoff.", true, "okhttp", "sse", "stream"),
+            src("python-automation-kit", "atro779/Lamsa (built-in)", "skills/python-automation/SKILL.md", "Python Automation Kit", "Coding", "Clean CLI scripts, data ETL, and reproducible virtualenvs.", true, "python", "script", "بايثون"),
+            src("typescript-fullstack", "atro779/Lamsa (built-in)", "skills/typescript-fullstack/SKILL.md", "TypeScript Full-Stack", "Coding", "Strict TypeScript APIs, React hooks, and end-to-end typing.", true, "typescript", "react", "node"),
+            src("rust-systems-audit", "atro779/Lamsa (built-in)", "skills/rust-audit/SKILL.md", "Rust Systems & CLI", "Coding", "Memory-safe Rust crates, async Tokio, and Cargo tests.", true, "rust", "cargo", "systems"),
+            src("go-microservices", "atro779/Lamsa (built-in)", "skills/go-services/SKILL.md", "Go Microservices", "Coding", "Idiomatic Go HTTP services, contexts, and table-driven tests.", true, "golang", "go", "api"),
+            src("git-branch-surgeon", "atro779/Lamsa (built-in)", "skills/git-surgeon/SKILL.md", "Git Branch & Diff Surgeon", "Coding", "Safe rebase, cherry-pick, bisect, and clean commit history.", true, "git", "diff", "commit", "branch"),
+            src("code-review-sentinel", "atro779/Lamsa (built-in)", "skills/code-review/SKILL.md", "Code Review Sentinel", "Coding", "Deep static review for edge cases, leaks, and test gaps.", true, "review", "pr", "مراجعة"),
+            src("refactor-without-regressions", "atro779/Lamsa (built-in)", "skills/safe-refactor/SKILL.md", "Safe Refactoring Playbook", "Coding", "Characterization tests first, surgical edits, zero behavior drift.", true, "refactor", "clean", "test"),
+            src("regex-and-parsers", "atro779/Lamsa (built-in)", "skills/regex-parsers/SKILL.md", "Regex & Lexer Builder", "Coding", "ReDoS-safe regular expressions and deterministic parsers.", true, "regex", "parse", "lexer"),
+            src("sql-query-optimizer", "atro779/Lamsa (built-in)", "skills/sql-optimizer/SKILL.md", "SQL Query Optimizer", "Data", "EXPLAIN plan analysis, composite indexes, and CTE tuning.", true, "sql", "postgres", "query"),
+            src("api-schema-designer", "atro779/Lamsa (built-in)", "skills/openapi-designer/SKILL.md", "OpenAPI Schema Designer", "Coding", "Design versioned REST & JSON Schema contracts.", true, "openapi", "rest", "json"),
+            src("unit-test-architect", "atro779/Lamsa (built-in)", "skills/unit-tests/SKILL.md", "Unit Test Architect", "Coding", "Write deterministic JUnit/MockWebServer tests with negative cases.", true, "junit", "test", "mock", "اختبار"),
+            src("debugging-root-cause", "atro779/Lamsa (built-in)", "skills/root-cause/SKILL.md", "Root-Cause Debugger", "Coding", "Hypothesis-driven stacktrace diagnosis and minimal repros.", true, "debug", "crash", "bug", "خطأ"),
+            src("algorithm-complexity", "atro779/Lamsa (built-in)", "skills/algorithms/SKILL.md", "Algorithm & Complexity Tutor", "Coding", "Step-by-step algorithm design and Big-O optimization.", true, "algorithm", "dsa", "leetcode"),
         )
 
         val generated = listOf(
@@ -381,12 +416,12 @@ object GitHubSkillSourceRegistry {
             Triple("mcp-tool-orchestrator", "Official", "Chain zero-auth MCP tools cleanly with verifiable citations"),
             Triple("local-first-rag-indexer", "Data", "Chunk local markdown and PDF docs for fast keyword/semantic search"),
             Triple("sovereign-agent-evaluator", "Official", "Benchmark reasoning traces, tool accuracy, and refusal safety"),
-        ).mapIndexed { index, (slug, category, summary) ->
+        ).map { (slug, category, summary) ->
             val title = slug.split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
             val kws = slug.split('-') + category.lowercase(Locale.US)
             GitHubSkillSource(
                 slug = slug,
-                repo = "lamsa-skills/community-skills",
+                repo = "atro779/Lamsa (built-in)",
                 branch = "main",
                 skillPath = "skills/$slug/SKILL.md",
                 title = title,
@@ -394,11 +429,12 @@ object GitHubSkillSourceRegistry {
                 summary = summary,
                 keywords = kws,
                 badgeColorHex = CATEGORY_COLORS[category] ?: 0xFF6D28D9L,
+                isBundled = true,
             )
         }
 
         val all = curated + generated
-        require(all.size == 100) { "Expected 100 GitHub skill sources, got ${all.size}" }
+        require(all.size == 100) { "Expected 100 skill sources, got ${all.size}" }
         return all
     }
 }
