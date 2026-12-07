@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.BuildConfig
 import com.lamsa.agent.core.AnswerLength
+import com.lamsa.agent.tools.MediaDownloadTool
 import com.lamsa.agent.core.Personalization
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.app.ReasoningEffort
@@ -95,8 +96,10 @@ import com.lamsa.agent.ui.theme.PuSwitch
 import com.lamsa.agent.ui.theme.Segmented
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** Who the app talks to the model as. */
@@ -169,7 +172,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var permissions by remember { mutableStateOf(Permissions.check(context)) }
-    LaunchedEffect(resumeTick) { permissions = Permissions.check(context) }
+    LaunchedEffect(resumeTick) {
+        permissions = Permissions.check(context)
+        mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
+    }
     var themeDialog by remember { mutableStateOf(false) }
     var deleteAllDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
@@ -178,6 +184,8 @@ fun SettingsScreen(
     var permissionsOpen by rememberSaveable { mutableStateOf(false) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var mediaEngineStatus by remember { mutableStateOf("Checking media engine…") }
+    var updatingMediaEngine by remember { mutableStateOf(false) }
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val modelAuto by settings.modelAuto.collectAsState(true)
     val retention by settings.retentionDays.collectAsState(0)
@@ -316,6 +324,36 @@ fun SettingsScreen(
                     lineHeight = 17.sp,
                     color = c.textSub,
                 )
+            }
+
+            Section(tr("Media engine", "محرك الوسائط"))
+            Group {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(tr("yt-dlp extractor", "محرك استخراج الوسائط"), fontSize = 15.sp, color = c.text)
+                        Text(mediaEngineStatus, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
+                    }
+                    TextButton(
+                        enabled = !updatingMediaEngine && !mediaEngineStatus.startsWith("Direct HTTP only"),
+                        onClick = {
+                            updatingMediaEngine = true
+                            scope.launch {
+                                try {
+                                    val outcome = withContext(Dispatchers.IO) { MediaDownloadTool.checkOrUpdateYtDlp(context) }
+                                    mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
+                                    Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+                                } finally {
+                                    updatingMediaEngine = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(if (updatingMediaEngine) tr("Updating…", "جارٍ التحديث…") else tr("Update yt-dlp", "تحديث yt-dlp"))
+                    }
+                }
             }
 
             Section(tr("Sync & Skills", "المزامنة والمهارات"))
