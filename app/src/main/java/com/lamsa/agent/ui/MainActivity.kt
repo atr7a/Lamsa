@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openRequest = conversationOf(intent)
         if (savedInstanceState == null) nudgeRequest = nudgeOf(intent)
         if (savedInstanceState == null) screenRequest = screenOf(intent)
-        if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent)
+        if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent)
         // The theme is read off the main thread (AppGraph); hold the first frame until it is known, so the
         // screen never flashes the other theme. The window background (values/values-night) shows meanwhile.
         val content = findViewById<View>(android.R.id.content)
@@ -195,7 +195,24 @@ class MainActivity : ComponentActivity() {
         conversationOf(intent)?.let { openRequest = it }
         nudgeOf(intent)?.let { nudgeRequest = it }
         screenOf(intent)?.let { screenRequest = it }
-        WidgetLinks.promptOf(this, intent)?.let { promptRequest = it }
+        (WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent))?.let { promptRequest = it }
+    }
+
+    /** A browser's Share action is an explicit request to inspect the shared page. */
+    private fun sharedLinkPromptOf(intent: Intent?): WidgetPrompt? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        if (sharedText.isBlank()) return null
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+        val payload = buildString {
+            appendLine("Analyze the page or media link I explicitly shared from another app.")
+            appendLine("Find a playable audio/video stream when a public, non-DRM source is available.")
+            appendLine("Do not bypass DRM, authentication, private sessions, or paywalls; explain any access limitation.")
+            if (subject.isNotBlank()) appendLine("Shared title: ${subject.take(300)}")
+            appendLine("Shared content:")
+            append(sharedText.take(8_000))
+        }
+        return WidgetPrompt(text = payload, typed = true)
     }
 
     override fun onStart() {
