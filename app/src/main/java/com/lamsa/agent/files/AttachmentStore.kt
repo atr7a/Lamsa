@@ -64,6 +64,14 @@ class AttachmentStore(context: Context) {
             }
         } catch (_: Exception) { null } ?: uri.lastPathSegment ?: tr("video", "video")
         val mime = resolver.getType(uri) ?: "video/*"
+        val allowedExtensions = setOf("mp4", "m4v", "mov", "webm", "mkv", "3gp", "ts")
+        val sourceExtension = name.substringAfterLast('.', "").lowercase()
+        val extension = sourceExtension.takeIf { it in allowedExtensions } ?: when (mime.lowercase()) {
+            "video/webm" -> "webm"
+            "video/quicktime" -> "mov"
+            "video/3gpp" -> "3gp"
+            else -> "mp4"
+        }
         val declaredSize = try {
             resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getLong(0).takeIf { it >= 0L } else null
@@ -72,7 +80,7 @@ class AttachmentStore(context: Context) {
         if (declaredSize != null && declaredSize > MAX_SINGLE_ATTACHMENT_BYTES) {
             return@withContext Result.Refused(tr("Video exceeds the 20 MB limit", "الفيديو يتجاوز حد 20 ميغابايت"))
         }
-        val target = File(dir, "${UUID.randomUUID()}.media")
+        val target = File(dir, "${UUID.randomUUID()}.$extension")
         try {
             val currentUsage = AttachmentFiles.totalBytes(dir)
             if (currentUsage >= MAX_ATTACHMENT_STORAGE_BYTES) {
