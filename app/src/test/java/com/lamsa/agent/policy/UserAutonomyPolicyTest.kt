@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UserAutonomyPolicyTest {
-    @Test fun tenIndependentCapabilitiesExistAndAreNamed() {
-        assertEquals(10, ToolCapability.entries.size)
-        assertEquals(10, ToolCapability.entries.map { it.preferenceKey }.distinct().size)
+    @Test fun eightIndependentCapabilitiesExistAndAreNamed() {
+        assertEquals(8, ToolCapability.entries.size)
+        assertEquals(8, ToolCapability.entries.map { it.preferenceKey }.distinct().size)
     }
 
     @Test fun disabledCapabilityAndMissingPermissionAlwaysBlock() {
