@@ -54,8 +54,6 @@ class SovereignToolKitExecutor(
     private val documentTool: DocumentFormatTool? = null,
     private val pathResolver: com.lamsa.agent.files.RestrictedPathAccessResolver? = null,
     private val interactionRouter: com.lamsa.agent.control.SixLevelInteractionRouter? = null,
-    private val lanHttpTool: LanHttpTool? = null,
-    private val wifiScannerTool: WifiScannerTool? = null,
     private val fileWorkbenchTool: FileWorkbenchToolModule? = null,
     private val notificationBrainTool: NotificationBrainTool? = null,
     private val clipboardMemoryTool: ClipboardMemoryTool? = null,
@@ -274,24 +272,6 @@ class SovereignToolKitExecutor(
                         ),
                     )
                     SovereignToolOutput(call.toolName, success = res.ok, output = res.summary)
-                }
-
-                "lan_http_request", "lan_ping" -> {
-                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
-                    val tool = lanHttpTool ?: LanHttpTool(
-                        baseClient = http,
-                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.LAN_HTTP) },
-                    )
-                    dispatchToolModule(tool, call)
-                }
-
-                "wifi_scan_channels" -> {
-                    val gate = capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL
-                    val tool = wifiScannerTool ?: WifiScannerTool(
-                        source = null,
-                        enabledProvider = { gate.isEnabled(com.lamsa.agent.policy.ToolCapability.WIFI_SCANNER) },
-                    )
-                    dispatchToolModule(tool, call)
                 }
 
                 FileWorkbenchToolModule.TOOL_EXTRACT,
