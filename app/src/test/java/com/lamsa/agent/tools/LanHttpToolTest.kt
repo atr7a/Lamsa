@@ -44,6 +44,33 @@ class LanHttpToolTest {
         }
     }
 
+    @Test fun followsPrivateRedirectAndReportsFinalUrl() = runTest {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "/final"))
+        server.enqueue(MockResponse().addHeader("Content-Type", "text/plain").setBody("router-ok"))
+        server.start()
+        try {
+            val out = LanHttpTool().execute(server.url("/start").toString())
+            assertTrue(out, out.contains("HTTP 200"))
+            assertTrue(out, out.contains("router-ok"))
+            assertTrue(out, out.contains("/final"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun blocksRedirectFromPrivateLanToPublicHost() = runTest {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "http://8.8.8.8/private-data"))
+        server.start()
+        try {
+            val out = LanHttpTool().execute(server.url("/start").toString())
+            assertTrue(out, out.contains("BLOCKED: LAN redirect target"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun blocksRequestWhenDisabledInSettings() = runTest {
         val tool = LanHttpTool(enabledProvider = { false })
         val res = tool.run("lan_http_request", kotlinx.serialization.json.buildJsonObject {}, object : com.lamsa.agent.core.ToolContext {
