@@ -445,7 +445,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     act(id) {
                         connectors.setToken(id, token)
                         status[id] = try {
-                            tr("${connectors.testServer(id)} tools", "도구 ${connectors.testServer(id)}개")
+                            run {
+                                val toolCount = connectors.testServer(id)
+                                tr("$toolCount tools", "도구 ${toolCount}개")
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -456,7 +459,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 onTest = {
                     act(id) {
                         status[id] = try {
-                            tr("${connectors.testServer(id)} tools", "도구 ${connectors.testServer(id)}개")
+                            run {
+                                val toolCount = connectors.testServer(id)
+                                tr("$toolCount tools", "도구 ${toolCount}개")
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
