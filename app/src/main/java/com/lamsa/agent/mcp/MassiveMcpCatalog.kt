@@ -74,7 +74,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 32
+    const val TARGET_CATALOG_SIZE = 34
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -311,6 +311,29 @@ object MassiveMcpCatalog {
             category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
             keywords = listOf("astro", "web", "frontend", "static site", "documentation"),
             sampleTools = listOf("search_astro_docs"), icon = "🚀",
+        ),
+
+        McpCatalogEntry(
+            id = "remote_claude_academy",
+            name = "Claude Academy",
+            description = "Official Anthropic public learning MCP. Read-only search, list and fetch of courses and tutorials; no sign-in required.",
+            endpointUrl = "https://academy.claude.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("claude", "anthropic", "academy", "courses", "tutorials", "learning"),
+            sampleTools = listOf("search_academy", "list_content", "get_content"),
+            icon = "🎓",
+        ),
+        McpCatalogEntry(
+            id = "remote_openai_docs",
+            name = "OpenAI Developer Docs",
+            description = "Official OpenAI documentation MCP. Read-only documentation search; no API key required for the public docs endpoint.",
+            endpointUrl = "https://developers.openai.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("openai", "api", "responses", "agents", "models", "documentation"),
+            sampleTools = listOf("search_openai_docs"),
+            icon = "🤖",
         ),
 
         // Open-source reference servers / community implementations. The Android client cannot launch stdio.
