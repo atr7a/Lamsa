@@ -9,24 +9,29 @@ enum class McpTransportKind {
     REMOTE_STREAMABLE_HTTP,
 }
 
-enum class McpCatalogCategory(val label: String) {
-    LOCAL_BUILTIN("Built-in Kotlin"),
-    DOCS_RESEARCH("Docs & Research"),
-    DEVELOPER("Developer & Git"),
-    WEB_BROWSER("Web & Browser"),
-    FILES_DOCUMENTS("Files & Documents"),
-    CLOUD_STORAGE("Cloud & Drive"),
-    DATA_SCIENCE("Data & APIs"),
-    PRODUCTIVITY("Productivity"),
-    MEDIA_CREATIVE("Media & Audio"),
-    NETWORK_SYSTEM("Network & System"),
+enum class McpCatalogCategory(val label: String, val icon: String) {
+    LOCAL_BUILTIN("Built-in Lamsa", "📱"),
+    DOCS_RESEARCH("Docs & Research", "📚"),
+    DEVELOPER("Developer & Git", "🧑‍💻"),
+    WEB_BROWSER("Web & Browser", "🌐"),
+    FILES_DOCUMENTS("Files & Documents", "🗂️"),
+    CLOUD_STORAGE("Cloud & Drive", "☁️"),
+    DATA_SCIENCE("Data & APIs", "📊"),
+    PRODUCTIVITY("Productivity", "✅"),
+    MEDIA_CREATIVE("Media & Audio", "🎬"),
+    NETWORK_SYSTEM("Network & System", "🔌"),
 }
 
+/**
+ * One honest catalog record. A GitHub source URL is a project/repository reference, not a live endpoint.
+ * Self-hosted entries intentionally have no endpoint URL and cannot be added until the user hosts them
+ * behind an HTTP/SSE MCP endpoint supported by the current Android client.
+ */
 data class McpCatalogEntry(
     val id: String,
     val name: String,
     val description: String,
-    val endpointUrl: String,
+    val endpointUrl: String?,
     val transport: McpTransportKind,
     val category: McpCatalogCategory,
     val requiresAuth: Boolean,
@@ -34,14 +39,19 @@ data class McpCatalogEntry(
     val keywords: List<String>,
     val sampleTools: List<String>,
     val verifiedLive: Boolean = false,
+    val icon: String = category.icon,
+    val sourceRepository: String? = null,
+    val selfHostedOnly: Boolean = false,
 ) {
-    /** Converts a remote entry into an [McpServer] ready for [McpRegistry]. */
-    fun toMcpServer(enabled: Boolean = autoEnabled): McpServer = McpServer(
-        id = id,
-        name = name,
-        url = endpointUrl,
-        enabled = enabled,
-    )
+    val canConnectFromApp: Boolean
+        get() = !selfHostedOnly && transport != McpTransportKind.LOCAL_KOTLIN &&
+            endpointUrl?.startsWith("https://", ignoreCase = true) == true
+
+    /** Returns null for native built-ins and recipes without a running remote endpoint. */
+    fun toMcpServer(enabled: Boolean = autoEnabled): McpServer? {
+        val url = endpointUrl?.takeIf { canConnectFromApp } ?: return null
+        return McpServer(id = id, name = id, url = url, enabled = enabled)
+    }
 
     fun toLiveBadge(
         toolName: String,
@@ -59,303 +69,249 @@ data class McpCatalogEntry(
 }
 
 /**
- * Curated MCP catalog prioritizing verified local Kotlin built-ins and real public Remote HTTP/SSE
- * MCP endpoints (Context7, DeepWiki, Cloudflare Docs, Semgrep, GitHub, Google Drive, Linear, Notion, Sentry).
+ * A curated catalogue, not a fabricated server count.
+ * Only first-party native tools are marked verified. Remote endpoints remain unverified until
+ * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
+    const val TARGET_CATALOG_SIZE = 23
 
-    const val TARGET_CATALOG_SIZE = 610
-
-    private val flagshipEntries: List<McpCatalogEntry> = listOf(
-        // Local Kotlin Zero-Auth Built-ins (verifiedLive = true, autoEnabled = true)
+    private val entriesInternal: List<McpCatalogEntry> = listOf(
+        // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
         McpCatalogEntry(
             id = "local_open_meteo",
             name = "Open-Meteo Weather",
-            description = "Free live weather forecasts, wind speed, and WMO conditions by latitude/longitude without API keys.",
-            endpointUrl = "local://open-meteo",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.LOCAL_BUILTIN,
-            requiresAuth = false,
-            autoEnabled = true,
+            description = "On-device integration for live weather forecasts; exposed as a native Lamsa tool.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.DATA_SCIENCE, requiresAuth = false, autoEnabled = true,
             keywords = listOf("weather", "forecast", "temperature", "rain", "طقس", "حرارة", "مطر"),
-            sampleTools = listOf("get_weather"),
-            verifiedLive = true,
+            sampleTools = listOf("get_weather"), verifiedLive = true, icon = "🌤️",
         ),
         McpCatalogEntry(
             id = "local_web_fetch",
             name = "Web Fetch & Docs Reader",
-            description = "Fetches and extracts clean readable Markdown/text from any public HTTPS webpage.",
-            endpointUrl = "local://web-fetch",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.WEB_BROWSER,
-            requiresAuth = false,
-            autoEnabled = true,
-            keywords = listOf("fetch", "url", "webpage", "read page", "article", "جلب", "صفحة", "رابط"),
-            sampleTools = listOf("code_web_fetch_markdown", "web_search"),
-            verifiedLive = true,
+            description = "Native Lamsa HTTPS page fetch and readable text extraction.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.WEB_BROWSER, requiresAuth = false, autoEnabled = true,
+            keywords = listOf("fetch", "url", "webpage", "article", "جلب", "صفحة", "رابط"),
+            sampleTools = listOf("code_web_fetch_markdown"), verifiedLive = true, icon = "🌍",
         ),
         McpCatalogEntry(
             id = "local_documents",
             name = "Universal Document Studio",
-            description = "Read, create, and convert PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, and ZIP files on-device.",
-            endpointUrl = "local://documents",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.FILES_DOCUMENTS,
-            requiresAuth = false,
-            autoEnabled = true,
-            keywords = listOf("pdf", "docx", "xlsx", "csv", "json", "markdown", "html", "zip", "document", "مستند", "ملف"),
-            sampleTools = listOf("read_document", "create_document"),
-            verifiedLive = true,
+            description = "Native PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT and ZIP tools.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.FILES_DOCUMENTS, requiresAuth = false, autoEnabled = true,
+            keywords = listOf("pdf", "docx", "xlsx", "csv", "json", "document", "مستند", "ملف"),
+            sampleTools = listOf("read_document", "create_document"), verifiedLive = true, icon = "📄",
         ),
         McpCatalogEntry(
             id = "local_dev_workbench",
-            name = "Mobile Coding Suite (OpenCode / Claude Code)",
-            description = "Surgical patch_edit, recursive regex grep, glob, symbol outline, persistent todo tracker, and Git VCS.",
-            endpointUrl = "local://dev-workbench",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.DEVELOPER,
-            requiresAuth = false,
-            autoEnabled = true,
-            keywords = listOf("git", "diff", "grep", "glob", "patch", "outline", "code", "workspace", "كود", "مشروع"),
+            name = "Mobile Coding Workbench",
+            description = "Native patch, grep, glob, outline, todo and Git tools in the Lamsa workspace.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = false, autoEnabled = true,
+            keywords = listOf("git", "diff", "grep", "glob", "patch", "outline", "code", "كود", "مشروع"),
             sampleTools = listOf("code_patch_edit", "code_grep_ast", "code_glob", "code_outline", "code_todo_tracker", "git_status"),
-            verifiedLive = true,
+            verifiedLive = true, icon = "💻",
         ),
         McpCatalogEntry(
             id = "local_videos_player",
-            name = "In-Chat Video & Stream Studio",
-            description = "Find local gallery videos and extract direct .mp4/.m3u8 streams for inline chat playback.",
-            endpointUrl = "local://videos-player",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.MEDIA_CREATIVE,
-            requiresAuth = false,
-            autoEnabled = true,
+            name = "In-Chat Video Player",
+            description = "Find gallery videos and discover direct MP4/HLS sources for the chat player.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.MEDIA_CREATIVE, requiresAuth = false, autoEnabled = true,
             keywords = listOf("video", "stream", "mp4", "m3u8", "movie", "play", "فيديو", "فيلم", "تشغيل"),
-            sampleTools = listOf("videos_find", "extract_video_stream"),
-            verifiedLive = true,
+            sampleTools = listOf("videos_find", "extract_video_stream"), verifiedLive = true, icon = "🎞️",
         ),
         McpCatalogEntry(
             id = "local_media_downloader",
-            name = "Direct Media & URL Downloader",
-            description = "Downloads direct media/file URLs (MP4/MP3/PDF/ZIP) into Lamsa Downloads with filename sanitization.",
-            endpointUrl = "local://media-downloader",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.MEDIA_CREATIVE,
-            requiresAuth = false,
-            autoEnabled = true,
+            name = "Direct Media Downloader",
+            description = "Native direct-file downloads; does not imply that yt-dlp is bundled.",
+            endpointUrl = null, transport = McpTransportKind.LOCAL_KOTLIN,
+            category = McpCatalogCategory.MEDIA_CREATIVE, requiresAuth = false, autoEnabled = true,
             keywords = listOf("download", "mp3", "mp4", "url", "file", "تحميل", "تنزيل"),
-            sampleTools = listOf("download_media", "download_url"),
-            verifiedLive = true,
+            sampleTools = listOf("download_media", "download_url"), verifiedLive = true, icon = "⬇️",
         ),
-        // Verified Public Zero-Auth Remote HTTP/SSE Flagships
+
+        // Remote HTTP endpoints from projects/services with an explicit user-triggered connection test.
         McpCatalogEntry(
             id = "remote_context7",
-            name = "Context7 Library Docs",
-            description = "Up-to-date version-specific documentation and code examples for thousands of libraries and frameworks.",
+            name = "Context7 Documentation",
+            description = "Version-aware library documentation and examples. Connection is tested when added.",
             endpointUrl = "https://mcp.context7.com/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DOCS_RESEARCH,
-            requiresAuth = false,
-            autoEnabled = true,
-            keywords = listOf("docs", "documentation", "library", "api", "kotlin", "compose", "react", "sdk", "توثيق", "مكتبة"),
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("docs", "documentation", "library", "api", "kotlin", "compose", "react", "sdk"),
             sampleTools = listOf("resolve-library-id", "get-library-docs"),
-            verifiedLive = true,
+            icon = "📘", sourceRepository = "https://github.com/upstash/context7",
         ),
         McpCatalogEntry(
             id = "remote_deepwiki",
             name = "DeepWiki GitHub Explorer",
-            description = "Instant architectural wiki and codebase Q&A for any public GitHub repository without authentication.",
+            description = "Hosted repository documentation and architecture Q&A. Connection must be tested by Lamsa.",
             endpointUrl = "https://mcp.deepwiki.com/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DOCS_RESEARCH,
-            requiresAuth = false,
-            autoEnabled = true,
-            keywords = listOf("deepwiki", "github", "repo", "architecture", "explain repo", "مستودع", "شرح كود"),
-            sampleTools = listOf("read_wiki_structure", "ask_question"),
-            verifiedLive = true,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("deepwiki", "github", "repo", "architecture", "مستودع", "شرح كود"),
+            sampleTools = listOf("read_wiki_structure", "ask_question"), icon = "🧭",
         ),
         McpCatalogEntry(
             id = "remote_cloudflare_docs",
-            name = "Cloudflare Developer Docs MCP",
-            description = "Official zero-auth Cloudflare Workers, Pages, R2, and Zero Trust documentation search.",
+            name = "Cloudflare Developer Docs",
+            description = "Hosted Cloudflare documentation MCP endpoint. Verify availability when connecting.",
             endpointUrl = "https://docs.mcp.cloudflare.com/sse",
             transport = McpTransportKind.REMOTE_HTTP_SSE,
-            category = McpCatalogCategory.DOCS_RESEARCH,
-            requiresAuth = false,
-            autoEnabled = true,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
             keywords = listOf("cloudflare", "workers", "r2", "tunnel", "cdn", "dns"),
-            sampleTools = listOf("search_cloudflare_documentation"),
-            verifiedLive = true,
+            sampleTools = listOf("search_cloudflare_documentation"), icon = "☁️",
         ),
         McpCatalogEntry(
             id = "remote_semgrep",
-            name = "Semgrep Security Scanner MCP",
-            description = "Static security analysis and vulnerability rule lookup for Kotlin, Python, JS/TS, and Go.",
+            name = "Semgrep Security MCP",
+            description = "Hosted security-analysis integration. Availability and exposed tools are verified on connect.",
             endpointUrl = "https://mcp.semgrep.ai/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DEVELOPER,
-            requiresAuth = false,
-            autoEnabled = true,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = false, autoEnabled = false,
             keywords = listOf("security", "semgrep", "sast", "audit", "vulnerability", "أمان", "ثغرة"),
-            sampleTools = listOf("semgrep_scan", "get_abstract_syntax_tree"),
-            verifiedLive = true,
-        ),
-        // Verified Auth-backed Flagships (requiresAuth = true, autoEnabled = false until connected)
-        McpCatalogEntry(
-            id = "remote_google_drive",
-            name = "Google Drive MCP",
-            description = "List Drive files and folders, create Lamsa Backups folder, and read/write cloud documents.",
-            endpointUrl = "https://www.googleapis.com/drive/v3",
-            transport = McpTransportKind.LOCAL_KOTLIN,
-            category = McpCatalogCategory.CLOUD_STORAGE,
-            requiresAuth = true,
-            autoEnabled = false,
-            keywords = listOf("drive", "google drive", "backup", "cloud file", "درايف", "نسخة احتياطية"),
-            sampleTools = listOf("gdrive_list_files", "gdrive_create_folder", "gdrive_read_file", "gdrive_write_file"),
-            verifiedLive = true,
+            sampleTools = listOf("semgrep_scan"), icon = "🛡️",
         ),
         McpCatalogEntry(
             id = "remote_github",
             name = "GitHub Official MCP",
-            description = "Inspect repositories, issues, pull requests, releases, and Gists on GitHub.",
+            description = "GitHub's official MCP server; authentication and GitHub permissions are required.",
             endpointUrl = "https://api.githubcopilot.com/mcp/",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DEVELOPER,
-            requiresAuth = true,
-            autoEnabled = false,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("github", "issue", "pr", "pull request", "gist", "commit", "release"),
             sampleTools = listOf("search_repositories", "get_file_contents", "list_issues"),
-            verifiedLive = true,
+            icon = "🐙", sourceRepository = "https://github.com/github/github-mcp-server",
         ),
         McpCatalogEntry(
             id = "remote_notion",
             name = "Notion Official MCP",
-            description = "Search, read, and update Notion pages and databases with OAuth.",
+            description = "Notion workspace search and page tools; OAuth is required.",
             endpointUrl = "https://mcp.notion.com/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.PRODUCTIVITY,
-            requiresAuth = true,
-            autoEnabled = false,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
             keywords = listOf("notion", "notes", "wiki", "database", "page"),
-            sampleTools = listOf("search", "fetch", "create-pages"),
-            verifiedLive = true,
+            sampleTools = listOf("search", "fetch"), icon = "📝",
         ),
         McpCatalogEntry(
             id = "remote_linear",
             name = "Linear Official MCP",
-            description = "Manage Linear issues, projects, and sprints directly from Lamsa.",
+            description = "Linear issue and project integration; login and workspace permissions may be required.",
             endpointUrl = "https://mcp.linear.app/sse",
             transport = McpTransportKind.REMOTE_HTTP_SSE,
-            category = McpCatalogCategory.PRODUCTIVITY,
-            requiresAuth = true,
-            autoEnabled = false,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
             keywords = listOf("linear", "issue", "sprint", "ticket"),
-            sampleTools = listOf("list_issues", "create_issue"),
-            verifiedLive = true,
+            sampleTools = listOf("list_issues", "create_issue"), icon = "📋",
         ),
         McpCatalogEntry(
             id = "remote_sentry",
             name = "Sentry Official MCP",
-            description = "Inspect stacktraces, crashes, and release regressions from Sentry.",
+            description = "Sentry issue and crash-analysis integration; connect and verify your organization access.",
             endpointUrl = "https://mcp.sentry.dev/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DEVELOPER,
-            requiresAuth = true,
-            autoEnabled = false,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("sentry", "crash", "error", "stacktrace"),
-            sampleTools = listOf("list_issues", "get_issue_details"),
-            verifiedLive = true,
+            sampleTools = listOf("list_issues", "get_issue_details"), icon = "🐛",
+        ),
+
+        // Open-source reference servers / community implementations. The Android client cannot launch stdio.
+        McpCatalogEntry(
+            id = "host_filesystem",
+            name = "Filesystem MCP",
+            description = "Scoped file operations. Host it as Streamable HTTP before connecting from Android.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.FILES_DOCUMENTS, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("filesystem", "files", "read", "write", "directory"),
+            sampleTools = listOf("read_file", "list_directory"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+            selfHostedOnly = true, icon = "📁",
+        ),
+        McpCatalogEntry(
+            id = "host_git",
+            name = "Git MCP",
+            description = "Repository status, history and diffs. Host as Streamable HTTP; bind only approved repositories.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("git", "repository", "commit", "diff", "branch"),
+            sampleTools = listOf("git_status", "git_log", "git_diff"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/git",
+            selfHostedOnly = true, icon = "🌿",
+        ),
+        McpCatalogEntry(
+            id = "host_memory",
+            name = "Knowledge Graph Memory MCP",
+            description = "Persistent entity and relationship memory. Host privately and define retention before use.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("memory", "knowledge graph", "entities", "relationships", "ذاكرة"),
+            sampleTools = listOf("create_entities", "search_nodes", "open_nodes"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/memory",
+            selfHostedOnly = true, icon = "🧠",
+        ),
+        McpCatalogEntry(
+            id = "host_fetch",
+            name = "Fetch MCP",
+            description = "Fetches and converts web pages to model-friendly text. Host behind an HTTP transport.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.WEB_BROWSER, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("fetch", "web", "url", "html", "page"),
+            sampleTools = listOf("fetch"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
+            selfHostedOnly = true, icon = "🕸️",
+        ),
+        McpCatalogEntry(
+            id = "host_sequential_thinking",
+            name = "Sequential Thinking MCP",
+            description = "Structured task decomposition tool. It is a server recipe, not an exposed model reasoning trace.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("sequential", "thinking", "planning", "steps", "خطة"),
+            sampleTools = listOf("sequentialthinking"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
+            selfHostedOnly = true, icon = "🧩",
+        ),
+        McpCatalogEntry(
+            id = "host_time",
+            name = "Time MCP",
+            description = "Time-zone and time conversion utilities. Host as Streamable HTTP to use from Android.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("time", "timezone", "date", "clock", "وقت"),
+            sampleTools = listOf("get_current_time", "convert_time"), sourceRepository = "https://github.com/modelcontextprotocol/servers/tree/main/src/time",
+            selfHostedOnly = true, icon = "🕒",
+        ),
+        McpCatalogEntry(
+            id = "host_playwright",
+            name = "Microsoft Playwright MCP",
+            description = "Browser automation and page interaction. Runs as a server; host it remotely before Android can connect.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.WEB_BROWSER, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("playwright", "browser", "automation", "click", "web"),
+            sampleTools = listOf("browser_navigate", "browser_click", "browser_snapshot"),
+            sourceRepository = "https://github.com/microsoft/playwright-mcp", selfHostedOnly = true, icon = "🎭",
+        ),
+        McpCatalogEntry(
+            id = "host_youtube_transcript",
+            name = "YouTube Transcript MCP",
+            description = "Extracts video captions/transcripts where available; it does not download or bypass DRM.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.MEDIA_CREATIVE, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("youtube", "transcript", "captions", "subtitle", "ترجمة", "يوتيوب"),
+            sampleTools = listOf("get_transcript"), sourceRepository = "https://github.com/kimtaeyoon83/mcp-server-youtube-transcript",
+            selfHostedOnly = true, icon = "▶️",
+        ),
+        McpCatalogEntry(
+            id = "host_brave_search",
+            name = "Brave Search MCP",
+            description = "Web search server. Self-hosting requires a Brave Search API key and outbound network access.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.WEB_BROWSER, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("brave", "search", "web search", "internet", "بحث"),
+            sampleTools = listOf("brave_web_search", "brave_local_search"),
+            sourceRepository = "https://github.com/brave/brave-search-mcp-server", selfHostedOnly = true, icon = "🦁",
         ),
     )
 
-    private val domainTemplates: List<Triple<McpCatalogCategory, String, Boolean>> = listOf(
-        Triple(McpCatalogCategory.DOCS_RESEARCH, "docs", false),
-        Triple(McpCatalogCategory.DEVELOPER, "dev", false),
-        Triple(McpCatalogCategory.WEB_BROWSER, "web", false),
-        Triple(McpCatalogCategory.FILES_DOCUMENTS, "files", false),
-        Triple(McpCatalogCategory.DATA_SCIENCE, "data", false),
-        Triple(McpCatalogCategory.MEDIA_CREATIVE, "media", false),
-        Triple(McpCatalogCategory.NETWORK_SYSTEM, "net", false),
-        Triple(McpCatalogCategory.PRODUCTIVITY, "prod", true),
-        Triple(McpCatalogCategory.CLOUD_STORAGE, "cloud", true),
-    )
-
-    private val ecosystemNames: List<Pair<String, List<String>>> = listOf(
-        "MDN Web Docs" to listOf("mdn", "css", "html", "javascript", "dom"),
-        "Kotlin & Android Docs" to listOf("kotlin", "android", "jetpack", "compose", "gradle"),
-        "PubMed Medical" to listOf("pubmed", "medical", "health", "clinical"),
-        "OpenStreetMap Nominatim" to listOf("osm", "map", "geocode", "coordinates", "خريطة"),
-        "OpenLibrary Books" to listOf("books", "isbn", "author", "library", "كتاب"),
-        "Semantic Scholar" to listOf("scholar", "citations", "papers", "academic"),
-        "StackExchange Search" to listOf("stackoverflow", "error", "bug", "programming"),
-        "NPM Registry" to listOf("npm", "node", "javascript", "package"),
-        "PyPI Registry" to listOf("pypi", "python", "pip", "wheel"),
-        "Maven Central" to listOf("maven", "gradle", "artifact", "jvm", "kotlin"),
-        "Crates.io Rust" to listOf("rust", "cargo", "crate", "uniffi"),
-        "Docker Hub" to listOf("docker", "container", "image", "dockerfile"),
-        "HuggingFace Hub" to listOf("huggingface", "models", "datasets", "transformers"),
-        "CVE Security Feed" to listOf("cve", "vulnerability", "security", "advisory"),
-        "ExchangeRate Open" to listOf("currency", "exchange", "usd", "eur", "dzd", "عملة"),
-        "REST Countries" to listOf("country", "capital", "timezone", "population"),
-        "Quran & Hadith Open" to listOf("quran", "ayah", "surah", "قرآن", "آية"),
-        "Islamic Prayer Times" to listOf("prayer", "adhan", "fajr", "صلاة", "أذان"),
-        "RSS & Atom Reader" to listOf("rss", "atom", "news", "feed", "أخبار"),
-        "DNS & WHOIS Lookup" to listOf("dns", "whois", "domain", "ip", "ssl"),
-        "JSON Schema Validator" to listOf("json", "schema", "validate", "lint"),
-        "Regex Tester & Explainer" to listOf("regex", "pattern", "match"),
-        "SQLite Inspector" to listOf("sqlite", "sql", "query", "table"),
-        "Pandoc Converter" to listOf("convert", "pandoc", "docx", "pdf", "epub"),
-        "OCR & Layout Parser" to listOf("ocr", "scan", "receipt", "arabic"),
-        "FFmpeg Media Inspector" to listOf("ffmpeg", "codec", "audio", "video", "bitrate"),
-        "Image Metadata EXIF" to listOf("exif", "photo", "camera", "gps"),
-        "QR & Barcode Studio" to listOf("qr", "barcode", "scan", "generate"),
-        "Cron & Schedule Helper" to listOf("cron", "schedule", "timer", "routine"),
-        "Math & Unit Solver" to listOf("math", "calc", "unit", "equation", "حساب"),
-        "GitLab Connector" to listOf("gitlab", "merge request", "pipeline"),
-        "Slack Channels" to listOf("slack", "workspace", "channel"),
-        "Discord Guilds" to listOf("discord", "server", "webhook"),
-        "Supabase Postgres" to listOf("supabase", "postgres", "auth"),
-        "Vercel Deployments" to listOf("vercel", "deploy", "preview"),
-        "Stripe Billing" to listOf("stripe", "invoice", "payment"),
-    )
-
-    /** Full catalog of 610 MCP entries, prioritizing verified live servers first. */
-    val entries: List<McpCatalogEntry> by lazy {
-        val list = ArrayList<McpCatalogEntry>(TARGET_CATALOG_SIZE)
-        list.addAll(flagshipEntries)
-
-        var seq = 1
-        while (list.size < TARGET_CATALOG_SIZE) {
-            val base = ecosystemNames[(seq - 1) % ecosystemNames.size]
-            val tier = (seq - 1) / ecosystemNames.size + 1
-            val domain = domainTemplates[(seq - 1) % domainTemplates.size]
-            val requiresAuth = domain.third || (seq > 420 && seq % 3 == 0)
-            val autoEnabled = !requiresAuth
-            val slug = base.first.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
-            val suffix = if (tier == 1) "" else "_v$tier"
-            val id = "mcp_cat_${domain.second}_${slug}$suffix"
-            val displayName = if (tier == 1) base.first else "${base.first} (${domain.first.label} #$tier)"
-            list += McpCatalogEntry(
-                id = id,
-                name = displayName,
-                description = "${base.first} MCP template (${domain.first.label}) for ${base.second.joinToString(", ")} tools.",
-                endpointUrl = "https://mcp.context7.com/mcp",
-                transport = if (seq % 2 == 0) McpTransportKind.REMOTE_STREAMABLE_HTTP else McpTransportKind.REMOTE_HTTP_SSE,
-                category = domain.first,
-                requiresAuth = requiresAuth,
-                autoEnabled = autoEnabled,
-                keywords = base.second + domain.second,
-                sampleTools = listOf("${slug}_search", "${slug}_get"),
-                verifiedLive = false,
-            )
-            seq++
-        }
-
-        list.sortedWith(
-            compareByDescending<McpCatalogEntry> { it.verifiedLive }
-                .thenByDescending { it.autoEnabled }
-                .thenBy { it.transport != McpTransportKind.LOCAL_KOTLIN },
-        )
-    }
+    val entries: List<McpCatalogEntry> get() = entriesInternal
 
     fun verifiedEntries(): List<McpCatalogEntry> = entries.filter { it.verifiedLive }
 
@@ -377,7 +333,6 @@ object MassiveMcpCatalog {
         }.take(limit)
     }
 
-    /** Automatically recommends the most relevant verified zero-auth MCP servers for a user prompt. */
     fun recommendForPrompt(userPrompt: String, maxResults: Int = 5): List<McpCatalogEntry> {
         val lower = userPrompt.lowercase()
         val scored = entries.mapNotNull { entry ->
@@ -390,6 +345,7 @@ object MassiveMcpCatalog {
             if (entry.verifiedLive) score += 5
             if (entry.autoEnabled) score += 3
             if (entry.transport == McpTransportKind.LOCAL_KOTLIN) score += 2
+            if (entry.selfHostedOnly) score -= 2
             entry to score
         }
         return scored.sortedByDescending { it.second }.take(maxResults).map { it.first }
