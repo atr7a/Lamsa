@@ -18,7 +18,7 @@ class MediaDownloadToolTest {
         server.enqueue(
             MockResponse()
                 .addHeader("Content-Type", "video/mp4")
-                .addHeader("Content-Disposition", "attachment; filename=\\"clip.mp4\\"")
+                .addHeader("Content-Disposition", "attachment; filename=\"clip.mp4\"")
                 .setBody("mp4-bytes"),
         )
         server.start()
