@@ -166,6 +166,17 @@ class MediaDownloadTool(
                     )
                 }
                 val mimeType = resp.header("Content-Type")?.substringBefore(';')?.trim()
+                val isHlsManifest = parsed.encodedPath.substringAfterLast('/', "").substringBefore('?').endsWith(".m3u8", ignoreCase = true) ||
+                    mimeType.equals("application/vnd.apple.mpegurl", ignoreCase = true) ||
+                    mimeType.equals("application/x-mpegURL", ignoreCase = true)
+                if (isHlsManifest) {
+                    return@withContext MediaDownloadOutcome(
+                        ok = false,
+                        engine = "http",
+                        mimeType = mimeType,
+                        message = "The URL returned an HLS playlist (.m3u8), not a video file. Resolve it with yt-dlp or provide a direct MP4/WebM URL; Lamsa will not report a tiny playlist as a completed video download.",
+                    )
+                }
                 val rawName = preferredFileName?.takeIf { it.isNotBlank() }
                     ?: extractDispositionFilename(resp.header("Content-Disposition"))
                     ?: parsed.pathSegments.lastOrNull()?.takeIf { it.isNotBlank() }
