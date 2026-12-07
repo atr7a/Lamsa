@@ -30,6 +30,13 @@ class RikkaShizukuExecutor(
         }
     }.getOrElse { "Unable to inspect Shizuku state: ${it.message ?: it.javaClass.simpleName}" }
 
+    override fun requestPermissionIfNeeded(): Boolean = runCatching {
+        if (!Shizuku.pingBinder() || Shizuku.isPreV11()) return false
+        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
+        Shizuku.requestPermission(SHIZUKU_REQ_CODE)
+        true
+    }.getOrDefault(false)
+
     override fun exec(command: String): Result<String> = runCatching {
         check(Shizuku.pingBinder()) { "Shizuku service is not running. Start Shizuku first." }
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
