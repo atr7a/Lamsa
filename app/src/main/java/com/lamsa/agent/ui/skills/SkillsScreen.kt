@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.skills.LoadedSkill
+import com.lamsa.agent.skills.GitHubSkillSourceRegistry
 import com.lamsa.agent.skills.SkillInstaller
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,21 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
         customSkills = installer.listInstalled()
     }
 
+    fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
+        val installed = installer.installMarkdown(rawMarkdown)
+        // Keep the legacy Skills screen and the live slash-command registry on the same installed skill.
+        GitHubSkillSourceRegistry.createCustomSkill(
+            slug = installed.skill.name,
+            title = installed.skill.name,
+            description = installed.skill.description,
+            instructions = installed.skill.instructions,
+            appFilesRoot = context.filesDir,
+            sourceRepo = "local-import",
+        )
+        return installed
+    }
+
+
     LaunchedEffect(Unit) {
         Lang.loadPersistedLocale(context)
         refreshSkills()
@@ -94,7 +110,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                 val msg = withContext(Dispatchers.IO) {
                     runCatching {
                         val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
-                        val res = installer.installMarkdown(raw)
+                        val res = installSkillIntoUnifiedVault(raw)
                         if (ar) "تم تثبيت المهارة «${res.skill.name}» بنجاح" else "Installed skill '${res.skill.name}'"
                     }.getOrElse { e ->
                         if (ar) "فشل استيراد المهارة: ${e.message}" else "Import failed: ${e.message}"
@@ -219,6 +235,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     TextButton(
                         onClick = {
                             installer.deleteSkill(custom.name)
+                            GitHubSkillSourceRegistry.deleteSkill(custom.name, context.filesDir)
                             refreshSkills()
                         },
                     ) {
@@ -282,7 +299,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                             val msg = withContext(Dispatchers.IO) {
                                 runCatching {
                                     val raw = installer.downloadFromUrl(target)
-                                    val res = installer.installMarkdown(raw)
+                                    val res = installSkillIntoUnifiedVault(raw)
                                     if (ar) "تم تحميل وتثبيت «${res.skill.name}»" else "Downloaded & installed '${res.skill.name}'"
                                 }.getOrElse { e ->
                                     if (ar) "فشل التحميل: ${e.message}" else "Download failed: ${e.message}"
