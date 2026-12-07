@@ -74,7 +74,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 23
+    const val TARGET_CATALOG_SIZE = 22
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -186,16 +186,6 @@ object MassiveMcpCatalog {
             keywords = listOf("github", "issue", "pr", "pull request", "gist", "commit", "release"),
             sampleTools = listOf("search_repositories", "get_file_contents", "list_issues"),
             icon = "🐙", sourceRepository = "https://github.com/github/github-mcp-server",
-        ),
-        McpCatalogEntry(
-            id = "remote_notion",
-            name = "Notion Official MCP",
-            description = "Notion workspace search and page tools; OAuth is required.",
-            endpointUrl = "https://mcp.notion.com/mcp",
-            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
-            keywords = listOf("notion", "notes", "wiki", "database", "page"),
-            sampleTools = listOf("search", "fetch"), icon = "📝",
         ),
         McpCatalogEntry(
             id = "remote_linear",
