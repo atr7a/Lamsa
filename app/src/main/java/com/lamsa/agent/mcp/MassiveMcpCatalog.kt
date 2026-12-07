@@ -74,7 +74,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 22
+    const val TARGET_CATALOG_SIZE = 27
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -206,6 +206,59 @@ object MassiveMcpCatalog {
             category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("sentry", "crash", "error", "stacktrace"),
             sampleTools = listOf("list_issues", "get_issue_details"), icon = "🐛",
+        ),
+
+        // Additional hosted documentation/search endpoints. These are candidates, not pre-verified connections;
+        // Lamsa must complete initialize + tools/list before showing a connected state.
+        McpCatalogEntry(
+            id = "remote_exa_search",
+            name = "Exa Search MCP",
+            description = "Semantic web search and page retrieval. Exa credentials may be required by the service.",
+            endpointUrl = "https://mcp.exa.ai/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("exa", "web search", "deep search", "research", "بحث", "بحث عميق"),
+            sampleTools = listOf("web_search_exa", "web_fetch_exa"), icon = "🔎",
+        ),
+        McpCatalogEntry(
+            id = "remote_microsoft_learn",
+            name = "Microsoft Learn MCP",
+            description = "Search and fetch Microsoft Learn documentation. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://learn.microsoft.com/api/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("microsoft", "learn", "azure", "dotnet", "windows", "documentation"),
+            sampleTools = listOf("microsoft_docs_search", "microsoft_code_sample_search", "microsoft_docs_fetch"), icon = "🪟",
+        ),
+        McpCatalogEntry(
+            id = "remote_aws_knowledge",
+            name = "AWS Knowledge MCP",
+            description = "Search AWS technical documentation and regional service information. Verify on connect.",
+            endpointUrl = "https://knowledge-mcp.global.api.aws",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("aws", "amazon web services", "cloud", "regions", "architecture"),
+            sampleTools = listOf("aws___search_documentation", "aws___read_documentation", "aws___list_regions"), icon = "☁️",
+        ),
+        McpCatalogEntry(
+            id = "remote_svelte_docs",
+            name = "Svelte Documentation MCP",
+            description = "Search Svelte documentation and code examples. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://mcp.svelte.dev/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("svelte", "frontend", "javascript", "typescript", "ui"),
+            sampleTools = listOf("get-documentation", "list-sections", "svelte-autofixer"), icon = "🧡",
+        ),
+        McpCatalogEntry(
+            id = "remote_astro_docs",
+            name = "Astro Documentation MCP",
+            description = "Search official Astro documentation. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://mcp.docs.astro.build/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("astro", "web", "frontend", "static site", "documentation"),
+            sampleTools = listOf("search_astro_docs"), icon = "🚀",
         ),
 
         // Open-source reference servers / community implementations. The Android client cannot launch stdio.
