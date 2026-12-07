@@ -1,16 +1,20 @@
 package com.lamsa.agent.tools
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
@@ -130,6 +134,19 @@ object AndroidSovereignToolBridges {
                 frequencyMhz = info.frequency,
             )
         }.getOrNull()
+
+        override fun diagnosticStatus(): String? {
+            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                return "Android requires Location permission to reveal the connected SSID and Wi-Fi scan results. Grant it in Lamsa > Settings > Phone permissions."
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val location = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                if (location?.isLocationEnabled == false) {
+                    return "Android may hide SSID and scan results while Location services are turned off."
+                }
+            }
+            return "Using Android's latest cached scan results; the OS may throttle refresh requests."
+        }
 
         @Suppress("DEPRECATION", "MissingPermission")
         override fun scanResults(): List<WifiScanEntry> = runCatching {
