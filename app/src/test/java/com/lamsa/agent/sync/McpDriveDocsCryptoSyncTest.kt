@@ -46,6 +46,19 @@ class McpDriveDocsCryptoSyncTest {
         assertTrue(remote.isNotEmpty())
         assertTrue(remote.all { it.endpointUrl?.startsWith("https://") == true && !it.autoEnabled })
 
+        // Official public MCP endpoints: listed as connectable candidates, never pre-marked as live.
+        val claudeAcademy = MassiveMcpCatalog.entries.single { it.id == "remote_claude_academy" }
+        assertEquals("https://academy.claude.com/mcp", claudeAcademy.endpointUrl)
+        assertTrue(claudeAcademy.canConnectFromApp)
+        assertFalse(claudeAcademy.requiresAuth)
+        assertFalse(claudeAcademy.verifiedLive)
+
+        val openAiDocs = MassiveMcpCatalog.entries.single { it.id == "remote_openai_docs" }
+        assertEquals("https://developers.openai.com/mcp", openAiDocs.endpointUrl)
+        assertTrue(openAiDocs.canConnectFromApp)
+        assertFalse(openAiDocs.requiresAuth)
+        assertFalse(openAiDocs.verifiedLive)
+
         val recipes = MassiveMcpCatalog.entries.filter { it.selfHostedOnly }
         assertTrue("Expected open-source self-host recipes", recipes.size >= 8)
         assertTrue(recipes.all { it.sourceRepository?.startsWith("https://github.com/") == true })
