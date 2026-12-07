@@ -71,6 +71,7 @@ import java.io.File
 class AttachActions(
     val camera: () -> Unit,
     val album: () -> Unit,
+    val video: () -> Unit,
     val screen: () -> Unit,
     val file: () -> Unit,
     val folder: () -> Unit = {},
@@ -137,6 +138,14 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
 
     val many = rememberAttachmentPicker(ActivityResultContracts.PickMultipleVisualMedia(Attachment.MAX_PER_CATEGORY), vm, ::images)
     val one = rememberAttachmentPicker(ActivityResultContracts.PickVisualMedia(), vm) { draft, uri -> images(draft, listOfNotNull(uri)) }
+    val videoPicker = rememberAttachmentPicker(ActivityResultContracts.PickVisualMedia(), vm) { draft, uri ->
+        if (uri != null) importing(draft) {
+            when (val result = store.importVideo(uri)) {
+                is AttachmentStore.Result.Added -> result.attachments.also { result.notice?.let(::toast) }
+                is AttachmentStore.Result.Refused -> emptyList<Attachment>().also { toast(result.message) }
+            }
+        }
+    }
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
     val camera = rememberAttachmentPicker(ActivityResultContracts.TakePicture(), vm) { draft, saved ->
         val file = shot?.let(::File) ?: return@rememberAttachmentPicker
@@ -182,6 +191,11 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
                 ifRoom { draft ->
                     val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     if (draft.room >= 2) many(draft, request) else one(draft, request)
+                }
+            },
+            video = {
+                ifRoom { draft ->
+                    videoPicker(draft, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                 }
             },
             screen = {
@@ -260,6 +274,7 @@ fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
     ) {
         AttachTile(PuIcons.Camera, tr("Camera"), actions.camera, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Album"), actions.album, Modifier.weight(1f))
+        AttachTile(PuIcons.Photo, tr("Video"), actions.video, Modifier.weight(1f))
         AttachTile(PuIcons.Screen, tr("Last screen"), actions.screen, Modifier.weight(1f))
         AttachTile(PuIcons.File, tr("File"), actions.file, Modifier.weight(1f))
         AttachTile(PuIcons.File, if (com.lamsa.agent.i18n.Lang.arabic) "مجلد عمل" else "Folder", actions.folder, Modifier.weight(1f))
