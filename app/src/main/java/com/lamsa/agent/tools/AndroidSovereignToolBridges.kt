@@ -89,7 +89,7 @@ object AndroidSovereignToolBridges {
                 enabledProvider = { capabilityGate.isEnabled(ToolCapability.SHIZUKU_POWER) },
             ),
         ),
-        // Extended sovereign modules: Media Download, Universal Documents, Restricted Path Escalation, Videos
+        // Extended sovereign modules: Media Download, Universal Documents, Restricted Path Escalation, Videos, Coding Power Tools
         MediaDownloadTool(
             outputDirProvider = { downloadsDir },
             gateProvider = { capabilityGate },
@@ -104,6 +104,10 @@ object AndroidSovereignToolBridges {
         ),
         VideosTool(
             context = context.applicationContext,
+            http = http,
+        ),
+        CodingPowerTools(
+            workspaceRoot = workspaceDir,
             http = http,
         ),
     )

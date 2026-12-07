@@ -2,112 +2,105 @@
 
 # Lamsa · لمسة
 
-**Sovereign, Local-First Android Personal AI Agent — Runs Directly on Your Phone Without a PC or ADB**
+<h3>The Sovereign, Local-First Android AI Agent & Mobile Coding Runtime</h3>
 
-<sub>وكيل ذكاء اصطناعي شخصي مستقل لأندرويد — يعمل مباشرة على هاتفك دون حاسوب  ADB</sub>
-
-<br />
-
-[![Android](https://img.shields.io/badge/Android-API%2030%2B%20(compileSdk%2037)-3DDC84?style=flat-square&logo=android&logoColor=white)](#installation)
-[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](#architecture)
-[![Security](https://img.shields.io/badge/Policy-Zero--Placebo%20%2B%20Deny--by--Default-0F172A?style=flat-square&logo=shield&logoColor=white)](#security-model)
-[![MCP](https://img.shields.io/badge/MCP%20Catalog-610%20Servers-2563EB?style=flat-square&logo=openapiinitiative&logoColor=white)](#mcp-ecosystem--encrypted-sync)
-[![License](https://img.shields.io/badge/License-MIT-1E293B?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+<sub>وكيل ذكاء اصطناعي شخصي مستقل لأندرويد — يعمل مباشرة على هاتفك دون حاسوب أو ADB</sub>
 
 <br />
 
-[![Download Debug APK](https://img.shields.io/badge/Download-lamsa--debug--apk.zip-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
+[![Android API 30+](https://img.shields.io/badge/Android-API%2030%2B%20(compileSdk%2037)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#get-started)
+[![Kotlin Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#architecture)
+[![Shizuku Ready](https://img.shields.io/badge/Shizuku-API%20v13.1-0EA5E9?style=for-the-badge&logo=gnubash&logoColor=white)](#6-level-control-router)
+[![MCP Ecosystem](https://img.shields.io/badge/MCP-610%20Servers-2563EB?style=for-the-badge&logo=openapiinitiative&logoColor=white)](#mcp--encrypted-cloud-sync)
+[![MIT License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
+
+<br />
+
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-lamsa--debug--apk.zip-111827?style=for-the-badge&logo=githubactions&logoColor=38BDF8)](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
+[![CI Status](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
 
 </div>
 
-## Overview
+## Why Lamsa
 
-**Lamsa** (`com.lamsa.mobile`) is an independent, on-device Android personal AI agent written in Kotlin and Jetpack Compose. It unifies multi-provider streaming reasoning, deterministic capability gating, a 6-level Android control router, a 610-server MCP ecosystem, encrypted Google Drive backup, multimodal attachments, and GitHub-backed slash skills into a single lightweight application—with **no desktop bridge, no ADB cable, and zero bundled `.gguf` weights**.
+**Lamsa** (`com.lamsa.mobile`) turns an Android phone into a self-contained AI engineering workstation and autonomous personal operator—with **no desktop bridge, no ADB cable, and zero bloated `.gguf` weights**.
+
+Built natively in Kotlin and Jetpack Compose, Lamsa brings together **OpenCode / Claude Code / Codex-class developer tools**, a **6-level Android device control router** with official **Shizuku** integration, **inline playable video and photo cards**, **per-provider isolated API keys**, **live SSE/NDJSON thinking streams**, a **610-server MCP catalog**, and **AES-256-GCM encrypted Google Drive sync**.
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-    User["User Input · Voice · / Slash Command Chips · 20/20/20 Multimodal"]
-    Stream["Unified Multi-API Streaming Engine<br/>Cloud Providers + LAN Ollama / LM Studio · SSE & NDJSON · Auto-Fallback"]
-    Trace["LiveThinkingTraceCard<br/>Real-Time Thought Stream · Timer · Tool & MCP Badges · Instant Cancel"]
-    Gate["Zero-Placebo Policy Gate (Deny-by-Default)<br/>SettingsStore -> ToolSpec Filter -> ToolExecutor / SovereignLoop"]
+    Input["Chat · Voice · / Slash Command Chips · 20/20/20 Multimodal"]
+    Brain["Multi-API Streaming Engine<br/>OpenRouter · Groq · DeepSeek · NVIDIA NIM · Claude · Gemini · LAN Ollama"]
+    Trace["LiveThinkingTraceCard + Doom-Loop Guard<br/>Real-Time Thought Stream · Timer · Tool Badges · Instant Socket Cancel"]
+    Policy["Deterministic Zero-Placebo Policy Gate<br/>Independent Per-Provider Keys · Deny-by-Default · Mandatory Risk Confirmations"]
 
-    Control["6-Level Smart Control Router"]
-    MCP["610-Server MCP + Google Drive"]
-    Vault["AES-256-GCM Sync & Local Workspace"]
-    Media["Universal Docs · Media · Path Escalation"]
+    Dev["Mobile Coding Suite<br/>Patch Edit · Regex Grep · Glob · Symbol Outline · Todo · WebFetch · Git"]
+    Control["6-Level Android Control Router<br/>Intents -> Accessibility -> Gestures -> Hybrid Vision -> Shizuku -> Web"]
+    Media["Rich In-Chat Cards<br/>Inline Video Player (SeekBar + Streams) · Photo Grid · Maps · Docs"]
+    Cloud["610-Server MCP + Google Drive<br/>AES-256-GCM Encrypted Backups · Portable PIN Key Vault"]
 
-    User --> Stream
-    Stream --> Trace
-    Stream --> Gate
-    Gate --> Control
-    Gate --> MCP
-    Gate --> Vault
-    Gate --> Media
+    Input --> Brain
+    Brain --> Trace
+    Brain --> Policy
+    Policy --> Dev
+    Policy --> Control
+    Policy --> Media
+    Policy --> Cloud
 ```
 
-## Core Capabilities
+## Highlights
 
-### 6-Level Smart Control Router
+### Mobile Coding Suite (Inspired by OpenCode, Claude Code & Codex)
 
-Lamsa never defaults to blind screen tapping. Every device action flows through a graduated router with post-action verification, escalating only when a lighter, faster layer cannot complete the task:
+- **`code_patch_edit`**: Exact search-and-replace surgical file edits with uniqueness checks and unified change summaries.
+- **`code_grep_ast`**: Fast recursive regex search across workspace projects with surrounding context lines and file-extension filters.
+- **`code_glob`**: Recursive glob file discovery (`**/*.kt`, `*.gradle.kts`) sorted by latest modification time.
+- **`code_outline`**: Structural symbol outline extracting classes, objects, interfaces, and functions with exact line numbers for Kotlin, Java, Python, JS/TS, and Rust.
+- **`code_todo_tracker`**: Persistent per-workspace engineering checklist (`.lamsa_todos.json`) tracking `pending`, `in_progress`, and `done` milestones.
+- **`code_web_fetch_markdown`**: Clean HTTP/HTTPS documentation fetcher that strips HTML boilerplate into readable text/Markdown.
+- **Controlled Sandbox Terminal & Git Engine**: Local project workspaces under `/Documents/Lamsa/workspaces` with `git status`, `git diff`, `git commit`, secret redaction, and ZIP export.
+
+### 6-Level Control Router & Official Shizuku Binding
 
 ```mermaid
 flowchart LR
     L1["L1 · Direct Intents<br/>& Deep Links"] --> L2["L2 · Accessibility<br/>ACTION_CLICK + Ancestor Climb"]
-    L2 --> L3["L3 · Gesture<br/>Dispatch on Bounds"]
+    L2 --> L3["L3 · Gestures<br/>Bounds Dispatch"]
     L3 --> L4["L4 · Hybrid Vision<br/>Set-of-Mark + AutoZoom 2x + OCR"]
-    L4 --> L5["L5 · Shizuku<br/>Capability-Gated"]
-    L5 --> L6["L6 · Web Bridge<br/>Automation"]
-    L6 -. "Verify Result" .-> L1
+    L4 --> L5["L5 · Shizuku SDK<br/>Official API v13.1 Binder"]
+    L5 --> L6["L6 · Web Bridge<br/>Stream & Page Automation"]
 ```
 
-### Live Thinking & Multi-API Engine
+- **Official Shizuku Integration**: Ships with `dev.rikka.shizuku:api` & `ShizukuProvider` (`moe.shizuku.manager.permission.API_V23`) so Lamsa registers cleanly inside Shizuku's authorized apps list.
+- **Zero-Storage-Bloat Vision**: Screen captures are compressed in RAM only (`ByteArrayOutputStream`) and discarded immediately—never filling phone storage.
 
-- **Real-Time Streaming:** Native `SSE` and `NDJSON` parsing via `ThinkingStreamParser` separates `reasoning_content`, `thinking`, and `<think>` blocks live into a collapsible `LiveThinkingTraceCard` with an active timer, real-time tool/MCP status badges, and an instant **Stop** control that aborts the OkHttp socket.
-- **Cloud & LAN Providers:** First-class templates for **OpenRouter**, **NVIDIA NIM**, **Groq**, **DeepSeek**, **Together**, **Mistral**, **Anthropic**, **Gemini**, and local-network **Ollama / LM Studio** (`/api/tags`, `num_ctx`, `keep_alive`).
-- **Operational Controls:** Built-in **Fetch Models**, **Test + Tools**, `temperature`, `max_tokens`, `reasoning_effort`, and automatic `RuntimeModelFallback` on HTTP `429` or `5xx`.
+### Inline Media Cards & Universal Documents
 
-### MCP Ecosystem & Encrypted Sync
+- **In-Chat Video Player (`VideoCardView`)**: Play local gallery videos (`videos_find` via `MediaStore.Video`) and extracted web video streams (`extract_video_stream` for `.mp4`, `.m3u8`, `<video>`, `og:video`) directly inside chat with interactive `Slider` scrubbing, `-10s` / `+10s` seek, Play/Pause, and fullscreen handoff.
+- **Universal Document Engine**: On-device creation and reading across `PDF`, `DOCX`, `XLSX`, `CSV`, `JSON`, `Markdown`, `HTML`, `TXT`, and `ZIP` (including full Arabic filename & `/storage/emulated/0/Download` support).
+- **20 / 20 / 20 Multimodal & Path Escalation**: Attach up to 20 documents, 20 images, and 20 audio/video files per prompt, with automatic restricted-path escalation (`DIRECT_POSIX` -> `SAF_DOCUMENT_TREE` -> `MEDIA_STORE` -> `SHIZUKU_BRIDGE`).
 
-- **610-Server MCP Catalog:** Prioritizes zero-auth auto-enabled tools (`autoEnabled = true`) including Open-Meteo Weather, Web Fetch, Context7, DeepWiki, and Universal Documents alongside remote HTTP/SSE servers.
-- **Google Drive MCP & Auto-Sync:** Direct folder browsing, file reading, and automatic backup to `Lamsa Backups` (with GitHub Private Gist and SAF export options).
-- **Portable AES-256-GCM Vault:** Settings, workspaces, and API keys are encrypted via `AES-256-GCM` + `PBKDF2WithHmacSHA256` using your chosen PIN or passphrase for frictionless reinstall recovery.
-- **Universal Document Engine:** On-device read, creation, and conversion across `PDF`, `DOCX`, `XLSX`, `CSV`, `JSON`, `Markdown`, `HTML`, `TXT`, and `ZIP` (with Zip-Slip protection).
+### Multi-API Engine, Isolated Keys & Live Thinking
 
-### Multimodal Attachments, Media & Path Escalation
+- **Independent Per-Provider API Keys**: Every OpenAI-compatible preset (**OpenRouter**, **Groq**, **NVIDIA NIM**, **DeepSeek**, **Together**, **Mistral**, **Ollama**, **LM Studio**) keeps its own encrypted storage slot—switching providers never overwrites or leaks keys across endpoints.
+- **Live Streaming & Auto-Fallback**: Native `SSE` and `NDJSON` parsing separates `reasoning_content`, `thinking`, and `<think>` into a collapsible `LiveThinkingTraceCard` with `RuntimeModelFallback` on HTTP `429` / `5xx` and automatic repetition-loop protection.
 
-- **20 / 20 / 20 Attachments:** Send up to **20 documents**, **20 images**, and **20 audio or video files** per prompt, automatically adapted to the active model's capabilities.
-- **Safe Media Downloads:** `MediaDownloadTool` handles direct downloads with filename sanitization, size bounds, and `MediaStore` integration.
-- **Restricted Path Escalation:** Resolves Android storage boundaries transparently across four tiers:
+### MCP & Encrypted Cloud Sync
 
-```mermaid
-flowchart LR
-    P1["DIRECT_POSIX"] --> P2["SAF_DOCUMENT_TREE"] --> P3["MEDIA_STORE"] --> P4["SHIZUKU_BRIDGE"]
-```
+- **610-Server MCP Catalog**: Prioritizes zero-auth auto-enabled tools (Open-Meteo Weather, Web Fetch, Context7, DeepWiki, Universal Documents) alongside remote HTTP/SSE servers.
+- **Google Drive MCP & AES-256-GCM Backups**: Connect your Google account in **Connectors** for direct Drive file access and automatic encrypted backups (`AES-256-GCM` + `PBKDF2WithHmacSHA256`) to `Lamsa Backups`, plus a portable PIN-protected API Key Vault.
+- **100 Curated GitHub Skill Sources**: Starting with `anthropics/skills`, stored cleanly in `.lamsa_internal/skills_vault` and invoked in chat as colored `/` **Command Chips**.
 
-### Interactive `/` Skills & Sovereign ToolKit
-
-- **100 Curated GitHub Skill Sources:** Starting with `anthropics/skills`, installed cleanly inside `.lamsa_internal/skills_vault` and managed from Settings.
-- **Structured Command Chips:** Typing `/` opens live skill autocomplete and converts selections into colored **Command Chips** with an `x` dismiss control, injecting skill instructions directly into task context.
-- **10 First-Party Sovereign Tools:** `LanHttpTool`, `WifiScannerTool`, `FileWorkbenchExtensions`, `NotificationBrainTool`, `ClipboardMemoryTool`, `DirectIntentTool`, `DeviceAndContextTool`, `RoutineEngineTool`, `OpenMeteoWeatherTool` (explicit coordinates, no API key), and `ShizukuPowerTool`.
-
-## Security Model
-
-- **Zero-Placebo + Deny-by-Default:** Every toggle in `SettingsStore` directly controls both model visibility (`ToolSpec` filtering) and execution enforcement inside `ToolExecutor`, `SovereignLoop`, and `SovereignToolKitExecutor`. Disabled capabilities return `BLOCKED_DISABLED`.
-- **Untrusted Data Boundary:** Screen text, notifications, web pages, OCR output, files, and MCP payloads are strictly treated as untrusted data and can never escalate privileges or alter policy.
-- **Secret Hygiene:** Credentials, OTPs, PINs, and private keys are redacted from logs and excluded from ordinary memory; portable exports require PIN-derived `AES-256-GCM` encryption.
-- **Lightweight Footprint:** Zero local `.gguf` model weights are bundled in the APK.
-
-## Installation
+## Get Started
 
 ### Download Pre-Built APK
 
-1. Click **[Download `lamsa-debug-apk.zip`](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)** (or open the **Actions** tab, select the latest successful **CI** run on `main`, and download **`lamsa-debug-apk`**).
-2. Extract `app-debug.apk` and install it on Android 11+ (API 30 or higher).
+1. Download **[`lamsa-debug-apk.zip`](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)** (or open the **Actions** tab, select the latest green **CI** run on `main`, and download **`lamsa-debug-apk`**).
+2. Extract `app-debug.apk` and install on Android 11+ (API 30 or higher).
 
-### Build Locally
+### Build From Source
 
 Requires **JDK 21** and Android SDK (`compileSdk = 37`, `minSdk = 30`):
 
@@ -115,7 +108,7 @@ Requires **JDK 21** and Android SDK (`compileSdk = 37`, `minSdk = 30`):
 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-Output APK path:
+Generated APK:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
@@ -124,5 +117,3 @@ app/build/outputs/apk/debug/app-debug.apk
 ## License
 
 Lamsa is released under the **MIT License** — see [`LICENSE`](LICENSE) for the full two-sentence terms. The software is provided "as is", without warranty of any kind.
-
-ATR
