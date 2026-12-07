@@ -172,6 +172,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var permissions by remember { mutableStateOf(Permissions.check(context)) }
+    var mediaEngineStatus by remember { mutableStateOf("Checking media engine…") }
+    var updatingMediaEngine by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
         permissions = Permissions.check(context)
         mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
@@ -184,8 +186,6 @@ fun SettingsScreen(
     var permissionsOpen by rememberSaveable { mutableStateOf(false) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    var mediaEngineStatus by remember { mutableStateOf("Checking media engine…") }
-    var updatingMediaEngine by remember { mutableStateOf(false) }
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val modelAuto by settings.modelAuto.collectAsState(true)
     val retention by settings.retentionDays.collectAsState(0)
