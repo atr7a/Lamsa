@@ -33,20 +33,20 @@ class ModelHubAndMemoryTest {
 
     @Test fun episodicStoreAutoRecallsExportsJsonAndBulkDeletes() {
         val store = CrossChatEpisodicStore()
-        store.add(1L, "Router admin IP is 192.168.1.1 on channel 11", listOf("router", "wifi"), 100L)
+        store.add(1L, "Phone battery was 78 percent", listOf("device", "battery"), 100L)
         store.add(2L, "Favorite coffee is espresso", listOf("food"), 200L)
-        store.add(3L, "Wi-Fi password note stored safely", listOf("wifi"), 300L)
+        store.add(3L, "Focus profile was enabled", listOf("focus"), 300L)
 
-        val recalled = store.autoRecall("check router wifi channel", excludeChatId = 4L, limit = 3)
+        val recalled = store.autoRecall("check phone battery", excludeChatId = 4L, limit = 3)
         assertTrue(recalled.isNotEmpty())
         assertEquals(1L, recalled.first().chatId)
 
         val json = store.exportMemoriesJson()
-        assertTrue(json.contains("192.168.1.1"))
+        assertTrue(json.contains("78 percent"))
 
-        store.recordAudit("lan_ping", "OK: 4ms", 4L, 500L)
+        store.recordAudit("device_status", "Battery 78%", 4L, 500L)
         val jsonl = store.exportAuditJsonl()
-        assertTrue(jsonl.contains("\"toolName\":\"lan_ping\""))
+        assertTrue(jsonl.contains("\"toolName\":\"device_status\""))
 
         val deleted = store.bulkDeleteAll()
         assertEquals(3, deleted)
