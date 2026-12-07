@@ -114,17 +114,58 @@ class SettingsStore internal constructor(
     val compatibleBaseUrl: Flow<String> = store.data.map { it[COMPATIBLE_BASE_URL] ?: "" }
 
     /**
+     * Reads the independently stored API key for a specific OpenAI-compatible provider URL
+     * (e.g. OpenRouter, Groq, DeepSeek, NVIDIA NIM) so switching presets never leaks one provider's key into another.
+     */
+    suspend fun compatibleKeyForUrl(baseUrl: String): String {
+        val slot = compatibleKeySlot(baseUrl) ?: return ""
+        val prefs = store.data.first()
+        val scoped = prefs[secretKey(slot)]?.let { openSecret(it) }
+        if (!scoped.isNullOrEmpty()) return scoped
+        val currentUrl = prefs[COMPATIBLE_BASE_URL].orEmpty()
+        if (currentUrl.isNotBlank() && compatibleKeySlot(currentUrl) == slot) {
+            return providerKey(AuthMode.COMPATIBLE).first()
+        }
+        return ""
+    }
+
+    /**
+     * Stores [key] independently under [baseUrl]'s provider slot and activates it if [baseUrl] is active.
+     */
+    suspend fun setCompatibleKeyForUrl(baseUrl: String, key: String) {
+        val trimmed = key.trim()
+        val slot = compatibleKeySlot(baseUrl)
+        if (slot != null) {
+            writeSecret(slot, trimmed.ifEmpty { null })
+        }
+        setProviderKey(AuthMode.COMPATIBLE, trimmed)
+    }
+
+    /**
      * Saves [baseUrl] (already [CompatibleEndpoints.parse]d). Another server has other model ids, so the model
-     * picked for the old one and the one its list offered are dropped.
+     * picked for the old one and the one its list offered are dropped, and the active compatible key switches
+     * to the new provider's independent slot.
      */
     suspend fun setCompatibleBaseUrl(baseUrl: String) {
-        store.edit { prefs ->
-            if (prefs[COMPATIBLE_BASE_URL] == baseUrl) return@edit
-            prefs[COMPATIBLE_BASE_URL] = baseUrl
-            prefs.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
-            prefs.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
-            prefs.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
+        val prefs = store.data.first()
+        val oldUrl = prefs[COMPATIBLE_BASE_URL].orEmpty()
+        if (oldUrl == baseUrl) return
+        val oldSlot = compatibleKeySlot(oldUrl)
+        val activeName = ModelProviders.secretName(AuthMode.COMPATIBLE)
+        if (oldSlot != null && activeName != null) {
+            val activeSealed = prefs[secretKey(activeName)]
+            if (activeSealed != null && prefs[secretKey(oldSlot)] == null) {
+                store.edit { it[secretKey(oldSlot)] = activeSealed }
+            }
         }
+        val nextKey = compatibleKeyForUrl(baseUrl)
+        store.edit { p ->
+            p[COMPATIBLE_BASE_URL] = baseUrl
+            p.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
+            p.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
+            p.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
+        }
+        setProviderKey(AuthMode.COMPATIBLE, nextKey)
     }
 
     suspend fun setProviderKey(mode: AuthMode, v: String) {
@@ -203,7 +244,17 @@ class SettingsStore internal constructor(
         store.data.map { prefs -> prefs[toolEnabledKey(capability)] ?: false }
 
     suspend fun setUserAutonomyLevel(level: AutonomyLevel) {
-        store.edit { it[AUTONOMY_LEVEL] = level.name }
+        store.edit { prefs ->
+            prefs[AUTONOMY_LEVEL] = level.name
+            if (level == AutonomyLevel.AUTONOMOUS || level == AutonomyLevel.FULL_POWER) {
+                for (cap in AUTONOMY_AUTO_CORE_TOOLS) {
+                    prefs[toolEnabledKey(cap)] = true
+                }
+                for (ext in AUTONOMY_AUTO_EXTENDED_TOOLS) {
+                    prefs[extendedEnabledKey(ext)] = true
+                }
+            }
+        }
     }
 
     suspend fun setToolEnabled(capability: ToolCapability, enabled: Boolean) {
@@ -266,7 +317,7 @@ class SettingsStore internal constructor(
     }
 
     /** Last recorded yt-dlp binary/extractor update tag. */
-    val ytDlpVersion: Flow<String> = store.data.map { it[YT_DLP_VERSION] ?: "bundled" }
+    val ytDlpVersion: Flow<String> = store.data.map { it[YT_DLP_VERSION] ?: "http-direct" }
 
     suspend fun setYtDlpVersion(version: String) {
         store.edit { it[YT_DLP_VERSION] = version }
@@ -515,6 +566,32 @@ class SettingsStore internal constructor(
         /** The one client id per install of earlier builds; becomes a registration when next read. */
         const val KEY_PLAN_CLIENT = "chatgpt_plan_client"
         const val KEY_PLAN_HOST = "chatgpt_plan_host"
+
+        private val AUTONOMY_AUTO_CORE_TOOLS = listOf(
+            ToolCapability.LAN_HTTP,
+            ToolCapability.WIFI_SCANNER,
+            ToolCapability.FILE_WORKBENCH,
+            ToolCapability.NOTIFICATION_BRAIN,
+            ToolCapability.CLIPBOARD_MEMORY,
+            ToolCapability.DIRECT_INTENT,
+            ToolCapability.DEVICE_CONTEXT,
+            ToolCapability.ROUTINE_ENGINE,
+        )
+
+        private val AUTONOMY_AUTO_EXTENDED_TOOLS = listOf(
+            ExtendedCapability.WEATHER_OPEN_METEO,
+            ExtendedCapability.MEDIA_DOWNLOAD,
+            ExtendedCapability.DOCUMENT_FORMATS,
+        )
+
+        fun compatibleKeySlot(baseUrl: String): String? {
+            val trimmed = baseUrl.trim().lowercase()
+            if (trimmed.isBlank()) return null
+            val host = runCatching { java.net.URI(trimmed).host }.getOrNull()?.lowercase()
+                ?: trimmed.substringAfter("://").substringBefore('/').substringBefore(':')
+            val slug = host.replace(Regex("[^a-z0-9]+"), "_").trim('_')
+            return if (slug.isBlank()) null else "compat_key_$slug"
+        }
 
         private val LEGACY_API_KEY = stringPreferencesKey("api_key")
         /** The older ChatGPT sign-in's tokens; see [dropRetiredSecrets]. */
