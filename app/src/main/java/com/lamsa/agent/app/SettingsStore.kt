@@ -175,7 +175,7 @@ class SettingsStore internal constructor(
         val oldModel = prefs[modelKey].orEmpty()
         val oldModelKey = compatibleModelPref(oldUrl)
         val nextModelKey = compatibleModelPref(baseUrl)
-        val nextModel = prefs[nextModelKey].orEmpty()
+        val nextModel = nextModelKey?.let { prefs[it] }.orEmpty()
         store.edit { p ->
             p[COMPATIBLE_BASE_URL] = baseUrl
             val providers = (p[COMPATIBLE_PROVIDERS].orEmpty().split("\\n") + baseUrl)
