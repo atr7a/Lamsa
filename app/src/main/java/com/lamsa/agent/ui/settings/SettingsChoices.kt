@@ -57,8 +57,6 @@ val AUTONOMY_LEVEL_LABELS get() = listOf(
 )
 
 fun toolCapabilityTitle(tool: ToolCapability): String = when (tool) {
-    ToolCapability.LAN_HTTP -> tr("LAN router access", "الوصول إلى الراوتر المحلي")
-    ToolCapability.WIFI_SCANNER -> tr("Wi-Fi diagnostics", "تشخيص Wi-Fi")
     ToolCapability.FILE_WORKBENCH -> tr("File workbench", "ورشة إدارة الملفات")
     ToolCapability.NOTIFICATION_BRAIN -> tr("Notification actions", "إجراءات الإشعارات")
     ToolCapability.CLIPBOARD_MEMORY -> tr("Clipboard memory", "ذاكرة الحافظة")
@@ -70,8 +68,6 @@ fun toolCapabilityTitle(tool: ToolCapability): String = when (tool) {
 }
 
 fun toolCapabilityDescription(tool: ToolCapability): String = when (tool) {
-    ToolCapability.LAN_HTTP -> tr("Local network HTTP access; router authentication remains user-controlled.", "اتصال HTTP بالشبكة المحلية؛ تبقى مصادقة الراوتر تحت تحكمك.")
-    ToolCapability.WIFI_SCANNER -> tr("Read Wi-Fi details and scan only when Android permits it.", "قراءة تفاصيل Wi-Fi والمسح ضمن أذونات Android.")
     ToolCapability.FILE_WORKBENCH -> tr("File operations remain scoped to granted storage access.", "تظل عمليات الملفات ضمن صلاحيات التخزين الممنوحة.")
     ToolCapability.NOTIFICATION_BRAIN -> tr("Notification access and replies require Android authorization.", "يتطلب الوصول للإشعارات والردود تفويض Android.")
     ToolCapability.CLIPBOARD_MEMORY -> tr("Clipboard history is opt-in and secret values must be redacted.", "سجل الحافظة اختياري ويجب حجب القيم السرية.")
