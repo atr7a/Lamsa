@@ -316,7 +316,7 @@ fun SettingsScreen(
                 }
                 Text(
                     tr(
-                        "Shizuku, Google account connectors and automatic cloud backup remain separately configured because they require privileged-service or account consent.",
+                        "Shizuku and Google account connectors require separate setup. Full app backup and restore are not yet active in this build.",
                         "يبقى Shizuku وموصلات الحسابات والنسخ السحابي التلقائي بإعداد منفصل لأنها تحتاج خدمة ذات امتيازات أو موافقة حساب.",
                     ),
                     Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -359,11 +359,11 @@ fun SettingsScreen(
             Section(tr("Sync & Skills", "المزامنة والمهارات"))
             Group {
                 ValueRow(
-                    tr("Encrypted auto-sync target", "وجهة المزامنة المشفرة"),
+                    tr("Backup destination preference", "تفضيل وجهة النسخ الاحتياطي"),
                     label(AUTO_SYNC_LABELS, autoSyncTarget),
                     onClick = { choice = Choice.AUTO_SYNC },
                     first = true,
-                    sub = tr("AES-256-GCM + PBKDF2 portable backups across reinstalls", "نسخ مشفرة بـ AES-256-GCM تحفظ بياناتك بعد إعادة التثبيت"),
+                    sub = tr("Preference only · cloud backup and full restore are not active yet", "تفضيل محفوظ فقط · النسخ السحابي والاستعادة الكاملة غير مفعّلين بعد"),
                 )
                 SubRow(
                     tr("Portable API Key Vault (PIN)", "خزنة مفاتيح API المشفرة (PIN)"),
@@ -549,13 +549,13 @@ fun SettingsScreen(
                 ),
             ) { level -> scope.launch { settings.setUserAutonomyLevel(level) } }
             Choice.AUTO_SYNC -> ChoiceDialog(
-                tr("Encrypted auto-sync target", "وجهة المزامنة المشفرة"),
+                tr("Backup destination preference", "تفضيل وجهة النسخ الاحتياطي"),
                 AUTO_SYNC_LABELS,
                 autoSyncTarget,
                 close,
                 note = tr(
-                    "Backups are encrypted locally with AES-256-GCM + PBKDF2 using your PIN/Passphrase before leaving the device.",
-                    "تُشفّر النسخ محلياً بـ AES-256-GCM + PBKDF2 باستخدام رمز PIN قبل مغادرة الجهاز.",
+                    "This selection is stored as a preference only. Upload, scheduled sync, and full app restore are not wired in this build.",
+                    "يُحفظ هذا الاختيار كتفضيل فقط. الرفع والمزامنة المجدولة واستعادة بيانات التطبيق بالكامل غير موصولة في هذا الإصدار.",
                 ),
             ) { v -> scope.launch { settings.setAutoSyncTarget(v) } }
             Choice.SCREEN -> ChoiceDialog(
