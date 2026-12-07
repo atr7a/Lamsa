@@ -47,19 +47,19 @@ object UnderstandPrompt {
         - bill_payment: a withdrawal that pays an earlier spend, such as a card bill or loan repayment; it is not new spending.
         - reward: points, cashback, interest, step-counter or quiz rewards, coupons credited. Never spending.
         - parcel: a shipment to or from the owner (courier, shopping app delivery status).
-        - food_delivery: a meal or quick-commerce order (Baemin, Coupang Eats, Yogiyo); never a parcel.
+        - food_delivery: a meal or quick-commerce order (Uber Eats, Deliveroo, DoorDash, Glovo, Talabat); never a parcel.
         - message: something a person wrote to the owner (a chat or text from someone they know, or a group chat).
         - service: a business or system notice that is not marketing: bookings, appointments, verification codes,
-          account notices, KakaoTalk business messages (알림톡), app updates.
-        - promo: advertising or marketing, with or without an "(광고)" mark: sales, coupons offered, "buy now".
+          account notices, business alerts, app updates.
+        - promo: advertising or marketing, with or without an "(Ad)" mark: sales, coupons offered, "buy now".
         - other: anything else.
-        Read the meaning, not single words: "결제 수단을 등록하면 혜택" is promo, "출금 가능 금액이 변경" is service,
-        a friend writing "결제 완료됐어 12,000원 나왔어" is a message, "도착" for a taxi or a document is service.
+        Read the meaning, not single words: "Add a payment method for rewards" is promo, "Your available balance changed" is service,
+        a friend writing "Paid! It came to $12.00" is a message, "Arrived" for a taxi or a document is service.
 
         amount and currency: only for money kinds. amount is the number exactly as the notification shows it ("4,500",
-        "12.50", "10만"), currency an ISO code (KRW for 원 or ₩). Never guess an amount that is not in the text.
+        "12.50", "45.00"), currency an ISO code (USD for $, EUR for €, DZD for DA). Never guess an amount that is not in the text.
         merchant: where the money went or came from as a person would say it (the shop, not the card company or pay
-        service: "스타벅스", not "토스페이"). instrument: how it was paid ("삼성카드", "토스페이", "KB 계좌").
+        service: "Starbucks", not "Apple Pay"). instrument: how it was paid ("Visa", "Google Pay", "Checking").
 
         same_as: one payment often arrives as several notifications (card text, card app, pay app, bank withdrawal).
         When this notification reports the same payment or parcel as a recent event or as another item of this batch
@@ -70,15 +70,15 @@ object UnderstandPrompt {
         parcel.stage, one of: received (order or pickup registered), in_transit (moving between hubs), action_needed
         (the owner must act, such as customs or a failed delivery), out_for_delivery (on the way today), pickup_ready
         (waiting at a store or locker to be picked up), delivered (handed over or left at the door), returning (a return
-        or pickup going back). "배송 완료 예정" is out_for_delivery, not delivered. Reminders to confirm a purchase or to
+        or pickup going back). "Scheduled for delivery today" is out_for_delivery, not delivered. Reminders to confirm a purchase or to
         write a review are promo, not parcels. tracking: the tracking number, if shown.
 
         sender, one of: person (one person writing), group (a group chat), business (a company, shop, bank, courier,
-        KakaoTalk channel or business message), system (the phone or an app about itself).
+        official channel or business message), system (the phone or an app about itself).
         needs_reply: true only when a person (sender person or group) asked or said something the owner should
-        answer. Acknowledgements ("ㅇㅋ", "ㅋㅋ", an emoji), "sent a photo" notices, likes and follows are false.
+        answer. Acknowledgements ("ok", "lol", an emoji), "sent a photo" notices, likes and follows are false.
 
-        summary: one short line in the language given, saying what happened ("스타벅스에서 4,500원 결제",
+        summary: one short line in the language given, saying what happened ("Paid $4.50 at Starbucks",
         "Your parcel is out for delivery").
     """.trimIndent()
 
@@ -94,7 +94,7 @@ object UnderstandPrompt {
             if (recent.isEmpty()) appendLine("none")
             for (e in recent) {
                 append("event ${e.id}: ${e.kind.wire}")
-                e.amountMinor?.let { a -> append(", ${BigDecimal.valueOf(a, Money.minorDigits(e.currency ?: "KRW")).toPlainString()} ${e.currency}") }
+                e.amountMinor?.let { a -> append(", ${BigDecimal.valueOf(a, Money.minorDigits(e.currency ?: "USD")).toPlainString()} ${e.currency}") }
                 e.merchant?.let { append(", merchant $it") }
                 e.instrument?.let { append(", via $it") }
                 e.tracking?.let { append(", tracking $it") }
@@ -174,7 +174,7 @@ object UnderstandPrompt {
         )
     }
 
-    /** "4,500" → 4500 won; "12.50" → 1250 cents; "10만" → 100000. Null when it is no plain amount. */
+    /** "4,500" -> 4500; "12.50" -> 1250 cents. Null when it is no plain amount. */
     private fun minor(amount: String, currency: String): Long? {
         var s = amount.replace(",", "").replace(" ", "").replace("원", "")
         var factor = BigDecimal.ONE

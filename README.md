@@ -53,7 +53,7 @@
 
 ### Option 1: Download Pre-Built APK from GitHub Actions
 1. Open the **Actions** tab in `atro779/Lamsa`.
-2. Select the latest successful **CI** workflow run (on `lamsa/unified-sovereign` or `main`).
+2. Select the latest successful **CI** workflow run on **`main`** (or download directly via [nightly.link `lamsa-debug-apk.zip`](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)).
 3. Scroll down to the **Artifacts** section and download **`lamsa-debug-apk`** (`app-debug.apk`).
 4. Transfer the APK to your Android phone (Android 11 / API 30+), enable installation from your browser/files app, and install **Lamsa**.
 
@@ -87,8 +87,8 @@ app/build/outputs/apk/debug/app-debug.apk
 - **⚡ مهارات `/` الملوّنة وسجل GitHub:** فهرس 100 مصدر مهارات (بدءاً من `anthropics/skills`) تُحفظ في `.lamsa_internal/skills_vault` وتتحول عند كتابة `/` في المحادثة إلى شارات أوامر ملوّنة (`Command Chip`) مع زر `×`.
 
 ### 📥 تحميل حزمة `app-debug.apk`
-1. افتح تبويب **Actions** في المستودع واختر آخر بناء ناجح لـ **CI**.
-2. نزّل الحزمة **`lamsa-debug-apk`** (`app-debug.apk`) من قسم **Artifacts** وثبّتها على هاتفك (Android 11 فأحدث).
+1. افتح تبويب **Actions** في المستودع واختر آخر بناء ناجح لـ **CI** على فرع **`main`**.
+2. نزّل الحزمة **`lamsa-debug-apk`** (`app-debug.apk`) من قسم **Artifacts** (أو عبر الرابط المباشر [lamsa-debug-apk.zip](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)) وثبّتها على هاتفك (Android 11 فأحدث).
 3. أو ابنِ الحزمة محلياً عبر الأمر: `./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain`.
 
 </div>
