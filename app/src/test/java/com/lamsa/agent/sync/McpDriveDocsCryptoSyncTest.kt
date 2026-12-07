@@ -2,6 +2,7 @@ package com.lamsa.agent.sync
 
 import com.lamsa.agent.connectors.GoogleDriveBackupAndMcp
 import com.lamsa.agent.mcp.MassiveMcpCatalog
+import com.lamsa.agent.mcp.McpClient
 import com.lamsa.agent.policy.CapabilityAccessGate
 import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.security.PortableApiKeyVault
@@ -71,6 +72,41 @@ class McpDriveDocsCryptoSyncTest {
             status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
         )
         assertTrue(badge.source.startsWith("MCP"))
+    }
+
+    @Test
+    fun streamableHttpClientSupportsStatelessPostOnlyServers() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"stateless-test","version":"1"}}}""",
+                ),
+            )
+            // Stateless Streamable HTTP servers acknowledge notifications without a JSON-RPC body.
+            server.enqueue(MockResponse().setResponseCode(202))
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"search_docs","description":"Search public docs","inputSchema":{"type":"object","properties":{"query":{"type":"string"}}},"annotations":{"readOnlyHint":true}}]}}""",
+                ),
+            )
+
+            val client = McpClient(OkHttpClient(), server.url("/mcp").toString())
+            val tools = client.listTools()
+            assertEquals(listOf("search_docs"), tools.map { it.name })
+            assertEquals(true, tools.single().readOnly)
+
+            val initialize = server.takeRequest()
+            val initialized = server.takeRequest()
+            val list = server.takeRequest()
+            assertTrue(initialize.body.readUtf8().contains("\"method\":\"initialize\""))
+            assertTrue(initialized.body.readUtf8().contains("\"method\":\"notifications/initialized\""))
+            assertTrue(list.body.readUtf8().contains("\"method\":\"tools/list\""))
+            assertEquals(null, list.getHeader("Mcp-Session-Id"))
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
