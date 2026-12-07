@@ -330,7 +330,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             Card {
                 mcpCatalog.forEachIndexed { i, entry ->
                     val connected = entry.endpointUrl?.let { address -> servers.firstOrNull { it.url == address } }
-                    val actionKey = "catalog:\u0024{entry.id}"
+                    val actionKey = "catalog:" + entry.id
                     AccountRow(
                         letter = entry.icon,
                         title = entry.name,
