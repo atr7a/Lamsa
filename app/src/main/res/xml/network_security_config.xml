@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cleartext is denied globally. Explicit router gateway exceptions are listed below.
-  LanHttpTool must still enforce private-address validation and revalidate every redirect.
-  Do not add wildcard/public domains here.
+  Android's cleartext policy must permit dynamic private-LAN IPs: routers and local devices are not
+  limited to a fixed gateway address. This is a transport-level exception, not permission to use the
+  LAN tool against public hosts: LanHttpTool enforces private-address checks and revalidates every redirect.
+  Provider and MCP endpoints must continue to use HTTPS; direct HTTP media URLs are explicitly user-requested.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">192.168.1.1</domain>
-        <domain includeSubdomains="false">192.168.0.1</domain>
-        <domain includeSubdomains="false">192.168.8.1</domain>
-        <domain includeSubdomains="false">10.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.1.1</domain>
-        <domain includeSubdomains="false">172.16.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
