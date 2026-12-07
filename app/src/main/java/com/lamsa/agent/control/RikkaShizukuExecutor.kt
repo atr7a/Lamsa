@@ -17,15 +17,18 @@ class RikkaShizukuExecutor(
 ) : ShizukuCommandExecutor {
 
     override fun isAvailable(): Boolean = runCatching {
-        if (!Shizuku.pingBinder()) return false
-        if (Shizuku.isPreV11()) return false
-        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-            true
-        } else {
-            runCatching { Shizuku.requestPermission(SHIZUKU_REQ_CODE) }
-            false
-        }
+        Shizuku.pingBinder() && !Shizuku.isPreV11() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
+
+    override fun unavailableReason(): String = runCatching {
+        when {
+            !Shizuku.pingBinder() -> "Shizuku service is not running. Start Shizuku first."
+            Shizuku.isPreV11() -> "This Shizuku version is too old; update Shizuku to API v11 or newer."
+            Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> "Shizuku permission has not been granted to Lamsa. Approve it in Shizuku's Authorized Apps list."
+            else -> "Shizuku is available."
+        }
+    }.getOrElse { "Unable to inspect Shizuku state: ${it.message ?: it.javaClass.simpleName}" }
 
     override fun exec(command: String): Result<String> = runCatching {
         check(Shizuku.pingBinder()) { "Shizuku service is not running. Start Shizuku first." }
