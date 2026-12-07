@@ -36,7 +36,6 @@ data class SkillMatch(
  */
 object SkillRouter {
     private val builtInSkills: Map<String, Set<String>> = mapOf(
-        "lan_router_admin" to setOf("router", "192.168", "wifi", "channel", "راوتر", "واي فاي", "مودم"),
         "file_workbench" to setOf("zip", "unzip", "extract", "regex", "duplicate", "ملف", "ضغط", "مكرر"),
         "notification_triage" to setOf("notification", "otp", "reply", "إشعار", "اشعار", "رمز"),
         "routine_profiles" to setOf("routine", "sleep", "focus", "gaming", "روتين", "نوم", "تركيز", "ألعاب"),
