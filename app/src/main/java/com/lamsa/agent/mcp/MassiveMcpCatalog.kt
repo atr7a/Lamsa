@@ -74,7 +74,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 22
+    const val TARGET_CATALOG_SIZE = 27
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -143,7 +143,7 @@ object MassiveMcpCatalog {
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
             category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
             keywords = listOf("docs", "documentation", "library", "api", "kotlin", "compose", "react", "sdk"),
-            sampleTools = listOf("resolve-library-id", "get-library-docs"),
+            sampleTools = listOf("resolve-library-id", "query-docs"),
             icon = "📘", sourceRepository = "https://github.com/upstash/context7",
         ),
         McpCatalogEntry(
@@ -160,8 +160,8 @@ object MassiveMcpCatalog {
             id = "remote_cloudflare_docs",
             name = "Cloudflare Developer Docs",
             description = "Hosted Cloudflare documentation MCP endpoint. Verify availability when connecting.",
-            endpointUrl = "https://docs.mcp.cloudflare.com/sse",
-            transport = McpTransportKind.REMOTE_HTTP_SSE,
+            endpointUrl = "https://docs.mcp.cloudflare.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
             category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
             keywords = listOf("cloudflare", "workers", "r2", "tunnel", "cdn", "dns"),
             sampleTools = listOf("search_cloudflare_documentation"), icon = "☁️",
@@ -172,7 +172,7 @@ object MassiveMcpCatalog {
             description = "Hosted security-analysis integration. Availability and exposed tools are verified on connect.",
             endpointUrl = "https://mcp.semgrep.ai/mcp",
             transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.DEVELOPER, requiresAuth = false, autoEnabled = false,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("security", "semgrep", "sast", "audit", "vulnerability", "أمان", "ثغرة"),
             sampleTools = listOf("semgrep_scan"), icon = "🛡️",
         ),
@@ -191,8 +191,8 @@ object MassiveMcpCatalog {
             id = "remote_linear",
             name = "Linear Official MCP",
             description = "Linear issue and project integration; login and workspace permissions may be required.",
-            endpointUrl = "https://mcp.linear.app/sse",
-            transport = McpTransportKind.REMOTE_HTTP_SSE,
+            endpointUrl = "https://mcp.linear.app/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
             category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
             keywords = listOf("linear", "issue", "sprint", "ticket"),
             sampleTools = listOf("list_issues", "create_issue"), icon = "📋",
@@ -206,6 +206,59 @@ object MassiveMcpCatalog {
             category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("sentry", "crash", "error", "stacktrace"),
             sampleTools = listOf("list_issues", "get_issue_details"), icon = "🐛",
+        ),
+
+        // Additional hosted documentation/search endpoints. These are candidates, not pre-verified connections;
+        // Lamsa must complete initialize + tools/list before showing a connected state.
+        McpCatalogEntry(
+            id = "remote_exa_search",
+            name = "Exa Search MCP",
+            description = "Semantic web search and page retrieval. Exa credentials may be required by the service.",
+            endpointUrl = "https://mcp.exa.ai/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("exa", "web search", "deep search", "research", "بحث", "بحث عميق"),
+            sampleTools = listOf("web_search_exa", "web_fetch_exa"), icon = "🔎",
+        ),
+        McpCatalogEntry(
+            id = "remote_microsoft_learn",
+            name = "Microsoft Learn MCP",
+            description = "Search and fetch Microsoft Learn documentation. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://learn.microsoft.com/api/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("microsoft", "learn", "azure", "dotnet", "windows", "documentation"),
+            sampleTools = listOf("microsoft_docs_search", "microsoft_code_sample_search", "microsoft_docs_fetch"), icon = "🪟",
+        ),
+        McpCatalogEntry(
+            id = "remote_aws_knowledge",
+            name = "AWS Knowledge MCP",
+            description = "Search AWS technical documentation and regional service information. Verify on connect.",
+            endpointUrl = "https://knowledge-mcp.global.api.aws",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("aws", "amazon web services", "cloud", "regions", "architecture"),
+            sampleTools = listOf("aws___search_documentation", "aws___read_documentation", "aws___list_regions"), icon = "☁️",
+        ),
+        McpCatalogEntry(
+            id = "remote_svelte_docs",
+            name = "Svelte Documentation MCP",
+            description = "Search Svelte documentation and code examples. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://mcp.svelte.dev/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("svelte", "frontend", "javascript", "typescript", "ui"),
+            sampleTools = listOf("get-documentation", "list-sections", "svelte-autofixer"), icon = "🧡",
+        ),
+        McpCatalogEntry(
+            id = "remote_astro_docs",
+            name = "Astro Documentation MCP",
+            description = "Search official Astro documentation. Connection is verified by Lamsa on add.",
+            endpointUrl = "https://mcp.docs.astro.build/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DOCS_RESEARCH, requiresAuth = false, autoEnabled = false,
+            keywords = listOf("astro", "web", "frontend", "static site", "documentation"),
+            sampleTools = listOf("search_astro_docs"), icon = "🚀",
         ),
 
         // Open-source reference servers / community implementations. The Android client cannot launch stdio.

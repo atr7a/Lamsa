@@ -187,7 +187,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
 
     suspend fun loginServer(id: String) {
         try {
-            status[id] = tr("${connectors.login(id) { openBrowser(context, it) }} tools", "도구 ${connectors.login(id) { openBrowser(context, it) }}개")
+            val toolCount = connectors.login(id) { openBrowser(context, it) }
+            status[id] = tr("$toolCount tools", "도구 ${toolCount}개")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -212,7 +213,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             if (!s.enabled || s.id in status) continue
             launch {
                 status[s.id] = try {
-                    tr("${connectors.testServer(s.id)} tools", "도구 ${connectors.testServer(s.id)}개")
+                    val toolCount = connectors.testServer(s.id)
+                    tr("$toolCount tools", "도구 ${toolCount}개")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

@@ -146,6 +146,7 @@ class UnifiedMultiApiEngine(
                     put("tools", buildJsonArray {
                         add(probeToolJson())
                     })
+                    put("tool_choice", "required")
                 }.toString()
             } else {
                 "$normalized/chat/completions" to buildJsonObject {
@@ -180,7 +181,7 @@ class UnifiedMultiApiEngine(
                         message = "HTTP ${resp.code}: ${body.take(200)}",
                     )
                 }
-                val hasTools = body.contains("tool_calls") || body.contains("ping_probe") || resp.code == 200
+                val hasTools = body.contains("\"tool_calls\"") && body.contains("\"ping_probe\"")
                 ConnectionProbeResult(
                     ok = true,
                     latencyMs = latency,

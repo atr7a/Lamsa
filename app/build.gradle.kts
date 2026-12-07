@@ -64,6 +64,7 @@ android {
     }
     packaging {
         dex { useLegacyPackaging = true }
+        jniLibs { useLegacyPackaging = true }
     }
     buildFeatures {
         compose = true
