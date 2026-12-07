@@ -451,6 +451,61 @@ private fun CompatibleServerFields(
         }
     }, Modifier.fillMaxWidth(), height = 44.dp, radius = 12.dp, fontSize = 14)
 
+    PuButton(
+        if (probing) tr("Testing providers…", "اختبار المزوّدين…") else tr("Choose best saved provider", "اختيار أفضل مزوّد محفوظ"),
+        {
+            if (!probing) {
+                probing = true
+                probeStatus = tr("Testing saved endpoints. Each successful probe may consume a small amount of provider quota.", "يتم اختبار العناوين المحفوظة. قد يستهلك كل اختبار ناجح جزءاً صغيراً من رصيد المزوّد.")
+                scope.launch {
+                    data class Candidate(
+                        val url: String,
+                        val key: String,
+                        val model: String,
+                        val latency: Long,
+                        val tools: Boolean,
+                    )
+                    val candidates = mutableListOf<Candidate>()
+                    val endpoints = (savedProviders + urlText.trim()).filter(String::isNotBlank).distinct()
+                    for (endpoint in endpoints) {
+                        val candidateKey = if (endpoint == urlText.trim()) keyText.trim()
+                            else settings.compatibleKeyForUrl(endpoint)
+                        val modelsResult = apiEngine.fetchModels(endpoint, candidateKey)
+                        val modelIds = modelsResult.getOrNull().orEmpty()
+                        val candidateModel = modelIds.firstOrNull() ?: continue
+                        val probe = apiEngine.testConnectionAndToolCalling(endpoint, candidateKey, candidateModel)
+                        if (probe.ok) candidates += Candidate(
+                            endpoint, candidateKey, candidateModel, probe.latencyMs, probe.toolCallingSupported,
+                        )
+                    }
+                    val best = candidates.sortedWith(
+                        compareBy<Candidate> { if (it.tools) 0 else 1 }.thenBy { it.latency }
+                    ).firstOrNull()
+                    if (best == null) {
+                        probeStatus = tr("No saved provider passed the connection test. Check keys, model access and endpoint URLs.", "لم ينجح أي مزوّد محفوظ في اختبار الاتصال. تحقق من المفاتيح والنماذج والعناوين.")
+                    } else {
+                        settings.setCompatibleBaseUrl(best.url)
+                        settings.setCompatibleKeyForUrl(best.url, best.key)
+                        settings.setModel(best.model)
+                        urlText = best.url
+                        keyText = best.key
+                        saved = true
+                        probeStatus = tr(
+                            "Selected ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · tools=${best.tools}",
+                            "تم اختيار ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · الأدوات=${best.tools}",
+                        )
+                        onAccountChanged()
+                    }
+                    probing = false
+                }
+            }
+        },
+        Modifier.fillMaxWidth(),
+        height = 44.dp,
+        radius = 12.dp,
+        fontSize = 14,
+    )
+
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PuButton(
             if (probing) tr("Working…", "جارٍ…") else tr("Fetch Models", "جلب النماذج"),
