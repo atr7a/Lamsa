@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Allows local LAN HTTP access for home routers (192.168.x.x / 10.x.x.x), LAN Ollama / LM Studio,
-  and local media streams. External security & SSRF allowlists are enforced deterministically in Kotlin.
--->
+<!-- Deny cleartext HTTP by default. Remote APIs and MCP endpoints must use TLS.
+     Loopback/LAN HTTP endpoints require an explicit app-level exception and are not globally trusted. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>
