@@ -243,6 +243,23 @@ class SettingsStore internal constructor(
     fun toolEnabled(capability: ToolCapability): Flow<Boolean> =
         store.data.map { prefs -> prefs[toolEnabledKey(capability)] ?: false }
 
+    /**
+     * One user-controlled master switch for the ordinary assistant toolset.
+     * Shizuku, account-backed cloud connectors, and automatic backup remain separate:
+     * they require privileged-service or account/backup setup and must not be silently granted.
+     */
+    val assistantToolsEnabled: Flow<Boolean> = store.data.map { prefs ->
+        AUTONOMY_AUTO_CORE_TOOLS.all { prefs[toolEnabledKey(it)] == true } &&
+            AUTONOMY_AUTO_EXTENDED_TOOLS.all { prefs[extendedEnabledKey(it)] == true }
+    }
+
+    suspend fun setAssistantToolsEnabled(enabled: Boolean) {
+        store.edit { prefs ->
+            AUTONOMY_AUTO_CORE_TOOLS.forEach { prefs[toolEnabledKey(it)] = enabled }
+            AUTONOMY_AUTO_EXTENDED_TOOLS.forEach { prefs[extendedEnabledKey(it)] = enabled }
+        }
+    }
+
     suspend fun setUserAutonomyLevel(level: AutonomyLevel) {
         store.edit { prefs ->
             prefs[AUTONOMY_LEVEL] = level.name
