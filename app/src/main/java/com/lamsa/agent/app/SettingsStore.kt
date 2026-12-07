@@ -246,7 +246,7 @@ class SettingsStore internal constructor(
     suspend fun setUserAutonomyLevel(level: AutonomyLevel) {
         store.edit { prefs ->
             prefs[AUTONOMY_LEVEL] = level.name
-            if (level == AutonomyLevel.AUTONOMOUS || level == AutonomyLevel.FULL_POWER) {
+            if (level == AutonomyLevel.AUTONOMOUS || level == AutonomyLevel.FULL_POWER_USER) {
                 for (cap in AUTONOMY_AUTO_CORE_TOOLS) {
                     prefs[toolEnabledKey(cap)] = true
                 }
