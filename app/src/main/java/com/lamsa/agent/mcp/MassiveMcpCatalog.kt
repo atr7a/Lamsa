@@ -74,7 +74,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 27
+    const val TARGET_CATALOG_SIZE = 32
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -206,6 +206,58 @@ object MassiveMcpCatalog {
             category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
             keywords = listOf("sentry", "crash", "error", "stacktrace"),
             sampleTools = listOf("list_issues", "get_issue_details"), icon = "🐛",
+        ),
+
+        // Official vendor-hosted remote MCP endpoints. OAuth/account authorization is completed by the user.
+        McpCatalogEntry(
+            id = "remote_notion",
+            name = "Notion Official MCP",
+            description = "Search and manage pages and databases in the user's authorized Notion workspace.",
+            endpointUrl = "https://mcp.notion.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("notion", "pages", "database", "workspace", "notes"),
+            sampleTools = listOf("search", "fetch", "create_page", "update_page"), icon = "📝",
+        ),
+        McpCatalogEntry(
+            id = "remote_supabase",
+            name = "Supabase Official MCP",
+            description = "Project-scoped Supabase tools for database, migrations and project inspection; review access carefully.",
+            endpointUrl = "https://mcp.supabase.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DATA_SCIENCE, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("supabase", "postgres", "database", "sql", "migrations", "edge functions"),
+            sampleTools = listOf("list_projects", "list_tables", "execute_sql"), icon = "🟩",
+        ),
+        McpCatalogEntry(
+            id = "remote_stripe",
+            name = "Stripe Official MCP",
+            description = "Stripe account and billing operations. Mutating financial actions must remain confirmation-gated.",
+            endpointUrl = "https://mcp.stripe.com",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("stripe", "billing", "payments", "customers", "invoices"),
+            sampleTools = listOf("search_customers", "list_invoices"), icon = "💳",
+        ),
+        McpCatalogEntry(
+            id = "remote_atlassian",
+            name = "Atlassian Rovo MCP",
+            description = "Jira and Confluence workspace integration with the permissions granted during OAuth.",
+            endpointUrl = "https://mcp.atlassian.com/v2/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("atlassian", "jira", "confluence", "tickets", "documentation"),
+            sampleTools = listOf("search", "get_issue", "create_issue"), icon = "🟦",
+        ),
+        McpCatalogEntry(
+            id = "remote_cloudflare",
+            name = "Cloudflare Official MCP",
+            description = "Cloudflare account and developer platform integration. API token scopes determine access.",
+            endpointUrl = "https://mcp.cloudflare.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.NETWORK_SYSTEM, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("cloudflare", "workers", "dns", "r2", "kv", "d1", "cdn"),
+            sampleTools = listOf("search", "list_workers", "query_analytics"), icon = "☁️",
         ),
 
         // Additional hosted documentation/search endpoints. These are candidates, not pre-verified connections;

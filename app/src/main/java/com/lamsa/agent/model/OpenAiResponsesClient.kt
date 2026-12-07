@@ -208,6 +208,11 @@ class OpenAiResponsesClient(
         private val reported = HashSet<String>()
         /** Items from `output_item.done`, in order: a stream may complete with an empty `output`. */
         val doneItems = ArrayList<JsonElement>()
+        // Some OpenAI-compatible Responses gateways stream deltas but omit output[] in response.completed.
+        // Preserve the text already delivered to the UI so the completed turn is not misclassified as empty.
+        private val streamedAnswer = StringBuilder()
+        fun appendText(delta: String) { streamedAnswer.append(delta) }
+        fun streamedText(): String = streamedAnswer.toString()
         val startedNs = System.nanoTime()
         var firstByteNs = 0L
         var firstOutputNs = 0L
@@ -285,7 +290,10 @@ class OpenAiResponsesClient(
                     json.parseToJsonElement(event.data).jsonObject["delta"]?.jsonPrimitive?.contentOrNull
                 }.getOrNull()
                 listener.output()
-                if (!delta.isNullOrEmpty()) listener.onTextDelta(delta)
+                if (!delta.isNullOrEmpty()) {
+                    listener.appendText(delta)
+                    listener.onTextDelta(delta)
+                }
             }
             "response.output_item.added", "response.output_item.done" -> {
                 listener.output()
@@ -295,8 +303,8 @@ class OpenAiResponsesClient(
                 item?.let(WebSearch::parseCall)?.let { listener.search(it, done = type == "response.output_item.done") }
                 if (item != null && type == "response.output_item.done") listener.doneItems += item
             }
-            "response.completed" -> return parse(event.data, listener.doneItems)
-            "response.incomplete" -> return incomplete(event.data, listener.doneItems)
+            "response.completed" -> return parse(event.data, listener.doneItems, listener.streamedText())
+            "response.incomplete" -> return incomplete(event.data, listener.doneItems, listener.streamedText())
             "response.failed", "error" -> {
                 val err = failureError(event.data)
                 val message = (err?.get("message") as? JsonPrimitive)?.contentOrNull ?: event.data.take(ERROR_BODY_LIMIT)
@@ -319,7 +327,7 @@ class OpenAiResponsesClient(
      * any other reason (a content filter, ...) or nothing usable is a final error: the same request would stop the
      * same way, so it is not retried.
      */
-    private fun incomplete(data: String, streamed: List<JsonElement>): ModelTurn {
+    private fun incomplete(data: String, streamed: List<JsonElement>, streamedText: String): ModelTurn {
         val reason = try {
             val response = json.parseToJsonElement(data).jsonObject["response"] as? JsonObject
             ((response?.get("incomplete_details") as? JsonObject)?.get("reason") as? JsonPrimitive)?.contentOrNull
@@ -327,14 +335,14 @@ class OpenAiResponsesClient(
             null
         } ?: "unknown"
         if (reason == "max_output_tokens") {
-            val turn = try { parse(data, streamed) } catch (e: ModelException) { null }
+            val turn = try { parse(data, streamed, streamedText) } catch (e: ModelException) { null }
             if (turn != null && (turn.text != null || turn.calls.isNotEmpty())) return turn
         }
         throw ModelException(200, "The model stopped early ($reason)", code = "incomplete:$reason", retryable = false, failure = ModelFailure.STOPPED_EARLY)
     }
 
     /** [data] is the `response.completed` event payload; [streamed] stands in when its `output` is empty. */
-    private fun parse(data: String, streamed: List<JsonElement>): ModelTurn {
+    private fun parse(data: String, streamed: List<JsonElement>, streamedText: String = ""): ModelTurn {
         try {
             val root = json.parseToJsonElement(data).jsonObject.getValue("response").jsonObject
             val text = StringBuilder()
@@ -368,7 +376,10 @@ class OpenAiResponsesClient(
                 val cached = (u["input_tokens_details"] as? JsonObject)?.get("cached_tokens")?.jsonPrimitive?.intOrNull ?: 0
                 if (inTok != null && outTok != null) Usage(inTok, outTok, cached) else null
             }
-            return ModelTurn(if (hasText) text.toString() else null, calls, usage, WebSearch.citations(output), reasoning = reasoning)
+            // Prefer the canonical completed output. Fall back to deltas only when the gateway omitted usable
+            // output_text from response.completed; never concatenate both or duplicate the answer.
+            val finalText = if (hasText) text.toString() else streamedText.takeIf { it.isNotBlank() }
+            return ModelTurn(finalText, calls, usage, WebSearch.citations(output), reasoning = reasoning)
         } catch (e: Exception) {
             throw ModelException(200, "Failed to parse response: ${e.message}", failure = ModelFailure.BAD_RESPONSE)
         }

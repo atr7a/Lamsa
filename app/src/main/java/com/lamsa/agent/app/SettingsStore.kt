@@ -113,6 +113,11 @@ class SettingsStore internal constructor(
     /** [AuthMode.COMPATIBLE]'s server, a base URL ending with a slash; empty until one is saved. */
     val compatibleBaseUrl: Flow<String> = store.data.map { it[COMPATIBLE_BASE_URL] ?: "" }
 
+    /** Every compatible endpoint the user has saved, in most-recently-used order. */
+    val compatibleProviders: Flow<List<String>> = store.data.map { prefs ->
+        prefs[COMPATIBLE_PROVIDERS].orEmpty().split("\\n").map(String::trim).filter(String::isNotBlank).distinct()
+    }
+
     /**
      * Reads the independently stored API key for a specific OpenAI-compatible provider URL
      * (e.g. OpenRouter, Groq, DeepSeek, NVIDIA NIM) so switching presets never leaks one provider's key into another.
@@ -149,7 +154,14 @@ class SettingsStore internal constructor(
     suspend fun setCompatibleBaseUrl(baseUrl: String) {
         val prefs = store.data.first()
         val oldUrl = prefs[COMPATIBLE_BASE_URL].orEmpty()
-        if (oldUrl == baseUrl) return
+        if (oldUrl == baseUrl) {
+            store.edit { p ->
+                val providers = (p[COMPATIBLE_PROVIDERS].orEmpty().split("\\n") + baseUrl)
+                    .map(String::trim).filter(String::isNotBlank).distinct()
+                p[COMPATIBLE_PROVIDERS] = providers.joinToString("\\n")
+            }
+            return
+        }
         val oldSlot = compatibleKeySlot(oldUrl)
         val activeName = ModelProviders.secretName(AuthMode.COMPATIBLE)
         if (oldSlot != null && activeName != null) {
@@ -159,9 +171,18 @@ class SettingsStore internal constructor(
             }
         }
         val nextKey = compatibleKeyForUrl(baseUrl)
+        val modelKey = ModelProviders.modelPref(AuthMode.COMPATIBLE)
+        val oldModel = prefs[modelKey].orEmpty()
+        val oldModelKey = compatibleModelPref(oldUrl)
+        val nextModelKey = compatibleModelPref(baseUrl)
+        val nextModel = nextModelKey?.let { prefs[it] }.orEmpty()
         store.edit { p ->
             p[COMPATIBLE_BASE_URL] = baseUrl
-            p.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
+            val providers = (p[COMPATIBLE_PROVIDERS].orEmpty().split("\\n") + baseUrl)
+                .map(String::trim).filter(String::isNotBlank).distinct()
+            p[COMPATIBLE_PROVIDERS] = providers.joinToString("\\n")
+            if (oldModel.isNotBlank() && oldModelKey != null) p[oldModelKey] = oldModel
+            if (nextModel.isNotBlank()) p[modelKey] = nextModel else p.remove(modelKey)
             p.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
             p.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
         }
@@ -417,15 +438,27 @@ class SettingsStore internal constructor(
     /** Keeps [v] as the chosen model, also when it is today's newest; empty = back to [setModelAuto]. */
     suspend fun setModel(v: String) {
         store.edit { prefs ->
-            val key = ModelProviders.modelPref(modeOf(prefs))
+            val mode = modeOf(prefs)
+            val key = ModelProviders.modelPref(mode)
             val id = v.trim()
             if (id.isEmpty()) prefs.remove(key) else prefs[key] = id
+            if (mode == AuthMode.COMPATIBLE) {
+                compatibleModelPref(prefs[COMPATIBLE_BASE_URL].orEmpty())?.let { providerKey ->
+                    if (id.isEmpty()) prefs.remove(providerKey) else prefs[providerKey] = id
+                }
+            }
         }
     }
 
     /** "자동": no model is kept, so the newest of the default's family is used (see [ModelUpgrade]). */
     suspend fun setModelAuto() {
-        store.edit { prefs -> prefs.remove(ModelProviders.modelPref(modeOf(prefs))) }
+        store.edit { prefs ->
+            val mode = modeOf(prefs)
+            prefs.remove(ModelProviders.modelPref(mode))
+            if (mode == AuthMode.COMPATIBLE) {
+                compatibleModelPref(prefs[COMPATIBLE_BASE_URL].orEmpty())?.let(prefs::remove)
+            }
+        }
     }
 
     /** True while no model is chosen and the newest is followed. */
@@ -620,6 +653,15 @@ class SettingsStore internal constructor(
         private val PLAN_PAUSED_UNTIL = longPreferencesKey("plan_paused_until")
         private val AUTH_MODE = stringPreferencesKey("auth_mode")
         private val COMPATIBLE_BASE_URL = stringPreferencesKey("compatible_base_url")
+        private val COMPATIBLE_PROVIDERS = stringPreferencesKey("compatible_providers")
+
+        private fun compatibleModelPref(baseUrl: String): Preferences.Key<String>? {
+            if (baseUrl.isBlank()) return null
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(baseUrl.trim().lowercase().toByteArray())
+                .take(12).joinToString("") { "%02x".format(it) }
+            return stringPreferencesKey("compatible_model_$digest")
+        }
         private val FAST_MODE = booleanPreferencesKey("fast_mode")
         private val REASONING = stringPreferencesKey("reasoning_effort")
         private val THEME = stringPreferencesKey("theme_mode")

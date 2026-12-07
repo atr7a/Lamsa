@@ -26,6 +26,13 @@ object CompatibleEndpoints {
         // Additional cloud & zero-key local LAN servers
         Preset("DeepSeek", "https://api.deepseek.com/v1/"),
         Preset("Together", "https://api.together.xyz/v1/"),
+        Preset("Fireworks AI", "https://api.fireworks.ai/inference/v1/"),
+        Preset("DeepInfra", "https://api.deepinfra.com/v1/openai/"),
+        Preset("Perplexity", "https://api.perplexity.ai/"),
+        Preset("Novita AI", "https://api.novita.ai/v3/openai/"),
+        Preset("Hyperbolic", "https://api.hyperbolic.xyz/v1/"),
+        Preset("Experiential Labs", "https://api.experientiallabs.ai/v1/"),
+        Preset("CrowLLM", "https://crowllm.com/v1/"),
         Preset("Ollama", "http://localhost:11434/v1/", needsKey = false),
         Preset("LM Studio", "http://localhost:1234/v1/", needsKey = false),
     )

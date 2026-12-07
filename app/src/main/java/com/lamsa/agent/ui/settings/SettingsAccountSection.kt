@@ -318,6 +318,8 @@ private fun CompatibleServerFields(
     var probeStatus by remember { mutableStateOf<String?>(null) }
     var fetchedModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var probing by remember { mutableStateOf(false) }
+    var revealKey by rememberSaveable { mutableStateOf(false) }
+    val savedProviders by settings.compatibleProviders.collectAsState(emptyList())
 
     LaunchedEffect(Unit) {
         val savedUrl = settings.compatibleBaseUrl.first()
@@ -353,27 +355,59 @@ private fun CompatibleServerFields(
                         urlError = null
                         fetchedModels = emptyList()
                         probeStatus = null
-                        scope.launch {
-                            keyText = settings.compatibleKeyForUrl(p.baseUrl)
-                        }
+                        scope.launch { keyText = settings.compatibleKeyForUrl(p.baseUrl) }
                     }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 fontSize = 13.5.sp, color = if (on) c.accentText else c.text2,
             )
         }
+        for (savedUrl in savedProviders.filter { savedEndpoint ->
+            com.lamsa.agent.app.CompatibleEndpoints.PRESETS.none { it.baseUrl == savedEndpoint }
+        }) {
+            val on = urlText.trim() == savedUrl
+            val chipShape = RoundedCornerShape(10.dp)
+            Text(
+                com.lamsa.agent.app.CompatibleEndpoints.displayHost(savedUrl),
+                Modifier
+                    .clip(chipShape)
+                    .background(if (on) c.accentSoft else Color.Transparent)
+                    .border(1.dp, if (on) c.accentBorder else c.inputBorder, chipShape)
+                    .clickable(role = Role.Button) {
+                        urlText = savedUrl
+                        saved = false
+                        urlError = null
+                        fetchedModels = emptyList()
+                        probeStatus = null
+                        scope.launch { keyText = settings.compatibleKeyForUrl(savedUrl) }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                fontSize = 13.sp, color = if (on) c.accentText else c.text2,
+            )
+        }
     }
 
     CompatibleField(urlText, { urlText = it; saved = false; urlError = null }, "https://…/v1", secret = false)
-    CompatibleField(
-        keyText,
-        { keyText = it; saved = false },
-        if (preset?.needsKey == false) {
-            tr("API key (leave empty for a local server)", "مفتاح API (اتركه فارغاً للخادم المحلي)")
-        } else {
-            preset?.let { tr("${it.name} API key", "مفتاح ${it.name} API") } ?: tr("API key", "مفتاح API")
-        },
-        secret = true,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            CompatibleField(
+                keyText,
+                { keyText = it; saved = false },
+                if (preset?.needsKey == false) {
+                    tr("API key (leave empty for a local server)", "مفتاح API (اتركه فارغاً للخادم المحلي)")
+                } else {
+                    preset?.let { tr("${it.name} API key", "مفتاح ${it.name} API") } ?: tr("API key", "مفتاح API")
+                },
+                secret = true,
+                reveal = revealKey,
+            )
+        }
+        Text(
+            if (revealKey) "◉" else "◉̸",
+            Modifier.clickable(role = Role.Button) { revealKey = !revealKey }.padding(10.dp),
+            fontSize = 19.sp,
+            color = c.textSub,
+        )
+    }
 
     val ollamaNumCtx by settings.ollamaNumCtx.collectAsState(8192)
     val ollamaKeepAlive by settings.ollamaKeepAlive.collectAsState("10m")
@@ -416,6 +450,61 @@ private fun CompatibleServerFields(
                 tr("Enter the server address, e.g. https://integrate.api.nvidia.com/v1", "أدخل عنوان الخادم مثل https://integrate.api.nvidia.com/v1")
         }
     }, Modifier.fillMaxWidth(), height = 44.dp, radius = 12.dp, fontSize = 14)
+
+    PuButton(
+        if (probing) tr("Testing providers…", "اختبار المزوّدين…") else tr("Choose best saved provider", "اختيار أفضل مزوّد محفوظ"),
+        {
+            if (!probing) {
+                probing = true
+                probeStatus = tr("Testing saved endpoints. Each successful probe may consume a small amount of provider quota.", "يتم اختبار العناوين المحفوظة. قد يستهلك كل اختبار ناجح جزءاً صغيراً من رصيد المزوّد.")
+                scope.launch {
+                    data class Candidate(
+                        val url: String,
+                        val key: String,
+                        val model: String,
+                        val latency: Long,
+                        val tools: Boolean,
+                    )
+                    val candidates = mutableListOf<Candidate>()
+                    val endpoints = (savedProviders + urlText.trim()).filter(String::isNotBlank).distinct()
+                    for (endpoint in endpoints) {
+                        val candidateKey = if (endpoint == urlText.trim()) keyText.trim()
+                            else settings.compatibleKeyForUrl(endpoint)
+                        val modelsResult = apiEngine.fetchModels(endpoint, candidateKey)
+                        val modelIds = modelsResult.getOrNull().orEmpty()
+                        val candidateModel = modelIds.firstOrNull() ?: continue
+                        val probe = apiEngine.testConnectionAndToolCalling(endpoint, candidateKey, candidateModel)
+                        if (probe.ok) candidates += Candidate(
+                            endpoint, candidateKey, candidateModel, probe.latencyMs, probe.toolCallingSupported,
+                        )
+                    }
+                    val best = candidates.sortedWith(
+                        compareBy<Candidate> { if (it.tools) 0 else 1 }.thenBy { it.latency }
+                    ).firstOrNull()
+                    if (best == null) {
+                        probeStatus = tr("No saved provider passed the connection test. Check keys, model access and endpoint URLs.", "لم ينجح أي مزوّد محفوظ في اختبار الاتصال. تحقق من المفاتيح والنماذج والعناوين.")
+                    } else {
+                        settings.setCompatibleBaseUrl(best.url)
+                        settings.setCompatibleKeyForUrl(best.url, best.key)
+                        settings.setModel(best.model)
+                        urlText = best.url
+                        keyText = best.key
+                        saved = true
+                        probeStatus = tr(
+                            "Selected ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · tools=${best.tools}",
+                            "تم اختيار ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · الأدوات=${best.tools}",
+                        )
+                        onAccountChanged()
+                    }
+                    probing = false
+                }
+            }
+        },
+        Modifier.fillMaxWidth(),
+        height = 44.dp,
+        radius = 12.dp,
+        fontSize = 14,
+    )
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PuButton(
@@ -501,7 +590,13 @@ private fun CompatibleServerFields(
 }
 
 @Composable
-internal fun CompatibleField(value: String, onChange: (String) -> Unit, placeholder: String, secret: Boolean) {
+internal fun CompatibleField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    secret: Boolean,
+    reveal: Boolean = false,
+) {
     val c = pu
     val fieldShape = RoundedCornerShape(14.dp)
     Box(
@@ -518,7 +613,7 @@ internal fun CompatibleField(value: String, onChange: (String) -> Unit, placehol
             value,
             onChange,
             singleLine = true,
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri, autoCorrectEnabled = false),
             textStyle = TextStyle(fontFamily = PlexSans, fontSize = 15.sp, color = c.text),
             cursorBrush = SolidColor(c.accent),
