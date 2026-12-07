@@ -4,7 +4,7 @@
 
 **Sovereign, Local-First Android Personal AI Agent — Runs Directly on Your Phone Without a PC or ADB**
 
-<sub>وكيل ذكاء اصطناعي شخصي مستقل لأندرويد — يعمل مباشرة على هاتفك دون حاسوب أو ADB</sub>
+<sub>وكيل ذكاء اصطناعي شخصي مستقل لأندرويد — يعمل مباشرة على هاتفك دون حاسوب  ADB</sub>
 
 <br />
 
@@ -124,3 +124,5 @@ app/build/outputs/apk/debug/app-debug.apk
 ## License
 
 Lamsa is released under the **MIT License** — see [`LICENSE`](LICENSE) for the full two-sentence terms. The software is provided "as is", without warranty of any kind.
+
+ATR
