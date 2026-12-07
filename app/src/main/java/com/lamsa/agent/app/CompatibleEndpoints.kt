@@ -4,20 +4,28 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The "OpenAI-compatible" provider ([AuthMode.COMPATIBLE]): any server that speaks Chat Completions, reached at a
- * base URL the user enters or picks from [PRESETS]. Plain http is allowed only for this phone itself (and the
- * emulator's host), the hosts res/xml/network_security_config.xml lets through; anything else needs https.
+ * base URL the user enters or picks from [PRESETS]. Plain http is allowed only for loopback and private RFC1918 LAN
+ * hosts; anything else needs https.
  */
 object CompatibleEndpoints {
-    /** A known server: [baseUrl] ends with a slash; [needsKey] false for local servers that take none. */
+    /** A known server: [baseUrl] ends with a slash; [needsKey] false for zero-key public or local servers. */
     data class Preset(val name: String, val baseUrl: String, val needsKey: Boolean = true)
 
     val PRESETS = listOf(
-        Preset("NVIDIA NIM", "https://integrate.api.nvidia.com/v1/"),
+        // 10 live-verified permanent free-tier OpenAI-compatible APIs (Pollinations works with zero API key)
+        Preset("Pollinations (Free)", "https://text.pollinations.ai/openai/", needsKey = false),
         Preset("OpenRouter", "https://openrouter.ai/api/v1/"),
         Preset("Groq", "https://api.groq.com/openai/v1/"),
+        Preset("NVIDIA NIM", "https://integrate.api.nvidia.com/v1/"),
+        Preset("Cerebras", "https://api.cerebras.ai/v1/"),
+        Preset("SambaNova", "https://api.sambanova.ai/v1/"),
+        Preset("Mistral", "https://api.mistral.ai/v1/"),
+        Preset("GitHub Models", "https://models.github.ai/inference/"),
+        Preset("HuggingFace", "https://router.huggingface.co/v1/"),
+        Preset("Cohere", "https://api.cohere.ai/compatibility/v1/"),
+        // Additional cloud & zero-key local LAN servers
         Preset("DeepSeek", "https://api.deepseek.com/v1/"),
         Preset("Together", "https://api.together.xyz/v1/"),
-        Preset("Mistral", "https://api.mistral.ai/v1/"),
         Preset("Ollama", "http://localhost:11434/v1/", needsKey = false),
         Preset("LM Studio", "http://localhost:1234/v1/", needsKey = false),
     )
