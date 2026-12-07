@@ -115,13 +115,6 @@ class ZeroPlaceboCapabilityEnforcer(
 
     companion object {
         private val CORE_TOOL_MAP: Map<String, ToolCapability> = mapOf(
-            // 1. LAN HTTP / Router (LanHttpTool)
-            "lan_http_request" to ToolCapability.LAN_HTTP,
-            "lan_ping" to ToolCapability.LAN_HTTP,
-            "lan_router_info" to ToolCapability.LAN_HTTP,
-            // 2. Wi-Fi Scanner (WifiScannerTool)
-            "wifi_scan_channels" to ToolCapability.WIFI_SCANNER,
-            "wifi_diagnostics" to ToolCapability.WIFI_SCANNER,
             // 3. File Workbench (FileWorkbenchExtensions / FileWorkbenchToolModule)
             "file_workbench_extract" to ToolCapability.FILE_WORKBENCH,
             "file_workbench_regex_search" to ToolCapability.FILE_WORKBENCH,
