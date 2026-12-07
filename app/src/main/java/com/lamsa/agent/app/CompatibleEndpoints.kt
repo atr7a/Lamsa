@@ -37,7 +37,7 @@ object CompatibleEndpoints {
         Preset("LM Studio", "http://localhost:1234/v1/", needsKey = false),
     )
 
-    /** The hosts plain http may reach; keep in step with network_security_config.xml. */
+    /** Loopback hosts allowed by the coding egress policy; RFC1918 hosts are checked separately by [isAllowedCleartextHost]. */
     val CLEARTEXT_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
     /** True for loopback and private RFC1918 LAN hosts (e.g. Ollama / LM Studio on home Wi-Fi). */
