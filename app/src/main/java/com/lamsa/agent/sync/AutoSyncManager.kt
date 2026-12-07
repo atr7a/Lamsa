@@ -171,7 +171,10 @@ class AutoSyncManager(
         try {
             val folder = drive.ensureBackupsFolder()
             val files = drive.listFiles(folderId = folder.id, pageSize = 20)
-            val latest = files.firstOrNull { it.name.startsWith(fileNamePrefix) }
+            // Drive's list order is not guaranteed unless orderBy is requested; choose by the
+            // server-provided RFC 3339 modifiedTime instead of trusting the first page item.
+            val latest = files.filter { it.name.startsWith(fileNamePrefix) }
+                .maxByOrNull { it.modifiedTime }
                 ?: return@withContext AutoRestoreResult(
                     ok = false,
                     message = "No Lamsa backup files found in Google Drive '${folder.name}'.",
