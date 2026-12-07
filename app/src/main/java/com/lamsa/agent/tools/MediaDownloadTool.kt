@@ -385,10 +385,12 @@ class MediaDownloadTool(
                     message = "yt-dlp ready ($version, status=$status).",
                 )
             } catch (_: ClassNotFoundException) {
+                // A working direct-HTTP downloader is not an installed yt-dlp engine.
+                // Report this as unavailable so the UI/agent cannot claim that Update succeeded.
                 YtDlpUpdateOutcome(
-                    ok = true,
-                    version = "http-direct (direct URLs active)",
-                    message = "Direct HTTP media engine active (MP4/MP3/ZIP/documents). Optional yt-dlp native plugin is not bundled in this APK.",
+                    ok = false,
+                    version = "not-installed",
+                    message = "yt-dlp is not bundled in this APK. Direct HTTP downloads remain available for direct file URLs only; platform extraction is unavailable.",
                 )
             } catch (e: Exception) {
                 YtDlpUpdateOutcome(
