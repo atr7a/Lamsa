@@ -145,6 +145,46 @@ class ThinkingAndMultiApiTest {
     }
 
     @Test
+    fun responsesGatewayUsesStreamedTextWhenCompletedPayloadOmitsOutput() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val events = listOf(
+                "event: response.output_text.delta",
+                """data: {"type":"response.output_text.delta","delta":"This answer arrived in the stream."}""",
+                "",
+                "event: response.completed",
+                """data: {"type":"response.completed","response":{"output":[],"usage":{"input_tokens":12,"output_tokens":7}}}""",
+                "",
+            ).joinToString("\n")
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "text/event-stream")
+                    .setBody(events),
+            )
+            val auth = object : ModelAuth {
+                override val baseUrl = server.url("/v1/").toString()
+                override val unauthorizedMessage = "bad key"
+                override suspend fun headers() = emptyMap<String, String>()
+                override suspend fun onUnauthorized() = false
+            }
+            val client = OpenAiResponsesClient(
+                auth = auth,
+                options = ModelOptions(model = "test-model", fast = false, effort = "low"),
+                http = okhttp3.OkHttpClient(),
+            )
+            val deltas = StringBuilder()
+            val turn = client.next("system", listOf(InputItem.UserText("hello")), emptyList()) {
+                deltas.append(it)
+            }
+            assertEquals("This answer arrived in the stream.", turn.text)
+            assertEquals("This answer arrived in the stream.", deltas.toString())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun sovereignSessionCoordinatorTracksTimerBadgesAndAbortHook() {
         var now = 1_000L
         val coord = SovereignSessionCoordinator(clock = { now })
