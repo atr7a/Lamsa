@@ -3,10 +3,11 @@ package com.lamsa.agent.core
 /**
  * OpenCode-inspired Doom-Loop Detector.
  * Prevents the agent from burning quota repeating identical tool calls (e.g. calling `app_list` 3x)
- * and injects a structured strategic-pivot hint so the model changes strategy immediately.
+ * OR repeating identical assistant progress messages in a loop, injecting a structured pivot hint.
  */
 class DoomLoopDetector(private val maxConsecutiveRepeats: Int = 2) {
     private val history = ArrayDeque<String>()
+    private val textHistory = ArrayDeque<String>()
 
     data class Verdict(
         val blocked: Boolean,
@@ -28,11 +29,35 @@ class DoomLoopDetector(private val maxConsecutiveRepeats: Int = 2) {
                 blocked = true,
                 repeatCount = consecutive,
                 pivotHint = "Doom-loop detected: '$toolName' was called $consecutive times with identical arguments. " +
-                    "Switch to an alternative authorized tool or direct UI step instead of repeating the same call.",
+                    "Switch to an alternative authorized tool or finish honestly with what you already verified.",
             )
         }
         return Verdict(blocked = false, repeatCount = consecutive)
     }
 
-    fun reset() = history.clear()
+    fun recordAssistantText(text: String): Verdict {
+        val normalized = text.trim().lowercase().replace(Regex("\\s+"), " ").take(160)
+        if (normalized.length < 16) return Verdict(blocked = false, repeatCount = 1)
+        textHistory.addLast(normalized)
+        if (textHistory.size > 8) textHistory.removeFirst()
+
+        var consecutive = 0
+        for (item in textHistory.reversed()) {
+            if (item == normalized) consecutive++ else break
+        }
+        if (consecutive > maxConsecutiveRepeats) {
+            return Verdict(
+                blocked = true,
+                repeatCount = consecutive,
+                pivotHint = "Repetition loop detected: you repeated the exact same statement $consecutive times without progress. " +
+                    "Do NOT repeat yourself. Either call a different tool with corrected parameters or call finish now with the verified results.",
+            )
+        }
+        return Verdict(blocked = false, repeatCount = consecutive)
+    }
+
+    fun reset() {
+        history.clear()
+        textHistory.clear()
+    }
 }
