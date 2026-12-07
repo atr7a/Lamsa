@@ -103,40 +103,66 @@ class RoutineEngineTool(
             }
         }
 
+        private fun normalizeDigits(value: String): String = buildString(value.length) {
+            value.forEach { ch ->
+                when (ch) {
+                    in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
+                    in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
+                    else -> append(ch)
+                }
+            }
+        }
+
+        private fun to24Hour(hour: Int, minute: Int, suffix: String): String? {
+            if (minute !in 0..59) return null
+            val meridiem = suffix.trim().lowercase()
+            val twelveHour = meridiem == "am" || meridiem == "pm" ||
+                meridiem.startsWith("صباح") || meridiem.startsWith("مساء") || meridiem.startsWith("ليل")
+            if (twelveHour && hour !in 1..12) return null
+            if (!twelveHour && hour !in 0..23) return null
+            val hour24 = when {
+                meridiem == "pm" && hour in 1..11 -> hour + 12
+                meridiem == "am" && hour == 12 -> 0
+                (meridiem.startsWith("مساء") || meridiem.startsWith("ليل")) && hour in 1..11 -> hour + 12
+                meridiem.startsWith("صباح") && hour == 12 -> 0
+                else -> hour
+            }
+            return "%02d:%02d".format(hour24, minute)
+        }
+
         fun parseRule(text: String): ParsedAutomationRule? {
             if (text.isBlank()) return null
-            val lower = text.lowercase()
+            val lower = normalizeDigits(text).lowercase()
             val batteryMatch = Regex("""(\d{1,3})\s*%""").find(lower)
-            val hhmmMatch = Regex("""\b(\d{1,2}:\d{2})\s*(am|pm|صباحا|صباحاً|مساء|مساءً)?\b""").find(lower)
-            val ampmHourMatch = Regex("""\b(\d{1,2})\s*(am|pm)\b""").find(lower)
+            val hhmmMatch = Regex("""(?<!\d)(\d{1,2}):(\d{2})\s*(am|pm|صباحا|صباحاً|مساء|مساءً|ليلا|ليلاً)?(?!\d)""").find(lower)
+            val englishHourMatch = Regex("""\b(?:at|around)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b""").find(lower)
             val arabicHourMatch = Regex("""(?:الساعة|ساعة|عند)\s*(\d{1,2})(?::(\d{2}))?\s*(صباحا|صباحاً|مساء|مساءً|ليلا|ليلاً)?""").find(lower)
             return when {
                 batteryMatch != null && (lower.contains("battery") || lower.contains("بطارية") || lower.contains("شحن")) ->
-                    ParsedAutomationRule("battery", "${batteryMatch.groupValues[1]}%", text)
+                    ParsedAutomationRule("battery", batteryMatch.groupValues[1] + "%", text)
                 hhmmMatch != null -> {
-                    val suffix = hhmmMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-                    ParsedAutomationRule("time", "${hhmmMatch.groupValues[1]}$suffix", text)
+                    val time = to24Hour(
+                        hhmmMatch.groupValues[1].toIntOrNull() ?: return null,
+                        hhmmMatch.groupValues[2].toIntOrNull() ?: return null,
+                        hhmmMatch.groupValues[3],
+                    ) ?: return null
+                    ParsedAutomationRule("time", time, text)
                 }
-                ampmHourMatch != null -> {
-                    val h = ampmHourMatch.groupValues[1].toIntOrNull() ?: 0
-                    val mer = ampmHourMatch.groupValues[2]
-                    val hour24 = when {
-                        mer == "pm" && h in 1..11 -> h + 12
-                        mer == "am" && h == 12 -> 0
-                        else -> h
-                    }
-                    ParsedAutomationRule("time", "%02d:00".format(hour24), text)
+                englishHourMatch != null -> {
+                    val time = to24Hour(
+                        englishHourMatch.groupValues[1].toIntOrNull() ?: return null,
+                        englishHourMatch.groupValues[2].ifBlank { "00" }.toIntOrNull() ?: return null,
+                        englishHourMatch.groupValues[3],
+                    ) ?: return null
+                    ParsedAutomationRule("time", time, text)
                 }
                 arabicHourMatch != null -> {
-                    val h = arabicHourMatch.groupValues[1].toIntOrNull() ?: 0
-                    val min = arabicHourMatch.groupValues[2].ifBlank { "00" }
-                    val mer = arabicHourMatch.groupValues[3]
-                    val hour24 = when {
-                        (mer.startsWith("مساء") || mer.startsWith("ليل")) && h in 1..11 -> h + 12
-                        mer.startsWith("صباح") && h == 12 -> 0
-                        else -> h
-                    }
-                    ParsedAutomationRule("time", "%02d:%s".format(hour24, min), text)
+                    val time = to24Hour(
+                        arabicHourMatch.groupValues[1].toIntOrNull() ?: return null,
+                        arabicHourMatch.groupValues[2].ifBlank { "00" }.toIntOrNull() ?: return null,
+                        arabicHourMatch.groupValues[3],
+                    ) ?: return null
+                    ParsedAutomationRule("time", time, text)
                 }
                 lower.contains("charging") || lower.contains("charger") || lower.contains("الشحن") || lower.contains("شاحن") ->
                     ParsedAutomationRule("power", "charging", text)
