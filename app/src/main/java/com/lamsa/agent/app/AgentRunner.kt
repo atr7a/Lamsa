@@ -489,7 +489,18 @@ class AgentRunner(
                 Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
                 emptyList()
             }
-            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
+            // WP-6 per-model profile: the saved preset of this provider+model overrides the global
+            // inference parameters; a missing profile changes nothing.
+            val modelProfile = try {
+                settings.activeModelProfile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "model profile unreadable: ${e.javaClass.simpleName}")
+                null
+            }
+            var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
+            modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
             st.runTitle = title
@@ -507,12 +518,13 @@ class AgentRunner(
             val options = ModelOptions(
                 if (source == Source.ROUTINE) settings.routineModel.first() else settings.model.first(),
                 settings.fastMode.first(),
-                settings.reasoningEffort.first().name.lowercase(),
+                modelProfile?.effort?.takeIf { it.isNotBlank() }
+                    ?: settings.reasoningEffort.first().name.lowercase(),
                 webSearch = settings.webSearch.first(),
                 promptCacheKey = "lamsa-conversation-$id",
                 verbosity = personalization.length.verbosity,
-                temperature = settings.inferenceTemperature.first(),
-                maxTokens = settings.inferenceMaxTokens.first(),
+                temperature = modelProfile?.temperature ?: settings.inferenceTemperature.first(),
+                maxTokens = modelProfile?.maxTokens ?: settings.inferenceMaxTokens.first(),
             )
             val model = backend.client(options, http)
             // Empty-reply fallback (WP-2): when the chosen model keeps replying empty after its nudges, the run

@@ -347,6 +347,55 @@ class SettingsStore internal constructor(
         store.edit { it[INFERENCE_MAX_TOKENS] = value.coerceIn(256, 65_536) }
     }
 
+    // ---- WP-6: per-provider and per-model saved profiles ---------------------------------------
+
+    /** Every saved model profile (no secrets in here; keys live in their own encrypted slots). */
+    val modelProfiles: Flow<List<com.lamsa.agent.models.ModelProfile>> = store.data.map {
+        com.lamsa.agent.models.ModelProfiles.parse(it[MODEL_PROFILES])
+    }
+
+    /** Adds or replaces [profile] and stores its [apiKey] in a separate encrypted slot (null keeps the old). */
+    suspend fun saveModelProfile(profile: com.lamsa.agent.models.ModelProfile, apiKey: String?) {
+        store.edit { p ->
+            p[MODEL_PROFILES] = com.lamsa.agent.models.ModelProfiles.upsert(
+                com.lamsa.agent.models.ModelProfiles.parse(p[MODEL_PROFILES]),
+                profile,
+            ).let { com.lamsa.agent.models.ModelProfiles.serialize(it) }
+        }
+        val slot = com.lamsa.agent.models.ModelProfiles.secretSlot(profile.id)
+        if (slot != null && apiKey != null) writeSecret(slot, apiKey.trim().ifEmpty { null })
+    }
+
+    suspend fun deleteModelProfile(id: String) {
+        store.edit { p ->
+            p[MODEL_PROFILES] = com.lamsa.agent.models.ModelProfiles.serialize(
+                com.lamsa.agent.models.ModelProfiles.remove(com.lamsa.agent.models.ModelProfiles.parse(p[MODEL_PROFILES]), id),
+            )
+        }
+        com.lamsa.agent.models.ModelProfiles.secretSlot(id)?.let { writeSecret(it, null) }
+    }
+
+    /** The API key saved with the profile [id]; empty when none was stored. */
+    suspend fun modelProfileKey(id: String): String {
+        val slot = com.lamsa.agent.models.ModelProfiles.secretSlot(id) ?: return ""
+        val prefs = store.data.first()
+        return prefs[secretKey(slot)]?.let { openSecret(it) } ?: ""
+    }
+
+    /** The saved profile of the active provider+model, or null when none was saved for it. */
+    suspend fun activeModelProfile(): com.lamsa.agent.models.ModelProfile? {
+        val prefs = store.data.first()
+        val mode = modeOf(prefs)
+        val model = ModelProviders.chosenModel(prefs, mode)
+        val base = prefs[COMPATIBLE_BASE_URL].orEmpty()
+        return com.lamsa.agent.models.ModelProfiles.find(
+            com.lamsa.agent.models.ModelProfiles.parse(prefs[MODEL_PROFILES]),
+            mode.name,
+            base,
+            model,
+        )
+    }
+
     /** Auto-sync target: "NONE", "GOOGLE_DRIVE", or "GITHUB_GIST". */
     val autoSyncTarget: Flow<String> = store.data.map { it[AUTO_SYNC_TARGET] ?: "NONE" }
 
@@ -700,6 +749,7 @@ class SettingsStore internal constructor(
         private val OLLAMA_KEEP_ALIVE = stringPreferencesKey("ollama_keep_alive")
         private val INFERENCE_TEMPERATURE = floatPreferencesKey("inference_temperature")
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
+        private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
         private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")
 

@@ -40,6 +40,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.models.ModelProfile
+import com.lamsa.agent.models.ModelProfiles
 import com.lamsa.agent.policy.PermissionMode
 import androidx.compose.ui.graphics.Color
 import com.lamsa.agent.policy.AutonomyLevel
@@ -187,6 +189,8 @@ fun SettingsScreen(
     var choice by rememberSaveable { mutableStateOf<Choice?>(null) }
     var permissionsOpen by rememberSaveable { mutableStateOf(false) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
+    var profilesOpen by rememberSaveable { mutableStateOf(false) }
+    val modelProfiles by settings.modelProfiles.collectAsState(emptyList())
     var exporting by remember { mutableStateOf(false) }
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val modelAuto by settings.modelAuto.collectAsState(true)
@@ -218,6 +222,11 @@ fun SettingsScreen(
     if (licensesOpen) {
         BackHandler { licensesOpen = false }
         LicensesPage(onBack = { licensesOpen = false }, modifier = modifier)
+        return
+    }
+    if (profilesOpen) {
+        BackHandler { profilesOpen = false }
+        ModelProfilesPage(settings, modelProfiles, onBack = { profilesOpen = false }, modifier = modifier)
         return
     }
 
@@ -254,6 +263,15 @@ fun SettingsScreen(
                 ValueRow(tr("Default model", "النموذج الافتراضي"), modelValue, onClick = onOpenModelSheet, first = true)
                 if (ModelProviders.supportsFast(account.mode)) SwitchRow(FAST_MODE_LABEL, tr("Faster answers, uses your plan or credits faster", "ردود أسرع مع استهلاك أسرع للرصيد"), fast) { v -> scope.launch { settings.setFastMode(v) } }
                 ValueRow(REASONING_EFFORT_LABEL, EFFORT_OPTIONS.first { it.first == effort }.second, onClick = onOpenModelSheet)
+                SubRow(
+                    tr("Saved model profiles", "\u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0627\u0644\u0634\u062e\u0635\u064a\u0629 \u0644\u0644\u0645\u0648\u062f\u064a\u0644\u0627\u062a"),
+                    if (modelProfiles.isEmpty()) {
+                        tr("Per-model presets: key, URL, temperature, tokens, prompt", "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0644\u0643\u0644 \u0645\u0648\u062f\u064a\u0644: \u0627\u0644\u0645\u0641\u062a\u0627\u062d\u060c \u0627\u0644\u0639\u0646\u0648\u0627\u0646\u060c \u0627\u0644\u062d\u0631\u0627\u0631\u0629\u060c \u0627\u0644\u062d\u062f\u060c \u0627\u0644\u0646\u0637\u0642")
+                    } else {
+                        tr("${modelProfiles.size} saved", "${modelProfiles.size} \u0645\u062d\u0641\u0648\u0638")
+                    },
+                    onClick = { profilesOpen = true },
+                )
                 SwitchRow(tr("Web search", "البحث في الويب"), tr("Looks things up on the web when needed and shows sources", "يبحث على الويب عند الحاجة ويعرض المصادر"), webSearch) { v -> scope.launch { settings.setWebSearch(v) } }
                 SubRow(tr("Tone and name", "الأسلوب والاسم"), styleSummary(memory.personalization), onClick = { styleDialog = true })
                 SubRow(
@@ -1065,4 +1083,185 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onOpen: () -> Uni
             )
         }
     }
+}
+
+/** WP-6: the saved per-model profiles sub-screen (settings inside settings). */
+@Composable
+private fun ModelProfilesPage(
+    settings: SettingsStore,
+    profiles: List<ModelProfile>,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = pu
+    val scope = rememberCoroutineScope()
+    val authMode by settings.authMode.collectAsState(AuthMode.CHATGPT)
+    val compatibleBase by settings.compatibleBaseUrl.collectAsState("")
+    var editing by remember { mutableStateOf<ModelProfile?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().background(c.bg)) {
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBtn(PuIcons.Back, tr("Back", "\u0631\u062c\u0648\u0639"), onBack)
+            Text(
+                tr("Saved model profiles", "\u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0627\u0644\u0634\u062e\u0635\u064a\u0629 \u0644\u0644\u0645\u0648\u062f\u064a\u0644\u0627\u062a"),
+                Modifier.weight(1f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.text,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.width(44.dp))
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+        ) {
+            if (profiles.isEmpty()) {
+                Text(
+                    tr(
+                        "A profile keeps one model's own API key, endpoint, temperature, thinking level, token limit and system prompt, so switching models never loses them.",
+                        "\u064a\u062d\u0641\u0638 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0634\u062e\u0635\u064a \u0644\u0643\u0644 \u0645\u0648\u062f\u064a\u0644 \u0645\u0641\u062a\u0627\u062d\u0647 \u0648\u0639\u0646\u0648\u0627\u0646\u0647 \u0648\u062d\u0631\u0627\u0631\u062a\u0647 \u0648\u0645\u0633\u062a\u0648\u0649 \u0627\u0644\u062a\u0641\u0643\u064a\u0631 \u0648\u062d\u062f \u0627\u0644\u0645\u0642\u0627\u0637\u0639 \u0648\u0646\u0637\u0642 \u0627\u0644\u0646\u0638\u0627\u0645\u060c \u0641\u0644\u0627 \u062a\u0641\u0642\u062f \u0634\u064a\u0626\u064b\u0627 \u0639\u0646\u062f \u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u0645\u0648\u062f\u064a\u0644.",
+                    ),
+                    Modifier.padding(bottom = 12.dp),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = c.textSub,
+                )
+            }
+            Group {
+                profiles.forEachIndexed { i, p ->
+                    SubRow(p.label.ifBlank { p.id.substringAfter('|') }, profileSummary(p), onClick = { editing = p }, first = i == 0)
+                }
+            }
+            PuButton(tr("Add profile", "\u0625\u0636\u0627\u0641\u0629 \u0645\u0644\u0641"), { adding = true }, Modifier.fillMaxWidth().padding(top = 12.dp))
+        }
+    }
+    if (adding || editing != null) {
+        ProfileEditDialog(
+            initial = editing,
+            authMode = authMode,
+            defaultBaseUrl = compatibleBase,
+            onSave = { profile, key ->
+                scope.launch { settings.saveModelProfile(profile, key) }
+                adding = false
+                editing = null
+            },
+            onDelete = {
+                val id = editing?.id
+                if (id != null) scope.launch { settings.deleteModelProfile(id) }
+                editing = null
+            },
+            onDismiss = { adding = false; editing = null },
+        )
+    }
+}
+
+private fun profileSummary(p: ModelProfile): String {
+    val parts = buildList {
+        p.baseUrl.takeIf { it.isNotBlank() }?.let { add(it.removePrefix("https://")) }
+        p.temperature?.let { add("T=$it") }
+        p.effort?.let { add(it) }
+        p.maxTokens?.let { add("$it tok") }
+        if (p.systemPrompt.isNotBlank()) add(tr("custom prompt", "\u0646\u0637\u0642 \u0645\u062e\u0635\u0635"))
+    }
+    return parts.joinToString(" \u00b7 ").ifEmpty { tr("No overrides", "\u0628\u062f\u0648\u0646 \u062a\u062e\u0635\u064a\u0635\u0627\u062a") }
+}
+
+/** Add or edit one per-model profile: key, endpoint, temperature, thinking level, tokens and system prompt. */
+@Composable
+private fun ProfileEditDialog(
+    initial: ModelProfile?,
+    authMode: AuthMode,
+    defaultBaseUrl: String,
+    onSave: (ModelProfile, String?) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = pu
+    var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
+    var model by remember(initial) { mutableStateOf(initial?.id?.substringAfter('|', "") ?: "") }
+    var baseUrl by remember(initial) { mutableStateOf(initial?.baseUrl?.takeIf { it.isNotBlank() } ?: defaultBaseUrl) }
+    var apiKey by remember(initial) { mutableStateOf("") }
+    var temperature by remember(initial) { mutableStateOf(initial?.temperature?.toString() ?: "") }
+    var maxTokens by remember(initial) { mutableStateOf(initial?.maxTokens?.toString() ?: "") }
+    var effort by remember(initial) { mutableStateOf(initial?.effort ?: "") }
+    var systemPrompt by remember(initial) { mutableStateOf(initial?.systemPrompt ?: "") }
+    val effortCycle = listOf("", "low", "medium", "high")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        shape = RoundedCornerShape(22.dp),
+        title = {
+            Text(
+                if (initial == null) tr("Add profile", "\u0625\u0636\u0627\u0641\u0629 \u0645\u0644\u0641") else tr("Edit profile", "\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0645\u0644\u0641"),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.text,
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DialogField(model, { model = it.trim() }, tr("Model id (required)", "\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0648\u062f\u064a\u0644 (\u0645\u0637\u0644\u0648\u0628)"), 46.dp, true, "model id")
+                if (authMode == AuthMode.COMPATIBLE) {
+                    DialogField(baseUrl, { baseUrl = it.trim() }, tr("Base URL https://\u2026", "\u0627\u0644\u0639\u0646\u0648\u0627\u0646 https://\u2026"), 46.dp, true, "base url")
+                }
+                DialogField(label, { label = it.trim() }, tr("Display name (optional)", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), 46.dp, true, "display name")
+                DialogField(apiKey, { apiKey = it }, tr("API key (stored encrypted)", "\u0645\u0641\u062a\u0627\u062d API (\u064a\u062e\u0632\u0646 \u0645\u0634\u0641\u0631\u064b\u0627)"), 46.dp, true, "api key")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        DialogField(temperature, { temperature = it.trim() }, tr("Temp 0.0\u20132.0", "\u0627\u0644\u062d\u0631\u0627\u0631\u0629 0.0\u20132.0"), 46.dp, true, "temperature")
+                    }
+                    Box(Modifier.weight(1f)) {
+                        DialogField(maxTokens, { maxTokens = it.trim() }, tr("Max tokens", "\u0623\u0642\u0635\u0649 \u0645\u0642\u0627\u0637\u0639"), 46.dp, true, "max tokens")
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Thinking level", "\u0645\u0633\u062a\u0648\u0649 \u0627\u0644\u062a\u0641\u0643\u064a\u0631"), Modifier.weight(1f), fontSize = 14.sp, color = c.text)
+                    PuButton(
+                        effort.ifBlank { tr("Default", "\u0627\u0641\u062a\u0631\u0627\u0636\u064a") },
+                        { effort = effortCycle[(effortCycle.indexOf(effort).takeIf { it >= 0 } ?: 0 + 1).coerceAtMost(effortCycle.lastIndex)] },
+                        kind = ButtonKind.OUTLINE,
+                        height = 38.dp,
+                        radius = 10.dp,
+                        fontSize = 13,
+                    )
+                }
+                DialogField(systemPrompt, { systemPrompt = it }, tr("System prompt override (optional)", "\u0646\u0637\u0642 \u0627\u0644\u0646\u0638\u0627\u0645 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), 90.dp, false, "system prompt")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PuButton(
+                        tr("Save", "\u062d\u0641\u0638"),
+                        {
+                            onSave(
+                                ModelProfile(
+                                    id = ModelProfiles.id(
+                                        authMode.name,
+                                        if (authMode == AuthMode.COMPATIBLE) baseUrl else "",
+                                        model,
+                                    ),
+                                    label = label.trim(),
+                                    baseUrl = baseUrl.trim(),
+                                    temperature = temperature.trim().toFloatOrNull()?.coerceIn(0f, 2f),
+                                    effort = effort.takeIf { it.isNotBlank() },
+                                    maxTokens = maxTokens.trim().toIntOrNull()?.coerceIn(256, 65_536),
+                                    systemPrompt = systemPrompt.trim(),
+                                ),
+                                apiKey.takeIf { it.isNotBlank() },
+                            )
+                        },
+                        Modifier.weight(1f),
+                        enabled = model.isNotBlank(),
+                    )
+                    if (initial != null) {
+                        PuButton(tr("Delete", "\u062d\u0630\u0641"), onDelete, Modifier.weight(1f), kind = ButtonKind.DANGER)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "\u0625\u063a\u0644\u0627\u0642"), color = c.text, fontSize = 15.sp) } },
+    )
 }
