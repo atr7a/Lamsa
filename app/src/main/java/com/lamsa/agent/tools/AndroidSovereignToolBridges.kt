@@ -90,6 +90,22 @@ object AndroidSovereignToolBridges {
             workspaceRoot = workspaceDir,
             gate = capabilityGate,
         ),
+        // WP-9 universal converter & archive engine (convert_file / archive_tool)
+        ConversionToolModule(
+            workspaceRoot = workspaceDir,
+            gate = capabilityGate,
+            runtime = com.lamsa.agent.coding.OnDeviceRuntime.forContext(context.applicationContext),
+            mediaScanner = { file ->
+                runCatching {
+                    android.media.MediaScannerConnection.scanFile(
+                        context.applicationContext,
+                        arrayOf(file.absolutePath),
+                        null,
+                        null,
+                    )
+                }
+            },
+        ),
         RestrictedPathAccessResolver(
             gateProvider = { capabilityGate },
         ),
