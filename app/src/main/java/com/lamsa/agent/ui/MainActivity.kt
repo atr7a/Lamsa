@@ -36,7 +36,18 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -384,6 +395,40 @@ private fun AppRoot(
 
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    // WP-7 sidebar projects: "+ New Project" dialog state and the SAF folder pickers.
+    var showNewProject by remember { mutableStateOf(false) }
+    var newProjectName by remember { mutableStateOf("") }
+    var newProjectPath by remember { mutableStateOf("") }
+    var pendingSafProjectName by remember { mutableStateOf("") }
+    fun takeTreePermission(uri: android.net.Uri) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
+    val newProjectFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: android.net.Uri? ->
+        if (uri != null) {
+            takeTreePermission(uri)
+            AppGraph.projectRegistry.createProject(
+                pendingSafProjectName.ifBlank { "Project" },
+                com.lamsa.agent.workspace.ProjectRegistry.KIND_SAF,
+                uri.toString(),
+            )
+            pendingSafProjectName = ""
+            showNewProject = false
+        }
+    }
+    val workspaceFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: android.net.Uri? ->
+        if (uri != null) {
+            takeTreePermission(uri)
+            runCatching {
+                val convId = AppGraph.shownConversation ?: 0L
+                AppGraph.chatBindings.bindFolder(convId, uri)
+            }
+        }
+    }
     // Where the memory screen was opened from (the chat's memory chips or settings); back returns there.
     var memoryFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     // Where the digest was opened from (settings or the home tile); back returns there.
@@ -656,6 +701,66 @@ private fun AppRoot(
             if (!hasDrawer && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
         }
 
+
+    if (showNewProject) {
+        AlertDialog(
+            onDismissRequest = { showNewProject = false },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("New Project", "مشروع جديد"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newProjectName,
+                        onValueChange = { newProjectName = it },
+                        label = { Text(tr("Project name", "اسم المشروع"), fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newProjectPath,
+                        onValueChange = { newProjectPath = it },
+                        label = { Text(tr("Folder path (optional, POSIX)", "مسار المجلد (اختياري)"), fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        tr("or pick a folder", "أو اختر مجلدًا"),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                pendingSafProjectName = newProjectName
+                                newProjectFolderPicker.launch(null)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newProjectName.trim()
+                    val path = newProjectPath.trim()
+                    if (name.isNotEmpty() && path.isNotEmpty()) {
+                        runCatching {
+                            AppGraph.projectRegistry.createProject(name, com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX, path)
+                            val convId = AppGraph.shownConversation
+                            if (convId != null && convId != 0L) AppGraph.chatBindings.bindPosix(convId, path)
+                        }
+                        newProjectName = ""
+                        newProjectPath = ""
+                        showNewProject = false
+                    }
+                }) { Text(tr("Create", "إنشاء"), color = c.accent, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewProject = false }) { Text(tr("Cancel", "إلغاء"), color = c.text) }
+            },
+        )
+    }
+
         @Composable
         fun drawer(modifier: Modifier) = DrawerContent(
             conversations = conversations,
@@ -684,6 +789,16 @@ private fun AppRoot(
                 scope.launch { drawerState.close() }
             },
             routinesOn = routineList.count { it.enabled },
+            onWorkspace = {
+                screen = Screen.WORKSPACE
+                scope.launch { drawerState.close() }
+            },
+            onNewProject = { showNewProject = true },
+            onOpenProject = {
+                screen = Screen.WORKSPACE
+                scope.launch { drawerState.close() }
+            },
+            onPickWorkspaceFolder = { workspaceFolderPicker.launch(null) },
         )
 
         @Composable

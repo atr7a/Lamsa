@@ -57,6 +57,20 @@ class ChatWorkspaceBindingStore(private val prefs: SharedPreferences) {
             .apply()
     }
 
+    /** Every per-chat binding, newest conversation last; used by the WP-7 project grouping. */
+    fun allBindings(): List<Pair<Long, ChatWorkspaceBinding>> =
+        prefs.all.keys
+            .filter { it.startsWith("chat_ws_uri_") }
+            .mapNotNull { key ->
+                val id = key.removePrefix("chat_ws_uri_").toLongOrNull() ?: return@mapNotNull null
+                getBinding(id)?.let { id to it }
+            }
+            .sortedBy { it.first }
+
+    /** Binds a conversation to a plain POSIX folder path (WP-7 New Project flow). */
+    fun bindPosix(conversationId: Long, path: String): ChatWorkspaceBinding =
+        bindRaw(conversationId, path.substringAfterLast('/').ifBlank { path }, path)
+
     private fun keyName(id: Long) = "chat_ws_name_$id"
     private fun keyUri(id: Long) = "chat_ws_uri_$id"
 

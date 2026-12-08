@@ -48,10 +48,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.chat.Conversation
 import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
+import com.lamsa.agent.workspace.ProjectRegistry
+import com.lamsa.agent.workspace.ProjectSource
+import com.lamsa.agent.workspace.SidebarProject
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import java.time.ZoneId
 
 /**
@@ -77,12 +84,27 @@ fun DrawerContent(
     onTaskQueue: (() -> Unit)? = null,
     onArtifacts: (() -> Unit)? = null,
     onAuditLog: (() -> Unit)? = null,
+    onNewProject: () -> Unit = {},
+    onOpenProject: (SidebarProject) -> Unit = {},
+    onPickWorkspaceFolder: () -> Unit = {},
 ) {
     val c = pu
     var confirmDelete by remember { mutableStateOf<Conversation?>(null) }
     val now = remember(conversations) { System.currentTimeMillis() }
     val zone = remember { ZoneId.systemDefault() }
     val groups = remember(conversations, now) { groupConversations(conversations, now, zone) }
+    var projectsTick by remember { mutableStateOf(0) }
+    val projects = remember(projectsTick) { runCatching { AppGraph.projectRegistry.projects() }.getOrDefault(emptyList()) }
+    var expandedProjectId by remember { mutableStateOf<String?>(null) }
+    var deleteProjectTarget by remember { mutableStateOf<SidebarProject?>(null) }
+    var addSourceTarget by remember { mutableStateOf<SidebarProject?>(null) }
+    var sourceKind by remember { mutableStateOf(ProjectRegistry.KIND_DOC) }
+    var sourceLabel by remember { mutableStateOf("") }
+    var sourceDetail by remember { mutableStateOf("") }
+    val activeBinding = remember(current, projectsTick) {
+        runCatching { current?.let { AppGraph.chatBindings.getBinding(it) } }.getOrNull()
+    }
+    fun refreshProjects() = { projectsTick++ }
 
     Column(modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.systemBars)) {
         Row(
@@ -159,6 +181,32 @@ fun DrawerContent(
             }
         }
 
+        activeBinding?.let { binding ->
+            val chip = RoundedCornerShape(12.dp)
+            Row(
+                Modifier
+                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                    .fillMaxWidth()
+                    .clip(chip)
+                    .background(c.sunken)
+                    .border(1.dp, c.line, chip)
+                    .clickable(role = Role.Button, onClick = onPickWorkspaceFolder)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("📂", fontSize = 13.sp)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Workspace folder — tap to change", "مجلد العمل — اضغط للتغيير"), fontSize = 10.5.sp, color = c.textSub)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(binding.treeUri, style = MonoStyle, fontSize = 10.sp, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Text("✎", color = c.textSub, fontSize = 15.sp)
+            }
+        }
+
         if (onRoutines != null) {
             val tool = RoundedCornerShape(14.dp)
             Row(
@@ -180,12 +228,61 @@ fun DrawerContent(
 
         if (groups.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
+                if (projects.isNotEmpty()) {
+                    ProjectsSection(
+                        projects = projects,
+                        conversations = conversations,
+                        current = current,
+                        expandedId = expandedProjectId,
+                        onToggle = { expandedProjectId = if (expandedProjectId == it.id) null else it.id },
+                        onNewProject = onNewProject,
+                        onOpenProject = onOpenProject,
+                        onDelete = { deleteProjectTarget = it },
+                        onAddSource = { target ->
+                            addSourceTarget = target
+                            sourceKind = ProjectRegistry.KIND_DOC
+                            sourceLabel = ""
+                            sourceDetail = ""
+                        },
+                        onRemoveSource = {
+                            runCatching { AppGraph.projectRegistry.removeSource(it.id) }
+                            projectsTick++
+                        },
+                        onSelect = { onSelect(it) },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
                 Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
                 Spacer(Modifier.height(4.dp))
                 Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 13.sp, color = c.textSub)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                if (projects.isNotEmpty()) {
+                    item(key = "projects") {
+                    ProjectsSection(
+                        projects = projects,
+                        conversations = conversations,
+                        current = current,
+                        expandedId = expandedProjectId,
+                        onToggle = { expandedProjectId = if (expandedProjectId == it.id) null else it.id },
+                        onNewProject = onNewProject,
+                        onOpenProject = onOpenProject,
+                        onDelete = { deleteProjectTarget = it },
+                        onAddSource = { target ->
+                            addSourceTarget = target
+                            sourceKind = ProjectRegistry.KIND_DOC
+                            sourceLabel = ""
+                            sourceDetail = ""
+                        },
+                        onRemoveSource = {
+                            runCatching { AppGraph.projectRegistry.removeSource(it.id) }
+                            projectsTick++
+                        },
+                        onSelect = { onSelect(it) },
+                    )
+                    }
+                }
                 for ((label, list) in groups) {
                     item(key = "sec-$label") {
                         Text(
@@ -229,6 +326,92 @@ fun DrawerContent(
                 Text(accountLine, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+
+    deleteProjectTarget?.let { project ->
+        DeleteDialog(
+            title = tr("Delete this project?", "حذف هذا المشروع؟"),
+            body = tr(
+                "“${project.name}” will be removed from the sidebar. Its folder and files are not touched.",
+                "سيتم إزالة ‘${project.name}’ من الشريط الجانبي. لن يُمس المجلد ولا الملفات.",
+            ),
+            confirm = tr("Delete", "حذف"),
+            onConfirm = {
+                runCatching { AppGraph.projectRegistry.deleteProject(project.id) }
+                if (expandedProjectId == project.id) expandedProjectId = null
+                deleteProjectTarget = null
+                projectsTick++
+            },
+            onDismiss = { deleteProjectTarget = null },
+        )
+    }
+
+    addSourceTarget?.let { project ->
+        val kindCycle = listOf(ProjectRegistry.KIND_DOC, ProjectRegistry.KIND_LINK, ProjectRegistry.KIND_REPO)
+        AlertDialog(
+            onDismissRequest = { addSourceTarget = null },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("Add source", "إضافة مصدر"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        kindCycle.forEach { kind ->
+                            val selected = kind == sourceKind
+                            Text(
+                                if (kind == ProjectRegistry.KIND_DOC) tr("Doc", "مستند")
+                                else if (kind == ProjectRegistry.KIND_LINK) tr("Link", "رابط")
+                                else tr("Repo", "مستودع"),
+                                fontSize = 12.5.sp,
+                                color = if (selected) c.bg else c.text,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) c.accent else c.sunken)
+                                    .clickable(role = Role.Button) { sourceKind = kind }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = sourceLabel,
+                        onValueChange = { sourceLabel = it },
+                        label = { Text(tr("Label", "الاسم"), fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = sourceDetail,
+                        onValueChange = { sourceDetail = it },
+                        label = {
+                            Text(
+                                if (sourceKind == ProjectRegistry.KIND_LINK) tr("URL", "الرابط")
+                                else if (sourceKind == ProjectRegistry.KIND_REPO) tr("Repo URL or path", "رابط أو مسار المستودع")
+                                else tr("File path", "مسار الملف"),
+                                fontSize = 13.sp,
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (sourceLabel.isNotBlank() || sourceDetail.isNotBlank()) {
+                        runCatching {
+                            AppGraph.projectRegistry.addSource(project.id, sourceKind, sourceLabel, sourceDetail)
+                        }
+                        addSourceTarget = null
+                        projectsTick++
+                    }
+                }) { Text(tr("Add", "إضافة"), color = c.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
+            },
+            dismissButton = {
+                TextButton(onClick = { addSourceTarget = null }) { Text(tr("Cancel", "إلغاء"), color = c.text, fontSize = 15.sp) }
+            },
+        )
     }
 
     confirmDelete?.let { conv ->
@@ -278,6 +461,175 @@ private fun ConversationRow(conv: Conversation, selected: Boolean, time: String,
         )
         Spacer(Modifier.width(8.dp))
         Text(time, style = MonoStyle, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.textSub)
+    }
+}
+
+@Composable
+private fun ProjectsSection(
+    projects: List<SidebarProject>,
+    conversations: List<Conversation>,
+    current: Long?,
+    expandedId: String?,
+    onToggle: (SidebarProject) -> Unit,
+    onNewProject: () -> Unit,
+    onOpenProject: (SidebarProject) -> Unit,
+    onDelete: (SidebarProject) -> Unit,
+    onAddSource: (SidebarProject) -> Unit,
+    onRemoveSource: (ProjectSource) -> Unit,
+    onSelect: (Long) -> Unit,
+) {
+    val c = pu
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                tr("Projects", "المشاريع"),
+                Modifier.weight(1f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = c.textSub,
+            )
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.accent.copy(alpha = 0.14f))
+                    .border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onNewProject)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(PuIcons.Plus, null, tint = c.accent, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(tr("New Project", "مشروع جديد"), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
+            }
+        }
+        projects.forEach { project ->
+            val expanded = expandedId == project.id
+            val rowShape = RoundedCornerShape(12.dp)
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(rowShape)
+                        .background(if (expanded) c.bubble else Color.Transparent)
+                        .clickable(role = Role.Button) { onToggle(project) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (expanded) "▾" else "▸", fontSize = 13.sp, color = c.textSub)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(project.name, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(project.path, style = MonoStyle, fontSize = 10.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "×",
+                        fontSize = 18.sp,
+                        color = c.textSub,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onDelete(project) }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                if (expanded) {
+                    val sources = runCatching { AppGraph.projectRegistry.sources(project.id) }.getOrDefault(emptyList())
+                    val chatIds = runCatching {
+                        ProjectRegistry.chatsUnder(project, AppGraph.chatBindings.allBindings())
+                    }.getOrDefault(emptyList())
+                    Column(Modifier.padding(start = 22.dp, end = 12.dp, bottom = 8.dp)) {
+                        Text(
+                            tr("Open in explorer", "فتح في المستكشف"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button) { onOpenProject(project) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                        )
+                        Text(
+                            tr("Sources", "المصادر"),
+                            Modifier.padding(top = 6.dp, bottom = 2.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.textSub,
+                        )
+                        if (sources.isEmpty()) {
+                            Text(tr("No sources yet", "لا مصادر بعد"), fontSize = 12.sp, color = c.textSub)
+                        } else {
+                            sources.forEach { source ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        when (source.kind) {
+                                            ProjectRegistry.KIND_LINK -> "🔗"
+                                            ProjectRegistry.KIND_REPO -> "📅"
+                                            else -> "📄"
+                                        },
+                                        fontSize = 12.sp,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(source.label, Modifier.weight(1f), fontSize = 13.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "×",
+                                        fontSize = 16.sp,
+                                        color = c.textSub,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable(role = Role.Button) { onRemoveSource(source) }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "+ " + tr("Add source", "إضافة مصدر"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button) { onAddSource(project) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                        )
+                        Text(
+                            tr("Previous chats", "المحادثات السابقة"),
+                            Modifier.padding(top = 6.dp, bottom = 2.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.textSub,
+                        )
+                        val titles = conversations.associate { it.id to it.title }
+                        if (chatIds.isEmpty()) {
+                            Text(tr("Chats bound to this folder appear here", "المحادثات المرتبطة بهذا المجلد تظهر هنا"), fontSize = 12.sp, color = c.textSub)
+                        } else {
+                            chatIds.forEach { id ->
+                                Text(
+                                    titles[id] ?: tr("Chat", "محادثة"),
+                                    fontSize = 13.sp,
+                                    color = if (id == current) c.accent else c.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(role = Role.Button) { onSelect(id) }
+                                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

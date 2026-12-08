@@ -70,6 +70,12 @@ object AppGraph {
     lateinit var networkAllowlist: NetworkAllowlist
         private set
 
+    // WP-7 sidebar projects: persistent project registry and per-chat folder bindings.
+    lateinit var projectRegistry: com.lamsa.agent.workspace.ProjectRegistry
+        private set
+    lateinit var chatBindings: com.lamsa.agent.workspace.ChatWorkspaceBindingStore
+        private set
+
     lateinit var coding: CodingAccess
         private set
 
@@ -161,6 +167,10 @@ object AppGraph {
         )
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()
+        projectRegistry = com.lamsa.agent.workspace.ProjectRegistry(
+            app.getSharedPreferences("lamsa_sidebar_projects_v1", Context.MODE_PRIVATE),
+        )
+        chatBindings = com.lamsa.agent.workspace.ChatWorkspaceBindingStore(app)
         val workspaceMgr = WorkspaceManager(com.lamsa.agent.workspace.ChatWorkspaceBindingStore.resolveVisibleWorkspaceRoot(app), auditLog)
         val terminal = SandboxTerminal(auditLog, { sandboxMode.value }, { permissionMode.value })
         val gitEngine = GitEngine(terminal, networkAllowlist, auditLog)

@@ -80,6 +80,8 @@ fun WorkspaceScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showNewProjectDialog by remember { mutableStateOf(false) }
     var newProjectName by remember { mutableStateOf("") }
+    var showGoToDialog by remember { mutableStateOf(false) }
+    var goToPath by remember { mutableStateOf("") }
 
     fun refresh() {
         projects = workspace.listProjects()
@@ -175,10 +177,15 @@ fun WorkspaceScreen(
 
         if (activeId != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                // WP-7: the working directory is a clickable chip — tap to jump straight to a path.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
                         text = "/$activeId/${currentDir}",
-                        style = MonoStyle.copy(fontSize = 12.sp, color = c.textSub),
+                        style = MonoStyle.copy(fontSize = 12.sp, color = c.accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showGoToDialog = true }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,6 +249,32 @@ fun WorkspaceScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewingFile = null }) { Text(tr("Close", "إغلاق")) }
+            },
+        )
+    }
+
+
+    if (showGoToDialog) {
+        AlertDialog(
+            onDismissRequest = { showGoToDialog = false },
+            title = { Text(tr("Go to folder", "الانتقال إلى مجلد")) },
+            text = {
+                OutlinedTextField(
+                    value = goToPath,
+                    onValueChange = { goToPath = it },
+                    label = { Text(tr("Relative path", "مسار نسبي")) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    currentDir = goToPath.trim().trim('/').trimEnd('/')
+                    goToPath = ""
+                    showGoToDialog = false
+                }) { Text(tr("Go", "انتقال")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoToDialog = false }) { Text(tr("Cancel", "إلغاء")) }
             },
         )
     }
