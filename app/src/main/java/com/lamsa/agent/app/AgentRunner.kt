@@ -2,6 +2,8 @@ package com.lamsa.agent.app
 
 import com.lamsa.agent.i18n.tr
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -446,6 +448,15 @@ class AgentRunner(
                 overlay.update(AgentEvent.Failed(msg.notSignedIn))
                 return
             }
+            // Offline fail-fast (WP-2): a cloud run starts only with a validated network, so the error arrives
+            // right here instead of after the Thinking state and a doomed model call. A device-local server
+            // (localhost/LAN endpoint) works without internet and is never blocked.
+            if (runBlockedOffline(backend.requiresInternet, networkValidated())) {
+                finishing = true
+                st.reply = msg.offline
+                overlay.update(AgentEvent.Failed(msg.offline))
+                return
+            }
             val memoryOn = settings.memoryEnabled.first()
             val policy = RunMemoryPolicy.of(memoryOn, settings.autoRemember.first(), source)
             st.tipsOn = policy.appTips
@@ -493,6 +504,10 @@ class AgentRunner(
                 maxTokens = settings.inferenceMaxTokens.first(),
             )
             val model = backend.client(options, http)
+            // Empty-reply fallback (WP-2): when the chosen model keeps replying empty after its nudges, the run
+            // rotates once through the fallback chain. Only the OpenAI-compatible backend carries that chain.
+            val modelFallback = com.lamsa.agent.models.RuntimeModelFallback()
+            var activeModelId = options.model
             // The fast helper (delegate): the provider's light model at low effort, unless the run already uses it
             // (a provider without a light model has no helper).
             val light = backend.lightModel
@@ -583,6 +598,20 @@ class AgentRunner(
                 helperModel = helperModel,
                 appTips = if (policy.appTips) {
                     { pkg -> AppTips.note(pkg, tips.top(pkg, text, TIPS_PER_APP)) }
+                } else {
+                    null
+                },
+                swapModel = if (backend is ModelBackend.Chat) {
+                    {
+                        modelFallback.recordFailure(activeModelId, 500)
+                        val next = modelFallback.selectActiveModel(activeModelId)
+                        if (next == activeModelId) {
+                            null
+                        } else {
+                            activeModelId = next
+                            backend.client(options.copy(model = next), http)
+                        }
+                    }
                 } else {
                     null
                 },
@@ -913,9 +942,18 @@ class AgentRunner(
         val serviceLost: String = SERVICE_LOST,
         val noService: String = NO_SERVICE,
         val notSignedIn: String = NOT_SIGNED_IN,
+        val offline: String = OFFLINE,
         val cancelled: String = CANCELLED,
         val error: String = ERROR,
     )
+
+    /** Whether a network is usable right now: a validated capability on the active network, conservatively true
+     * when the connectivity service is missing (desktop JVM tests). */
+    private fun networkValidated(): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 
     private class NoServiceException : CancellationException("accessibility service not connected")
 
@@ -1015,6 +1053,10 @@ class AgentRunner(
         val SERVICE_LOST: String get() = tr("Accessibility service was turned off", "접근성 서비스가 꺼졌어요")
         val NO_SERVICE: String get() = tr("Please turn on the accessibility service", "접근성 서비스를 켜주세요")
         val NOT_SIGNED_IN: String get() = tr("Sign in or add an API key in Settings", "설정에서 로그인하거나 API 키를 넣어 주세요")
+        val OFFLINE: String get() = tr(
+"No internet connection. Check Wi-Fi or mobile data and try again",
+"인터넷에 연결되어 있지 않아요. Wi-Fi나 데이터를 확인하고 다시 시도해 주세요",
+        )
         val CANCELLED: String get() = tr("Stopped", "중단됨")
         val ERROR: String get() = tr("Something went wrong", "오류가 발생했어요")
     }

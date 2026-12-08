@@ -119,6 +119,15 @@ class SteeringQueue {
     @Synchronized fun pending(): Boolean = queue.isNotEmpty()
 }
 
+/** Empty replies get this many auto-nudges before a fallback model takes over or the run fails (WP-2). */
+internal const val EMPTY_REPLY_RETRIES = 2
+
+/** The auto-nudge an empty reply earns: the model must answer or call a tool instead of stalling. */
+internal const val EMPTY_REPLY_NUDGE = "Continue and provide your final response or next tool call"
+
+/** The [AgentEvent.Failed] code of a run that gave up on empty replies after nudging and falling back. */
+internal const val EMPTY_REPLY_CODE = "empty_reply"
+
 /**
  * [instructions] is this run's system prompt (personalization included, see [AgentPrompt.build]); it and the tools
  * stay the same for every step so the prompt cache hits, and per-message context goes in [run]'s note instead.
@@ -126,7 +135,7 @@ class SteeringQueue {
  * first time the run sees that app's screen, and the note is added to the input right after.
  */
 class AgentLoop(
-    private val model: ModelClient,
+    private var model: ModelClient,
     private val executor: ToolExecutor,
     private val steering: SteeringQueue,
     private val maxSteps: Int = 150,
@@ -143,6 +152,11 @@ class AgentLoop(
     private val inputBudgetChars: Int = INPUT_BUDGET_CHARS,
     /** Jitter for retry waits (tests pass a seeded one). */
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
+    /**
+     * Called once, after repeated empty replies exhausted their nudges: returns a replacement client (a
+     * [com.lamsa.agent.models.RuntimeModelFallback] pick) or null to leave the model as it is.
+     */
+    private val swapModel: (suspend (String) -> ModelClient?)? = null,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -298,6 +312,8 @@ class AgentLoop(
         // The screen of the last step may still change (see Speculation); the next model call watches it.
         var watch: ScreenWatch? = null
         var overflowRetried = false
+        var emptyRetries = 0
+        var modelSwapped = false
         val doomLoop = DoomLoopDetector(maxConsecutiveRepeats = 2)
         while (true) {
             addSteering(input)
@@ -361,8 +377,33 @@ class AgentLoop(
             stepStarts += input.size
             if (turn.calls.isEmpty()) {
                 reportTimings()
-                // An empty reply is a fault (a response we failed to read), never a silent success.
-                val text = turn.text ?: throw Fail(tr("Error: the model's reply was empty. Please try again", "오류: 모델 답이 비어 있어요. 다시 시도해 주세요"))
+                if (turn.text.isNullOrBlank()) {
+                    // A reply with neither text nor calls (reasoning only, or a length-capped stream) is a
+                    // fault, never a silent success: nudge the model a couple of times, then let a fallback
+                    // model take the run over once, then fail with an error the user can act on.
+                    if (emptyRetries < EMPTY_REPLY_RETRIES) {
+                        emptyRetries++
+                        emit(AgentEvent.TextReset)
+                        input += InputItem.UserText(EMPTY_REPLY_NUDGE)
+                        continue
+                    }
+                    val swapped = if (!modelSwapped) swapModel?.invoke(EMPTY_REPLY_CODE) else null
+                    if (swapped != null) {
+                        model = swapped
+                        modelSwapped = true
+                        emptyRetries = 0
+                        emit(AgentEvent.TextReset)
+                        input += InputItem.UserText(EMPTY_REPLY_NUDGE)
+                        continue
+                    }
+                    throw Fail(
+                        tr("Error: the model's reply was empty. Please try again", "오류: 모델 답이 비어 있어요. 다시 시도해 주세요"),
+                        EMPTY_REPLY_CODE,
+                    )
+                }
+                // A real answer arrived: the nudge budget starts over for a later empty turn.
+                emptyRetries = 0
+                val text = turn.text
                 // The user wrote while this answer was being written: it goes on with the new instruction.
                 if (!steering.closeIfEmpty()) {
                     input += turn.reasoning
@@ -373,6 +414,8 @@ class AgentLoop(
                 emit(AgentEvent.Finished(text))
                 return
             }
+            // The model answered with tool calls: the nudge budget starts over for a later empty turn.
+            emptyRetries = 0
             // The model's own reasoning goes back in, so the next step remembers its plan and what it tried.
             input += turn.reasoning
             if (turn.text != null) {

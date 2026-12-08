@@ -1,9 +1,11 @@
 package com.lamsa.agent.core
 
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.Serializable
 
 enum class SubtaskStatus { PENDING, IN_PROGRESS, DONE, FAILED }
 
+@Serializable
 data class SubtaskEntry(
     val id: Int,
     val description: String,
@@ -11,6 +13,7 @@ data class SubtaskEntry(
     val status: SubtaskStatus = SubtaskStatus.PENDING,
 )
 
+@Serializable
 data class ExecutedStepRecord(
     val stepIndex: Int,
     val toolName: String,
@@ -18,6 +21,15 @@ data class ExecutedStepRecord(
     val summary: String,
     val succeeded: Boolean,
     val durationMs: Long,
+)
+
+/** What a store saves for one goal (see [SqliteTaskLedgerStore]); [TaskLedger.fromCheckpoint] rebuilds from it. */
+@Serializable
+data class TaskLedgerCheckpoint(
+    val goal: String,
+    val subtasks: List<SubtaskEntry> = emptyList(),
+    val steps: List<ExecutedStepRecord> = emptyList(),
+    val numericFacts: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -62,6 +74,12 @@ class TaskLedger(val goal: String) {
     fun subtasksSnapshot(): List<SubtaskEntry> = subtasks.toList()
     fun stepsSnapshot(): List<ExecutedStepRecord> = steps.toList()
 
+    /** Where the task got to: the newest step that actually worked (see [SqliteTaskLedgerStore]). */
+    fun lastCompletedStep(): ExecutedStepRecord? = steps.lastOrNull { it.succeeded }
+
+    fun checkpoint(): TaskLedgerCheckpoint =
+        TaskLedgerCheckpoint(goal, subtasks.toList(), steps.toList(), numericFactsSnapshot())
+
     fun renderContextBlock(): String = buildString {
         appendLine("<task_ledger>")
         appendLine("Goal: $goal")
@@ -75,5 +93,23 @@ class TaskLedger(val goal: String) {
             nums.forEach { (k, v) -> appendLine("  - $k = $v") }
         }
         append("</task_ledger>")
+    }
+
+    companion object {
+        /**
+         * Rebuilds a ledger from its saved [checkpoint], so an interrupted long task resumes from its last
+         * completed step instead of starting over: the subtask it was inside goes back to pending, and every
+         * recorded step and numeric fact is kept.
+         */
+        fun fromCheckpoint(checkpoint: TaskLedgerCheckpoint): TaskLedger {
+            val ledger = TaskLedger(checkpoint.goal)
+            checkpoint.subtasks.forEach { entry ->
+                val status = if (entry.status == SubtaskStatus.IN_PROGRESS) SubtaskStatus.PENDING else entry.status
+                ledger.subtasks += entry.copy(status = status)
+            }
+            ledger.steps.addAll(checkpoint.steps)
+            checkpoint.numericFacts.forEach { (k, v) -> ledger.recordNumericFact(k, v) }
+            return ledger
+        }
     }
 }

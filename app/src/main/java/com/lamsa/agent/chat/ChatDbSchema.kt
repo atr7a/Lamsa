@@ -6,7 +6,7 @@ package com.lamsa.agent.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 8
+    const val VERSION = 9
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -102,8 +102,18 @@ object ChatDbSchema {
             "FROM notifications",
     )
 
+    /**
+     * v9: where an interrupted long task left off (SqliteTaskLedgerStore): one row per goal, holding the
+     * serialized TaskLedger checkpoint (subtasks, steps, numeric facts) so a task resumes from its last
+     * completed step instead of starting over.
+     */
+    private val v9: List<String> = listOf(
+        "CREATE TABLE task_ledger_checkpoints (goal TEXT PRIMARY KEY, state_json TEXT NOT NULL, " +
+            "updated_at INTEGER NOT NULL)",
+    )
+
     /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
 
     /**
      * leaves them, then rebuilds the file so freed pages holding old text are gone. Run outside a transaction.
@@ -124,6 +134,7 @@ object ChatDbSchema {
         6 to v6,
         7 to v7,
         8 to v8 + v8Seed,
+        9 to v9,
     )
 
     /** The statements that take a database from [from] to [to], in order. */
