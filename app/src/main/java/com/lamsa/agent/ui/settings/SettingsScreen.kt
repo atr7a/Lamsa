@@ -39,6 +39,8 @@ import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.policy.PermissionMode
 import androidx.compose.ui.graphics.Color
 import com.lamsa.agent.policy.AutonomyLevel
 import com.lamsa.agent.policy.ExtendedCapability
@@ -203,6 +205,7 @@ fun SettingsScreen(
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
     val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
     val assistantToolsEnabled by settings.assistantToolsEnabled.collectAsState(false)
+    val permissionMode by AppGraph.permissionMode.collectAsState()
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     var skillsDialog by remember { mutableStateOf(false) }
     var vaultPinDialog by remember { mutableStateOf(false) }
@@ -313,6 +316,16 @@ fun SettingsScreen(
                     first = true,
                 ) { enabled ->
                     scope.launch { settings.setAssistantToolsEnabled(enabled) }
+                }
+                SwitchRow(
+                    tr("Auto-continue & send without asking", "\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629 \u0648\u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u062f\u0648\u0646 \u0633\u0624\u0627\u0644"),
+                    tr(
+                        "Skips confirmation cards for file changes and deletions while this session runs; messages, payments, security and sign-in actions still ask.",
+                        "\u064a\u062a\u062e\u0637\u0649 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0623\u0643\u064a\u062f \u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0648\u0627\u0644\u062d\u0630\u0641 \u0623\u062b\u0646\u0627\u0621 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0647 \u0627\u0644\u062c\u0644\u0633\u0629\u061b \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u0648\u0627\u0644\u0623\u0645\u0646 \u0648\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u062a\u0628\u0642\u0649 \u062a\u0637\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629.",
+                    ),
+                    permissionMode != PermissionMode.ASK_ALWAYS,
+                ) { on ->
+                    AppGraph.permissionMode.value = if (on) PermissionMode.ALLOW_ALWAYS else PermissionMode.ASK_ALWAYS
                 }
                 Text(
                     tr(

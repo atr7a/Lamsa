@@ -1,5 +1,7 @@
 package com.lamsa.agent.core
 
+import com.lamsa.agent.policy.PermissionMode
+import com.lamsa.agent.policy.allowedByPermissionMode
 import com.lamsa.agent.risk.RiskCategory
 
 /**
@@ -25,13 +27,20 @@ class ConfirmPolicyGate(
     private val inner: UserGate,
     private val claimed: Boolean = false,
     private val confirmSend: () -> Boolean,
+    /** The run's three-tier permission choice (WP-3): ALLOW_* skips CHANGE/DELETE cards, never MONEY/SECURITY/SEND. */
+    private val permissionMode: () -> PermissionMode = { PermissionMode.ASK_ALWAYS },
 ) : UserGate {
     /** This gate for one call: [userAuthorized] is whether that call claimed user_authorized. */
     fun forClaim(userAuthorized: Boolean): ConfirmPolicyGate =
-        if (userAuthorized == claimed) this else ConfirmPolicyGate(inner, userAuthorized, confirmSend)
+        if (userAuthorized == claimed) {
+            this
+        } else {
+            ConfirmPolicyGate(inner, userAuthorized, confirmSend, permissionMode)
+        }
 
     override suspend fun confirm(category: RiskCategory, summary: String): Boolean = when {
         category == RiskCategory.SEND && !claimed -> inner.confirm(category, summary)
+        allowedByPermissionMode(permissionMode(), category) -> true
         ConfirmPolicy.asks(category, confirmSend()) -> inner.confirm(category, summary)
         else -> true
     }

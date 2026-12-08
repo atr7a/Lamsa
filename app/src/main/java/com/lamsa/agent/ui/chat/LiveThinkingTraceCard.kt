@@ -53,7 +53,8 @@ import java.util.Locale
 /**
  * Collapsible live thinking card displayed during an active agent turn:
  * - Real-time elapsed timer (`0.0s`)
- * - Streamed chain-of-thought reasoning (`reasoning_content` / `thinking` / `<think>`)
+ * - Current step + deduplicated step log (tool announcements covered by badges are hidden)
+ * - Raw chain-of-thought stream behind a "Show raw thinking" toggle
  * - Live MCP & native tool badges with execution status + duration
  * - Instant Stop button wired to cancel the underlying OkHttp call
  */
@@ -70,7 +71,14 @@ fun LiveThinkingTraceCard(
 
     val c = pu
     var expanded by rememberSaveable { mutableStateOf(true) }
+    var showRawThinking by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // Tool badges already tell the tool story; step lines that only announce the same tool are dropped
+    // so the compact log and the chip row never repeat each other.
+    val dedupedSteps = steps.filter { step ->
+        session.toolBadges.none { it.toolName.isNotEmpty() && step.text.contains(it.toolName) }
+    }
 
     LaunchedEffect(session.isActive, session.startedAtMs) {
         while (session.isActive) {
@@ -182,7 +190,7 @@ fun LiveThinkingTraceCard(
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        steps.takeLast(8).forEach { step ->
+                        dedupedSteps.takeLast(8).forEach { step ->
                             Text(
                                 text = "• ${step.text}",
                                 fontSize = 12.sp,
@@ -207,12 +215,36 @@ fun LiveThinkingTraceCard(
                 }
 
                 if (session.thinkingText.isNotBlank()) {
-                    Text(
-                        text = session.thinkingText.trim(),
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = c.text2,
-                    )
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { showRawThinking = !showRawThinking }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            if (showRawThinking) PuIcons.ChevronUp else PuIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = c.textSub,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            tr("Show raw thinking", "إظهار التفكير الخام"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.textSub,
+                        )
+                    }
+                    AnimatedVisibility(visible = showRawThinking, enter = expandVertically(), exit = shrinkVertically()) {
+                        Text(
+                            text = session.thinkingText.trim(),
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = c.text2,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 } else if (session.isActive && session.toolBadges.isEmpty()) {
                     Text(
                         text = tr("Streaming reasoning and tool calls…", "جارٍ بث التفكير واستدعاء الأدوات…"),

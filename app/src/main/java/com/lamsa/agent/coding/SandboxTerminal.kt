@@ -1,5 +1,6 @@
 package com.lamsa.agent.coding
 
+import com.lamsa.agent.policy.PermissionMode
 import com.lamsa.agent.security.AuditCategory
 import com.lamsa.agent.security.AuditLog
 import com.lamsa.agent.security.SecretRedactor
@@ -31,6 +32,8 @@ data class TerminalResult(
 class SandboxTerminal(
     private val auditLog: AuditLog? = null,
     private val mode: () -> SandboxMode = { SandboxMode.STRICT_ALLOWLIST },
+    /** WP-3: under ALLOW_* permissions, non-destructive commands outside the allowlist run without a card. */
+    private val permissionMode: () -> PermissionMode = { PermissionMode.ASK_ALWAYS },
 ) {
     sealed interface PolicyCheck {
         data object Allowed : PolicyCheck
@@ -50,6 +53,12 @@ class SandboxTerminal(
 
         if (mode() == SandboxMode.ASK_ALWAYS) {
             return PolicyCheck.NeedsConfirmation("Terminal policy is set to ask before every command")
+        }
+
+        // WP-3: a power user's ALLOW_* choice skips the allowlist/chaining confirmations, but the hard
+        // security wall above (su/sudo, rm -rf /, fork bombs, ...) still blocks destructive commands.
+        if (permissionMode() != PermissionMode.ASK_ALWAYS) {
+            return PolicyCheck.Allowed
         }
 
         val executable = trimmed.split(Regex("""\s+""")).firstOrNull()?.substringAfterLast('/') ?: ""

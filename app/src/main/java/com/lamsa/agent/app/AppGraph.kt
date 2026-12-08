@@ -76,6 +76,9 @@ object AppGraph {
     val pendingDiffs = MutableStateFlow<List<PendingDiff>>(emptyList())
     val sandboxMode = MutableStateFlow(SandboxMode.STRICT_ALLOWLIST)
 
+    /** WP-3 three-tier run permissions; Settings and the composer write it, each run reads it live. */
+    val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
@@ -159,7 +162,7 @@ object AppGraph {
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()
         val workspaceMgr = WorkspaceManager(com.lamsa.agent.workspace.ChatWorkspaceBindingStore.resolveVisibleWorkspaceRoot(app), auditLog)
-        val terminal = SandboxTerminal(auditLog) { sandboxMode.value }
+        val terminal = SandboxTerminal(auditLog, { sandboxMode.value }, { permissionMode.value })
         val gitEngine = GitEngine(terminal, networkAllowlist, auditLog)
         val taskQueue = TaskQueueManager(File(app.filesDir, "lamsa_task_queue.json"))
         val artifactMgr = ArtifactManager(File(app.filesDir, "artifacts"), workspaceMgr)
@@ -171,7 +174,7 @@ object AppGraph {
             artifacts = artifactMgr,
             onPendingDiff = { diff -> pendingDiffs.update { listOf(diff) + it } },
         )
-        runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding)
+        runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding, permissionMode = { permissionMode.value })
         // A run the previous process died in left its question unanswered: say so in that conversation.
         val startedAt = System.currentTimeMillis()
         scope.launch {

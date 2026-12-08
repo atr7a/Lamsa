@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +45,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.policy.PermissionMode
 import com.lamsa.agent.ui.theme.IconBtn
 import com.lamsa.agent.ui.theme.PlexSans
 import com.lamsa.agent.ui.theme.PuIcons
@@ -77,6 +81,8 @@ fun Composer(
     hasAttachments: Boolean = false,
 ) {
     val c = pu
+    val permissionMode by AppGraph.permissionMode.collectAsState()
+    val autoPerms = permissionMode != PermissionMode.ASK_ALWAYS
     val voice = key(conversationId) {
         rememberDraftVoiceInput(onAppendSpeech, enabled = showMic)
     }
@@ -141,12 +147,46 @@ fun Composer(
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                     }
-                    if (showMic) IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = voice::toggle, tint = c.textSub)
+                    PermissionBolt(autoPerms)
+                                        if (showMic) IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = voice::toggle, tint = c.textSub)
                     if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "지시 보내기"), onSend, tint = c.text, iconSize = 20.dp)
                     if (running) StopCircle(onStop) else SendCircle(onSend, enabled = hasText || hasAttachments)
                 }
             }
         }
+    }
+}
+
+/**
+ * WP-3 quick switch: bolt pill toggling the three-tier permission mode between Ask Always and Allow Always
+ * ("auto-continue & send without asking"). Sensitive actions (messages, payments, security) still ask either way.
+ */
+@Composable
+private fun PermissionBolt(autoPerms: Boolean) {
+    val c = pu
+    val label = if (autoPerms) {
+        tr("Auto-continue is on; tap to ask again", "المتابعة التلقائية مفعالة؛ اضغط للعودة للسؤال")
+    } else {
+        tr("Auto-continue & send without asking", "المتابعة والإرسال تلقائيًا دون سؤال")
+    }
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (autoPerms) c.accentSoft else Color.Transparent)
+            .clickable(role = Role.Button) {
+                AppGraph.permissionMode.value =
+                    if (autoPerms) PermissionMode.ASK_ALWAYS else PermissionMode.ALLOW_ALWAYS
+            }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            PuIcons.Bolt,
+            contentDescription = null,
+            tint = if (autoPerms) c.accentText else c.textSub,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

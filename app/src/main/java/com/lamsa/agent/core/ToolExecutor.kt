@@ -96,6 +96,8 @@ class ToolExecutor(
     extraModules: List<ToolModule> = emptyList(),
     /** Builds the run's tool modules; tests may add one (see [ToolRegistry] for adding a module for real). */
     registry: (ToolDeps) -> List<ToolModule> = ToolRegistry::modules,
+    /** WP-3 three-tier run permissions; read at each confirmation so a mid-run change applies at once. */
+    private val permissionMode: () -> com.lamsa.agent.policy.PermissionMode = { com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS },
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
@@ -103,9 +105,11 @@ class ToolExecutor(
      * and this run has not read third-party text so far (a screen, a notification, a mail). A routine run ignores the
      * switch (its only skip is its own [fixedSend] match; the runner also passes confirmSend for every routine).
      */
-    private val confirming: UserGate = ConfirmPolicyGate(gate) {
-        confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null
-    }
+    private val confirming: UserGate = ConfirmPolicyGate(
+        inner = gate,
+        confirmSend = { confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null },
+        permissionMode = permissionMode,
+    )
     /** Third-party text entered this run itself (history aside). */
     @Volatile private var runThirdParty = false
 

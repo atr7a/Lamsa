@@ -44,7 +44,6 @@ object UserAutonomyPolicy {
     private val alwaysConfirm = setOf(
         OperationRisk.EXTERNAL_SIDE_EFFECT,
         OperationRisk.FINANCIAL,
-        OperationRisk.DESTRUCTIVE,
         OperationRisk.SECURITY_SENSITIVE,
         OperationRisk.CREDENTIAL_ENTRY,
     )
@@ -54,10 +53,21 @@ object UserAutonomyPolicy {
         capabilityEnabled: Boolean,
         platformPermissionGranted: Boolean,
         risk: OperationRisk,
+        permissionMode: PermissionMode = PermissionMode.ASK_ALWAYS,
     ): PolicyDecision {
         if (!capabilityEnabled) return PolicyDecision.BLOCKED_DISABLED
         if (!platformPermissionGranted) return PolicyDecision.BLOCKED_PERMISSION
         if (risk in alwaysConfirm) return PolicyDecision.REQUIRE_CONFIRMATION
+        if (risk == OperationRisk.DESTRUCTIVE) {
+            // WP-3: under ALLOW_* a local destructive action (a file delete the task needs) skips its card;
+            // external side effects, money, secrets and credentials above never do. The Ask-Always baseline
+            // keeps every level's confirmation, as before WP-3.
+            return if (permissionMode != PermissionMode.ASK_ALWAYS) {
+                PolicyDecision.ALLOW
+            } else {
+                PolicyDecision.REQUIRE_CONFIRMATION
+            }
+        }
         return when (level) {
             AutonomyLevel.GUIDED ->
                 if (risk == OperationRisk.READ_ONLY) PolicyDecision.ALLOW else PolicyDecision.REQUIRE_CONFIRMATION
