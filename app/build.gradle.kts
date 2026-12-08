@@ -17,6 +17,10 @@ android {
         targetSdk = 36
         versionCode = 9
         versionName = "0.1.0"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     val releaseKeys = Properties().apply {
