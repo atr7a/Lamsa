@@ -158,6 +158,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     val status = remember { mutableStateMapOf<String, String>() }
     var busy by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var mcpJsonOpen by remember { mutableStateOf(false) }
+    var mcpJsonDraft by remember { mutableStateOf("") }
     var googleDialog by remember { mutableStateOf(false) }
     var serverDialog by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf("") }
@@ -393,6 +395,15 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     loading = busy == "add",
                 )
             }
+            PuButton(
+                tr("Import mcp.json", "استيراد mcp.json"),
+                { mcpJsonOpen = true },
+                Modifier.padding(top = 6.dp),
+                kind = ButtonKind.OUTLINE,
+                height = 46.dp,
+                radius = 12.dp,
+                enabled = busy == null,
+            )
             Text(
                 tr("Use an MCP server's tools right in chat. If the server asks you to sign in, a browser opens. Tools that send, delete or pay are confirmed every time.", "MCP 서버의 도구를 대화에서 바로 써요. 서버가 로그인을 요구하면 브라우저가 열려요. 보내기·삭제·결제 도구는 쓸 때마다 확인받아요."),
                 Modifier.padding(horizontal = 4.dp),
@@ -428,6 +439,29 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 googleDialog = false
             },
             onDismiss = { googleDialog = false },
+        )
+    }
+    if (mcpJsonOpen) {
+        McpJsonDialog(
+            draft = mcpJsonDraft,
+            onDraft = { mcpJsonDraft = it },
+            busy = busy == "mcpjson",
+            onImport = {
+                act("mcpjson") {
+                    val summary = connectors.importMcpConfig(mcpJsonDraft)
+                    Toast.makeText(
+                        context,
+                        tr(
+                            "${summary.added + summary.localStdio} added (${summary.localStdio} local), ${summary.failed} failed",
+                            "تم إضافة ${summary.added + summary.localStdio} (${summary.localStdio} محلي)، فشل ${summary.failed}",
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    mcpJsonOpen = false
+                    mcpJsonDraft = ""
+                }
+            },
+            onDismiss = { mcpJsonOpen = false },
         )
     }
     serverDialog?.let { id ->
@@ -600,6 +634,71 @@ private fun Field(
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
         )
     }
+}
+
+/** WP-5: paste a standard `mcp.json` (Claude Code / OpenCode format) to import several MCP servers at once. */
+@Composable
+private fun McpJsonDialog(
+    draft: String,
+    onDraft: (String) -> Unit,
+    busy: Boolean,
+    onImport: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = pu
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        shape = RoundedCornerShape(22.dp),
+        title = { Text(tr("Import mcp.json", "استيراد mcp.json"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    tr(
+                        "Paste a standard mcpServers JSON. Remote servers connect directly; local stdio commands run on-device behind a private loopback bridge.",
+                        "الصق mcpServers بتنسيق المعيار. الخوادم البعيدة تتصل مباشرة؛ أوامر stdio المحلية تعمل على الجهاز خلف جسر محلي خاص.",
+                    ),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = c.textSub,
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 140.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.surface)
+                        .border(1.dp, c.inputBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                ) {
+                    if (draft.isEmpty()) {
+                        Text(
+                            tr("{\"mcpServers\": { ... }}", "{\"mcpServers\": { ... }}"),
+                            fontSize = 13.sp,
+                            color = c.textSub,
+                        )
+                    }
+                    BasicTextField(
+                        draft,
+                        onDraft,
+                        textStyle = TextStyle(fontFamily = PlexSans, fontSize = 13.sp, color = c.text),
+                        cursorBrush = SolidColor(c.accent),
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = tr("mcp.json content", "محتوى mcp.json")
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onImport, enabled = draft.contains("mcpServers") && !busy) {
+                Text(tr("Import", "استيراد"), color = c.text, fontSize = 15.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(tr("Close", "إغلاق"), color = c.text, fontSize = 15.sp) }
+        },
+    )
 }
 
 @Composable

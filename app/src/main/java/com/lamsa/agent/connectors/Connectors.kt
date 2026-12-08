@@ -34,6 +34,9 @@ class Connectors(
 ) {
     private val oauth = McpOAuth(http, now)
     private val refreshLock = Mutex()
+
+    /** WP-5: the running local stdio bridges, keyed by their added server's id. */
+    private val stdioBridges = java.util.concurrent.ConcurrentHashMap<String, com.lamsa.agent.mcp.LocalMcpHttpBridge>()
     val google = GoogleAuth(http, store, now = now)
     private val googleApi = GoogleApi(http, token = { google.accessToken() })
     private val googleTools = GoogleTools(googleApi)
@@ -104,11 +107,71 @@ class Connectors(
 
     suspend fun setEnabled(serverId: String, enabled: Boolean) = store.updateServer(serverId) { it.copy(enabled = enabled) }
 
-    /** Removes the server and ends its MCP session (HTTP DELETE, best effort). */
+    /** Removes the server and ends its MCP session (HTTP DELETE, best effort); a local stdio bridge stops too. */
     suspend fun removeServer(serverId: String) {
         store.updateServers { list -> list.filterNot { it.id == serverId } }
         registry.forget(serverId)?.close()
+        stdioBridges.remove(serverId)?.stop()
     }
+
+    /**
+     * WP-5: runs a local `stdio` MCP server (a command like `npx some-mcp-server`) as a child process behind
+     * a loopback-only HTTP bridge and adds it like any remote server, so the same client and tool plumbing
+     * serve local and remote MCP alike. The bridge dies with the server entry ([removeServer]).
+     */
+    suspend fun addStdioServer(name: String, command: List<String>): Pair<McpServer, Int> {
+        if (command.none { it.isNotBlank() }) throw McpException(tr("The command is empty", "الأمر فارغ"))
+        val bridge = com.lamsa.agent.mcp.LocalMcpHttpBridge(command)
+        try {
+            bridge.start()
+            val added = addServer(bridge.url, null, name = name)
+            stdioBridges[added.first.id] = bridge
+            return added
+        } catch (e: Throwable) {
+            bridge.stop()
+            throw e
+        }
+    }
+
+    /**
+     * WP-5: imports a pasted standard `mcp.json` ([McpConfigLoader] format). Remote entries are added as
+     * servers; local `stdio` entries start behind the on-device bridge; disabled entries are skipped.
+     */
+    suspend fun importMcpConfig(rawJson: String): McpImportSummary {
+        val configs = com.lamsa.agent.integrations.McpConfigLoader.parseMcpJson(rawJson)
+        if (configs.isEmpty()) throw McpException(tr("No mcpServers found in that JSON", "لا يوجد mcpServers في هذا JSON"))
+        var added = 0
+        var failed = 0
+        var skipped = 0
+        var local = 0
+        for (c in configs) {
+            if (!c.enabled) {
+                skipped++
+                continue
+            }
+            try {
+                when {
+                    c.isLocalStdio -> {
+                        addStdioServer(c.name, listOf(c.endpointOrCommand) + c.args)
+                        local++
+                    }
+                    else -> {
+                        addServer(c.endpointOrCommand, null, name = c.name)
+                        added++
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                log("mcp.json import ${c.name}: ${e.message ?: e.javaClass.simpleName}")
+                failed++
+            }
+        }
+        return McpImportSummary(added, failed, skipped, local)
+    }
+
+    /** What one [importMcpConfig] pass did. */
+    data class McpImportSummary(val added: Int, val failed: Int, val skipped: Int, val localStdio: Int)
 
     suspend fun testServer(serverId: String): Int {
         val server = store.server(serverId) ?: throw McpException(tr("Server not found", "서버를 찾을 수 없어요"))
@@ -198,10 +261,12 @@ class Connectors(
             return if (keys.isEmpty()) body else tr("[fields: $keys] $body", "[항목: $keys] $body")
         }
 
-        /** MCP servers are reached over https only (the app allows no cleartext traffic). */
+        /** MCP servers are reached over https only, except the WP-5 stdio bridge's loopback endpoint. */
         fun isAllowedUrl(url: String): Boolean {
             val u = url.trim().toHttpUrlOrNull() ?: return false
-            return u.isHttps && u.host.isNotEmpty() && u.username.isEmpty() && u.password.isEmpty()
+            val loopback = u.host == "127.0.0.1" || u.host == "localhost" || u.host == "::1"
+            if (!u.isHttps && !loopback) return false
+            return u.host.isNotEmpty() && u.username.isEmpty() && u.password.isEmpty()
         }
     }
 }

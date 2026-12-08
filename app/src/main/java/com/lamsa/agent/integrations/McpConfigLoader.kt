@@ -3,8 +3,9 @@ package com.lamsa.agent.integrations
 import org.json.JSONObject
 
 /**
- * Standard `mcp.json` configuration loader supporting GitHub, Supabase, Playwright,
- * and Filesystem MCP servers with transport detection (http/sse/stdio).
+ * Standard `mcp.json` configuration loader (the Claude Code / OpenCode format). Supports remote `http`/`sse`
+ * servers (a `url`) and local `stdio` servers (a `command` + `args` + `env`, run on-device through the
+ * WP-5 stdio bridge in [com.lamsa.agent.mcp.LocalMcpHttpBridge]).
  */
 object McpConfigLoader {
 
@@ -13,8 +14,11 @@ object McpConfigLoader {
         val transport: String,
         val endpointOrCommand: String,
         val args: List<String>,
+        val env: Map<String, String> = emptyMap(),
         val enabled: Boolean = true,
-    )
+    ) {
+        val isLocalStdio: Boolean get() = transport == "stdio"
+    }
 
     fun parseMcpJson(rawJson: String): List<McpServerConfig> {
         val root = JSONObject(rawJson)
@@ -39,12 +43,24 @@ object McpConfigLoader {
                     }
                 }
             }
+            val envJson = entry.optJSONObject("env")
+            val env = buildMap {
+                if (envJson != null) {
+                    val envKeys = envJson.keys()
+                    while (envKeys.hasNext()) {
+                        val k = envKeys.next()
+                        val v = envJson.optString(k, "")
+                        if (k.isNotBlank()) put(k, v)
+                    }
+                }
+            }
             results.add(
                 McpServerConfig(
                     name = name,
                     transport = transport,
                     endpointOrCommand = if (url.isNotBlank()) url else command,
                     args = args,
+                    env = env,
                     enabled = !entry.optBoolean("disabled", false),
                 ),
             )
