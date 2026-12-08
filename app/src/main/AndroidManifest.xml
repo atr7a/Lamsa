@@ -315,6 +315,16 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- WP-10 no-root DNS-filtering VPN (ad-block over DoH, per-app bypass). -->
+        <service
+            android:name="com.lamsa.agent.vpn.LamsaVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

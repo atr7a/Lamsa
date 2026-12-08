@@ -106,6 +106,16 @@ object AndroidSovereignToolBridges {
                 }
             },
         ),
+        // WP-10 no-root VPN control (vpn_* tools)
+        VpnControlTool(
+            context = context.applicationContext,
+            gate = capabilityGate,
+        ),
+        // WP-10 app inspection (inspect_app_activities / search_installed_apps)
+        AppInspectorTool(
+            context = context.applicationContext,
+            gate = capabilityGate,
+        ),
         RestrictedPathAccessResolver(
             gateProvider = { capabilityGate },
         ),

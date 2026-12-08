@@ -17,6 +17,24 @@ class ShizukuBackend(
 ) {
     fun isReady(): Boolean = enabledProvider() && (executor?.isAvailable() == true)
 
+    /**
+     * L5 auto-recovery: diagnose a not-ready Shizuku backend and attempt one recovery round
+     * (permission request). Returns a human-readable outcome the agent can act on.
+     */
+    fun recover(): String {
+        if (!enabledProvider()) {
+            return "Shizuku is disabled in Lamsa Settings; enable the Shizuku power capability and start the Shizuku app, then retry."
+        }
+        val exec = executor ?: return "Shizuku service is not bound; start the Shizuku app and reopen Lamsa."
+        if (exec.isAvailable()) return "Shizuku is ready."
+        val requested = runCatching { exec.requestPermissionIfNeeded() }.getOrDefault(false)
+        return if (requested) {
+            "Shizuku permission request sent; approve Lamsa in the Shizuku dialog, then retry the command."
+        } else {
+            exec.unavailableReason()
+        }
+    }
+
     fun runAllowedCommand(command: String): Result<String> {
         if (!enabledProvider()) {
             return Result.failure(IllegalStateException("Shizuku power layer is disabled in Lamsa Settings."))
