@@ -51,6 +51,8 @@ class SovereignToolKitExecutor(
     private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
     private val weatherTool: OpenMeteoWeatherTool? = null,
     private val mediaDownloadTool: MediaDownloadTool? = null,
+    /** WP-8 media index: re-download skip + recording for the lazily built download tool. */
+    private val appRuntime: com.lamsa.agent.coding.OnDeviceRuntime? = null,
     private val documentTool: DocumentFormatTool? = null,
     private val pathResolver: com.lamsa.agent.files.RestrictedPathAccessResolver? = null,
     private val interactionRouter: com.lamsa.agent.control.SixLevelInteractionRouter? = null,
@@ -204,6 +206,7 @@ class SovereignToolKitExecutor(
                         outputDirProvider = { File(workspaceRoot, "downloads") },
                         gateProvider = { capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL },
                         http = http,
+                        runtime = appRuntime,
                     )
                     val url = call.arguments["url"].orEmpty()
                     val filename = call.arguments["filename"]

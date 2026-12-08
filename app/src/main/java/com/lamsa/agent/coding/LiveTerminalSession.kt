@@ -19,7 +19,11 @@ data class TerminalSessionState(
  * Live streaming terminal session for Lamsa with automatic secret redaction,
  * real process cancellation, and `.log` file export.
  */
-class LiveTerminalSession(private val maxDisplayLines: Int = 500) {
+class LiveTerminalSession(
+    private val maxDisplayLines: Int = 500,
+    /** WP-8: the hidden on-device runtime bin dir, prepended to PATH for every session command. */
+    private val runtimeBinDir: File? = null,
+) {
 
     private val _state = MutableStateFlow(TerminalSessionState())
     val state: StateFlow<TerminalSessionState> = _state.asStateFlow()
@@ -34,10 +38,11 @@ class LiveTerminalSession(private val maxDisplayLines: Int = 500) {
         _state.value = TerminalSessionState(command = cmdText, status = TerminalRunStatus.RUNNING)
 
         return try {
-            val proc = ProcessBuilder(commandParts)
+            val pb = ProcessBuilder(commandParts)
                 .directory(workingDir)
                 .redirectErrorStream(true)
-                .start()
+            runtimeBinDir?.let { OnDeviceRuntime.prependPath(pb.environment(), it) }
+            val proc = pb.start()
             activeProcess = proc
 
             proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { seq ->

@@ -34,6 +34,8 @@ class SandboxTerminal(
     private val mode: () -> SandboxMode = { SandboxMode.STRICT_ALLOWLIST },
     /** WP-3: under ALLOW_* permissions, non-destructive commands outside the allowlist run without a card. */
     private val permissionMode: () -> PermissionMode = { PermissionMode.ASK_ALWAYS },
+    /** WP-8: the hidden on-device runtime bin dir, prepended to PATH so installed tools resolve. */
+    private val runtimeBinDir: File? = null,
 ) {
     sealed interface PolicyCheck {
         data object Allowed : PolicyCheck
@@ -112,6 +114,7 @@ class SandboxTerminal(
             sensitiveKeys.forEach { env.remove(it) }
             env["LAMSA_SANDBOX"] = "1"
             env["HOME"] = canonicalDir.absolutePath
+            runtimeBinDir?.let { OnDeviceRuntime.prependPath(env, it) }
 
             val process = pb.start()
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
@@ -149,6 +152,7 @@ class SandboxTerminal(
         val SAFE_ALLOWLIST = setOf(
             "ls", "pwd", "cat", "head", "tail", "wc", "grep", "find", "echo", "diff",
             "stat", "file", "which", "git", "python3", "python", "gradle", "./gradlew", "java", "kotlinc",
+            "yt-dlp", "ffmpeg", "7z", "7za",
         )
 
         private val GIT_MUTATING_SUBCOMMANDS = setOf("push", "reset", "clean", "rebase", "force", "remote")

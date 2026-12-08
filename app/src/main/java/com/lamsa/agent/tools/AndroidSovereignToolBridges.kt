@@ -84,6 +84,7 @@ object AndroidSovereignToolBridges {
             appContext = context.applicationContext,
             gateProvider = { capabilityGate },
             http = http,
+            runtime = com.lamsa.agent.coding.OnDeviceRuntime.forContext(context.applicationContext),
         ),
         DocumentFormatTool(
             workspaceRoot = workspaceDir,

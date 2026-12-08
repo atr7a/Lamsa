@@ -76,6 +76,9 @@ object AppGraph {
     lateinit var chatBindings: com.lamsa.agent.workspace.ChatWorkspaceBindingStore
         private set
 
+    lateinit var runtime: com.lamsa.agent.coding.OnDeviceRuntime
+        private set
+
     lateinit var coding: CodingAccess
         private set
 
@@ -172,7 +175,9 @@ object AppGraph {
         )
         chatBindings = com.lamsa.agent.workspace.ChatWorkspaceBindingStore(app)
         val workspaceMgr = WorkspaceManager(com.lamsa.agent.workspace.ChatWorkspaceBindingStore.resolveVisibleWorkspaceRoot(app), auditLog)
-        val terminal = SandboxTerminal(auditLog, { sandboxMode.value }, { permissionMode.value })
+        // WP-8 hidden on-device runtime: filesDir/runtime with installed_tools.json & media_index.json.
+        runtime = com.lamsa.agent.coding.OnDeviceRuntime.forContext(app)
+        val terminal = SandboxTerminal(auditLog, { sandboxMode.value }, { permissionMode.value }, runtime.binDir)
         val gitEngine = GitEngine(terminal, networkAllowlist, auditLog)
         val taskQueue = TaskQueueManager(File(app.filesDir, "lamsa_task_queue.json"))
         val artifactMgr = ArtifactManager(File(app.filesDir, "artifacts"), workspaceMgr)

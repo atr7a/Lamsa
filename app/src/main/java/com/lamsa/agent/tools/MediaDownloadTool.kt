@@ -2,6 +2,8 @@ package com.lamsa.agent.tools
 
 import android.content.Context
 import com.lamsa.agent.core.ToolContext
+import com.lamsa.agent.coding.MediaEntry
+import com.lamsa.agent.coding.OnDeviceRuntime
 import com.lamsa.agent.core.ToolModule
 import com.lamsa.agent.core.ToolResult
 import com.lamsa.agent.model.ToolSpec
@@ -81,6 +83,8 @@ class MediaDownloadTool(
     private val maxSizeBytes: Long = DEFAULT_MAX_BYTES,
     private val ytDlpExecutor: (suspend (url: String, outputDir: File, audioOnly: Boolean, quality: String?) -> MediaDownloadOutcome)? = null,
     private val mediaStorePublisher: ((File, String?) -> String?)? = null,
+    /** WP-8 media index: skips re-downloads of known URLs/video ids and records every success. */
+    private val runtime: OnDeviceRuntime? = null,
 ) : ToolModule {
 
     override val specs: List<ToolSpec> get() = SPECS
@@ -135,6 +139,9 @@ class MediaDownloadTool(
             )
         val outDir = outputDirProvider().apply { mkdirs() }
 
+        // WP-8 media index: a URL downloaded before is served from disk, never re-fetched.
+        cachedOutcome(url)?.let { return@withContext it }
+
         // Prefer yt-dlp bridge for streaming platforms or explicit audio extraction.
         if (audioOnly || isStreamingPlatformHost(parsed.host)) {
             val custom = ytDlpExecutor
@@ -142,7 +149,10 @@ class MediaDownloadTool(
                 return@withContext custom(url, outDir, audioOnly, quality)
             }
             val reflected = tryYoutubeDlAndroid(url, outDir, audioOnly, quality)
-            if (reflected != null) return@withContext reflected
+            if (reflected != null) {
+                rememberDownload(url, reflected)
+                return@withContext reflected
+            }
             if (isStreamingPlatformHost(parsed.host)) {
                 return@withContext MediaDownloadOutcome(
                     ok = false,
@@ -168,6 +178,7 @@ class MediaDownloadTool(
                 message = "Invalid URL: only http:// and https:// URLs are supported.",
             )
         val outDir = outputDirProvider().apply { mkdirs() }
+        cachedOutcome(url)?.let { return@withContext it }
         val req = Request.Builder()
             .url(parsed)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
@@ -240,7 +251,7 @@ class MediaDownloadTool(
                 }
                 val publishedUri = mediaStorePublisher?.invoke(target, mimeType)
                 val locationNote = if (publishedUri != null) " (MediaStore: $publishedUri)" else ""
-                MediaDownloadOutcome(
+                val outcome = MediaDownloadOutcome(
                     ok = true,
                     file = target,
                     fileName = target.name,
@@ -249,6 +260,8 @@ class MediaDownloadTool(
                     engine = "http",
                     message = "Downloaded ${target.name} ($total bytes) from $finalUrl to ${target.absolutePath}$locationNote",
                 )
+                rememberDownload(url, outcome)
+                outcome
             }
         } catch (e: Exception) {
             MediaDownloadOutcome(
@@ -326,6 +339,52 @@ class MediaDownloadTool(
                 engine = "yt-dlp",
                 message = "yt-dlp invocation error: ${e.message ?: e.javaClass.simpleName}",
             )
+        }
+    }
+
+    /**
+     * WP-8: when the media index already holds this URL (or its video id) and the file still
+     * exists, the download is skipped entirely.
+     */
+    private fun cachedOutcome(url: String): MediaDownloadOutcome? {
+        val index = runtime ?: return null
+        val entry = index.findMedia(url = url, videoId = extractVideoId(url)) ?: return null
+        val file = File(entry.localPath)
+        return MediaDownloadOutcome(
+            ok = true,
+            file = file,
+            fileName = file.name,
+            bytesWritten = entry.sizeBytes,
+            engine = "cache",
+            message = "Already in the media index: ${entry.localPath} (${entry.sizeBytes} bytes) — re-download skipped.",
+        )
+    }
+
+    private fun rememberDownload(url: String, outcome: MediaDownloadOutcome) {
+        val index = runtime ?: return
+        val file = outcome.file ?: return
+        if (!outcome.ok) return
+        index.recordMedia(
+            MediaEntry(
+                url = url,
+                videoId = extractVideoId(url),
+                title = file.name,
+                localPath = file.absolutePath,
+                sizeBytes = outcome.bytesWritten,
+                downloadedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** Best-effort video id: YouTube `v=`/`youtu.be` and `shorts` forms, else blank. */
+    private fun extractVideoId(raw: String): String {
+        val url = raw.toHttpUrlOrNull() ?: return ""
+        return when {
+            url.host.contains("youtube.com") -> url.queryParameter("v").orEmpty().ifBlank {
+                url.pathSegments.lastOrNull()?.takeIf { url.pathSegments.contains("shorts") || url.pathSegments.contains("embed") }.orEmpty()
+            }
+            url.host == "youtu.be" -> url.pathSegments.firstOrNull().orEmpty()
+            else -> ""
         }
     }
 
