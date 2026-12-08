@@ -29,7 +29,13 @@ class SkillLoader(private val skillsRoot: File) {
             .orEmpty()
     }
 
-    fun matchForPrompt(userPrompt: String, maxSkills: Int = 2): List<LoadedSkill> {
+    /**
+     * WP-4 on-demand skill catalog: every installed skill with its one-line description, for [AgentPrompt].
+     * At most [max] entries, so a big skills vault cannot blow up the system prompt.
+     */
+    fun catalog(max: Int = 24): List<LoadedSkill> = loadAll().take(max)
+
+    fun matchForPrompt(userPrompt: String, maxSkills: Int = 6): List<LoadedSkill> {
         val lower = userPrompt.lowercase()
         return loadAll()
             .filter { skill ->

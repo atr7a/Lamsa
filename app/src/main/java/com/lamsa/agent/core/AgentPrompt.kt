@@ -2,6 +2,7 @@ package com.lamsa.agent.core
 
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.memory.MemoryRanker
+import com.lamsa.agent.skills.LoadedSkill
 
 /** How long answers should be; [verbosity] is sent as request text.verbosity. */
 enum class AnswerLength(val label: String, val verbosity: String) {
@@ -23,7 +24,7 @@ data class Personalization(
     val about: String = "",
 ) {
     companion object {
-        const val ABOUT_MAX = 500
+        const val ABOUT_MAX = 10000
     }
 }
 
@@ -42,6 +43,10 @@ object AgentPrompt {
         "- You have a web search tool. For anything that changes (recent facts, prices, opening hours, news, weather), check with web search instead of guessing. For anything beyond a single quick fact, search more than once with different queries and cross-check the key facts."
 
     const val MEMORY_HEADER = "Memories (saved about the user, most relevant to this message first):"
+
+    /** WP-4: the installed-skill catalog header; entries follow, one per line. */
+    const val SKILL_CATALOG_HEADER =
+        "Installed skills (use one when its description matches the task; ask for it by name or use its slash command):"
 
     val INSTRUCTIONS: String = """
         You are Lamsa, the user's everyday AI assistant on their phone. You chat, answer questions, explain, write, plan and give advice, and you can also operate the phone (apps, screen, files) with tools when a request needs it.
@@ -189,6 +194,7 @@ object AgentPrompt {
         memoryOn: Boolean,
         autoRemember: Boolean,
         webSearch: Boolean = true,
+        skills: List<LoadedSkill> = emptyList(),
     ): String = buildString {
         append(personal(personalization)).append("\n\n")
         append(INSTRUCTIONS)
@@ -201,6 +207,17 @@ object AgentPrompt {
                 append("\n").append(REMEMBER_RULES)
             }
             append("\n- ").append(NO_THIRD_PARTY_MEMORY)
+        }
+        // WP-4: the compact on-demand skill catalog (name + one-line description), so any installed skill
+        // can be picked up when relevant instead of only the two prompt-matched ones.
+        skillCatalog(skills)?.let { append("\n\n").append(it) }
+    }
+
+    /** The compact catalog of [skills]; null when none are installed (keeps the prompt unchanged). */
+    fun skillCatalog(skills: List<LoadedSkill>): String? {
+        if (skills.isEmpty()) return null
+        return SKILL_CATALOG_HEADER + "\n" + skills.joinToString("\n") { s ->
+            "- " + s.name + ": " + s.description.replace(Regex("\\s+"), " ").trim().take(120).ifEmpty { "no description" }
         }
     }
 

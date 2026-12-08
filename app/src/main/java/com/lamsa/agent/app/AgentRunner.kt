@@ -184,6 +184,9 @@ class AgentRunner(
     /** Dynamic `/` slash command + `.lamsa_internal/skills_vault` SKILL.md registry. */
     val slashRegistry = com.lamsa.agent.skills.DynamicSlashCommandRegistry { context.filesDir }
 
+    /** WP-4: the installed SKILL.md skills, for the on-demand catalog in the system prompt. */
+    private val skillLoader = com.lamsa.agent.skills.SkillLoader(java.io.File(context.filesDir, "lamsa_skills"))
+
     private val _currentTask = MutableStateFlow("")
 
     /** The message of the current run, or of the last run once it ended (the home-screen task widget's title). */
@@ -480,7 +483,13 @@ class AgentRunner(
             // Built from settings only (not from where the message came from): a card run's instructions and
             // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
             // or a connector failing still changes them, and costs that message its cache hit.
-            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first())
+            val skills = try {
+                skillLoader.catalog()
+            } catch (e: Exception) {
+                Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
+                emptyList()
+            }
+            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
             st.runTitle = title

@@ -32,6 +32,15 @@ object MemoryText {
 
     fun ftsQuery(text: String, maxTerms: Int = MAX_TERMS): String? =
         terms(text).take(maxTerms).takeIf { it.isNotEmpty() }?.joinToString(" OR ") { "$it*" }
+
+    /** Jaccard overlap of the two texts' terms, 0.0..1.0; WP-4's conflict check for remembered facts. */
+    fun jaccard(a: String, b: String): Double {
+        val ta = terms(a).toSet()
+        val tb = terms(b).toSet()
+        if (ta.isEmpty() || tb.isEmpty()) return 0.0
+        val shared = ta.intersect(tb).size.toDouble()
+        return shared / (ta.size + tb.size - shared).toDouble()
+    }
 }
 
 /**

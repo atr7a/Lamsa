@@ -5,6 +5,7 @@ import com.lamsa.agent.chat.ConversationSearch
 import com.lamsa.agent.chat.ForgottenMemory
 import com.lamsa.agent.chat.MemoryRef
 import com.lamsa.agent.memory.Confidence
+import com.lamsa.agent.memory.MemoryDistiller
 import com.lamsa.agent.memory.MemoryKind
 import com.lamsa.agent.memory.MemoryRanker
 import com.lamsa.agent.memory.MemoryStore
@@ -143,20 +144,43 @@ internal class MemoryModule(
         val asked = args.str("confidence")?.let { Confidence.fromWire(it) ?: throw IllegalArgumentException("confidence must be sure or guess") }
             ?: Confidence.SURE
         val confidence = if (thirdPartySeen) Confidence.GUESS else asked
-        val result = store.add(
-            NewMemory(
-                text, kind, confidence,
-                conversationId = a.conversationId,
-                origin = a.origin,
-                date = args.str("date")?.trim()?.takeIf { it.isNotEmpty() }?.take(40),
-                due = args.str("due")?.trim()?.takeIf { it.isNotEmpty() }?.take(40),
-            ),
-        )
-        if (!result.created) return ok("OK: already remembered [${result.id}]")
         val note = if (confidence == Confidence.GUESS) " This is an unconfirmed guess; do not use it until the user confirms." else ""
+        val date = args.str("date")?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
+        val due = args.str("due")?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
+
+        // WP-4 distillation: a multi-fact blob becomes one atomic memory per fact.
+        val facts = MemoryDistiller.split(text)
+        if (facts.size > 1) {
+            val ids = facts.map {
+                store.add(NewMemory(it, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due)).id
+            }
+            return ToolResult(
+                "OK: distilled into ${facts.size} memories $ids.$note An undo button is available in the chat.",
+                null, null, null,
+                remembered = MemoryRef(ids.first(), facts.first()),
+            )
+        }
+        val fact = facts.first()
+
+        // WP-4 conflict update: a restated fact (same subject, new value) overwrites the old memory in place
+        // instead of duplicating it. Only the user's own words (SURE) may rewrite; guesses never do.
+        if (confidence == Confidence.SURE) {
+            val clash = MemoryDistiller.conflict(fact, store.candidates(fact))
+            if (clash != null && store.update(clash.id, fact, kind)) {
+                return ToolResult(
+                    "OK: updated [$clash.id].$note An undo button is available in the chat.",
+                    null, null, null,
+                    remembered = MemoryRef(clash.id, fact),
+                )
+            }
+        }
+
+        val result = store.add(NewMemory(fact, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due))
+        if (!result.created) return ok("OK: already remembered [${result.id}]")
         return ToolResult(
-            "OK: remembered [${result.id}].$note An undo button is available in the chat.", null, null, null,
-            remembered = MemoryRef(result.id, text),
+            "OK: remembered [${result.id}].$note An undo button is available in the chat.",
+            null, null, null,
+            remembered = MemoryRef(result.id, fact),
         )
     }
 

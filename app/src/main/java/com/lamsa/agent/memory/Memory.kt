@@ -104,8 +104,9 @@ interface MemoryStore {
     companion object {
         const val CANDIDATES = 200
 
-        /** Longest memory text kept; the model writes one short fact per memory. */
-        const val MAX_TEXT = 300
+        /** Longest memory text kept (WP-4): one atomic fact per memory, but long bios, rules and
+         * multi-paragraph notes the user writes or pastes on the memory screen stay whole (Mem0-style). */
+        const val MAX_TEXT = 32000
 
         fun clean(text: String): String = text.replace(Regex("\\s+"), " ").trim().take(MAX_TEXT)
 
