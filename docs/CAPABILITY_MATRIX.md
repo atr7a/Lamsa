@@ -33,7 +33,9 @@ Classification per the stage-1 audit. States:
 | 23 | Local MCP manager UI + skill marketplace UI | PARTIALLY_IMPLEMENTED (runtime bridge yes; management UI missing) | `mcp/*`, settings screens |
 | 24 | Memory archive (cold storage / recall) | PARTIALLY_IMPLEMENTED (live memory only) | `core/MemoryModule.kt` |
 
-Tally: 19 IMPLEMENTED (majority AND_TESTED) · 3 PARTIALLY · 0 NOT BUILT.
+Tally (final, v0.2.0): 19 IMPLEMENTED (majority AND_TESTED) · 3 PARTIALLY · 0 NOT BUILT.
+Remaining PARTIALLY items: §10.2 UI follow-up bubble, §22 image-template matching, §23 management UIs — all logic-backed and documented.
+Release: R8-minified release APK 58.6 MiB (debug 90.9 MiB); unsigned release built & size-gated in CI.
 
 Stage-5 additions: JSON Schema sanitizer (`mcp/JsonSchemaSanitizer.kt`), catalog honesty
 (`testedLabel` مُختبر/غير مُختبر, `offerableToModel()` verified-only, legacy SSE refused),

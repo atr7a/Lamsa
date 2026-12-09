@@ -28,24 +28,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Unit Tests, Lint, and Build Debug APK
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+      - name: Run Unit Tests, Lint, and Build Debug + Release APKs
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
 
       - name: APK size gate (fail over 115 MiB)
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
           MAX=120586240
-          SIZE=$(stat -c%s "$APK")
-          echo "APK size: $SIZE bytes (limit $MAX)"
-          if [ "$SIZE" -gt "$MAX" ]; then
-            echo "::error::APK is $SIZE bytes, over the 115 MiB budget ($MAX)"
-            exit 1
-          fi
+          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            SIZE=$(stat -c%s "$APK")
+            echo "$(basename "$APK"): $SIZE bytes (limit $MAX)"
+            if [ "$SIZE" -gt "$MAX" ]; then
+              echo "::error::$(basename "$APK") is $SIZE bytes, over the 115 MiB budget ($MAX)"
+              exit 1
+            fi
+          done
 
       - name: Upload Lamsa Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: lamsa-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Lamsa Release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lamsa-release-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 30
           if-no-files-found: error

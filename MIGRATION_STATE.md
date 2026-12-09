@@ -3,6 +3,8 @@
 Living status file. Update the table at the end of every stage; never start a stage
 before the previous one shows `GATE PASSED`.
 
+## Status: ALL 8 STAGES COMPLETE (v0.2.0) — 2025-12
+
 ## Protocol (per stage)
 
 1. `git tag pre-stage-N` on the commit the stage starts from.
@@ -22,7 +24,7 @@ before the previous one shows `GATE PASSED`.
 | 5 | MCP & skills & working memory (§8/9/20): JSON Schema sanitizer, catalog honesty tags, stdio env/stderr/restart, SkillVault, GitHub research unit (§16), TaskContextCompactor | **DONE (gate passed)** |
 | 6 | Long-term memory, network, app inspection: `NETWORK_VPN` ExtendedCapability (issue #5), IPv6 AAAA sinkhole + TC/TCP fallback (issue #6), `AtomicFactStore` BM25 memory | **DONE (gate passed)** |
 | 7 | Settings show-only-working (issue #12: power-capability toggles section + honest availability probe), unified `+` attach button (already shipped: Composer `AttachButton` + `AttachSheet`), `/memory` slash command | **DONE (gate passed)** |
-| 8 | Release hardening, final matrix refresh | pending |
+| 8 | Release hardening, final matrix refresh | **DONE (gate passed)** — R8 release APK verified locally (58.6 MiB vs 90.9 MiB debug), v0.2.0 (versionCode 10), CI builds & gates both APKs |
 
 ## Stage-1 outcome
 
