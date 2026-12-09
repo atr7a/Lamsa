@@ -1,5 +1,6 @@
 package com.lamsa.agent.ui.chat
 
+import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.app.ThemeMode
 import com.lamsa.agent.chat.Conversation
 import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.PuIcons
@@ -75,6 +77,8 @@ fun DrawerContent(
     onDelete: (Long) -> Unit,
     onSettings: () -> Unit,
     onSkills: () -> Unit = {},
+    theme: ThemeMode = ThemeMode.SYSTEM,
+    onSetTheme: (ThemeMode) -> Unit = {},
     modifier: Modifier = Modifier,
     /** The board's "루틴 n" tool button; [routinesOn] is how many are switched on. */
     onRoutines: (() -> Unit)? = null,
@@ -311,20 +315,79 @@ fun DrawerContent(
         Row(
             Modifier
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 18.dp)
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onSettings)
-                .padding(horizontal = 8.dp),
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(c.bubble), contentAlignment = Alignment.Center) {
-                Icon(PuIcons.Gear, null, tint = c.text2, modifier = Modifier.size(18.dp))
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClick = onSettings)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(c.bubble), contentAlignment = Alignment.Center) {
+                    Icon(PuIcons.Gear, null, tint = c.text2, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Settings", "설정"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
+                    Text(accountLine, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("Settings", "설정"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
-                Text(accountLine, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(8.dp))
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var languageOpen by remember { mutableStateOf(false) }
+            DrawerRoundButton(PuIcons.Language, tr("Language", "언어")) { languageOpen = true }
+            Spacer(Modifier.width(8.dp))
+            DrawerRoundButton(
+                if (theme == ThemeMode.DARK) PuIcons.Moon else PuIcons.Sun,
+                tr("Theme", "메모지"),
+            ) {
+                val next = when (theme) {
+                    ThemeMode.SYSTEM -> ThemeMode.DARK
+                    ThemeMode.DARK -> ThemeMode.LIGHT
+                    ThemeMode.LIGHT -> ThemeMode.SYSTEM
+                }
+                onSetTheme(next)
+                android.widget.Toast.makeText(
+                    context,
+                    when (next) {
+                        ThemeMode.DARK -> tr("Dark mode", "어두운 모드")
+                        ThemeMode.LIGHT -> tr("Light mode", "반짝은 모드")
+                        ThemeMode.SYSTEM -> tr("Follow system", "시스템 따르기")
+                    },
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+            if (languageOpen) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { languageOpen = false },
+                    containerColor = c.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    title = { Text(tr("Language", "언어"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+                    text = {
+                        Column {
+                            LanguageOption(tr("Arabic", "아랍어"), Lang.arabic && !Lang.followSystem) {
+                                Lang.setUiLanguage(context, true)
+                                languageOpen = false
+                            }
+                            LanguageOption(tr("English", "영어"), !Lang.arabic && !Lang.followSystem) {
+                                Lang.setUiLanguage(context, false)
+                                languageOpen = false
+                            }
+                            LanguageOption(tr("Follow system", "시스템 따르기"), Lang.followSystem) {
+                                Lang.setFollowSystem(context)
+                                languageOpen = false
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { languageOpen = false }) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
+                    },
+                )
             }
         }
     }
@@ -427,6 +490,39 @@ fun DrawerContent(
             onDismiss = { confirmDelete = null },
         )
     }
+}
+
+/** A 40dp round drawer control: one icon, one action (language, theme mode). */
+@Composable
+private fun DrawerRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val c = pu
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(c.bubble)
+            .border(1.dp, c.line, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = c.text2, modifier = Modifier.size(19.dp))
+    }
+}
+
+@Composable
+private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = pu
+    Text(
+        label,
+        fontSize = 15.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (selected) c.accent else c.text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

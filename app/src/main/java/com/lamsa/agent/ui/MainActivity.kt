@@ -777,6 +777,8 @@ private fun AppRoot(
             conversations = conversations,
             current = current,
             accountLine = account.summary,
+            theme = theme,
+            onSetTheme = { mode -> scope.launch { settings.setThemeMode(mode) } },
             onNewChat = {
                 vm.newChat()
                 scope.launch { drawerState.close() }

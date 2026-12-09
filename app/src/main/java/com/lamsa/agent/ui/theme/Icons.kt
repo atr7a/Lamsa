@@ -97,6 +97,15 @@ object PuIcons {
     }
 
     /** Filled "⋯" (more actions). */
+    val Sun by lazy {
+        stroke("sun", 2f, circle(12f, 12f, 4f), "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")
+    }
+    val Moon by lazy {
+        stroke("moon", 2f, "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5")
+    }
+    val Language by lazy {
+        stroke("language", 1.9f, circle(12f, 12f, 9f), "M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18")
+    }
     val More by lazy {
         ImageVector.Builder("more", 24.dp, 24.dp, 24f, 24f)
             .addPath(pathData = addPathNodes(circle(5f, 12f, 1.8f) + circle(12f, 12f, 1.8f) + circle(19f, 12f, 1.8f)), fill = SolidColor(Color.Black))
