@@ -1,6 +1,7 @@
 package com.lamsa.agent.service
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 
 import android.content.BroadcastReceiver
@@ -58,7 +59,34 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         routineWatcher?.stop()
         routineWatcher = RoutineDeviceWatcher(this).also { it.start() }
         refreshIgnoredWindows()
+        registerAccessibilityButton()
         connections.incrementAndGet()
+    }
+
+    /**
+     * The on-screen accessibility button opens the quick-ask sheet (signed, pre-fill only, sends nothing).
+     * The button itself is opt-in: the user turns it on from the accessibility button chooser.
+     */
+    private var accessibilityButtonCallback: AccessibilityButtonController.AccessibilityButtonCallback? = null
+
+    private fun registerAccessibilityButton() {
+        accessibilityButtonCallback?.let { cb ->
+            runCatching { getAccessibilityButtonController().unregisterAccessibilityButtonCallback(cb) }
+        }
+        val cb = object : AccessibilityButtonController.AccessibilityButtonCallback() {
+            override fun onClicked(controller: AccessibilityButtonController) {
+                startActivity(
+                    com.lamsa.agent.widget.WidgetLinks.quickAsk(
+                        this@PhoneUseAccessibilityService,
+                        com.lamsa.agent.widget.QuickAskMode.ASK,
+                    ),
+                )
+            }
+
+            override fun onAvailabilityChanged(controller: AccessibilityButtonController, available: Boolean) = Unit
+        }
+        accessibilityButtonCallback = cb
+        runCatching { getAccessibilityButtonController().registerAccessibilityButtonCallback(cb) }
     }
 
     /**
@@ -140,6 +168,10 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
+        accessibilityButtonCallback?.let { cb ->
+            runCatching { getAccessibilityButtonController().unregisterAccessibilityButtonCallback(cb) }
+        }
+        accessibilityButtonCallback = null
         clear()
         return super.onUnbind(intent)
     }

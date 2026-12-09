@@ -4,7 +4,12 @@ import com.lamsa.agent.understand.UnderstandScheduler
 import com.lamsa.agent.understand.UnderstandText
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,6 +83,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.BuildConfig
 import com.lamsa.agent.core.AnswerLength
+import com.lamsa.agent.entry.LamsaTileService
+import com.lamsa.agent.entry.QuickButtonService
 import com.lamsa.agent.tools.MediaDownloadTool
 import com.lamsa.agent.core.Personalization
 import com.lamsa.agent.app.AuthMode
@@ -445,6 +452,66 @@ fun SettingsScreen(
                 ) { v -> scope.launch { settings.setRiskJudge(v) } }
                 ValueRow(tr("Press and hold side button", "الضغط المطول على الزر الجانبي"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST })
                 ValueRow(tr("Control speed", "سرعة التحكم"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
+            }
+
+            Section(tr("Quick entry points"))
+            Group {
+                var floatingOn by remember(resumeTick) { mutableStateOf(QuickButtonService.enabled(context)) }
+                SwitchRow(
+                    tr("Floating button"),
+                    tr("A small Lamsa button over any app · tap to ask, hold to hide"),
+                    floatingOn,
+                    first = true,
+                ) { v ->
+                    if (v && !android.provider.Settings.canDrawOverlays(context)) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+                            )
+                        }
+                    } else {
+                        QuickButtonService.setEnabled(context, v)
+                        floatingOn = QuickButtonService.enabled(context) && v
+                    }
+                }
+                val roleManager = remember { context.getSystemService(android.app.role.RoleManager::class.java) }
+                val assistantHeld = remember(resumeTick) { roleManager?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true }
+                if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true && !assistantHeld) {
+                    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+                    ValueRow(
+                        tr("Digital assistant"),
+                        tr("Set Lamsa as the phone's assistant · nothing changes without your tap"),
+                        onClick = {
+                            runCatching {
+                                roleRequest.launch(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
+                            }
+                        },
+                    )
+                }
+                SubRow(
+                    tr("Quick Settings tile"),
+                    tr("Add Lamsa in the Quick Settings editor to open the ask sheet from any screen"),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES)
+                                    .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, LamsaTileService::class.java)),
+                            )
+                        }
+                    },
+                )
+                SubRow(
+                    tr("Accessibility button"),
+                    tr("Turn Lamsa on in accessibility, then tap the on-screen button to ask"),
+                    onClick = {
+                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    },
+                )
+                SubRow(
+                    tr("Text selection menu"),
+                    tr("Select text in any app and choose Lamsa to ask about it pre-filled"),
+                    onClick = {},
+                )
             }
 
             Section(tr("Power capabilities", "القدرات الموسّعة"))

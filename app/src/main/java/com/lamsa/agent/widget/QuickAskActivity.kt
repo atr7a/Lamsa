@@ -57,6 +57,7 @@ import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.ThemeMode
 import com.lamsa.agent.app.VoiceLanguage
 import com.lamsa.agent.app.voiceLanguageNow
+import com.lamsa.agent.entry.QuickEntry
 import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.memory.MemoryKind
 import com.lamsa.agent.memory.NewMemory
@@ -79,6 +80,7 @@ import kotlinx.coroutines.launch
 class QuickAskActivity : ComponentActivity() {
     private var mode = QuickAskMode.ASK
     private var conversation: Long? = null
+    private var prefill: String? = null
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = if (result.resultCode == Activity.RESULT_OK) {
@@ -103,12 +105,13 @@ class QuickAskActivity : ComponentActivity() {
         }
         mode = requested!!
         conversation = target
+        prefill = QuickEntry.entryPrompt(intent.getStringExtra(EXTRA_PREFILL))
         if (mode == QuickAskMode.VOICE && savedInstanceState == null) listen()
         setContent {
             val theme by AppGraph.themeMode.collectAsState()
             PhoneUseTheme(isDark(theme ?: ThemeMode.SYSTEM)) {
                 if (mode != QuickAskMode.VOICE) {
-                    Sheet(mode, onSubmit = ::submit, onChip = ::sendChip, onMic = ::listen, onDismiss = ::finish)
+                    Sheet(mode, prefill, onSubmit = ::submit, onChip = ::sendChip, onMic = ::listen, onDismiss = ::finish)
                 }
             }
         }
@@ -168,19 +171,23 @@ class QuickAskActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_MODE = "com.lamsa.agent.extra.QUICK_ASK_MODE"
+
+        /** Pre-fills the field (from the text-selection entry point); read only after the token is verified. */
+        const val EXTRA_PREFILL = "com.lamsa.agent.extra.QUICK_ASK_PREFILL"
     }
 }
 
 @Composable
 private fun Sheet(
     mode: QuickAskMode,
+    prefill: String?,
     onSubmit: (String) -> Unit,
     onChip: (AskChip) -> Unit,
     onMic: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = pu
-    var text by remember { mutableStateOf("") }
+    var text by remember(prefill) { mutableStateOf(prefill ?: "") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var chips by remember { mutableStateOf<List<AskChip>>(emptyList()) }

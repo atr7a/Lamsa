@@ -280,6 +280,22 @@ internal object ArabicStrings {
         "Fetch Models" to "جلب النماذج",
         "Test + Tools" to "اختبار + الأدوات",
         "Resumed" to "تم الاستئناف",
+        "Quick entry points" to "نقاط الدخول السريعة",
+        "Floating button" to "الزر العائم",
+        "A small Lamsa button over any app · tap to ask, hold to hide" to "زر لمسة صغير فوق أي تطبيق · نقرة للسؤال، ضغط مطوّل للإخفاء",
+        "Floating button hidden — turn it back on in Settings" to "أُخفي الزر العائم — أعِد تشغيله من الإعدادات",
+        "Digital assistant" to "المساعد الرقمي",
+        "Set Lamsa as the phone's assistant · nothing changes without your tap" to "تعيين لمسة مساعد الهاتف · لا يتغيّر شيء دون نقرة منك",
+        "Quick Settings tile" to "بلاطة الإعدادات السريعة",
+        "Add Lamsa in the Quick Settings editor to open the ask sheet from any screen" to "أضِف لمسة من محرر الإعدادات السريعة لفتح لوحة السؤال من أي شاشة",
+        "Accessibility button" to "زر إمكانية الوصول",
+        "Turn Lamsa on in accessibility, then tap the on-screen button to ask" to "فعّل لمسة من إمكانية الوصول ثم انقر الزر على الشاشة للسؤال",
+        "Text selection menu" to "قائمة تحديد النص",
+        "Select text in any app and choose Lamsa to ask about it pre-filled" to "حدّد نصًا في أي تطبيق ثم اختر لمسة للسؤال عنه معبّأً مسبقًا",
+        "Ask" to "اسأل",
+        "Ask Lamsa" to "اسأل لمسة",
+        "Open Today" to "افتح اليوم",
+        "Open Routines" to "افتح الروتينات",
     )
     fun translate(english: String): String? = values[english]
 }

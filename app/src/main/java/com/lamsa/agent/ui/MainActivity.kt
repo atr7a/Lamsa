@@ -168,6 +168,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) nudgeRequest = nudgeOf(intent)
         if (savedInstanceState == null) screenRequest = screenOf(intent)
         if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent)
+        com.lamsa.agent.entry.AppShortcuts.push(this)
+        com.lamsa.agent.entry.QuickButtonService.ensureStarted(this)
         // The theme is read off the main thread (AppGraph); hold the first frame until it is known, so the
         // screen never flashes the other theme. The window background (values/values-night) shows meanwhile.
         val content = findViewById<View>(android.R.id.content)
