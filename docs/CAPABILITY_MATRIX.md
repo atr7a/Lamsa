@@ -11,13 +11,13 @@ Classification per the stage-1 audit. States:
 | 2 | Screen perception (snapshot, marks, compression) | IMPLEMENTED_AND_TESTED | `core/MarkLayout.kt`, `screen/*`, executor screen tools |
 | 3 | Touch primitives (tap, swipe, pinch, two-finger, IME) | IMPLEMENTED_AND_TESTED | `core/DeviceController.kt`, `FakeDeviceController` consumers |
 | 4 | Messaging & calls (SMS, contacts, alarms) | IMPLEMENTED_AND_TESTED | `core/PhoneModule.kt`, `MessagingModule.kt`, `PhoneToolSpecs.kt` |
-| 5 | File workbench, EXIF, downloads | IMPLEMENTED_AND_TESTED | `core/FileModule.kt`, `files/FileTools.kt` |
+| 5 | File workbench, EXIF, downloads, archives (7z/rar pure-JVM) | IMPLEMENTED_AND_TESTED | `core/FileModule.kt`, `tools/UniversalConverterTool.kt` (`ArchiveEngine.extract7z/extractRar`), `ArchiveEngines7zRarTest.kt` |
 | 6 | Memory (facts, search, guess-only policy) | IMPLEMENTED_AND_TESTED | `core/MemoryModule.kt`, `policy/UserAutonomyPolicy.kt` |
 | 7 | Routines & fixed-send | IMPLEMENTED_AND_TESTED | `core/PlanModule.kt`, `core/FixedSend.kt` |
 | 8 | Risk judge, confirm gates, third-party taint | IMPLEMENTED_AND_TESTED | `core/RiskJudge.kt`, `core/ConfirmPolicyGate.kt` |
-| 9 | Coding mode (git, sandbox terminal) | IMPLEMENTED_AND_TESTED | `core/CodingModule.kt`, `coding/GitEngine.kt`, `CodingModuleTest.kt` |
+| 9 | Coding mode (git, sandbox terminal, on-device runtime) | IMPLEMENTED_AND_TESTED + DEVICE_TEST_REQUIRED (W^X proof, real PTY sessions — see `docs/decisions/runtime-path.md`) | `core/CodingModule.kt`, `coding/GitEngine.kt`, `coding/RuntimeStateStore.kt`, `coding/BinaryVerifier.kt`, `coding/OnDeviceRuntime.kt` |
 | 10 | Multi-agent orchestration (ADK, deep research) | IMPLEMENTED_AND_TESTED | `core/AdkOrchestrator.kt`, `DeepResearchOrchestrator.kt` |
-| 10.2 | Task follow-up bubble (TaskLedger) | ❌ NOT BUILT | — (stage 2) |
+| 10.2 | Task follow-up bubble (TaskLedger) | PARTIALLY_IMPLEMENTED (durable TaskLedger in the run loop, checkpoints, resume, doom-loop + scoped permissions; UI bubble = stage 7) | `core/AgentLoop.kt`, `policy/ScopedPermissions.kt`, `TrustworthinessStage2Test.kt` |
 | 11 | Weather (Open-Meteo, deny-by-default) | IMPLEMENTED_AND_TESTED | `tools/OpenMeteoWeatherTool.kt`, `ZeroPlaceboAndWeatherTest.kt` |
 | 12 | Media download (yt-dlp-class pipeline) | IMPLEMENTED_AND_TESTED | `tools/MediaDownloadTool` module, sovereign bridges |
 | 13 | MCP client bridge (tools/list, runtime calls) | PARTIALLY_IMPLEMENTED (custom client; kotlin-sdk evaluation deferred to stage 5) | `mcp/*` bridge + `connectorTools` |
@@ -25,14 +25,21 @@ Classification per the stage-1 audit. States:
 | 15 | Document formats (docx/xlsx/pdf generation) | IMPLEMENTED_AND_TESTED | `tools/` document module, sovereign bridges |
 | 16 | GitHub research unit (repo/PR/issue reading) | ❌ NOT BUILT | — |
 | 17 | Shizuku privileged backend (bind + two-step recover) | IMPLEMENTED_AND_TESTED | `control/ShizukuBackend.kt`, `ShizukuBackendRecoverTest.kt` |
-| 18 | Web automation bridge (WebView scripting) | PARTIALLY_IMPLEMENTED (script-string path unit-tested; real-WebView test = stage 3) | `control/WebAutomationBridge.kt`, `WebAutomationBridgeTest.kt` |
+| 18 | Web automation bridge (WebView scripting) | IMPLEMENTED_AND_TESTED (real-WebView instrumented test exists; needs a device to run) | `control/WebAutomationBridge.kt`, `androidTest/.../WebAutomationBridgeInstrumentedTest.kt` |
 | 19 | App inspection (installed apps, permissions) | IMPLEMENTED_AND_TESTED | `tools/AppInspectorTool.kt` |
 | 20 | VPN (no-root DNS VPN, DoH, blocklists) | PARTIALLY_IMPLEMENTED (IPv4/UDP only; IPv6/TCP = stage 6; gating via `AUTO_SYNC` → `NETWORK_VPN` = stage 6) | `vpn/{VpnConfigStore,DnsProxyEngine,LamsaVpnService}.kt`, `tools/VpnControlTool.kt` |
-| 21 | Conversion tool (media/format conversion) | IMPLEMENTED_AND_TESTED | `tools/ConversionToolModule.kt` + tests |
+| 21 | Conversion tool (media/format conversion, archives) | IMPLEMENTED_AND_TESTED (7z/rar via Commons Compress 1.27.1 + junrar 7.5.5, pure JVM) | `tools/ConversionToolModule.kt`, `tools/UniversalConverterTool.kt`, `ArchiveEngines7zRarTest.kt` |
 | 22 | Template matching on screen | PARTIALLY_IMPLEMENTED (marked-layout matching only; image templates missing) | `core/MarkLayout.kt` |
 | 23 | Local MCP manager UI + skill marketplace UI | PARTIALLY_IMPLEMENTED (runtime bridge yes; management UI missing) | `mcp/*`, settings screens |
 | 24 | Memory archive (cold storage / recall) | PARTIALLY_IMPLEMENTED (live memory only) | `core/MemoryModule.kt` |
 
-Tally: 17 IMPLEMENTED (majority AND_TESTED) · 5 PARTIALLY · 2 NOT BUILT (§10.2, §16).
+Tally: 18 IMPLEMENTED (majority AND_TESTED) · 4 PARTIALLY · 1 NOT BUILT (§16 — closes in stage 5).
 `Allow-Always` scope limiting (permission modes §8) is PARTIALLY_IMPLEMENTED:
-three-tier modes exist, per-tool scopes pending (stage 7 with issue #12).
+three-tier modes + scoped grants exist (`policy/ScopedPermissions.kt`), settings UI pending (stage 7 with issue #12).
+
+Stage-4 additions: five runtime state files (`runtime_manifest.json`,
+`runtime_install_history.json`, `runtime_sessions.json` beside WP-8's `installed_tools.json` /
+`media_index.json`) — `coding/RuntimeStateStore.kt`; binary verification (SHA-256, ABI, exec,
+version, path containment) — `coding/BinaryVerifier.kt`; runtime exec-path decision (W^X) —
+`docs/decisions/runtime-path.md`; CI APK size gate (fail > 115 MiB) — `.github/workflows/ci.yml`;
+diagnostic report without secrets — `developer/DeveloperDiagnostics.kt`.
