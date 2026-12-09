@@ -41,7 +41,8 @@ stdio hardening (env/cwd, stderr drain + redacted tail, restart) in `mcp/StdioMc
 skill vault with hashes/enable-disable/unsafe-block (`skills/SkillVault.kt`), GitHub research
 unit (`github/GitHubResearchEngine.kt`), working-memory compaction (`context/TaskContextCompactor.kt`).
 `Allow-Always` scope limiting (permission modes §8) is PARTIALLY_IMPLEMENTED:
-three-tier modes + scoped grants exist (`policy/ScopedPermissions.kt`), settings UI pending (stage 7 with issue #12).
+three-tier modes + scoped grants exist (`policy/ScopedPermissions.kt`), and the power-capability
+toggles section now shows only working switches (`ui/settings/WorkingCapabilitiesModel.kt`, issue #12).
 
 Stage-4 additions: five runtime state files (`runtime_manifest.json`,
 `runtime_install_history.json`, `runtime_sessions.json` beside WP-8's `installed_tools.json` /

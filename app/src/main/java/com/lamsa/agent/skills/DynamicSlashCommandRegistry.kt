@@ -174,6 +174,13 @@ class DynamicSlashCommandRegistry(
                 badgeColorHex = 0xFF16A34AL,
             ),
             SlashCommandEntry(
+                command = "/memory",
+                title = "Atomic Memory",
+                description = "Save, search, correct, or delete durable atomic facts (subject + predicate + raw value).",
+                instructions = "Use the atomic memory store: record facts as (subject, predicate, value) with their source. A user-stated value outranks any inference; never blend conflicting values into one \"average\" — the newest user correction supersedes. Show stored facts on request and let the user edit or delete them.",
+                badgeColorHex = 0xFFB45309L,
+            ),
+            SlashCommandEntry(
                 command = "/summarize",
                 title = "Structured Summarizer",
                 description = "Distill attached documents, images, or threads into concise takeaways.",

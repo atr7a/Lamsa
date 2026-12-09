@@ -211,6 +211,7 @@ fun SettingsScreen(
     val assistantToolsEnabled by settings.assistantToolsEnabled.collectAsState(false)
     val permissionMode by AppGraph.permissionMode.collectAsState()
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
+    val extendedCaps by settings.enabledExtendedCapabilities.collectAsState(emptySet())
     var skillsDialog by remember { mutableStateOf(false) }
     var vaultPinDialog by remember { mutableStateOf(false) }
 
@@ -426,6 +427,31 @@ fun SettingsScreen(
                 ) { v -> scope.launch { settings.setRiskJudge(v) } }
                 ValueRow(tr("Press and hold side button", "الضغط المطول على الزر الجانبي"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST })
                 ValueRow(tr("Control speed", "سرعة التحكم"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
+            }
+
+            Section(tr("Power capabilities", "القدرات الموسّعة"))
+            Group {
+                val workingModel = remember {
+                    WorkingCapabilitiesModel { cap ->
+                        if (cap == ExtendedCapability.GOOGLE_DRIVE_MCP &&
+                            com.google.android.gms.common.GoogleApiAvailability.getInstance()
+                                .isGooglePlayServicesAvailable(context) != com.google.android.gms.common.ConnectionResult.SUCCESS
+                        ) {
+                            tr("Needs Google Play services", "تتطلب خدمات Google Play")
+                        } else {
+                            null
+                        }
+                    }
+                }
+                val capabilityToggles = remember(extendedCaps) { workingModel.toggles(extendedCaps) }
+                capabilityToggles.forEachIndexed { idx, toggle ->
+                    SwitchRow(
+                        toggle.title,
+                        toggle.description,
+                        toggle.userEnabled,
+                        first = idx == 0,
+                    ) { v -> scope.launch { settings.setExtendedCapabilityEnabled(toggle.capability, v) } }
+                }
             }
 
             Section(tr("Notifications and routines", "الإشعارات والروتينات"))
