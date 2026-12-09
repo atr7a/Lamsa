@@ -256,6 +256,26 @@ fun SettingsScreen(
         return
     }
 
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val modelsScroll = rememberScrollState()
+    val memoryScroll = rememberScrollState()
+    val phoneScroll = rememberScrollState()
+    val notifyScroll = rememberScrollState()
+    val connectorsScroll = rememberScrollState()
+    val appearanceScroll = rememberScrollState()
+    val privacyScroll = rememberScrollState()
+    val advancedScroll = rememberScrollState()
+    if (page != null) BackHandler { page = null }
+    val modelsSummary = when (account.mode) {
+        AuthMode.CHATGPT -> if (account.chatGptSignedIn) tr("Signed in") else tr("Not signed in")
+        else -> if (account.hasApiKey) tr("Key saved") else tr("No key yet")
+    }
+    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered") else tr("Off · ${memory.count} things remembered")
+    val phoneSummary = label(AUTONOMY_LEVEL_LABELS, autonomyLevel)
+    val notifySummary = summaryLabel(summaryMinute)
+    val appearanceSummary = THEME_OPTIONS.first { it.first == theme }.second + " · " + LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second
+    val privacySummary = label(SCREEN_LABELS, screenContent)
+
     Column(
         modifier
             .fillMaxSize()
@@ -266,17 +286,48 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(PuIcons.Back, tr("Back", "رجوع"), onBack)
-            Text(tr("Settings", "الإعدادات"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
+            IconBtn(PuIcons.Back, tr("Back"), onClick = { if (page != null) page = null else onBack() })
+            Text(if (page != null) tr(page!!.titleEn) else tr("Settings"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
             Spacer(Modifier.width(44.dp))
         }
 
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-        ) {
+        when (page) {
+            null ->             SettingsHub(
+                summaries = mapOf(
+                    SettingsPage.MODELS to modelsSummary,
+                    SettingsPage.MEMORY to memorySummary,
+                    SettingsPage.PHONE to phoneSummary,
+                    SettingsPage.NOTIFY to notifySummary,
+                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers") },
+                    SettingsPage.APPEARANCE to appearanceSummary,
+                    SettingsPage.PRIVACY to privacySummary,
+                    SettingsPage.ADVANCED to tr("3 things need setup or are not active"),
+                ),
+                onOpen = { page = it },
+            )
+            SettingsPage.MODELS ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(modelsScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(c.liveBg)
+                    .border(1.dp, c.liveBorder, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    tr("With a Google key, Lamsa picks the best model available on your account automatically."),
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = c.liveText,
+                )
+            }
+
             AccountCard(settings, http, account, scope = scope, onAccountChanged = onAccountChanged, onOpenUsage = onOpenUsage)
 
             Section("AI")
@@ -306,7 +357,13 @@ fun SettingsScreen(
                     onClick = { aboutDialog = true },
                 )
             }
-
+            }
+            SettingsPage.MEMORY ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(memoryScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             Section(tr("Memory and history", "الذاكرة والسجل"))
             Group {
                 SubRow(
@@ -324,119 +381,13 @@ fun SettingsScreen(
                 ) { v -> scope.launch { settings.setAutoRemember(v) } }
                 ValueRow(tr("Keep chat history", "الاحتفاظ بسجل المحادثات"), label(RETENTION_LABELS, retention), onClick = { choice = Choice.RETENTION })
             }
-
-            Section(tr("Connections", "الاتصالات"))
-            Group {
-                SubRow(tr("Connectors", "الموصلات"), connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google، Notion، خوادم MCP") }, onClick = onOpenConnectors, first = true)
-                val missing = permissions.count { !it.granted }
-                ValueRow(
-                    tr("Phone permissions", "أذونات الهاتف"),
-                    if (missing == 0) tr("All allowed", "مسموح للكل") else tr("$missing needed", "مطلوب $missing"),
-                    onClick = { permissionsOpen = true },
-                    sub = tr("Accessibility, files, notifications, location", "إمكانية الوصول، الملفات، الإشعارات، الموقع"),
-                    dot = if (missing == 0) c.success else c.accentText,
-                )
             }
-
-            Section(tr("Autonomy and tools", "الاستقلالية والأدوات"))
-            Group {
-                ValueRow(
-                    tr("Autonomy level", "مستوى الاستقلالية"),
-                    label(AUTONOMY_LEVEL_LABELS, autonomyLevel),
-                    onClick = { choice = Choice.AUTONOMY },
-                    first = true,
-                    sub = tr(
-                        "Autonomous and Full Power-User automatically enable core working tools while keeping critical confirmations enforced.",
-                        "يفعّل الوضع المستقل والمتقدم أدوات العمل الأساسية تلقائياً مع إبقاء التأكيدات الحساسة إلزامية.",
-                    ),
-                )
-                SwitchRow(
-                    tr("Enable assistant tools", "تفعيل أدوات المساعد"),
-                    tr(
-                        "One switch enables the standard on-device, file, web, media, document and routine tools. Android permissions are still requested when needed; sensitive actions still require confirmation.",
-                        "مفتاح واحد يفعّل أدوات الهاتف والملفات والويب والوسائط والمستندات والروتين. أذونات Android تُطلب عند الحاجة، وتبقى العمليات الحساسة بحاجة إلى تأكيد.",
-                    ),
-                    assistantToolsEnabled,
-                    first = true,
-                ) { enabled ->
-                    scope.launch { settings.setAssistantToolsEnabled(enabled) }
-                }
-                SwitchRow(
-                    tr("Auto-continue & send without asking", "\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629 \u0648\u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u062f\u0648\u0646 \u0633\u0624\u0627\u0644"),
-                    tr(
-                        "Skips confirmation cards for file changes and deletions while this session runs; messages, payments, security and sign-in actions still ask.",
-                        "\u064a\u062a\u062e\u0637\u0649 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0623\u0643\u064a\u062f \u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0648\u0627\u0644\u062d\u0630\u0641 \u0623\u062b\u0646\u0627\u0621 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0647 \u0627\u0644\u062c\u0644\u0633\u0629\u061b \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u0648\u0627\u0644\u0623\u0645\u0646 \u0648\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u062a\u0628\u0642\u0649 \u062a\u0637\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629.",
-                    ),
-                    permissionMode != PermissionMode.ASK_ALWAYS,
-                ) { on ->
-                    AppGraph.permissionMode.value = if (on) PermissionMode.ALLOW_ALWAYS else PermissionMode.ASK_ALWAYS
-                }
-                Text(
-                    tr(
-                        "Shizuku and Google account connectors require separate setup. Full app backup and restore are not yet active in this build.",
-                        "يبقى Shizuku وموصلات الحسابات والنسخ السحابي التلقائي بإعداد منفصل لأنها تحتاج خدمة ذات امتيازات أو موافقة حساب.",
-                    ),
-                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = c.textSub,
-                )
-            }
-
-            Section(tr("Media engine", "محرك الوسائط"))
-            Group {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr("yt-dlp extractor", "محرك استخراج الوسائط"), fontSize = 15.sp, color = c.text)
-                        Text(mediaEngineStatus, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
-                    }
-                    TextButton(
-                        enabled = !updatingMediaEngine && !mediaEngineStatus.startsWith("Direct HTTP only"),
-                        onClick = {
-                            updatingMediaEngine = true
-                            scope.launch {
-                                try {
-                                    val outcome = withContext(Dispatchers.IO) { MediaDownloadTool.checkOrUpdateYtDlp(context) }
-                                    mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
-                                    Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
-                                } finally {
-                                    updatingMediaEngine = false
-                                }
-                            }
-                        },
-                    ) {
-                        Text(if (updatingMediaEngine) tr("Updating…", "جارٍ التحديث…") else tr("Update yt-dlp", "تحديث yt-dlp"))
-                    }
-                }
-            }
-
-            Section(tr("Sync & Skills", "المزامنة والمهارات"))
-            Group {
-                ValueRow(
-                    tr("Backup destination preference", "تفضيل وجهة النسخ الاحتياطي"),
-                    label(AUTO_SYNC_LABELS, autoSyncTarget),
-                    onClick = { choice = Choice.AUTO_SYNC },
-                    first = true,
-                    sub = tr("Preference only · cloud backup and full restore are not active yet", "تفضيل محفوظ فقط · النسخ السحابي والاستعادة الكاملة غير مفعّلين بعد"),
-                )
-                SubRow(
-                    tr("Portable API Key Vault (PIN)", "خزنة مفاتيح API المشفرة (PIN)"),
-                    tr("Seal or verify your encrypted cross-device key vault", "تشفير أو التحقق من خزنة مفاتيحك المحمولة"),
-                    onClick = { vaultPinDialog = true },
-                )
-                val installedSkillsCount = remember(skillsDialog) {
-                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
-                }
-                SubRow(
-                    tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
-                    tr("$installedSkillsCount installed · 100 built-in & GitHub skills", "$installedSkillsCount مثبتة · 100 مهارة مدمجة ومن GitHub"),
-                    onClick = { skillsDialog = true },
-                )
-            }
-
+            SettingsPage.PHONE ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(phoneScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             Section(tr("Phone control", "التحكم بالهاتف"))
             Group {
                 SwitchRow(
@@ -453,6 +404,7 @@ fun SettingsScreen(
                 ValueRow(tr("Press and hold side button", "الضغط المطول على الزر الجانبي"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST })
                 ValueRow(tr("Control speed", "سرعة التحكم"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
             }
+
 
             Section(tr("Quick entry points"))
             Group {
@@ -550,6 +502,7 @@ fun SettingsScreen(
                 }
             }
 
+
             Section(tr("Power capabilities", "القدرات الموسّعة"))
             Group {
                 val workingModel = remember {
@@ -574,7 +527,13 @@ fun SettingsScreen(
                     ) { v -> scope.launch { settings.setExtendedCapabilityEnabled(toggle.capability, v) } }
                 }
             }
-
+            }
+            SettingsPage.NOTIFY ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(notifyScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             Section(tr("Notifications and routines", "الإشعارات والروتينات"))
             Group {
                 SubRow(tr("Notification summary", "ملخص الإشعارات"), tr("Sorts incoming notifications into replies, money and parcels", "يفرز الإشعارات الواردة إلى ردود ومال وطرود"), onClick = onOpenDigest, first = true)
@@ -582,7 +541,81 @@ fun SettingsScreen(
                 ValueRow(tr("Daily summary", "الملخص اليومي"), summaryLabel(summaryMinute), onClick = { choice = Choice.SUMMARY }, mono = summaryMinute >= 0)
                 ValueRow(tr("Quiet hours", "ساعات الهدوء"), quietLabel(quiet), onClick = { choice = Choice.QUIET }, mono = quiet.on)
             }
+            }
+            SettingsPage.CONNECTORS ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(connectorsScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+            Section(tr("Connections", "الاتصالات"))
+            Group {
+                SubRow(tr("Connectors", "الموصلات"), connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google، Notion، خوادم MCP") }, onClick = onOpenConnectors, first = true)
+                val missing = permissions.count { !it.granted }
+                ValueRow(
+                    tr("Phone permissions", "أذونات الهاتف"),
+                    if (missing == 0) tr("All allowed", "مسموح للكل") else tr("$missing needed", "مطلوب $missing"),
+                    onClick = { permissionsOpen = true },
+                    sub = tr("Accessibility, files, notifications, location", "إمكانية الوصول، الملفات، الإشعارات، الموقع"),
+                    dot = if (missing == 0) c.success else c.accentText,
+                )
+            }
 
+
+            Section(tr("Media engine", "محرك الوسائط"))
+            Group {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(tr("yt-dlp extractor", "محرك استخراج الوسائط"), fontSize = 15.sp, color = c.text)
+                        Text(mediaEngineStatus, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
+                    }
+                    TextButton(
+                        enabled = !updatingMediaEngine && !mediaEngineStatus.startsWith("Direct HTTP only"),
+                        onClick = {
+                            updatingMediaEngine = true
+                            scope.launch {
+                                try {
+                                    val outcome = withContext(Dispatchers.IO) { MediaDownloadTool.checkOrUpdateYtDlp(context) }
+                                    mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
+                                    Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+                                } finally {
+                                    updatingMediaEngine = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(if (updatingMediaEngine) tr("Updating…", "جارٍ التحديث…") else tr("Update yt-dlp", "تحديث yt-dlp"))
+                    }
+                }
+            }
+
+
+            Section(tr("Sync & Skills", "المزامنة والمهارات"))
+            Group {
+                SubRow(
+                    tr("Portable API Key Vault (PIN)", "خزنة مفاتيح API المشفرة (PIN)"),
+                    tr("Seal or verify your encrypted cross-device key vault", "تشفير أو التحقق من خزنة مفاتيحك المحمولة"),
+                    onClick = { vaultPinDialog = true },
+                )
+                val installedSkillsCount = remember(skillsDialog) {
+                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
+                }
+                SubRow(
+                    tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
+                    tr("$installedSkillsCount installed · 100 built-in & GitHub skills", "$installedSkillsCount مثبتة · 100 مهارة مدمجة ومن GitHub"),
+                    onClick = { skillsDialog = true },
+                )
+            }
+            }
+            SettingsPage.APPEARANCE ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(appearanceScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             Section(tr("Display and voice", "العرض والصوت"))
             Group {
                 ValueRow(tr("Theme", "المظهر"), THEME_OPTIONS.first { it.first == theme }.second, onClick = { themeDialog = true }, first = true)
@@ -592,7 +625,13 @@ fun SettingsScreen(
                 ValueRow(tr("Speak by voice", "التحدث بالصوت"), label(VOICE_LABELS, voice), onClick = { choice = Choice.VOICE })
                 SwitchRow(tr("Read answers aloud", "قراءة الإجابات بصوت عالٍ"), tr("Reads the answer when a task finishes", "يقرأ الإجابة عند انتهاء المهمة"), readAloud) { v -> scope.launch { settings.setReadAloud(v) } }
             }
-
+            }
+            SettingsPage.PRIVACY ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(privacyScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             Section(tr("Privacy", "الخصوصية"))
             Group {
                 ValueRow(tr("Screen content sent to the model", "محتوى الشاشة المرسل للنموذج"), label(SCREEN_LABELS, screenContent), onClick = { choice = Choice.SCREEN }, first = true)
@@ -638,6 +677,7 @@ fun SettingsScreen(
                 }
             }
 
+
             Section(tr("About", "حول"))
             Group {
                 Row(
@@ -648,10 +688,58 @@ fun SettingsScreen(
                     Text(BuildConfig.VERSION_NAME, style = MonoStyle, fontSize = 13.5.sp, color = c.textSub)
                 }
                 SubRow(tr("Open-source licenses", "تراخيص المصادر المفتوحة"), tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"), onClick = { licensesOpen = true })
+            }            }
+            SettingsPage.ADVANCED ->             Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(advancedScroll)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+            Section(tr("Autonomy and tools", "الاستقلالية والأدوات"))
+            Group {
+                ValueRow(
+                    tr("Autonomy level", "مستوى الاستقلالية"),
+                    label(AUTONOMY_LEVEL_LABELS, autonomyLevel),
+                    onClick = { choice = Choice.AUTONOMY },
+                    first = true,
+                    sub = tr(
+                        "Autonomous and Full Power-User automatically enable core working tools while keeping critical confirmations enforced.",
+                        "يفعّل الوضع المستقل والمتقدم أدوات العمل الأساسية تلقائياً مع إبقاء التأكيدات الحساسة إلزامية.",
+                    ),
+                )
+                SwitchRow(
+                    tr("Enable assistant tools", "تفعيل أدوات المساعد"),
+                    tr(
+                        "One switch enables the standard on-device, file, web, media, document and routine tools. Android permissions are still requested when needed; sensitive actions still require confirmation.",
+                        "مفتاح واحد يفعّل أدوات الهاتف والملفات والويب والوسائط والمستندات والروتين. أذونات Android تُطلب عند الحاجة، وتبقى العمليات الحساسة بحاجة إلى تأكيد.",
+                    ),
+                    assistantToolsEnabled,
+                    first = true,
+                ) { enabled ->
+                    scope.launch { settings.setAssistantToolsEnabled(enabled) }
+                }
+                SwitchRow(
+                    tr("Auto-continue & send without asking", "\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629 \u0648\u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u062f\u0648\u0646 \u0633\u0624\u0627\u0644"),
+                    tr(
+                        "Skips confirmation cards for file changes and deletions while this session runs; messages, payments, security and sign-in actions still ask.",
+                        "\u064a\u062a\u062e\u0637\u0649 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0623\u0643\u064a\u062f \u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0648\u0627\u0644\u062d\u0630\u0641 \u0623\u062b\u0646\u0627\u0621 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0647 \u0627\u0644\u062c\u0644\u0633\u0629\u061b \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u0648\u0627\u0644\u0623\u0645\u0646 \u0648\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u062a\u0628\u0642\u0649 \u062a\u0637\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629.",
+                    ),
+                    permissionMode != PermissionMode.ASK_ALWAYS,
+                ) { on ->
+                    AppGraph.permissionMode.value = if (on) PermissionMode.ALLOW_ALWAYS else PermissionMode.ASK_ALWAYS
+                }
+            }
+
+
+            Section(tr("Not available on your device") + " (3)")
+            Group {
+                UnavailableRow(tr("Shizuku power tools"), tr("Requires separate setup with elevated permissions"))
+                UnavailableRow(tr("Google account connectors"), tr("Requires account consent"))
+                UnavailableRow(tr("Cloud backup and full restore"), tr("Not active in this build"))
+            }
             }
         }
     }
-
     if (themeDialog) {
         AlertDialog(
             onDismissRequest = { themeDialog = false },
@@ -1444,4 +1532,134 @@ private fun ProfileEditDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "\u0625\u063a\u0644\u0627\u0642"), color = c.text, fontSize = 15.sp) } },
     )
+}
+
+
+/** The Settings hub's pages; each opens as a subpage with its own remembered scroll position. */
+internal enum class SettingsPage(val titleEn: String) {
+    MODELS("Models & providers"),
+    MEMORY("Memory & personalization"),
+    PHONE("Phone control"),
+    NOTIFY("Notifications and routines"),
+    CONNECTORS("Connectors & tools"),
+    APPEARANCE("Appearance & language"),
+    PRIVACY("Privacy & data"),
+    ADVANCED("Advanced"),
+}
+
+/** The Settings main page: a search field and section cards, no switches or fields (U2). */
+@Composable
+private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsPage) -> Unit) {
+    val c = pu
+    var query by rememberSaveable { mutableStateOf("") }
+    val groups = listOf(
+        Triple(tr("Intelligence"), listOf(SettingsPage.MODELS, SettingsPage.MEMORY), "models memory provider key"),
+        Triple(tr("Device"), listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS), "phone notifications routines connectors tools media skills"),
+        Triple(tr("App"), listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED), "appearance language privacy data advanced export"),
+    )
+    Column(Modifier.fillMaxSize()) {
+        val field = RoundedCornerShape(14.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                .clip(field)
+                .background(c.surface)
+                .border(1.dp, c.line, field)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(PuIcons.Search, null, tint = c.textSub, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.5.sp, color = c.text),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text(tr("Search settings"), fontSize = 14.5.sp, color = c.textSub)
+                    inner()
+                },
+            )
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+        ) {
+            val q = query.trim().lowercase()
+            for ((groupTitle, groupPages, keywords) in groups) {
+                val visible = groupPages.filter { p ->
+                    q.isEmpty() ||
+                        p.titleEn.lowercase().contains(q) ||
+                        tr(p.titleEn).contains(q) ||
+                        (summaries[p] ?: "").lowercase().contains(q) ||
+                        keywords.contains(q)
+                }
+                if (visible.isEmpty()) continue
+                Section(groupTitle)
+                Group {
+                    visible.forEachIndexed { i, p ->
+                        HubCard(p, summaries[p] ?: "", first = i == 0, onClick = { onOpen(p) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HubCard(page: SettingsPage, summary: String, first: Boolean, onClick: () -> Unit) {
+    val c = pu
+    val icon = when (page) {
+        SettingsPage.MODELS -> PuIcons.Card
+        SettingsPage.MEMORY -> PuIcons.Lines
+        SettingsPage.PHONE -> PuIcons.Phone
+        SettingsPage.NOTIFY -> PuIcons.Calendar
+        SettingsPage.CONNECTORS -> PuIcons.Folder
+        SettingsPage.APPEARANCE -> PuIcons.Sun
+        SettingsPage.PRIVACY -> PuIcons.Shield
+        SettingsPage.ADVANCED -> PuIcons.Step
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(c.accentSoft), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.accentText, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr(page.titleEn), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(summary, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** A capability that exists in the codebase but needs setup or is not active on this build — never a fake toggle. */
+@Composable
+private fun UnavailableRow(title: String, reason: String) {
+    val c = pu
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = c.textSub)
+            Text(reason, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
+        }
+        Icon(PuIcons.Lock, null, tint = c.textSub, modifier = Modifier.size(16.dp))
+    }
 }
