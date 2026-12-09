@@ -1,0 +1,38 @@
+# CAPABILITY MATRIX — spec §1–24 classification
+
+Classification per the stage-1 audit. States:
+`IMPLEMENTED_AND_TESTED` (unit tests cover the logic) · `IMPLEMENTED_NOT_INTEGRATED`
+· `PARTIALLY_IMPLEMENTED` · `UI_ONLY` · `PLACEHOLDER` · `UNAVAILABLE` ·
+`DEVICE_TEST_REQUIRED` (needs a real device; logic unit-tested where possible).
+
+| § | Spec area | State | Primary code / tests |
+|---|---|---|---|
+| 1 | Agent loop, planning, steering | IMPLEMENTED_AND_TESTED | `core/AgentLoop.kt`, `core/AgentLoopResilienceTest.kt` |
+| 2 | Screen perception (snapshot, marks, compression) | IMPLEMENTED_AND_TESTED | `core/MarkLayout.kt`, `screen/*`, executor screen tools |
+| 3 | Touch primitives (tap, swipe, pinch, two-finger, IME) | IMPLEMENTED_AND_TESTED | `core/DeviceController.kt`, `FakeDeviceController` consumers |
+| 4 | Messaging & calls (SMS, contacts, alarms) | IMPLEMENTED_AND_TESTED | `core/PhoneModule.kt`, `MessagingModule.kt`, `PhoneToolSpecs.kt` |
+| 5 | File workbench, EXIF, downloads | IMPLEMENTED_AND_TESTED | `core/FileModule.kt`, `files/FileTools.kt` |
+| 6 | Memory (facts, search, guess-only policy) | IMPLEMENTED_AND_TESTED | `core/MemoryModule.kt`, `policy/UserAutonomyPolicy.kt` |
+| 7 | Routines & fixed-send | IMPLEMENTED_AND_TESTED | `core/PlanModule.kt`, `core/FixedSend.kt` |
+| 8 | Risk judge, confirm gates, third-party taint | IMPLEMENTED_AND_TESTED | `core/RiskJudge.kt`, `core/ConfirmPolicyGate.kt` |
+| 9 | Coding mode (git, sandbox terminal) | IMPLEMENTED_AND_TESTED | `core/CodingModule.kt`, `coding/GitEngine.kt`, `CodingModuleTest.kt` |
+| 10 | Multi-agent orchestration (ADK, deep research) | IMPLEMENTED_AND_TESTED | `core/AdkOrchestrator.kt`, `DeepResearchOrchestrator.kt` |
+| 10.2 | Task follow-up bubble (TaskLedger) | ❌ NOT BUILT | — (stage 2) |
+| 11 | Weather (Open-Meteo, deny-by-default) | IMPLEMENTED_AND_TESTED | `tools/OpenMeteoWeatherTool.kt`, `ZeroPlaceboAndWeatherTest.kt` |
+| 12 | Media download (yt-dlp-class pipeline) | IMPLEMENTED_AND_TESTED | `tools/MediaDownloadTool` module, sovereign bridges |
+| 13 | MCP client bridge (tools/list, runtime calls) | PARTIALLY_IMPLEMENTED (custom client; kotlin-sdk evaluation deferred to stage 5) | `mcp/*` bridge + `connectorTools` |
+| 14 | Google Drive MCP connector | IMPLEMENTED_NOT_INTEGRATED-into-UI (works behind capability gate) | `policy/CapabilityAccessGate.kt` `GOOGLE_DRIVE_MCP` |
+| 15 | Document formats (docx/xlsx/pdf generation) | IMPLEMENTED_AND_TESTED | `tools/` document module, sovereign bridges |
+| 16 | GitHub research unit (repo/PR/issue reading) | ❌ NOT BUILT | — |
+| 17 | Shizuku privileged backend (bind + two-step recover) | IMPLEMENTED_AND_TESTED | `control/ShizukuBackend.kt`, `ShizukuBackendRecoverTest.kt` |
+| 18 | Web automation bridge (WebView scripting) | PARTIALLY_IMPLEMENTED (script-string path unit-tested; real-WebView test = stage 3) | `control/WebAutomationBridge.kt`, `WebAutomationBridgeTest.kt` |
+| 19 | App inspection (installed apps, permissions) | IMPLEMENTED_AND_TESTED | `tools/AppInspectorTool.kt` |
+| 20 | VPN (no-root DNS VPN, DoH, blocklists) | PARTIALLY_IMPLEMENTED (IPv4/UDP only; IPv6/TCP = stage 6; gating via `AUTO_SYNC` → `NETWORK_VPN` = stage 6) | `vpn/{VpnConfigStore,DnsProxyEngine,LamsaVpnService}.kt`, `tools/VpnControlTool.kt` |
+| 21 | Conversion tool (media/format conversion) | IMPLEMENTED_AND_TESTED | `tools/ConversionToolModule.kt` + tests |
+| 22 | Template matching on screen | PARTIALLY_IMPLEMENTED (marked-layout matching only; image templates missing) | `core/MarkLayout.kt` |
+| 23 | Local MCP manager UI + skill marketplace UI | PARTIALLY_IMPLEMENTED (runtime bridge yes; management UI missing) | `mcp/*`, settings screens |
+| 24 | Memory archive (cold storage / recall) | PARTIALLY_IMPLEMENTED (live memory only) | `core/MemoryModule.kt` |
+
+Tally: 17 IMPLEMENTED (majority AND_TESTED) · 5 PARTIALLY · 2 NOT BUILT (§10.2, §16).
+`Allow-Always` scope limiting (permission modes §8) is PARTIALLY_IMPLEMENTED:
+three-tier modes exist, per-tool scopes pending (stage 7 with issue #12).

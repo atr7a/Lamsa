@@ -1,0 +1,50 @@
+# MIGRATION_STATE — Lamsa master plan (8 stages)
+
+Living status file. Update the table at the end of every stage; never start a stage
+before the previous one shows `GATE PASSED`.
+
+## Protocol (per stage)
+
+1. `git tag pre-stage-N` on the commit the stage starts from.
+2. Do only that stage's work; defer everything the plan assigns to later stages.
+3. Run the full gate locally: `testDebugUnitTest lintDebug assembleDebug` — 0 failures required.
+4. Commit and push to `main` only after the gate passes.
+5. Report the stage's done-message and **stop** until the user says continue.
+
+## Current state
+
+| Stage | Scope | State |
+|---|---|---|
+| 1 | Forensic audit, capability matrix, traceability docs, root cleanup, CapabilityResolver wired into every tool dispatch | **DONE (gate passed)** |
+| 2 | TaskLedger integration, follow-up bubble (spec §10.2) | pending |
+| 3 | Real WebView instrumented test, 7z/rar via Commons Compress + junrar (spec issue #4) | pending |
+| 4 | Deferred capability work as decided at the stage-2 gate | pending |
+| 5 | MCP kotlin-sdk evaluation (spec §13) | pending |
+| 6 | `NETWORK_VPN` ExtendedCapability (issue #5), IPv6/TCP DNS VPN fallback (issue #6) | pending |
+| 7 | Settings show-only-working (issue #12), unified `+` attach button (issue #13) | pending |
+| 8 | Release hardening, final matrix refresh | pending |
+
+## Stage-1 outcome
+
+- `CapabilityResolver` added as the single shared capability gate; `ToolExecutor.dispatch()`
+  consults it **before every module run** and records each outcome back (success clears
+  FAILED/DEGRADED, failure sets FAILED with a truncated reason). Proofs:
+  `app/src/test/java/com/lamsa/agent/core/CapabilityResolverTest.kt`,
+  `app/src/test/java/com/lamsa/agent/core/CapabilityResolverGateTest.kt`.
+- Root junk removed: `server.mjs`, `package.json`, `public/`, `metadata.json`, `llms.txt`,
+  `rust/`, `core-rust/` — see `docs/FORENSIC_BASELINE.md`.
+- Baseline, capability classification and WP traceability live in
+  `docs/FORENSIC_BASELINE.md`, `docs/CAPABILITY_MATRIX.md`,
+  `docs/IMPLEMENTATION_TRACEABILITY.md`; per-reference-project decisions in `docs/decisions/`.
+
+## Known deferred issues (do NOT fix before their stage)
+
+| # | Issue | Stage |
+|---|---|---|
+| #4 | 7z/rar support via Commons Compress + junrar | 3 |
+| #7 | WebAutomationBridge needs a real WebView instrumented test | 3 |
+| #5 | VpnControlTool gated by `AUTO_SYNC`; needs `NETWORK_VPN` ExtendedCapability | 6 |
+| #6 | DNS VPN is IPv4/UDP only; needs IPv6/TCP fallback | 6 |
+| #12 | Settings must show only working switches | 7 |
+| #13 | Unified `+` attach button | 7 |
+| — | MCP kotlin-sdk migration evaluation | 5 |

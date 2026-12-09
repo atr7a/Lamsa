@@ -98,6 +98,8 @@ class ToolExecutor(
     registry: (ToolDeps) -> List<ToolModule> = ToolRegistry::modules,
     /** WP-3 three-tier run permissions; read at each confirmation so a mid-run change applies at once. */
     private val permissionMode: () -> com.lamsa.agent.policy.PermissionMode = { com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS },
+    /** Stage-1 master-plan gate: every dispatch passes through this resolver and records its outcome back. */
+    private val capabilityResolver: com.lamsa.agent.core.CapabilityResolver? = null,
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
@@ -341,8 +343,17 @@ class ToolExecutor(
         if (verdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
             return ToolResult(verdict.reason, null, null, null)
         }
+        capabilityResolver?.let { resolver ->
+            resolver.checkTool(call.name)?.let { denial -> return ToolResult(denial, null, null, null) }
+        }
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
-        return module.run(call.name, args, CallContext(current))
+        val result = module.run(call.name, args, CallContext(current))
+        if (result.output.startsWith("ERROR")) {
+            capabilityResolver?.recordFailure(call.name, result.output)
+        } else {
+            capabilityResolver?.recordSuccess(call.name)
+        }
+        return result
     }
 
     private inner class CallContext(override val screen: CompressedScreen?) : ToolContext {
