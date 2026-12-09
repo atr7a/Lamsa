@@ -45,7 +45,12 @@ data class McpCatalogEntry(
 ) {
     val canConnectFromApp: Boolean
         get() = !selfHostedOnly && transport != McpTransportKind.LOCAL_KOTLIN &&
+            transport != McpTransportKind.REMOTE_HTTP_SSE &&
             endpointUrl?.startsWith("https://", ignoreCase = true) == true
+
+    /** Honest per-entry tag: a GitHub source URL is a reference, not a verified live endpoint. */
+    val testedLabel: String
+        get() = if (verifiedLive) "\u0645\u064f\u062e\u062a\u0628\u0631" else "\u063a\u064a\u0631 \u0645\u064f\u062e\u062a\u0628\u0631"
 
     /** Returns null for native built-ins and recipes without a running remote endpoint. */
     fun toMcpServer(enabled: Boolean = autoEnabled): McpServer? {
@@ -434,6 +439,14 @@ object MassiveMcpCatalog {
     fun verifiedEntries(): List<McpCatalogEntry> = entries.filter { it.verifiedLive }
 
     fun totalCount(): Int = entries.size
+
+    /**
+     * Stage-5 honesty rule: only live-verified, app-connectable entries may be offered to the model.
+     * Unverified entries stay listed in the UI with their [McpCatalogEntry.testedLabel] tag, and
+     * never become a tool call the agent can make before ConnectorsScreen verified tools/list.
+     */
+    fun offerableToModel(): List<McpCatalogEntry> =
+        entries.filter { it.verifiedLive && it.canConnectFromApp }
 
     fun autoEnabledEntries(): List<McpCatalogEntry> = entries.filter { it.autoEnabled }
 

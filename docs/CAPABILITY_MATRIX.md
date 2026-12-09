@@ -20,10 +20,10 @@ Classification per the stage-1 audit. States:
 | 10.2 | Task follow-up bubble (TaskLedger) | PARTIALLY_IMPLEMENTED (durable TaskLedger in the run loop, checkpoints, resume, doom-loop + scoped permissions; UI bubble = stage 7) | `core/AgentLoop.kt`, `policy/ScopedPermissions.kt`, `TrustworthinessStage2Test.kt` |
 | 11 | Weather (Open-Meteo, deny-by-default) | IMPLEMENTED_AND_TESTED | `tools/OpenMeteoWeatherTool.kt`, `ZeroPlaceboAndWeatherTest.kt` |
 | 12 | Media download (yt-dlp-class pipeline) | IMPLEMENTED_AND_TESTED | `tools/MediaDownloadTool` module, sovereign bridges |
-| 13 | MCP client bridge (tools/list, runtime calls) | PARTIALLY_IMPLEMENTED (custom client; kotlin-sdk evaluation deferred to stage 5) | `mcp/*` bridge + `connectorTools` |
+| 13 | MCP client bridge (tools/list, runtime calls) | IMPLEMENTED_AND_TESTED (Streamable-HTTP client, JSON Schema sanitizer for model APIs, catalog honesty tags, stdio env/stderr/restart) | `mcp/McpClient.kt`, `mcp/JsonSchemaSanitizer.kt`, `mcp/McpCatalogHonestyTest.kt`, `mcp/StdioProcessStage5Test.kt` |
 | 14 | Google Drive MCP connector | IMPLEMENTED_NOT_INTEGRATED-into-UI (works behind capability gate) | `policy/CapabilityAccessGate.kt` `GOOGLE_DRIVE_MCP` |
 | 15 | Document formats (docx/xlsx/pdf generation) | IMPLEMENTED_AND_TESTED | `tools/` document module, sovereign bridges |
-| 16 | GitHub research unit (repo/PR/issue reading) | ❌ NOT BUILT | — |
+| 16 | GitHub research unit (repo/PR/issue reading) | IMPLEMENTED_AND_TESTED (REST client with injected transport; markdown digest, secret-redacted) | `github/GitHubResearchEngine.kt`, `GitHubResearchEngineTest.kt` |
 | 17 | Shizuku privileged backend (bind + two-step recover) | IMPLEMENTED_AND_TESTED | `control/ShizukuBackend.kt`, `ShizukuBackendRecoverTest.kt` |
 | 18 | Web automation bridge (WebView scripting) | IMPLEMENTED_AND_TESTED (real-WebView instrumented test exists; needs a device to run) | `control/WebAutomationBridge.kt`, `androidTest/.../WebAutomationBridgeInstrumentedTest.kt` |
 | 19 | App inspection (installed apps, permissions) | IMPLEMENTED_AND_TESTED | `tools/AppInspectorTool.kt` |
@@ -33,7 +33,13 @@ Classification per the stage-1 audit. States:
 | 23 | Local MCP manager UI + skill marketplace UI | PARTIALLY_IMPLEMENTED (runtime bridge yes; management UI missing) | `mcp/*`, settings screens |
 | 24 | Memory archive (cold storage / recall) | PARTIALLY_IMPLEMENTED (live memory only) | `core/MemoryModule.kt` |
 
-Tally: 18 IMPLEMENTED (majority AND_TESTED) · 4 PARTIALLY · 1 NOT BUILT (§16 — closes in stage 5).
+Tally: 19 IMPLEMENTED (majority AND_TESTED) · 3 PARTIALLY · 0 NOT BUILT.
+
+Stage-5 additions: JSON Schema sanitizer (`mcp/JsonSchemaSanitizer.kt`), catalog honesty
+(`testedLabel` مُختبر/غير مُختبر, `offerableToModel()` verified-only, legacy SSE refused),
+stdio hardening (env/cwd, stderr drain + redacted tail, restart) in `mcp/StdioMcpBridge.kt`,
+skill vault with hashes/enable-disable/unsafe-block (`skills/SkillVault.kt`), GitHub research
+unit (`github/GitHubResearchEngine.kt`), working-memory compaction (`context/TaskContextCompactor.kt`).
 `Allow-Always` scope limiting (permission modes §8) is PARTIALLY_IMPLEMENTED:
 three-tier modes + scoped grants exist (`policy/ScopedPermissions.kt`), settings UI pending (stage 7 with issue #12).
 

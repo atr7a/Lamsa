@@ -170,7 +170,7 @@ class McpRegistry(
          * go; still over, null (the tool is offered with an open schema). Server text there reaches every turn.
          */
         fun schema(raw: JsonObject): JsonObject? {
-            val map = LinkedHashMap(raw)
+            val map = LinkedHashMap(JsonSchemaSanitizer.sanitize(raw))
             map.remove("\$schema")
             map["type"] = JsonPrimitive("object")
             if (map["properties"] !is JsonObject) map["properties"] = JsonObject(emptyMap())

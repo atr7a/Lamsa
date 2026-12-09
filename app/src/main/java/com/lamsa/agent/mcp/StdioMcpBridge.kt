@@ -32,12 +32,19 @@ import java.util.concurrent.atomic.AtomicLong
 class StdioMcpProcess(
     private val command: List<String>,
     private val workDir: File? = null,
+    private val env: Map<String, String> = emptyMap(),
 ) : Closeable {
     private val json = Json { ignoreUnknownKeys = true }
     private val ids = AtomicLong(0)
     private var process: Process? = null
     private var reader: BufferedReader? = null
     private var writer: BufferedWriter? = null
+
+    @Volatile private var stderrDrain: Thread? = null
+
+    /** Last [STDERR_TAIL_LINES] stderr lines (secret-redacted via [redactedTail]), for diagnostics. */
+    @Volatile var stderrTail: List<String> = emptyList()
+        private set
 
     val isAlive: Boolean get() = process?.isAlive == true
 
@@ -46,6 +53,7 @@ class StdioMcpProcess(
         val pb = ProcessBuilder(command).apply {
             workDir?.let { directory(it) }
             redirectErrorStream(false)
+            if (env.isNotEmpty()) environment().putAll(env)
         }
         val p = try {
             pb.start()
@@ -55,6 +63,35 @@ class StdioMcpProcess(
         process = p
         reader = BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8))
         writer = BufferedWriter(OutputStreamWriter(p.outputStream, Charsets.UTF_8))
+        drainStderr(p)
+    }
+
+    /** Stops and relaunches the child process; the caller re-initializes the MCP session after. */
+    fun restart() {
+        close()
+        start()
+    }
+
+    /** A daemon drain keeps the stderr pipe empty so a chatty server can never block on it. */
+    private fun drainStderr(p: Process) {
+        stderrDrain = Thread({
+            val recent = ArrayDeque<String>(STDERR_TAIL_LINES)
+            try {
+                p.errorStream.bufferedReader(Charsets.UTF_8).forEachLine { line ->
+                    synchronized(this@StdioMcpProcess) {
+                        if (recent.size >= STDERR_TAIL_LINES) recent.removeFirst()
+                        recent.addLast(line.take(STDERR_LINE_MAX))
+                        stderrTail = recent.toList()
+                    }
+                }
+            } catch (e: IOException) {
+                // Stream closed: process exited, the tail is final.
+            }
+            synchronized(this@StdioMcpProcess) { stderrTail = recent.toList() }
+        }, "lamsa-mcp-stderr").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     fun initialize() {
@@ -167,6 +204,7 @@ class StdioMcpProcess(
         process = null
         reader = null
         writer = null
+        stderrDrain = null
     }
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
@@ -174,6 +212,12 @@ class StdioMcpProcess(
     companion object {
         val EMPTY_SCHEMA: JsonObject = JsonObject(emptyMap())
         const val MAX_RESULT_CHARS = 64 * 1024
+        const val STDERR_TAIL_LINES = 20
+        const val STDERR_LINE_MAX = 300
+
+        /** Diagnostics show the redacted stderr tail — server logs must never leak secrets. */
+        fun redactedTail(proc: StdioMcpProcess): List<String> =
+            com.lamsa.agent.security.SecretRedactor.redact(proc.stderrTail.joinToString("\n")).lines()
     }
 }
 

@@ -19,7 +19,7 @@ before the previous one shows `GATE PASSED`.
 | 2 | TaskLedger integration, follow-up bubble (spec §10.2) | **DONE (gate passed)** — ledger in loop, scoped perms; UI bubble deferred to stage 7 |
 | 3 | Real WebView instrumented test, 7z/rar via Commons Compress + junrar (spec issue #4) | **DONE (gate passed)** |
 | 4 | Terminal & runtime & size & developer unit (§5/§19/§21): five runtime state files, BinaryVerifier, runtime-path ADR, CI size gate (115 MiB), DeveloperDiagnostics | **DONE (gate passed)** — W^X proof + real PTY sessions = DEVICE_TEST_REQUIRED |
-| 5 | MCP kotlin-sdk evaluation (spec §13) | pending |
+| 5 | MCP & skills & working memory (§8/9/20): JSON Schema sanitizer, catalog honesty tags, stdio env/stderr/restart, SkillVault, GitHub research unit (§16), TaskContextCompactor | **DONE (gate passed)** |
 | 6 | `NETWORK_VPN` ExtendedCapability (issue #5), IPv6/TCP DNS VPN fallback (issue #6) | pending |
 | 7 | Settings show-only-working (issue #12), unified `+` attach button (issue #13) | pending |
 | 8 | Release hardening, final matrix refresh | pending |
