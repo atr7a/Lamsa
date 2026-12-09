@@ -128,6 +128,9 @@ internal const val EMPTY_REPLY_NUDGE = "Continue and provide your final response
 /** The [AgentEvent.Failed] code of a run that gave up on empty replies after nudging and falling back. */
 internal const val EMPTY_REPLY_CODE = "empty_reply"
 
+/** A durable-ledger checkpoint lands in [TaskLedgerStore] every this many executed steps. */
+internal const val LEDGER_CHECKPOINT_EVERY = 5
+
 /**
  * [instructions] is this run's system prompt (personalization included, see [AgentPrompt.build]); it and the tools
  * stay the same for every step so the prompt cache hits, and per-message context goes in [run]'s note instead.
@@ -157,6 +160,10 @@ class AgentLoop(
      * [com.lamsa.agent.models.RuntimeModelFallback] pick) or null to leave the model as it is.
      */
     private val swapModel: (suspend (String) -> ModelClient?)? = null,
+    /** Stage-2 durable ledger: every executed tool step is recorded here and checkpointed into [ledgerStore]. */
+    private val taskLedger: TaskLedger? = null,
+    /** Persists [taskLedger] periodically (every [LEDGER_CHECKPOINT_EVERY] steps); null = run stays in memory only. */
+    private val ledgerStore: TaskLedgerStore? = null,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -499,6 +506,16 @@ class AgentLoop(
                 )
                 val result = executor.execute(call, current)
                 val toolDurationMs = (System.currentTimeMillis() - toolStartMs).coerceAtLeast(0L)
+                if (taskLedger != null && call.name != "finish") {
+                    taskLedger.recordStep(
+                        call.name,
+                        com.lamsa.agent.core.ExecutionPath.DIRECT_INTERNAL,
+                        result.output.lineSequence().firstOrNull().orEmpty().take(160),
+                        !result.output.startsWith("ERROR") && !result.output.startsWith("BLOCKED:"),
+                        toolDurationMs,
+                    )
+                    if (ledgerStore != null && step % LEDGER_CHECKPOINT_EVERY == 0) ledgerStore.save(taskLedger)
+                }
                 val badgeStatus = when {
                     result.output.startsWith("BLOCKED:") -> com.lamsa.agent.app.ToolBadgeStatus.BLOCKED
                     result.output.startsWith("ERROR:") -> com.lamsa.agent.app.ToolBadgeStatus.FAILED
@@ -551,6 +568,7 @@ class AgentLoop(
                         continue
                     }
                     reportTimings()
+                    ledgerStore?.let { runCatching { it.save(taskLedger ?: return@let) } }
                     // The model's stay_in_app is not taken on its word: a game it finished or a form it filled is
                     // not something the user stays to watch, so after working in an app only live media or a call keeps it.
                     val stayHonoured = result.stayInApp && (!worked || executor.playingOrInCall())

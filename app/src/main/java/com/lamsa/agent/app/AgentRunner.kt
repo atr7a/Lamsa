@@ -573,6 +573,8 @@ class AgentRunner(
                 capabilityGate = capabilityGate,
             )
             val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules)
+            val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
+            val taskLedger = ledgerStore.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
@@ -620,6 +622,8 @@ class AgentRunner(
                 },
                 queue,
                 instructions = instructions,
+                taskLedger = taskLedger,
+                ledgerStore = ledgerStore,
                 onTimings = { Log.i(TAG, "timing ${it.format()}") },
                 helperModel = helperModel,
                 appTips = if (policy.appTips) {
