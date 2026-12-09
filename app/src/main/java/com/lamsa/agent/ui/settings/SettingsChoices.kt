@@ -84,6 +84,7 @@ fun extendedCapabilityTitle(cap: ExtendedCapability): String = when (cap) {
     ExtendedCapability.GOOGLE_DRIVE_MCP -> tr("Google Drive MCP", "تكامل Google Drive MCP")
     ExtendedCapability.DOCUMENT_FORMATS -> tr("Universal Documents (PDF/DOCX/XLSX)", "المستندات الشاملة (PDF/DOCX/XLSX)")
     ExtendedCapability.AUTO_SYNC -> tr("Encrypted Auto-Sync", "المزامنة المشفرة التلقائية")
+    ExtendedCapability.NETWORK_VPN -> tr("DNS VPN (Network)", "شبكة VPN لنظام أسماء النطاقات (الشبكة)")
 }
 
 fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) {
@@ -92,4 +93,5 @@ fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) 
     ExtendedCapability.GOOGLE_DRIVE_MCP -> tr("Browse Drive folders, manage Lamsa Backups, and read/upload files.", "استعراض مجلدات Drive وإدارة مجلد Lamsa Backups وقراءة/رفع الملفات.")
     ExtendedCapability.DOCUMENT_FORMATS -> tr("Create and read PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, and ZIP.", "إنشاء وقراءة ملفات PDF وDOCX وXLSX وCSV وJSON وMarkdown وHTML وZIP.")
     ExtendedCapability.AUTO_SYNC -> tr("Automatically sync AES-256-GCM encrypted backups and API key vaults across reinstalls.", "مزامنة النسخ الاحتياطية وخزنة المفاتيح بتشفير AES-256-GCM.")
+    ExtendedCapability.NETWORK_VPN -> tr("Local DNS VPN with DoH resolution and ad-block; no traffic proxy, deny-by-default.", "شبكة VPN محلية لأسماء النطاقات مع DoH وحظر الإعلانات؛ دون وكيل حركة، محظورة افتراضيًا.")
 }

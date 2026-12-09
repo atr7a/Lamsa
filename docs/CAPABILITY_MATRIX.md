@@ -12,7 +12,7 @@ Classification per the stage-1 audit. States:
 | 3 | Touch primitives (tap, swipe, pinch, two-finger, IME) | IMPLEMENTED_AND_TESTED | `core/DeviceController.kt`, `FakeDeviceController` consumers |
 | 4 | Messaging & calls (SMS, contacts, alarms) | IMPLEMENTED_AND_TESTED | `core/PhoneModule.kt`, `MessagingModule.kt`, `PhoneToolSpecs.kt` |
 | 5 | File workbench, EXIF, downloads, archives (7z/rar pure-JVM) | IMPLEMENTED_AND_TESTED | `core/FileModule.kt`, `tools/UniversalConverterTool.kt` (`ArchiveEngine.extract7z/extractRar`), `ArchiveEngines7zRarTest.kt` |
-| 6 | Memory (facts, search, guess-only policy) | IMPLEMENTED_AND_TESTED | `core/MemoryModule.kt`, `policy/UserAutonomyPolicy.kt` |
+| 6 | Memory (facts, search, guess-only policy) | IMPLEMENTED_AND_TESTED (+ stage-6 `AtomicFactStore`: atomic facts, trust/dedup/conflict, BM25 ranking, user edit/delete) | `core/MemoryModule.kt`, `memory/AtomicFactStore.kt`, `AtomicFactStoreTest.kt` |
 | 7 | Routines & fixed-send | IMPLEMENTED_AND_TESTED | `core/PlanModule.kt`, `core/FixedSend.kt` |
 | 8 | Risk judge, confirm gates, third-party taint | IMPLEMENTED_AND_TESTED | `core/RiskJudge.kt`, `core/ConfirmPolicyGate.kt` |
 | 9 | Coding mode (git, sandbox terminal, on-device runtime) | IMPLEMENTED_AND_TESTED + DEVICE_TEST_REQUIRED (W^X proof, real PTY sessions — see `docs/decisions/runtime-path.md`) | `core/CodingModule.kt`, `coding/GitEngine.kt`, `coding/RuntimeStateStore.kt`, `coding/BinaryVerifier.kt`, `coding/OnDeviceRuntime.kt` |
@@ -27,7 +27,7 @@ Classification per the stage-1 audit. States:
 | 17 | Shizuku privileged backend (bind + two-step recover) | IMPLEMENTED_AND_TESTED | `control/ShizukuBackend.kt`, `ShizukuBackendRecoverTest.kt` |
 | 18 | Web automation bridge (WebView scripting) | IMPLEMENTED_AND_TESTED (real-WebView instrumented test exists; needs a device to run) | `control/WebAutomationBridge.kt`, `androidTest/.../WebAutomationBridgeInstrumentedTest.kt` |
 | 19 | App inspection (installed apps, permissions) | IMPLEMENTED_AND_TESTED | `tools/AppInspectorTool.kt` |
-| 20 | VPN (no-root DNS VPN, DoH, blocklists) | PARTIALLY_IMPLEMENTED (IPv4/UDP only; IPv6/TCP = stage 6; gating via `AUTO_SYNC` → `NETWORK_VPN` = stage 6) | `vpn/{VpnConfigStore,DnsProxyEngine,LamsaVpnService}.kt`, `tools/VpnControlTool.kt` |
+| 20 | VPN (no-root DNS VPN, DoH, blocklists) | IMPLEMENTED_AND_TESTED (IPv6 AAAA sinkhole, TC truncated replies, DoH-failure TCP fallback, own `NETWORK_VPN` capability; on-device TUN behavior = DEVICE_TEST_REQUIRED) | `vpn/{VpnConfigStore,DnsProxyEngine,LamsaVpnService}.kt`, `VpnDnsTcpV6Test.kt`, `tools/VpnControlTool.kt` |
 | 21 | Conversion tool (media/format conversion, archives) | IMPLEMENTED_AND_TESTED (7z/rar via Commons Compress 1.27.1 + junrar 7.5.5, pure JVM) | `tools/ConversionToolModule.kt`, `tools/UniversalConverterTool.kt`, `ArchiveEngines7zRarTest.kt` |
 | 22 | Template matching on screen | PARTIALLY_IMPLEMENTED (marked-layout matching only; image templates missing) | `core/MarkLayout.kt` |
 | 23 | Local MCP manager UI + skill marketplace UI | PARTIALLY_IMPLEMENTED (runtime bridge yes; management UI missing) | `mcp/*`, settings screens |

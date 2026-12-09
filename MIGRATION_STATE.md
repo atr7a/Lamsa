@@ -20,7 +20,7 @@ before the previous one shows `GATE PASSED`.
 | 3 | Real WebView instrumented test, 7z/rar via Commons Compress + junrar (spec issue #4) | **DONE (gate passed)** |
 | 4 | Terminal & runtime & size & developer unit (§5/§19/§21): five runtime state files, BinaryVerifier, runtime-path ADR, CI size gate (115 MiB), DeveloperDiagnostics | **DONE (gate passed)** — W^X proof + real PTY sessions = DEVICE_TEST_REQUIRED |
 | 5 | MCP & skills & working memory (§8/9/20): JSON Schema sanitizer, catalog honesty tags, stdio env/stderr/restart, SkillVault, GitHub research unit (§16), TaskContextCompactor | **DONE (gate passed)** |
-| 6 | `NETWORK_VPN` ExtendedCapability (issue #5), IPv6/TCP DNS VPN fallback (issue #6) | pending |
+| 6 | Long-term memory, network, app inspection: `NETWORK_VPN` ExtendedCapability (issue #5), IPv6 AAAA sinkhole + TC/TCP fallback (issue #6), `AtomicFactStore` BM25 memory | **DONE (gate passed)** |
 | 7 | Settings show-only-working (issue #12), unified `+` attach button (issue #13) | pending |
 | 8 | Release hardening, final matrix refresh | pending |
 
@@ -43,8 +43,8 @@ before the previous one shows `GATE PASSED`.
 |---|---|---|
 | #4 | 7z/rar support via Commons Compress + junrar | 3 |
 | #7 | WebAutomationBridge needs a real WebView instrumented test | 3 |
-| #5 | VpnControlTool gated by `AUTO_SYNC`; needs `NETWORK_VPN` ExtendedCapability | 6 |
-| #6 | DNS VPN is IPv4/UDP only; needs IPv6/TCP fallback | 6 |
+| #5 | ~~VpnControlTool gated by `AUTO_SYNC`~~ — CLOSED in stage 6: own `NETWORK_VPN` capability | ✅ |
+| #6 | ~~DNS VPN is IPv4/UDP only~~ — CLOSED in stage 6: AAAA sinkhole + TC replies + DoH-failure TCP fallback | ✅ |
 | #12 | Settings must show only working switches | 7 |
 | #13 | Unified `+` attach button | 7 |
 | — | MCP kotlin-sdk migration evaluation | 5 |

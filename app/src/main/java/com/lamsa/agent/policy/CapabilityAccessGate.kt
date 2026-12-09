@@ -12,6 +12,7 @@ enum class ExtendedCapability(val preferenceKey: String) {
     GOOGLE_DRIVE_MCP("google_drive_mcp"),
     DOCUMENT_FORMATS("document_formats"),
     AUTO_SYNC("auto_sync"),
+    NETWORK_VPN("network_vpn"),
 }
 
 sealed interface CapabilityGateResult {

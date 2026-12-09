@@ -75,14 +75,14 @@ class VpnControlTool(
     )
 
     override val offered: Set<String>
-        get() = if (gate.isEnabled(ExtendedCapability.AUTO_SYNC)) {
+        get() = if (gate.isEnabled(ExtendedCapability.NETWORK_VPN)) {
             setOf(TOOL_SET_DNS, TOOL_ADBLOCK_TOGGLE, TOOL_APP_BYPASS, TOOL_STATUS, TOOL_TOGGLE)
         } else {
             emptySet()
         }
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
-        val check = gate.check(ExtendedCapability.AUTO_SYNC)
+        val check = gate.check(ExtendedCapability.NETWORK_VPN)
         if (check is CapabilityGateResult.Denied) {
             return ToolResult("ERROR: ${check.reason}", null, null, null)
         }
