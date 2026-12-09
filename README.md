@@ -2,9 +2,9 @@
 
 # Lamsa · لمسة
 
-**Your phone, running your own AI agent.**
+**Your phone, driven by your own AI agent.**
 
-لَمسة — وكيلك الذكي الذي يستخدم هاتفك كما تستخدمه أنت: يقرأ الشاشة، يضغط الأزرار، يكتب الملفات، يفتح التطبيقات، ويحميك من الإعلانات. كل ذلك على الجهاز، بدون حاسوب وبدون روت.
+لَمْسَة — وكيل ذكاء اصطناعي يعمل على هاتفك مباشرة: يقرأ الشاشة، ينقر، يكتب، يفتح التطبيقات، يدير ملفاتك ومكالماتك ورسائلك، ويبرمج داخل مساحات عمل حقيقية — كل ذلك على الجهاز، بلا حاسوب وبلا روت.
 
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -12,43 +12,42 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square)](LICENSE)
 
-[Download](#-install) · [How it works](#%EF%B8%8F-how-it-works) · [Tech](#%EF%B8%8F-technology) · [Contribute](#-contributing)
+[Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
 
 </div>
 
 ---
 
-## What is Lamsa?
+## ✨ Capabilities
 
-Lamsa is an open-source Android agent that turns your phone into a self-driving device.
-
-Give it a goal in plain language — Arabic or English — and it plans the steps, picks the right tool, executes it on your device, and verifies the result. It can:
+Give Lamsa a goal in plain language — Arabic or English — and it plans, acts, verifies, and reports.
 
 | | |
 |---|---|
-| 🧠 **Think & act** | Streams its reasoning live, calls real tools, confirms risky actions with you |
-| 📱 **Operate the phone** | Taps, types, and navigates real apps through a 6-level control stack (Intents → Accessibility → Gestures → Vision → Shizuku → Web) |
-| 👨‍💻 **Write code on-device** | Edits, greps, outlines, builds, and commits inside project workspaces — a coding agent with no laptop |
-| 📂 **Work with files** | Converts PDF/DOCX/XLSX/EPUB/images/archives, downloads & caches media, organizes storage |
-| 🛡️ **Protect you** | Built-in DNS VPN blocks ads & trackers over DoH, with per-app bypass |
-| 🔌 **Extend endlessly** | Model Context Protocol (MCP) for remote and local tool servers, plus a skill system that grows with use |
+| 🧠 **Plan / Build agent** | A **Plan** mode that only looks, reads, and searches — refusing every acting tool before it runs — then a one-tap **Start execution** that turns the plan into a real Build task |
+| 📱 **Operates the phone** | Taps, types, scrolls and navigates real apps through a 6-level control stack (Intents → Accessibility → Gestures → Vision → Shizuku → Web), with a live screen tree, set-of-mark grounding and settle-verification after every step |
+| 🎙 **Live assistant** | Real-time voice and camera sessions (every provider, not just one): listen, ask, speak — with a glance at the camera when it helps |
+| 💻 **On-device coding agent** | Edits, greps, outlines, patches, builds and commits inside real project workspaces, with diff review and audit logs |
+| 🗂 **Files & media** | Converts PDF/DOCX/XLSX/EPUB/archives, downloads media, organizes storage — working folders bound per conversation |
+| ☎ **Phone & messaging** | Calls, SMS, contacts, alarms, notifications — every send always asks |
+| 🛡 **Privacy shield** | Built-in no-root DNS VPN blocks ads and trackers over DoH, with per-app bypass |
+| 🔌 **Extensible** | MCP (remote + stdio), dynamic skills that load real capabilities at runtime, connectors for Google services |
+| ♿ **For everyone** | Full Arabic (RTL) and English UI, screen-reader labels, voice-first flows — designed so people who cannot see the screen still own their phone |
 
-No cloud dependency for control. No desktop bridge. Your keys, your device, your data.
-
-## ⚙️ How it works
+## ⚙️ Architecture
 
 ```mermaid
 flowchart LR
-    U["👤 Goal<br/>(text / voice)"] --> A["🧠 Agent Core<br/>plan · stream · verify"]
+    U["👤 Goal<br/>(text / voice / camera)"] --> A["🧠 Agent Core<br/>plan · stream · verify"]
     A --> G{"Policy Gate<br/>deny-by-default"}
     G -->|allowed| T["🛠 Tools"]
     G -->|risky| C["✋ You confirm"]
     C -->|yes| T
-    T --> S["📱 Android device<br/>files · apps · network · screen"]
+    T --> S["📱 Android<br/>files · apps · network · screen"]
     S --> V["👁 Verify result"] --> A
 ```
 
-A single loop: **perceive → plan → act → verify → report**. Every tool behind it is gated, auditable, and revocable from Settings.
+One loop — **perceive → plan → act → verify → report** — with every tool gated, audited, and revocable from Settings.
 
 <details>
 <summary><strong>System modules</strong></summary>
@@ -57,7 +56,7 @@ A single loop: **perceive → plan → act → verify → report**. Every tool b
 flowchart TB
     subgraph Core
         B["Multi-provider streaming engine<br/>OpenRouter · Groq · DeepSeek · Claude · Gemini · Ollama"]
-        M["Distilled long-term memory<br/>+ skill loader"]
+        M["Distilled long-term memory<br/>+ dynamic skill loader"]
         P["Three-tier permission engine<br/>ask / sandbox / autonomy"]
     end
     subgraph Capabilities
@@ -72,30 +71,30 @@ flowchart TB
 
 </details>
 
-## 🛠️ Technology
+## 🛠 Technology
 
-Chosen for one reason: **modern, on-device, no compromises.**
+Chosen for one reason: modern, on-device, no compromises.
 
 | Layer | Stack |
 |-------|-------|
 | Language | **Kotlin 2.x**, coroutines & Flow |
-| UI | **Jetpack Compose** + Material You |
+| UI | **Jetpack Compose** + Material You, full RTL |
 | Intelligence | Multi-provider streaming (SSE/NDJSON), **MCP** (Model Context Protocol) |
-| Vision | **ML Kit** OCR, Set-of-Mark grounding, visual diffing |
+| Vision | **ML Kit** OCR, set-of-Mark grounding, visual diffing |
 | Media | **Media3 / ExoPlayer**, bundled **yt-dlp + FFmpeg** |
 | Device control | **AccessibilityService**, **Shizuku** API v13.1 |
 | Networking | **OkHttp**, DNS-over-HTTPS, native **VpnService** |
-| Storage | DataStore, encrypted **AES-256-GCM** envelopes, Google Drive backup |
+| Storage | DataStore, encrypted **AES-256-GCM** envelopes |
 | Build & CI | Gradle 9, **GitHub Actions** — every push tested, linted, and packaged |
 
 ## 📲 Install
 
-> **Android 11+** · No root · No ADB · Personal build (sideload)
+> **Android 11+** · No root · No ADB
 
 **[⬇ Download the latest APK](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
 
 1. Extract the ZIP and install `app-debug.apk`.
-2. Open Lamsa → **Settings → API keys** → add one provider key.
+2. Open Lamsa → **Settings** → add one provider key.
 3. Grant only the capabilities you want — everything is off by default.
 
 **Build from source**
@@ -107,13 +106,6 @@ cd Lamsa
 ```
 
 Requires JDK 21 + Android SDK. Output: `app/build/outputs/apk/debug/app-debug.apk`.
-
-## 🧭 Roadmap
-
-- [ ] Context compaction for marathon coding sessions
-- [ ] One-tap checkpoints & undo for every edit
-- [ ] Voice-first operator mode (hands-free, screen-reader friendly)
-- [ ] Self-verify loop: run → read failure → fix → retry
 
 ## 🤝 Contributing
 
@@ -135,6 +127,6 @@ Standing on the shoulders of: [Shizuku](https://github.com/RikkaApps/Shizuku) ·
 ---
 
 <div align="center">
-<sub>لمسة واحدة… وهاتفك يشتغل عنك.</sub><br/>
+<sub>لمسة واحدة… وهاتفك يعمل عنك.</sub><br/>
 <sub><strong>One touch — and your phone works for you.</strong></sub>
 </div>
