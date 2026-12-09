@@ -371,6 +371,42 @@ object ArchiveEngine {
         return target
     }
 
+    /** 7z extraction, pure JVM (Commons Compress + xz; no binary needed). Zip-slip safe, UTF-8 names. */
+    fun extract7z(archive: File, destDir: File): List<File> {
+        val dest = destDir.canonicalFile
+        dest.mkdirs()
+        val extracted = mutableListOf<File>()
+        org.apache.commons.compress.archivers.sevenz.SevenZFile(archive).use { seven ->
+            while (true) {
+                val entry = seven.nextEntry ?: break
+                if (entry.isDirectory || entry.name == null) continue
+                val target = resolveSafely(dest, entry.name)
+                target.parentFile?.mkdirs()
+                target.outputStream().use { seven.getInputStream(entry).copyTo(it, 64 * 1024) }
+                extracted.add(target)
+            }
+        }
+        return extracted
+    }
+
+    /** RAR (formats 1.5–4) extraction, pure JVM via junrar. Zip-slip safe, UTF-8 names. */
+    fun extractRar(archive: File, destDir: File): List<File> {
+        val dest = destDir.canonicalFile
+        dest.mkdirs()
+        val extracted = mutableListOf<File>()
+        com.github.junrar.Archive(archive).use { rar ->
+            if (rar.isEncrypted) throw IOException("RAR is password protected; extraction refused.")
+            for (header in rar.fileHeaders) {
+                if (header.isDirectory) continue
+                val target = resolveSafely(dest, header.fileNameString)
+                target.parentFile?.mkdirs()
+                rar.extractFile(header, target.outputStream())
+                extracted.add(target)
+            }
+        }
+        return extracted
+    }
+
     fun resolveSafely(dest: File, entryName: String): File {
         val segments = entryName.replace('\\', '/').split('/')
         if (segments.any { it == ".." }) {
@@ -490,7 +526,7 @@ private class TarReader(private val file: File) : java.io.Closeable {
 
 /**
  * WP-9 tool module: `convert_file` (documents/images/media) and `archive_tool`
- * (create/extract zip, tar, gz; 7z/rar extraction via the on-demand runtime binaries).
+ * (create/extract zip, tar, gz; 7z/rar extraction pure JVM).
  */
 class ConversionToolModule(
     private val workspaceRoot: File,
@@ -519,7 +555,7 @@ class ConversionToolModule(
         ),
         ToolSpec(
             name = TOOL_ARCHIVE,
-            description = "Create or extract archives: zip/tar/gz natively, 7z/rar extraction when the runtime binaries are installed.",
+            description = "Create or extract archives: zip/tar/gz natively, 7z and rar extraction fully on-device (pure JVM, no runtime binaries).",
             parameters = ToolSchema.obj(
                 properties = mapOf(
                     "action" to ToolSchema.str("'create' or 'extract'."),
@@ -667,7 +703,8 @@ class ConversionToolModule(
             "zip" -> ArchiveEngine.extractZip(archive, dest)
             "tar" -> ArchiveEngine.extractTar(archive, dest)
             "gz" -> listOf(ArchiveEngine.gunzipFile(archive, dest))
-            "7z", "rar" -> extractWithBinary(format, archive, dest)
+            "7z" -> ArchiveEngine.extract7z(archive, dest)
+            "rar" -> ArchiveEngine.extractRar(archive, dest)
             else -> return ToolResult("ERROR: Unsupported archive format '$format'.", null, null, null)
         }
         extracted.forEach { mediaScanner?.invoke(it) }
@@ -680,25 +717,6 @@ class ConversionToolModule(
         )
     }
 
-    private fun extractWithBinary(format: String, archive: File, dest: File): List<File> {
-        val binary = findBinary(if (format == "7z") "7z" else "unrar")
-            ?: throw IOException("Extraction of .$format needs the '${if (format == "7z") "7z" else "unrar"}' binary; install it via the hidden runtime first.")
-        dest.mkdirs()
-        val pb = ProcessBuilder(binary.absolutePath, "x", "-y", "-o${dest.absolutePath}", archive.absolutePath)
-            .redirectErrorStream(true)
-        OnDeviceRuntime.prependPath(pb.environment(), runtime?.binDir ?: File("/nonexistent"))
-        val process = pb.start()
-        val finished = process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            throw IOException("$format extraction timed out")
-        }
-        if (process.exitValue() != 0) {
-            val log = process.inputStream.bufferedReader().readText().take(400)
-            throw IOException("$format extraction failed (exit ${process.exitValue()}): $log")
-        }
-        return dest.walkTopDown().filter { it.isFile }.toList()
-    }
 
     /** Absolute device paths (e.g. /storage/emulated/0/Download) pass through; relative paths live in the workspace. */
     private fun resolve(raw: String): File {

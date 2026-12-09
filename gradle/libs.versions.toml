@@ -23,6 +23,9 @@ anthropic = "3.8.0"
 aboutlibraries = "15.3.0"
 media3 = "1.11.1"
 youtubedl = "0.18.1"
+commonsCompress = "1.27.1"
+xz = "1.10"
+junrar = "7.5.5"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -46,6 +49,9 @@ junit = { module = "junit:junit", version.ref = "junit" }
 exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
+xz = { module = "org.tukaani:xz", version.ref = "xz" }
+junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 window = { module = "androidx.window:window", version.ref = "window" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
