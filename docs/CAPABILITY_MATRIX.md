@@ -52,3 +52,35 @@ Stage-4 additions: five runtime state files (`runtime_manifest.json`,
 version, path containment) — `coding/BinaryVerifier.kt`; runtime exec-path decision (W^X) —
 `docs/decisions/runtime-path.md`; CI APK size gate (fail > 115 MiB) — `.github/workflows/ci.yml`;
 diagnostic report without secrets — `developer/DeveloperDiagnostics.kt`.
+
+---
+
+# PHASE-0 APPENDIX — Sovereign Recovery Directive classification
+
+Directive statuses layered on the stage-1 table. Full evidence in
+`docs/FORENSIC_FINDINGS.md` (F#) and `docs/EXECUTION_GRAPH.md`.
+
+| Area (directive ref) | Directive status | Anchor |
+|---|---|---|
+| Agent loop / orchestration core (§6) | IMPLEMENTED_AND_TESTED | F11 |
+| PLAN/BUILD engine gate (§3) | IMPLEMENTED_AND_TESTED | `ToolExecutor.PLAN_READ_ONLY`, `PlanModeGateTest` |
+| PLAN/BUILD composer UI + BUILD resume (§3) | PARTIALLY_IMPLEMENTED (UI conflict R1 resolved in favor of directive; resume path missing) | F7 |
+| Compact execution states (§3) | PARTIALLY_IMPLEMENTED | trace card exists; state machine surfacing missing |
+| Empty-response recovery (§6.4) | PARTIALLY_IMPLEMENTED | F12 |
+| Skills Vault (§4) | FAILED as displayed (hardcoded "100 Skills"; 10 real live entries; installer = markdown only) | F1 |
+| Multi-file intelligence (§5) | PARTIALLY_IMPLEMENTED (formats yes; cross-doc analysis no) | Phase 3 |
+| MCP client (§7) | IMPLEMENTED_AND_TESTED + FAILED truncation honesty | F4 |
+| Tool registry / bypass prevention (§8) | IMPLEMENTED_AND_TESTED | F11 |
+| File workspace & project isolation (§9) | FAILED (single-root sandbox breaks archive/search on device) | F2 |
+| Terminal runtime binaries (§6.1, R-work) | PARTIALLY_IMPLEMENTED (sh only) | F3 |
+| VPN status honesty (§10) | FAILED (config ≠ state) | F5 |
+| i18n Arabic/English (§10) | FAILED (385 live Korean lines) | F6 |
+| Today alarm/notification data (§10) | DEVICE_TEST_REQUIRED | F8 |
+| WhatsApp/power-capability rows (§10) | PARTIALLY_IMPLEMENTED (probe exists; row-by-row re-audit pending) | F9 |
+| Google Drive backup/restore (§12) | IMPLEMENTED_NOT_INTEGRATED; restore UNAVAILABLE | F10 |
+| Live Assistant stages 9–12 (§11) | IMPLEMENTED_AND_TESTED (+ DEVICE_TEST_REQUIRED parts) | stage 9–12 commits |
+| Settings hub, design tokens (§10) | IMPLEMENTED_AND_TESTED | U1/U2/R1 gates |
+
+Gate at Phase 0 close: 381 unit tests, 0 failures; `testDebugUnitTest lintDebug
+assembleDebug` green locally and in CI (run 48411374958); debug APK
+97,296,824 bytes; branch `main`, commit `89b50c3` + this docs commit.

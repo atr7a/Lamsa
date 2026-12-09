@@ -20,3 +20,18 @@ Gate at each WP: `testDebugUnitTest lintDebug assembleDebug`, 0 failures, APK wi
 the 60–99 MB target. Baseline gate: 265 tests, 0 failures, 91 MiB APK.
 
 Tag history: `pre-stage-1` → `0f4c365` (stage-1 start).
+
+---
+
+## Sovereign Recovery Directive — traceability start
+
+| Phase | Scope | Commit | Tests / evidence |
+|---|---|---|---|
+| Phase 0 | Forensic baseline: `FORENSIC_FINDINGS.md` (F1–F12), `EXECUTION_GRAPH.md`, `REQUIREMENTS_TRACEABILITY.md`, CAPABILITY_MATRIX Phase-0 appendix | this commit | 381 tests / 0 failures; CI run 48411374958; APK 97,296,824 B; no code changed in Phase 0 |
+
+Recovery tags per work package: `pre-recovery-N` (created before each phase that
+touches code). Directive rules in force: main-only, no PRs, no force-push, no
+rebase, gate before push, zero placeholder.
+
+Prior U/R gates (unchanged): U1 `6308313`, U2 `23e6b5a`, U3 `fe4bfb8`, R1
+`89b50c3` — see `UI_CHANGE_LEDGER.md`.
