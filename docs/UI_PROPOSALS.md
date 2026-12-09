@@ -11,3 +11,9 @@ first. Each is one line: what, why, where.
 - Drawer nav chips (Project Explorer, Terminal, Diff Review, Task Queue, Artifacts, Audit Log) are plain
   text chips; the approved icon set would put a leading icon in each — a visual change, so it waits for approval.
 - The drawer still uses the "✦" glyph for the Skills row; the approved set has a `sparkles` icon to replace it.
+
+## U3 deferred
+
+- Restore a real backup destination preference when cloud backup ships (hidden in U2, ZERO-PLACEBO).
+- "Share screen" live entry when a screen-cast session is implemented (never shown as a placeholder).
+- Persist the Plan/Build choice per conversation (currently a global session switch, BUILD by default).

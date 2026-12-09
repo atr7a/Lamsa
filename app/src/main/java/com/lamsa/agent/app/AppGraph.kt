@@ -88,6 +88,9 @@ object AppGraph {
     /** WP-3 three-tier run permissions; Settings and the composer write it, each run reads it live. */
     val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS)
 
+    /** U3: Plan keeps runs read-only (see [AgentMode]); Build is the full agent. */
+    val agentMode = MutableStateFlow(AgentMode.BUILD)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**

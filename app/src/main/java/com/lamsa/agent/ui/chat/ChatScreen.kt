@@ -2,6 +2,20 @@ package com.lamsa.agent.ui.chat
 
 import com.lamsa.agent.i18n.tr
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.Manifest
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
 import com.lamsa.agent.chat.MessageRole
+import com.lamsa.agent.ui.theme.Segmented
+import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.app.AgentMode
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import com.lamsa.agent.app.ChatCard
@@ -131,6 +148,8 @@ fun ChatScreen(
     val pending by vm.pending.collectAsState()
 
     val context = LocalContext.current
+    val view = LocalView.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val store = remember { AttachmentStore(context) }
     val slashRegistry = remember(context) { com.lamsa.agent.skills.DynamicSlashCommandRegistry { context.filesDir } }
@@ -139,6 +158,7 @@ fun ChatScreen(
         if (activeSlashCommand == null) slashRegistry.suggestionsFor(input.text) else emptyList()
     }
     var attachOpen by paneState::attachOpen
+    var dictateTrigger by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
     var focusRequest by remember { mutableStateOf(0) }
     LaunchedEffect(focusRequest) {
@@ -190,10 +210,19 @@ fun ChatScreen(
         if (progress) {
             ProgressHeader(onStop = { vm.stop() })
         } else {
-            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onNewChat = { vm.newChat() })
+            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onNewChat = { vm.newChat() },
+                onLiveVoice = { com.lamsa.agent.voice.live.LiveVoiceService.start(context, current) },
+                onLiveCamera = { com.lamsa.agent.vision.live.LiveVisionService.start(context) })
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+            // Tap outside the composer dismisses the keyboard (U3).
+            detectTapGestures {
+                focusManager.clearFocus()
+                val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(view.windowToken, 0)
+            }
+        }) {
             if (home) {
                 val notifications = remember { NotificationStore.get(context) }
                 val notificationVersion by notifications.changes.collectAsState()
@@ -266,6 +295,31 @@ fun ChatScreen(
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val agentMode by AppGraph.agentMode.collectAsState()
+            Segmented(
+                listOf(AgentMode.PLAN to tr("Plan"), AgentMode.BUILD to tr("Build")),
+                agentMode,
+                onSelect = { AppGraph.agentMode.value = it },
+            )
+            if (agentMode == AgentMode.PLAN && !runningHere) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(c.accentSoft)
+                            .clickable(role = Role.Button, onClickLabel = tr("Start execution"), onClick = {
+                                AppGraph.agentMode.value = AgentMode.BUILD
+                                val lastUser = messages.lastOrNull { it.role == MessageRole.USER }?.text.orEmpty().trim()
+                                if (lastUser.isNotBlank() && !vm.send(lastUser)) {
+                                    Toast.makeText(context, tr("You can send when the task in the other chat finishes", "\ub2e4\ub978 \ub300\ud654\uc758 \uc791\uc5c5\uc774 \ub05d\ub098\uba74 \ubcf4\ub0bc \uc218 \uc788\uc5b4\uc694"), Toast.LENGTH_SHORT).show()
+                                }
+                            })
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(tr("Start execution"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+                    }
+                }
+            }
             AnimatedVisibility(
                 visible = card != null,
                 enter = fadeIn() + slideInVertically { it / 3 },
@@ -294,7 +348,7 @@ fun ChatScreen(
                 enter = fadeIn() + slideInVertically { it / 3 },
                 exit = fadeOut() + slideOutVertically { it / 3 },
             ) {
-                AttachSheet(attach)
+                AttachSheet(attach, onDictate = if (card !is ChatCard.Confirm) ({ attachOpen = false; dictateTrigger++ }) else null)
             }
             AnimatedVisibility(
                 visible = slashSuggestions.isNotEmpty(),
@@ -347,7 +401,7 @@ fun ChatScreen(
                 attachOpen = attachOpen,
                 onAttach = { attachOpen = !attachOpen },
                 hasAttachments = pending.isNotEmpty() || activeSlashCommand != null,
-                onLiveVoice = { com.lamsa.agent.voice.live.LiveVoiceService.start(context, current) },
+                dictateTrigger = dictateTrigger,
             )
         }
     }
@@ -361,6 +415,9 @@ private fun TopBar(
     onMenu: () -> Unit,
     onModelChip: () -> Unit,
     onNewChat: () -> Unit,
+    /** U3: live voice moved here from the composer row (menu: voice chat, share camera). */
+    onLiveVoice: () -> Unit = {},
+    onLiveCamera: () -> Unit = {},
 ) {
     val c = pu
     Row(

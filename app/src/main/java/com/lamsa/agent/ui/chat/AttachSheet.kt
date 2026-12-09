@@ -262,8 +262,12 @@ private val DOCUMENT_TYPES = arrayOf(
     "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream",
 )
 
+/**
+ * The composer's + sheet. [onDictate] (U3) adds the in-place dictation tile that used to sit next to the
+ * send button; null hides it (a confirmation card owns the answer while it is up).
+ */
 @Composable
-fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
+fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier, onDictate: (() -> Unit)? = null) {
     val c = pu
     Row(
         modifier
@@ -274,6 +278,7 @@ fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (onDictate != null) AttachTile(PuIcons.Mic, tr("Voice dictation"), onDictate, Modifier.weight(1f))
         AttachTile(PuIcons.Camera, tr("Camera"), actions.camera, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Album"), actions.album, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Video"), actions.video, Modifier.weight(1f))

@@ -100,6 +100,8 @@ class ToolExecutor(
     private val permissionMode: () -> com.lamsa.agent.policy.PermissionMode = { com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS },
     /** Stage-1 master-plan gate: every dispatch passes through this resolver and records its outcome back. */
     private val capabilityResolver: com.lamsa.agent.core.CapabilityResolver? = null,
+    /** U3 Plan/Build: in Plan every tool outside [PLAN_READ_ONLY] is refused before it runs. */
+    private val agentMode: () -> com.lamsa.agent.app.AgentMode = { com.lamsa.agent.app.AgentMode.BUILD },
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
@@ -345,6 +347,9 @@ class ToolExecutor(
         }
         capabilityResolver?.let { resolver ->
             resolver.checkTool(call.name)?.let { denial -> return ToolResult(denial, null, null, null) }
+        }
+        if (agentMode() == com.lamsa.agent.app.AgentMode.PLAN && call.name !in PLAN_READ_ONLY) {
+            return ToolResult(tr("BLOCKED: plan mode is read-only — switch to Build to run this action"), null, null, null)
         }
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
         val result = module.run(call.name, args, CallContext(current))
@@ -1161,6 +1166,12 @@ class ToolExecutor(
     companion object {
         /** At most this many tags on a marked screenshot; past it they hide the screen they label. */
         private const val MAX_MARKS = 120
+
+        /** U3: tools allowed while the agent is in Plan mode (look, read, search — nothing that acts). */
+        val PLAN_READ_ONLY = setOf(
+            "get_screen", "screenshot", "wait", "device_context", "read_file", "list_dir", "list_files",
+            "search_files", "search_code", "file_tree", "app_inspect",
+        )
 
         private const val PROTECTED_RETRY_MS = 400L
         private const val CAPTURE_FAILED = "Screen capture failed. Call get_screen to check again before acting."

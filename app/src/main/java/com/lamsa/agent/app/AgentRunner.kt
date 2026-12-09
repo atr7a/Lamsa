@@ -614,6 +614,7 @@ class AgentRunner(
                     extraModules = sovereignModules,
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
+                    agentMode = { AppGraph.agentMode.value },
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).

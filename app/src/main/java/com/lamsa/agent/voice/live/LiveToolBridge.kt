@@ -1,6 +1,8 @@
 package com.lamsa.agent.voice.live
 
 import android.content.Context
+import com.lamsa.agent.app.AgentMode
+import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.LiveDeviceController
 import com.lamsa.agent.core.ToolExecutor
 import com.lamsa.agent.core.UserGate
@@ -41,6 +43,7 @@ class LiveToolBridge(private val context: Context) {
                 LiveDeviceController,
                 LiveGate,
                 appContext = context.applicationContext,
+                agentMode = { AppGraph.agentMode.value },
             )
         }.getOrNull()
     }

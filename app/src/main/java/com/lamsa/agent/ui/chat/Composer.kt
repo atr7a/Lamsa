@@ -1,10 +1,5 @@
 package com.lamsa.agent.ui.chat
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.i18n.tr
 import androidx.compose.animation.AnimatedContent
@@ -55,7 +50,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.AppGraph
-import com.lamsa.agent.policy.PermissionMode
 import com.lamsa.agent.ui.theme.IconBtn
 import com.lamsa.agent.ui.theme.PlexSans
 import com.lamsa.agent.ui.theme.PuIcons
@@ -88,17 +82,17 @@ fun Composer(
     attachOpen: Boolean = false,
     onAttach: (() -> Unit)? = null,
     hasAttachments: Boolean = false,
-    onLiveVoice: (() -> Unit)? = null,
+    /** U3: bumped by the attach sheet's dictation tile to start/stop in-place dictation. */
+    dictateTrigger: Int = 0,
 ) {
     val c = pu
-    val permissionMode by AppGraph.permissionMode.collectAsState()
-    val autoPerms = permissionMode != PermissionMode.ASK_ALWAYS
     val voice = key(conversationId) {
         rememberDraftVoiceInput(onAppendSpeech, enabled = showMic)
     }
     val listening = voice.state.active
     // A confirmation hides the mic. Keep the words that were already visible.
     LaunchedEffect(voice, showMic) { if (!showMic) voice.interrupt() }
+    LaunchedEffect(dictateTrigger) { if (dictateTrigger > 0) voice.toggle() }
     val hasText = value.text.isNotBlank()
     val shape = RoundedCornerShape(26.dp)
     val border by animateColorAsState(
@@ -157,47 +151,11 @@ fun Composer(
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                     }
-                    PermissionBolt(autoPerms)
-                    if (onLiveVoice != null && liveVoiceReady()) LiveMicButton(onLiveVoice)
-                                        if (showMic) IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = voice::toggle, tint = c.textSub)
                     if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "지시 보내기"), onSend, tint = c.text, iconSize = 20.dp)
                     if (running) StopCircle(onStop) else SendCircle(onSend, enabled = hasText || hasAttachments)
                 }
             }
         }
-    }
-}
-
-/**
- * WP-3 quick switch: bolt pill toggling the three-tier permission mode between Ask Always and Allow Always
- * ("auto-continue & send without asking"). Sensitive actions (messages, payments, security) still ask either way.
- */
-@Composable
-private fun PermissionBolt(autoPerms: Boolean) {
-    val c = pu
-    val label = if (autoPerms) {
-        tr("Auto-continue is on; tap to ask again", "المتابعة التلقائية مفعالة؛ اضغط للعودة للسؤال")
-    } else {
-        tr("Auto-continue & send without asking", "المتابعة والإرسال تلقائيًا دون سؤال")
-    }
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (autoPerms) c.accentSoft else Color.Transparent)
-            .clickable(role = Role.Button) {
-                AppGraph.permissionMode.value =
-                    if (autoPerms) PermissionMode.ASK_ALWAYS else PermissionMode.ALLOW_ALWAYS
-            }
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            PuIcons.Bolt,
-            contentDescription = null,
-            tint = if (autoPerms) c.accentText else c.textSub,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 
@@ -229,28 +187,9 @@ private fun AttachButton(open: Boolean, onClick: () -> Unit) {
  * (ChatGPT signed in, API key, Claude, Grok, compatible) gets the universal listen-ask-speak loop.
  */
 @Composable
-private fun liveVoiceReady(): Boolean {
+internal fun liveVoiceReady(): Boolean {
     val mode by AppGraph.settings.authMode.collectAsState(AuthMode.CHATGPT)
     val key by AppGraph.settings.providerKey(mode).collectAsState("")
     return mode == AuthMode.CHATGPT || key.isNotBlank()
 }
 
-/** The live-voice button: asks for the mic permission first, then starts the session. */
-@Composable
-private fun LiveMicButton(onStart: () -> Unit) {
-    val c = pu
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var pending by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && pending) onStart()
-        pending = false
-    }
-    IconBtn(PuIcons.LiveVoice, tr("Live voice"), onClick = {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            onStart()
-        } else {
-            pending = true
-            permission.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }, tint = c.accent)
-}

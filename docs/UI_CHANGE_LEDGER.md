@@ -22,3 +22,22 @@ No element was deleted in U1. No "coming soon" element was touched.
 - Alternate activity themes (`LamsaStitchTheme`, `LamsaNeonTheme`, `StitchMinimalTheme`), the system
   widget (`widget/WidgetUi.kt`) and the overlay (`overlay/`) keep their own colours: they are separate
   surfaces outside this stage's lock; see `UI_PROPOSALS.md`.
+
+## U2 — settings hub
+
+| Element | Old place | Handler (verified) | Decision | New place | Test |
+|---|---|---|---|---|---|
+| All settings sections | One long `SettingsScreen` scroll | Same `SettingsStore` handlers | Moved | `SettingsPage` hub with search + 8 subpages (MODELS, MEMORY, PHONE, NOTIFY, CONNECTORS, APPEARANCE, PRIVACY, ADVANCED); scroll kept per page | `testDebugUnitTest` 378 + `assembleDebug` |
+| "Backup destination preference" row | Settings scroll | None (placebo: no backup exists) | Hidden (ZERO-PLACEBO) | Recorded here; listed in `UI_PROPOSALS.md` until a real backup ships | `check_strings.sh` |
+| Old explainer text block | Top of Settings | — | Moved | "Not available on your device (3)" list in ADVANCED | `assembleDebug` |
+
+## U3 — composer row cleanup, live menu, Plan/Build
+
+| Element | Old place | Handler (verified) | Decision | New place | Test |
+|---|---|---|---|---|---|
+| ⚡ permission bolt | Composer row (left of send) | `AppGraph.permissionMode` toggle (ASK_ALWAYS ↔ ALLOW_ALWAYS) | Moved (kept) | Settings → Advanced (permission mode rows) — same handler | `PlanModeGateTest` proves dispatch gating; mode rows unchanged in settings |
+| 🎤 dictation mic | Composer row (beside send) | `rememberDraftVoiceInput(...).toggle()` | Moved (kept) | Attach sheet tile "Voice dictation" (closes the sheet, then toggles the same in-place dictation) | `assembleDebug`; same `voice.toggle` path |
+| Live mic button | Composer row (beside send) | `LiveVoiceService.start(context, conversationId)` after mic permission | Moved (kept) | Top bar Live button (primary ring) → menu: "Voice chat" (same service + permission) · "Share camera" (`LiveVisionService.start`) | `liveVoiceReady()` gate kept; `assembleDebug` |
+| "Share screen" entry | — (not implemented) | None | Hidden (ZERO-PLACEBO) | Not shown anywhere | `check_strings.sh` (no "share screen" string) |
+| Plan/Build mode switch | — (new) | `AppGraph.agentMode` (BUILD default) | New | Segmented control above the composer; PLAN enforces `ToolExecutor.PLAN_READ_ONLY` before any module runs; "Start execution" pill switches to BUILD and re-sends the last user request | `PlanModeGateTest` (block in PLAN, whitelist allowed, same tool runs in BUILD) |
+| Keyboard behaviour | MainActivity `adjustResize` (keyboard opened over the screen) | — | Changed | `stateHidden|adjustResize` + tap outside the composer dismisses the keyboard (`clearFocus` + `hideSoftInputFromWindow`) | DEVICE_TEST_REQUIRED (`adb shell dumpsys input_method \| grep mInputShown`) |

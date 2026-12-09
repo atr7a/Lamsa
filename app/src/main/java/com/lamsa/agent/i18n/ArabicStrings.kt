@@ -338,6 +338,14 @@ internal object ArabicStrings {
         "The camera could not start" to "لم تستطع الكاميرا من البدء",
         "Start" to "بدء",
         "While this is on, Lamsa's camera looks at what you point it at and shares what it needs with the model you are talking to. Nothing is recorded and nothing is saved: one frame in memory at a time, and the session ends when you leave the app. Frames are sent to your model's provider — turn it off any time from the notification or this switch." to "بينما هذا مفعل، تنظر كاميرا لمسة إلى ما توجهه إليه وتشارك ما يلزم منه مع النموذج الذي تحاوره. لا تسجيل ولا حفظ: إطار واحد في الذاكرة في كل لحظة، والجلسة تنتهي عند مغادرة التطبيق. الإطارات تُرسل إلى مزوّد نموذجك — أقفلها في أي وقت من الإشعار أو هذا المفتاح.",
+        "Plan" to "خطة",
+        "Build" to "تنفيذ",
+        "Start execution" to "ابدأ التنفيذ",
+        "Voice dictation" to "إملاء صوتي",
+        "Voice chat" to "محادثة صوتية",
+        "Share camera" to "مشاركة الكاميرا",
+        "Live" to "مباشر",
+        "BLOCKED: plan mode is read-only — switch to Build to run this action" to "محجوب: وضع الخطة قراءة فقط — حوّل إلى التنفيذ لتشغيل هذا الإجراء",
     )
     fun translate(english: String): String? = values[english]
 }
