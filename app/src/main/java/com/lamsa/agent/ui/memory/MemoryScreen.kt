@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,14 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.stringResource
+import com.lamsa.agent.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Texts of the memory screen; pure so they can be tested. */
 object MemoryLabels {
@@ -122,6 +131,19 @@ private val BASE_TABS = listOf(MemoryKind.ME, MemoryKind.PERSON, MemoryKind.PLAC
  * Board Memory (and the detail pane of board UnfoldedSettings when [wide]): how many memories there are,
  * memory off.
  */
+/**
+ * The "my memory" editor keeps one fact per line. [stored] holds the lines already in the memory
+ * store; [current] is what the field shows now. Everything the user removed is deleted, everything
+ * new is added; the order of existing lines never matters.
+ */
+internal object MemoryNotesDiff {
+    fun diff(stored: List<String>, current: List<String>): Pair<List<String>, List<String>> {
+        val kept = current.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val old = stored.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return kept.filter { it !in old } to old.filter { it !in kept }
+    }
+}
+
 @Composable
 fun MemoryScreen(
     store: MemoryStore,
@@ -192,6 +214,12 @@ fun MemoryScreen(
             // No list spacing: the memory rows form one card; the items above it space themselves.
             item(key = "head") {
                 Header(memories.size, MemoryLabels.newThisWeek(memories, now), memoryOn, wide, onMemoryOn, onAdd = { adding = true })
+            }
+            item(key = "notes") {
+                val errorText = stringResource(R.string.memory_notes_error)
+                MyMemoryEditor(memories, store) {
+                    Toast.makeText(context, errorText, Toast.LENGTH_SHORT).show()
+                }
             }
             if (!memoryOn) {
                 item(key = "off") {
@@ -494,4 +522,166 @@ private fun MemoryEditDialog(
             TextButton(onClick = onDismiss) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
         },
     )
+}
+
+/**
+ * The stage-9 "my memory" card: one big free-text field, one fact per line, saved automatically
+ * after 800 ms of stillness and on every applied change. What the user writes lands in the FTS
+ * memory store as trusted ME memories (origin null); what Lamsa inferred stays in the tabs below.
+ * Export shares the text, import merges a picked text file, clear removes only user-written lines.
+ */
+@Composable
+private fun MyMemoryEditor(memories: List<Memory>, store: MemoryStore, onError: () -> Unit) {
+    val c = pu
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val stored = remember(memories) {
+        memories.filter { it.kind == MemoryKind.ME && it.origin == null }.map { it.text }
+    }
+    var text by remember { mutableStateOf<String?>(null) }
+    var shownJoined by remember { mutableStateOf("") }
+    var state by remember { mutableStateOf(0) } // 0 idle, 1 saving, 2 saved
+    var confirmClear by remember { mutableStateOf(false) }
+    val joined = remember(stored) { stored.joinToString("\n") }
+    val value = text ?: joined
+    val shape = RoundedCornerShape(16.dp)
+
+    // A change made elsewhere (add dialog, delete button) reaches the field while it is not dirty;
+    // the user's own unsaved text is never overwritten.
+    LaunchedEffect(joined) {
+        if (text != null && text == shownJoined) text = null
+        shownJoined = joined
+    }
+
+    suspend fun save(current: String) {
+        val (toAdd, toDelete) = MemoryNotesDiff.diff(stored, current.lines())
+        for (line in toDelete) {
+            memories.filter { it.kind == MemoryKind.ME && it.origin == null && it.text == line }
+                .forEach { store.delete(it.id) }
+        }
+        for (line in toAdd) store.add(NewMemory(line, MemoryKind.ME))
+    }
+
+    LaunchedEffect(value) {
+        if (text != null && value != joined) {
+            state = 1
+            delay(800)
+            try {
+                save(value)
+                state = 2
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError()
+                state = 0
+            }
+        }
+    }
+    LaunchedEffect(state) {
+        if (state == 2) {
+            delay(2000)
+            state = 0
+        }
+    }
+
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val imported = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    }
+                    val lines = value.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    text = (lines + imported.lines().map { it.trim() }.filter { it.isNotEmpty() })
+                        .distinct().joinToString("\n")
+                } catch (e: Exception) {
+                    onError()
+                }
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.memory_notes_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Text(stringResource(R.string.memory_notes_hint), fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
+            }
+            when (state) {
+                1 -> Text(stringResource(R.string.memory_notes_saving), fontSize = 12.sp, color = c.textSub)
+                2 -> Text(stringResource(R.string.memory_notes_saved), fontSize = 12.sp, color = c.success)
+            }
+        }
+        val fieldShape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 96.dp)
+                .clip(fieldShape)
+                .background(c.sunken)
+                .border(1.dp, c.inputBorder, fieldShape)
+                .padding(10.dp),
+        ) {
+            if (value.isEmpty()) Text(stringResource(R.string.memory_notes_hint), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
+            BasicTextField(
+                value,
+                { text = it },
+                textStyle = TextStyle(fontFamily = PlexSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.text),
+                cursorBrush = SolidColor(c.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val exportLabel = stringResource(R.string.memory_notes_export)
+            TextButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, value)
+                }
+                context.startActivity(Intent.createChooser(send, exportLabel))
+            }) { Text(exportLabel, fontSize = 13.sp, color = c.text) }
+            TextButton(onClick = { import.launch("text/*") }) {
+                Text(stringResource(R.string.memory_notes_import), fontSize = 13.sp, color = c.text)
+            }
+            TextButton(onClick = { confirmClear = true }) {
+                Text(stringResource(R.string.memory_notes_clear), fontSize = 13.sp, color = c.danger)
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(stringResource(R.string.memory_notes_clear_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = { Text(stringResource(R.string.memory_notes_clear_text), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            stored.forEach { line ->
+                                memories.filter { it.kind == MemoryKind.ME && it.origin == null && it.text == line }
+                                    .forEach { store.delete(it.id) }
+                            }
+                            text = ""
+                        } catch (e: Exception) {
+                            onError()
+                        }
+                        confirmClear = false
+                    }
+                }) { Text(stringResource(R.string.memory_notes_clear), fontSize = 13.sp, color = c.danger) }
+            },
+            dismissButton = {},
+        )
+    }
 }

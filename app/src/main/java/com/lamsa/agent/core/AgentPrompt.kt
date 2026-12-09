@@ -231,6 +231,7 @@ object AgentPrompt {
     private fun personal(p: Personalization): String = buildString {
         append("Personalization:")
         append("\n- App language: ").append(Lang.name).append(".")
+        append("\n- Reply in the app language unless the user writes in another one.")
         p.callName.trim().takeIf { it.isNotEmpty() }?.let { append("\n- Call the user '").append(it.take(30)).append("'.") }
         append(
             if (p.polite) {

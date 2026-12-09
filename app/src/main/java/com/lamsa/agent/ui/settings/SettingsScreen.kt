@@ -2,6 +2,7 @@ package com.lamsa.agent.ui.settings
 
 import com.lamsa.agent.understand.UnderstandScheduler
 import com.lamsa.agent.understand.UnderstandText
+import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -136,6 +137,22 @@ data class AccountInfo(
 
 val THEME_OPTIONS get() = listOf(ThemeMode.SYSTEM to tr("Follow system", "حسب النظام"), ThemeMode.LIGHT to tr("Light", "فاتح"), ThemeMode.DARK to tr("Dark", "داكن"))
 
+/** Language choices: Arabic, English, or the system locale (the default). */
+val LANGUAGE_OPTIONS get() = listOf("ar" to tr("العربية", "العربية"), "en" to "English", "system" to tr("System language", "لغة النظام"))
+
+/** The language choice key matching the current [Lang] state. */
+val currentLanguageKey: String
+    get() = if (Lang.followSystem) "system" else if (Lang.arabic) "ar" else "en"
+
+/** Applies a language choice; the theme rows and every screen recompose from [Lang]'s state. */
+fun applyLanguageChoice(context: android.content.Context, key: String) {
+    when (key) {
+        "ar" -> Lang.setUiLanguage(context, true)
+        "en" -> Lang.setUiLanguage(context, false)
+        else -> Lang.setFollowSystem(context)
+    }
+}
+
 /**
  * The Settings board, limited to clean, active controls: account, AI, phone permissions, autonomy & essential tools,
  * sync & skills, phone control, notifications, display, privacy, and version.
@@ -183,6 +200,7 @@ fun SettingsScreen(
         mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
     }
     var themeDialog by remember { mutableStateOf(false) }
+    var langDialog by remember { mutableStateOf(false) }
     var deleteAllDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
     var aboutDialog by remember { mutableStateOf(false) }
@@ -465,6 +483,7 @@ fun SettingsScreen(
             Section(tr("Display and voice", "العرض والصوت"))
             Group {
                 ValueRow(tr("Theme", "المظهر"), THEME_OPTIONS.first { it.first == theme }.second, onClick = { themeDialog = true }, first = true)
+                ValueRow(tr("Language", "اللغة"), LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second, onClick = { langDialog = true })
                 ValueRow(tr("Text size", "حجم الخط"), label(FONT_LABELS, fontSize), onClick = { choice = Choice.FONT })
                 ValueRow(tr("On the unfolded screen", "على الشاشة المفتوحة"), label(UNFOLDED_LABELS, unfolded), onClick = { choice = Choice.UNFOLDED })
                 ValueRow(tr("Speak by voice", "التحدث بالصوت"), label(VOICE_LABELS, voice), onClick = { choice = Choice.VOICE })
@@ -561,6 +580,38 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { themeDialog = false }) { Text(tr("Close", "إغلاق"), color = c.text) }
             },
+        )
+    }
+
+    if (langDialog) {
+        AlertDialog(
+            onDismissRequest = { langDialog = false },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("Language", "اللغة"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Column {
+                    for ((key, label) in LANGUAGE_OPTIONS) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .selectable(selected = key == currentLanguageKey, role = Role.RadioButton) {
+                                    applyLanguageChoice(context, key)
+                                    langDialog = false
+                                }
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PuRadio(key == currentLanguageKey)
+                            Spacer(Modifier.width(12.dp))
+                            Text(label, fontSize = 15.sp, color = c.text)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
         )
     }
     choice?.let { open ->

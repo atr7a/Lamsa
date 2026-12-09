@@ -14,6 +14,9 @@ object Lang {
 
     var arabic: Boolean by mutableStateOf(isArabic(Locale.getDefault()))
 
+    /** True while no in-app override is set and the UI follows the system locale. */
+    var followSystem: Boolean by mutableStateOf(true)
+
     @Deprecated("Korean locale was removed; English is the default.")
     var korean: Boolean
         get() = false
@@ -28,17 +31,41 @@ object Lang {
         val saved = context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_LOCALE, null)
-        if (saved == "ar") arabic = true
-        else if (saved == "en") arabic = false
+        when (saved) {
+            "ar" -> {
+                arabic = true
+                followSystem = false
+            }
+            "en" -> {
+                arabic = false
+                followSystem = false
+            }
+            else -> {
+                followSystem = true
+                arabic = isArabic(Locale.getDefault())
+            }
+        }
     }
 
     /** Switches ONLY Lamsa's in-app UI language immediately and persists it without touching phone locale. */
     fun setUiLanguage(context: Context, useArabic: Boolean) {
         arabic = useArabic
+        followSystem = false
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_LOCALE, if (useArabic) "ar" else "en")
+            .apply()
+    }
+
+    /** Clears the in-app override: the UI follows the system locale (falling back to English). */
+    fun setFollowSystem(context: Context) {
+        followSystem = true
+        arabic = isArabic(Locale.getDefault())
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LOCALE, "system")
             .apply()
     }
 

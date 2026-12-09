@@ -40,4 +40,34 @@
     <string name="widget_memory_preview_1">موعد مهم: 12 مارس</string>
     <string name="widget_memory_preview_2">مكان العمل</string>
     <string name="widget_memory_preview_count">24 معلومة محفوظة</string>
+
+    <!-- Brand and drawer -->
+    <string name="brand_full_name">Lamsa · لمسة</string>
+    <string name="drawer_workspace_caption">مساحة عمل متعددة النماذج</string>
+
+    <!-- Pocket OS connection fields -->
+    <string name="pocket_api_base_url">عنوان API الأساسي</string>
+    <string name="pocket_api_key">مفتاح API</string>
+    <string name="pocket_model_id">معرّف النموذج</string>
+
+    <!-- Sizes and technical labels -->
+    <string name="unit_bytes">بايت</string>
+    <string name="sha256_prefix">SHA-256: %1$s…</string>
+    <string name="skill_url_placeholder">https://raw.githubusercontent.com/…/SKILL.md</string>
+
+    <!-- Result notifications -->
+    <string name="notify_results_title">%1$d نتائج</string>
+    <string name="notify_results_text">أنهت لمسة %1$d مهمة</string>
+    <string name="notify_results_summary">النتائج</string>
+    <string name="notify_reply_queued">الرد في الطابور: يُرسل عندما تنتهي المهمة الحالية</string>
+    <string name="memory_notes_title">ذاكرتي</string>
+    <string name="memory_notes_hint">اكتب بحرية — معلومة لكل سطر. ما تكتبه أنت موثوق؛ وما تستنتجه لمسة يبقى في الألسنة أدناه.</string>
+    <string name="memory_notes_saved">تم الحفظ ✓</string>
+    <string name="memory_notes_saving">جارٍ الحفظ…</string>
+    <string name="memory_notes_export">تصدير</string>
+    <string name="memory_notes_import">استيراد</string>
+    <string name="memory_notes_clear">مسح</string>
+    <string name="memory_notes_clear_title">مسح ما كتبته أنت؟</string>
+    <string name="memory_notes_clear_text">يحذف كل ما كتبته بنفسك. ما استنتجته لمسة يبقى.</string>
+    <string name="memory_notes_error">تعذّر تغيير الذاكرة</string>
 </resources>

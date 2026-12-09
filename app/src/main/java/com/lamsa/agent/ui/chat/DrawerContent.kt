@@ -60,6 +60,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import java.time.ZoneId
+import androidx.compose.ui.res.stringResource
 
 /**
  * Long-press a conversation to delete it.
@@ -114,8 +115,8 @@ fun DrawerContent(
             Image(painterResource(R.drawable.lamsa_mark), contentDescription = "Lamsa", modifier = Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Lamsa · لمسة", fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
-                Text("MULTI-MODEL WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, color = c.accent)
+                Text(stringResource(R.string.brand_full_name), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
+                Text(stringResource(R.string.drawer_workspace_caption), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, color = c.accent)
             }
             val pill = RoundedCornerShape(20.dp)
             Row(

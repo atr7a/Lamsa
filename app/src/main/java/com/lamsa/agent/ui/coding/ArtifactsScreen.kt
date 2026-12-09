@@ -41,6 +41,8 @@ import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.pu
 import java.io.File
+import androidx.compose.ui.res.stringResource
+import com.lamsa.agent.R
 
 @Composable
 fun ArtifactsScreen(
@@ -114,11 +116,11 @@ fun ArtifactsScreen(
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Text(item.name, style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.text))
                         }
-                        Text("${item.sizeBytes} B", color = c.textSub, fontSize = 12.sp)
+                        Text("${item.sizeBytes} " + stringResource(R.string.unit_bytes), color = c.textSub, fontSize = 12.sp)
                     }
                     Spacer(Modifier.height(4.dp))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text("SHA-256: ${item.sha256.take(24)}…", style = MonoStyle.copy(fontSize = 11.sp, color = c.textSub))
+                        Text(stringResource(R.string.sha256_prefix, item.sha256.take(24)), style = MonoStyle.copy(fontSize = 11.sp, color = c.textSub))
                     }
                     TextButton(onClick = {
                         val file = File(item.filePath)

@@ -49,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.res.stringResource
+import com.lamsa.agent.R
 
 private data class SkillEntry(
     val glyph: String,
@@ -300,7 +302,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
-                    placeholder = { Text("https://raw.githubusercontent.com/.../SKILL.md") },
+                    placeholder = { Text(stringResource(R.string.skill_url_placeholder)) },
                     singleLine = true,
                 )
             },

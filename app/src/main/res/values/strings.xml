@@ -41,4 +41,34 @@
     <string name="widget_memory_preview_1">Mom\'s birthday: Mar 12</string>
     <string name="widget_memory_preview_2">Office: Gangnam</string>
     <string name="widget_memory_preview_count">24 saved</string>
+
+    <!-- Brand and drawer -->
+    <string name="brand_full_name">Lamsa · لمسة</string>
+    <string name="drawer_workspace_caption">Multi-model workspace</string>
+
+    <!-- Pocket OS connection fields -->
+    <string name="pocket_api_base_url">API Base URL</string>
+    <string name="pocket_api_key">API Key</string>
+    <string name="pocket_model_id">Model ID</string>
+
+    <!-- Sizes and technical labels -->
+    <string name="unit_bytes">B</string>
+    <string name="sha256_prefix">SHA-256: %1$s…</string>
+    <string name="skill_url_placeholder">https://raw.githubusercontent.com/…/SKILL.md</string>
+
+    <!-- Result notifications -->
+    <string name="notify_results_title">%1$d results</string>
+    <string name="notify_results_text">%1$d tasks finished</string>
+    <string name="notify_results_summary">Results</string>
+    <string name="notify_reply_queued">Reply queued: sends when the current task ends</string>
+    <string name="memory_notes_title">My memory</string>
+    <string name="memory_notes_hint">Write freely — one fact per line. What you write is trusted; what Lamsa infers stays in the tabs below.</string>
+    <string name="memory_notes_saved">Saved ✓</string>
+    <string name="memory_notes_saving">Saving…</string>
+    <string name="memory_notes_export">Export</string>
+    <string name="memory_notes_import">Import</string>
+    <string name="memory_notes_clear">Clear</string>
+    <string name="memory_notes_clear_title">Clear what you wrote?</string>
+    <string name="memory_notes_clear_text">Deletes every line you wrote yourself. What Lamsa inferred stays.</string>
+    <string name="memory_notes_error">Couldn\'t change the memory</string>
 </resources>

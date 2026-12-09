@@ -196,9 +196,9 @@ object Notifier {
         }
         if (shown < 2) return
         val summary = builder(context, Channel.RESULTS, quiet)
-            .setContentTitle("$shown results")
-            .setContentText("$shown tasks finished")
-            .setStyle(Notification.InboxStyle().setSummaryText("Results"))
+            .setContentTitle(context.getString(R.string.notify_results_title, shown))
+            .setContentText(context.getString(R.string.notify_results_text, shown))
+            .setStyle(Notification.InboxStyle().setSummaryText(context.getString(R.string.notify_results_summary)))
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open(context, Tap.Screen(AppScreen.HOME)))
             .setGroup(GROUP_RESULTS)
@@ -221,7 +221,7 @@ object Notifier {
         try {
             val sbn = nm.activeNotifications.firstOrNull { it.id == id && it.tag == tag } ?: return
             val updated = Notification.Builder.recoverBuilder(context, sbn.notification)
-                .setSubText("Reply queued: sends when the current task ends")
+                .setSubText(context.getString(R.string.notify_reply_queued))
                 .setOnlyAlertOnce(true)
                 .build()
             nm.notify(tag, id, updated)

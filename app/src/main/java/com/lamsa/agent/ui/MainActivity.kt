@@ -133,6 +133,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.lamsa.agent.i18n.Lang
 
 private enum class Screen { CHAT, SKILLS, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES, WORKSPACE, TERMINAL, DIFF_REVIEW, TASK_QUEUE, ARTIFACTS, AUDIT_LOG }
 
@@ -193,9 +196,15 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             PhoneUseTheme(dark, fontSize.scale) {
-                // Card state by card, above every layout: a card keeps its selection when it moves between
-                // the chat, the unfolded result pane and flex mode.
-                AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
+                // The whole UI follows the in-app language (Arabic is right-to-left); screens that show code,
+                // terminals or artifacts force Ltr locally and keep doing so.
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (Lang.arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    // Card state by card, above every layout: a card keeps its selection when it moves between
+                    // the chat, the unfolded result pane and flex mode.
+                    AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
+                }
             }
         }
     }

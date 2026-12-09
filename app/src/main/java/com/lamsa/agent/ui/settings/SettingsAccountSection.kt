@@ -295,9 +295,77 @@ internal fun AccountCard(
                         }
                     }, height = 44.dp, radius = 12.dp, fontSize = 14)
                 }
+                if (account.mode == AuthMode.GEMINI) {
+                    BestModelCard(settings, keyText, http, scope)
+                }
             }
         }
         UsageSummary(onOpenUsage)
+    }
+}
+
+/**
+ * The sky-blue stage-9 card by the Google key: with a Google key, Lamsa picks the best model the
+ * account's own catalog offers — no model name is hard-coded. "Check now" asks
+ * [BestModelResolver], keeps the picked model as the followed default and shows the outcome (or the
+ * failure reason) right on the card.
+ */
+@Composable
+private fun BestModelCard(settings: com.lamsa.agent.app.SettingsStore, apiKey: String, http: okhttp3.OkHttpClient, scope: kotlinx.coroutines.CoroutineScope) {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val bg = if (dark) android.graphics.Color.parseColor("#0B2A3A") else android.graphics.Color.parseColor("#E1F5FE")
+    val fg = if (dark) android.graphics.Color.parseColor("#B3E5FC") else android.graphics.Color.parseColor("#01579B")
+    val line = if (dark) android.graphics.Color.parseColor("#1F5675") else android.graphics.Color.parseColor("#81D4FA")
+    val skyBg = androidx.compose.ui.graphics.Color(bg)
+    val skyFg = androidx.compose.ui.graphics.Color(fg)
+    val skyLine = androidx.compose.ui.graphics.Color(line)
+    var status by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(skyBg)
+            .border(1.dp, skyLine, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            tr("With a Google key, Lamsa automatically picks the best model available to your account.", "عند استعمال مفتاح Google، تختار لمسة تلقائيًا أفضل نموذج متاح لحسابك."),
+            fontSize = 13.sp, lineHeight = 18.sp, color = skyFg,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PuButton(
+                if (checking) tr("Checking…", "جارٍ التحقق…") else tr("Check now", "تحقق الآن"),
+                {
+                    if (!checking && apiKey.isNotBlank()) {
+                        checking = true
+                        status = null
+                        scope.launch {
+                            val resolver = com.lamsa.agent.models.BestModelResolver(fetch = { url ->
+                                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    http.newCall(okhttp3.Request.Builder().url(url).header("x-goog-api-key", apiKey).build())
+                                        .execute().use { resp ->
+                                            if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}")
+                                            resp.body?.string().orEmpty()
+                                        }
+                                }
+                            })
+                            val outcome = resolver.best(apiKey, com.lamsa.agent.models.BestModelPurpose.TEXT)
+                            status = outcome.model
+                                ?: (tr("Couldn't pick a model: ", "تعذّر اختيار نموذج: ") + (outcome.reason ?: ""))
+                            outcome.model?.let { settings.rememberListedModels(AuthMode.GEMINI, listOf(it)) }
+                            checking = false
+                        }
+                    }
+                },
+                height = 36.dp, radius = 10.dp, fontSize = 13,
+            )
+            status?.let {
+                Text(it, Modifier.weight(1f), fontSize = 12.5.sp, color = skyFg, maxLines = 2)
+            }
+        }
     }
 }
 

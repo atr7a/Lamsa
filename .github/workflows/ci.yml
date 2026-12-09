@@ -28,6 +28,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Hard-coded strings gate (stage 9)
+        run: bash scripts/check_strings.sh
+
       - name: Run Unit Tests, Lint, and Build Debug + Release APKs
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
 

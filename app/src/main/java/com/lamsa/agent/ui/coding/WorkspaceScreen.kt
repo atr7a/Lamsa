@@ -54,6 +54,8 @@ import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import com.lamsa.agent.R
 
 @Composable
 fun WorkspaceScreen(
@@ -225,7 +227,7 @@ fun WorkspaceScreen(
                         )
                     }
                     if (!entry.isDirectory) {
-                        Text("${entry.sizeBytes} B", color = c.textSub, fontSize = 12.sp)
+                        Text("${entry.sizeBytes} " + stringResource(R.string.unit_bytes), color = c.textSub, fontSize = 12.sp)
                     }
                 }
             }

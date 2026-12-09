@@ -77,6 +77,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.res.stringResource
+import com.lamsa.agent.R
 
 private data class StitchChatItem(
     val id: String,
@@ -513,19 +515,19 @@ fun StitchPocketOsScreen(
                     OutlinedTextField(
                         value = baseUrlInput,
                         onValueChange = { baseUrlInput = it },
-                        label = { Text("API Base URL") },
+                        label = { Text(stringResource(R.string.pocket_api_base_url)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = apiKeyInput,
                         onValueChange = { apiKeyInput = it },
-                        label = { Text("API Key") },
+                        label = { Text(stringResource(R.string.pocket_api_key)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = modelIdInput,
                         onValueChange = { modelIdInput = it },
-                        label = { Text("Model ID") },
+                        label = { Text(stringResource(R.string.pocket_model_id)) },
                         singleLine = true,
                     )
                     TextButton(
