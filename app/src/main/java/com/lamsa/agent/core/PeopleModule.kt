@@ -106,7 +106,7 @@ internal class PeopleModule(
                 schema(
                     required = listOf("name", "phone"),
                     props = mapOf(
-                        "name" to prop("string", "The name to save it under, e.g. \"민수\"."),
+                        "name" to prop("string", "The name to save it under, e.g. \"Sam\"."),
                         "phone" to prop("string", "Phone number, e.g. 010-1234-5678."),
                         "email" to prop("string", "Email address (optional)."),
                     ),

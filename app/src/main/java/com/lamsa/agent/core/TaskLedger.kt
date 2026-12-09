@@ -77,6 +77,25 @@ class TaskLedger(val goal: String) {
     /** Where the task got to: the newest step that actually worked (see [SqliteTaskLedgerStore]). */
     fun lastCompletedStep(): ExecutedStepRecord? = steps.lastOrNull { it.succeeded }
 
+    /**
+     * A truthful fallback answer for when the model's final reply came back empty after tools ran:
+     * only verified ledger facts (step counts, failures, the last verified step), never a claimed success.
+     * Null when nothing was executed, so the empty reply stays a failure.
+     */
+    fun recoverySummary(): String? {
+        val all = stepsSnapshot()
+        if (all.isEmpty()) return null
+        val ok = all.count { it.succeeded }
+        val failed = all.size - ok
+        return buildString {
+            append("The reply came back empty, so here is what was verified from the task ledger: ")
+            append(ok).append(" of ").append(all.size).append(" executed steps succeeded")
+            if (failed > 0) append(", ").append(failed).append(" failed")
+            lastCompletedStep()?.let { append(". Last verified step: ").append(it.toolName).append(" \u2014 ").append(it.summary) }
+            append(".")
+        }
+    }
+
     fun checkpoint(): TaskLedgerCheckpoint =
         TaskLedgerCheckpoint(goal, subtasks.toList(), steps.toList(), numericFactsSnapshot())
 

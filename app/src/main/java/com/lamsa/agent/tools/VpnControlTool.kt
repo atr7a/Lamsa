@@ -61,7 +61,7 @@ class VpnControlTool(
         ),
         ToolSpec(
             name = TOOL_STATUS,
-            description = "Current VPN configuration: DNS preset, ad-block state and bypass list.",
+            description = "Live VPN state: whether the tunnel is actually running, the requested config, DNS preset, ad-block state and bypass list.",
             parameters = ToolSchema.obj(),
         ),
         ToolSpec(
@@ -120,8 +120,10 @@ class VpnControlTool(
                     }
                 }
                 TOOL_STATUS -> ToolResult(
-                    "OK: VPN ${if (conf.enabled) "enabled" else "disabled"}; DNS=${conf.dnsPreset} (${conf.dohUrl()}); " +
-                        "adblock=${conf.adblockEnabled}; bypass=[${conf.bypassPackages().joinToString(", ")}]",
+                    "OK: tunnel=${if (LamsaVpnService.tunnelUp) "running" else "stopped"}; " +
+                        "requested=${if (conf.enabled) "on" else "off"}; DNS=${conf.dnsPreset} (${conf.dohUrl()}); " +
+                        "adblock=${conf.adblockEnabled}${if (LamsaVpnService.tunnelUp) "" else " (inactive: tunnel is stopped)"}; " +
+                        "bypass=[${conf.bypassPackages().joinToString(", ")}]",
                     null,
                     null,
                     null,
@@ -135,8 +137,9 @@ class VpnControlTool(
                             appCtx?.startService(Intent(appCtx, LamsaVpnService::class.java))
                         }
                         ToolResult(
-                            "OK: Lamsa DNS VPN requested ON (${conf.dohUrl()}, adblock=${conf.adblockEnabled}). " +
-                                "If Android shows the VPN consent dialog, approve it once.",
+                            "OK: Lamsa DNS VPN start requested (${conf.dohUrl()}, adblock=${conf.adblockEnabled}). " +
+                                "This is a request, not a confirmed state: if Android shows the VPN consent dialog, approve it once; " +
+                                "check vpn_status to see whether the tunnel is actually running.",
                             null,
                             null,
                             null,
@@ -147,7 +150,7 @@ class VpnControlTool(
                                 Intent(appCtx, LamsaVpnService::class.java).setAction(LamsaVpnService.ACTION_STOP),
                             )
                         }
-                        ToolResult("OK: Lamsa DNS VPN turned OFF.", null, null, null)
+                        ToolResult("OK: Lamsa DNS VPN stop requested. Check vpn_status to confirm the tunnel stopped.", null, null, null)
                     }
                 }
                 else -> ToolResult("ERROR: Unknown vpn tool '$name'.", null, null, null)

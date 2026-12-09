@@ -346,6 +346,11 @@ internal object ArabicStrings {
         "Share camera" to "مشاركة الكاميرا",
         "Live" to "مباشر",
         "BLOCKED: plan mode is read-only — switch to Build to run this action" to "محجوب: وضع الخطة قراءة فقط — حوّل إلى التنفيذ لتشغيل هذا الإجراء",
+        "Typed" to "كتابة",
+        "No results. Try again with a more precise name or address." to "لا نتائج. أعد المحاولة باسم أو عنوان أدق.",
+        "No mail" to "لا بريد",
+        "No files" to "لا ملفات",
+        "File cannot be read as text" to "تعذّر قراءة الملف كنص",
     )
     fun translate(english: String): String? = values[english]
 }

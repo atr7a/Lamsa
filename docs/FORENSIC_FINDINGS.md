@@ -148,3 +148,44 @@ and accumulates streamed tool calls. No dedicated test proves that an
 empty final message after successful tool calls yields a truthful ledger-based
 summary instead of an empty "success". That is a Phase 1 acceptance item
 (directive §6.4).
+
+---
+
+## Phase 1 resolution status (commit evidence, gate: 385 tests / 0 failures / lintDebug + assembleDebug green)
+
+- **F6 — RESOLVED (code-level).** All live Korean strings in production
+  tool/validation paths converted to English:
+  `AgentLoop.kt` (type_text tip), `PhoneModule.kt` (geocode, remind),
+  `CardSpec.kt` (all validation reasons; Korean kept only in the functional
+  `ParcelCard.LEGACY` stage map and comment docs), `CardJson.kt`
+  (`ERROR_PREFIX` = "Card error: ", parse errors, card summaries),
+  `GoogleTools.kt` (Gmail/Drive outputs and specs), `PhoneToolSpecs.kt`
+  (alarm wording), `PeopleModule.kt` (example name), `FileModule.kt`
+  (dead `TRASH_KO` removed), `ControlsTool.kt` (flashlight/volume/ringer/media/
+  status outputs and enum labels), `PhotosTool.kt` (search/look/album/wallpaper
+  outputs), `CalendarTool.kt` (normalize/list/save outputs).
+  Kept deliberately (functional, not user-visible): `ChatUserGate`
+  CONFIRM_YES/NO/HAND_OFF_DONE protocol tokens (buttons render via `tr()`
+  in `CardViews.kt`/`OverlayUi.kt`), `ScreenBusy.LOADING_WORDS`,
+  `FileModule.MORE_TAIL`, `McpRegistry` delete-detection, `AgentLoop`
+  SECRET_FIELD regex, `JudgmentCheck`/`UnderstandPrompt` Korean-number
+  parsing, `CardActions` SAVE_EVENT_KO/ALBUM_ALL_KO confirm-gate match sets,
+  and all second (legacy) arguments of two-arg `tr(en, legacy)` calls, which
+  the deprecated overload ignores. New static `tr()` keys added to
+  `ArabicStrings.kt` (Typed / No results / No mail / No files / File cannot be
+  read as text).
+- **F5 — RESOLVED (code; device confirmation pending).** `LamsaVpnService`
+  now exposes `@Volatile tunnelUp` (true only while the TUN interface is
+  established and serving); `vpn_status` reports
+  `tunnel=running|stopped`, `requested=on|off` and marks
+  `adblock=... (inactive: tunnel is stopped)` when the tunnel is down —
+  the misleading `VPN enabled` from the config flag alone is gone.
+  `vpn_toggle` replies now say "requested" and point at `vpn_status`,
+  never claiming a running state before the tunnel exists.
+- **F12 — RESOLVED (unit-tested).** `TaskLedger.recoverySummary()` builds a
+  truthful summary (succeeded/failed step counts, last verified step) from
+  the ledger; `AgentLoop` finishes with it when the final reply is empty
+  after tools ran (after the existing nudge + model-swap recovery), and still
+  fails honestly when no tool ran. Tests:
+  `TaskLedgerRecoveryTest` (4 cases: empty ledger → null, counts + last
+  verified step, no-failure clause, failed-only truthfulness).

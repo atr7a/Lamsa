@@ -77,6 +77,7 @@ class LamsaVpnService : VpnService() {
             null
         }
         val fd = tun ?: return
+        tunnelUp = true
         worker = Thread {
             serve(fd)
         }.apply { name = "lamsa-vpn-dns"; start() }
@@ -84,6 +85,7 @@ class LamsaVpnService : VpnService() {
 
     @Synchronized
     private fun stopVpn() {
+        tunnelUp = false
         worker?.interrupt()
         worker = null
         runCatching { tun?.close() }
@@ -180,5 +182,10 @@ class LamsaVpnService : VpnService() {
         const val ACTION_STOP = "com.lamsa.agent.vpn.STOP"
         const val VPN_ADDRESS = "10.111.222.1"
         const val VPN_DNS = "10.111.222.3"
+
+        /** Live tunnel state: true only while the TUN interface is established and serving DNS. */
+        @Volatile
+        var tunnelUp: Boolean = false
+            private set
     }
 }

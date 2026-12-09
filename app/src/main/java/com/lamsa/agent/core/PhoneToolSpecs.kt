@@ -94,7 +94,7 @@ internal object PhoneToolSpecs {
         ToolSpec(
             "set_alarm",
             "Set an alarm in the clock app. The user confirms on a card first unless their own message asked for the alarm. " +
-                "For \"wake me / 알람\" requests, not for reminders.",
+                "For \"wake me / alarm\" requests, not for reminders.",
             schema(
                 required = listOf("hour", "minute"),
                 props = mapOf(

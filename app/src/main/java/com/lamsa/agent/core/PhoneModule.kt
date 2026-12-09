@@ -216,7 +216,7 @@ internal class PhoneModule(
         if ((lat == null) != (lng == null)) throw IllegalArgumentException("near_lat and near_lng go together")
         if (lat != null && lat !in -90.0..90.0 || lng != null && lng !in -180.0..180.0) throw IllegalArgumentException("near_lat/near_lng out of range")
         val hits = places.search(query, lat, lng)
-        if (hits.isEmpty()) return ok("결과 없음. 더 정확한 이름이나 주소로 다시 찾아보세요.")
+        if (hits.isEmpty()) return ok(tr("No results. Try again with a more precise name or address."))
         return ok(
             buildJsonArray {
                 for (p in hits) {
@@ -253,7 +253,7 @@ internal class PhoneModule(
         }
         val exact = scheduler.oneShot(at.toInstant(), text.take(MAX_TEXT))
         val late = if (exact) "" else " Exact-time notifications are unavailable, so this may fire a few minutes late."
-        return ok("OK: ${ReminderTime.describe(at, now)}에 알림을 예약했어요 (알람이 아니라 앱 알림).$late")
+        return ok(tr("OK: reminder scheduled for ${ReminderTime.describe(at, now)} (an app notification, not an alarm).$late"))
     }
 
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }

@@ -63,7 +63,6 @@ internal class FileModule(private val files: FileTools?, private val gate: UserG
         const val MAX_SHOWN = 5
 
         private const val TRASH_EN = "Move to trash: "
-        private const val TRASH_KO = "휴지통으로 이동: "
         private val MORE_TAIL = Regex("""\s*(?:\(\+(\d{1,9}) more\)|\(외 (\d{1,9})개\))$""")
 
         /** The DELETE card summary; [parseTrash] reads the English summary back. */

@@ -403,6 +403,13 @@ class AgentLoop(
                         input += InputItem.UserText(EMPTY_REPLY_NUDGE)
                         continue
                     }
+                    // The tools ran but the model never summarized: answer from the verified ledger instead of
+                    // failing the whole run (and never invent a success the ledger does not show).
+                    val ledgerSummary = taskLedger?.recoverySummary()
+                    if (ledgerSummary != null) {
+                        emit(AgentEvent.Finished(ledgerSummary))
+                        return
+                    }
                     throw Fail(
                         tr("Error: the model's reply was empty. Please try again", "오류: 모델 답이 비어 있어요. 다시 시도해 주세요"),
                         EMPTY_REPLY_CODE,
@@ -820,7 +827,7 @@ class AgentLoop(
                 if (node?.password == true || SECRET_FIELD.containsMatchIn(hay)) return null
                 val label = listOfNotNull(node?.hint, node?.contentDescription).firstOrNull { it.isNotBlank() }
                     ?: node?.viewId?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-                if (label != null) "입력: ${label.trim().take(30)}" else "입력"
+                if (label != null) tr("Type into ${label.trim().take(30)}") else tr("Typed")
             }
             "open_uri" -> {
                 val uri = (args?.get("uri") as? JsonPrimitive)?.content.orEmpty()
