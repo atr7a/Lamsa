@@ -347,6 +347,7 @@ fun ChatScreen(
                 attachOpen = attachOpen,
                 onAttach = { attachOpen = !attachOpen },
                 hasAttachments = pending.isNotEmpty() || activeSlashCommand != null,
+                onLiveVoice = { com.lamsa.agent.voice.live.LiveVoiceService.start(context, current) },
             )
         }
     }

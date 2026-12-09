@@ -1,5 +1,11 @@
 package com.lamsa.agent.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.i18n.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -30,6 +36,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +88,7 @@ fun Composer(
     attachOpen: Boolean = false,
     onAttach: (() -> Unit)? = null,
     hasAttachments: Boolean = false,
+    onLiveVoice: (() -> Unit)? = null,
 ) {
     val c = pu
     val permissionMode by AppGraph.permissionMode.collectAsState()
@@ -148,6 +158,7 @@ fun Composer(
                         )
                     }
                     PermissionBolt(autoPerms)
+                    if (onLiveVoice != null && liveVoiceReady()) LiveMicButton(onLiveVoice)
                                         if (showMic) IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = voice::toggle, tint = c.textSub)
                     if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "지시 보내기"), onSend, tint = c.text, iconSize = 20.dp)
                     if (running) StopCircle(onStop) else SendCircle(onSend, enabled = hasText || hasAttachments)
@@ -210,4 +221,36 @@ private fun AttachButton(open: Boolean, onClick: () -> Unit) {
             modifier = Modifier.size(if (open) 18.dp else 20.dp),
         )
     }
+}
+
+
+/**
+ * Live voice exists only on a Google key: the BidiGenerateContent socket is a Gemini feature, so the button
+ * only appears there.
+ */
+@Composable
+private fun liveVoiceReady(): Boolean {
+    val mode by AppGraph.settings.authMode.collectAsState(AuthMode.CHATGPT)
+    val key by AppGraph.settings.providerKey(AuthMode.GEMINI).collectAsState("")
+    return mode == AuthMode.GEMINI && key.isNotBlank()
+}
+
+/** The live-voice button: asks for the mic permission first, then starts the session. */
+@Composable
+private fun LiveMicButton(onStart: () -> Unit) {
+    val c = pu
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pending by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && pending) onStart()
+        pending = false
+    }
+    IconBtn(PuIcons.LiveVoice, tr("Live voice"), onClick = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            onStart()
+        } else {
+            pending = true
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }, tint = c.accent)
 }

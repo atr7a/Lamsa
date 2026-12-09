@@ -296,6 +296,14 @@ internal object ArabicStrings {
         "Ask Lamsa" to "اسأل لمسة",
         "Open Today" to "افتح اليوم",
         "Open Routines" to "افتح الروتينات",
+        "Live voice" to "صوت حي",
+        "Live voice needs the microphone permission" to "الصوت الحي يحتاج إذن المايكروفون",
+        "Live voice needs a Gemini key — add it in Settings" to "الصوت الحي يحتاج مفتاح Gemini — أضفه من الإعدادات",
+        "No live model on this account" to "لا يوجد نموذج صوت حي على هذا الحساب",
+        "Lamsa is listening" to "لمسة تستمع الآن",
+        "Lamsa is listening — its mic is open" to "لمسة تستمع الآن — المايكروفون مفتوح",
+        "Live voice cannot run this — ask in the chat" to "الصوت الحي لا يستطيع تنفيذ هذا — اسأل في المحادثة",
+        "Confirm it in the chat — live voice does not approve risky steps" to "أكد ذلك في المحادثة — الصوت الحي لا يوافق على الخطوات الحساسة",
     )
     fun translate(english: String): String? = values[english]
 }
