@@ -278,7 +278,8 @@ private fun ToolBadgeChip(badge: LiveToolBadgeEvent) {
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
         Text(
-            text = "${badge.source} · ${badge.toolName}",
+            // LTR-isolated (U2066..U2069) so Latin tool names never shatter inside an RTL line.
+            text = "\u2066${badge.source} · ${badge.toolName}\u2069",
             style = MonoStyle,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
@@ -289,10 +290,12 @@ private fun ToolBadgeChip(badge: LiveToolBadgeEvent) {
         if (badge.durationMs > 0L && badge.status != ToolBadgeStatus.RUNNING) {
             Spacer(Modifier.width(2.dp))
             Text(
-                text = "${badge.durationMs}ms",
+                text = "\u2066${badge.durationMs}ms\u2069",
                 style = MonoStyle,
                 fontSize = 10.5.sp,
                 color = c.textSub,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

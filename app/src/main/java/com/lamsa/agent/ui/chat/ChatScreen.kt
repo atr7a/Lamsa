@@ -71,9 +71,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
 import com.lamsa.agent.chat.MessageRole
-import com.lamsa.agent.ui.theme.Segmented
-import com.lamsa.agent.app.AppGraph
-import com.lamsa.agent.app.AgentMode
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import com.lamsa.agent.app.ChatCard
@@ -295,31 +292,6 @@ fun ChatScreen(
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val agentMode by AppGraph.agentMode.collectAsState()
-            Segmented(
-                listOf(AgentMode.PLAN to tr("Plan"), AgentMode.BUILD to tr("Build")),
-                agentMode,
-                onSelect = { AppGraph.agentMode.value = it },
-            )
-            if (agentMode == AgentMode.PLAN && !runningHere) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(c.accentSoft)
-                            .clickable(role = Role.Button, onClickLabel = tr("Start execution"), onClick = {
-                                AppGraph.agentMode.value = AgentMode.BUILD
-                                val lastUser = messages.lastOrNull { it.role == MessageRole.USER }?.text.orEmpty().trim()
-                                if (lastUser.isNotBlank() && !vm.send(lastUser)) {
-                                    Toast.makeText(context, tr("You can send when the task in the other chat finishes", "\ub2e4\ub978 \ub300\ud654\uc758 \uc791\uc5c5\uc774 \ub05d\ub098\uba74 \ubcf4\ub0bc \uc218 \uc788\uc5b4\uc694"), Toast.LENGTH_SHORT).show()
-                                }
-                            })
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) {
-                        Text(tr("Start execution"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
-                    }
-                }
-            }
             AnimatedVisibility(
                 visible = card != null,
                 enter = fadeIn() + slideInVertically { it / 3 },

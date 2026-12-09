@@ -41,8 +41,8 @@ fun TrajectoryViewerScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(text = "#${step.stepIndex} ${step.toolName}", style = MaterialTheme.typography.titleSmall)
-                                Text(text = "${step.durationMs} ms", style = MaterialTheme.typography.labelSmall)
+                                Text(text = "\u2066#${step.stepIndex} ${step.toolName}\u2069", style = MaterialTheme.typography.titleSmall)
+                                Text(text = "\u2066${step.durationMs} ms\u2069", style = MaterialTheme.typography.labelSmall)
                             }
                             Text(text = "${step.path} · ${if (step.succeeded) "OK" else "FAILED"}", style = MaterialTheme.typography.labelMedium)
                             Text(text = step.summary, style = MaterialTheme.typography.bodySmall)

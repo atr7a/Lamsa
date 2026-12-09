@@ -41,3 +41,12 @@ No element was deleted in U1. No "coming soon" element was touched.
 | "Share screen" entry | — (not implemented) | None | Hidden (ZERO-PLACEBO) | Not shown anywhere | `check_strings.sh` (no "share screen" string) |
 | Plan/Build mode switch | — (new) | `AppGraph.agentMode` (BUILD default) | New | Segmented control above the composer; PLAN enforces `ToolExecutor.PLAN_READ_ONLY` before any module runs; "Start execution" pill switches to BUILD and re-sends the last user request | `PlanModeGateTest` (block in PLAN, whitelist allowed, same tool runs in BUILD) |
 | Keyboard behaviour | MainActivity `adjustResize` (keyboard opened over the screen) | — | Changed | `stateHidden|adjustResize` + tap outside the composer dismisses the keyboard (`clearFocus` + `hideSoftInputFromWindow`) | DEVICE_TEST_REQUIRED (`adb shell dumpsys input_method \| grep mInputShown`) |
+
+## R1 — field feedback round 1 (real-device report)
+
+| Element | Old place | Handler (verified) | Decision | New place | Test |
+|---|---|---|---|---|---|
+| Plan/Build segmented switch + "Start execution" pill | Composer column (above the attach sheet) | `AppGraph.agentMode` / `vm.send(lastUser)` | Removed entirely (user decision: it obstructs daily use) | Gone from the UI; `AgentMode` stays in the engine (BUILD default) for a future optional setting | `assembleDebug`; no UI reference remains |
+| "Last screen" attach tile | Attach sheet (+ menu) | screen-capture attachment launcher | Removed (user decision; the only tile they asked to drop) | Attach sheet is now: dictation · camera · album · video · file · workspace folder | `assembleDebug` |
+| Tool-badge timings (e.g. 2895ms) | LiveThinkingTraceCard chip | — (rendered text) | Fixed: Latin timings/name wrapped in LTR isolation (U+2066..U+2069), no vertical shattering in RTL | Same place | visual (device) |
+| Trajectory viewer `#n tool · 1234 ms` | TrajectoryViewerScreen rows | — | Same LTR isolation | Same place | visual (device) |

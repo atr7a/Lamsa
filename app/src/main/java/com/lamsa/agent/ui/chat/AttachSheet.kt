@@ -282,7 +282,6 @@ fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier, onDictate
         AttachTile(PuIcons.Camera, tr("Camera"), actions.camera, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Album"), actions.album, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Video"), actions.video, Modifier.weight(1f))
-        AttachTile(PuIcons.Screen, tr("Last screen"), actions.screen, Modifier.weight(1f))
         AttachTile(PuIcons.File, tr("File"), actions.file, Modifier.weight(1f))
         AttachTile(PuIcons.File, if (com.lamsa.agent.i18n.Lang.arabic) "مجلد عمل" else "Folder", actions.folder, Modifier.weight(1f))
     }

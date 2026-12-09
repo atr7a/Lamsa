@@ -17,3 +17,14 @@ first. Each is one line: what, why, where.
 - Restore a real backup destination preference when cloud backup ships (hidden in U2, ZERO-PLACEBO).
 - "Share screen" live entry when a screen-cast session is implemented (never shown as a placeholder).
 - Persist the Plan/Build choice per conversation (currently a global session switch, BUILD by default).
+
+## R1 field report — deferred to R2+ (grounded in code)
+
+- Korean strings are LIVE in 385 production lines (tool outputs in PhoneModule/AgentLoop, CardActions
+  SAVE_EVENT_KO/ALBUM_ALL_KO, CardSpec validation, FileModule TRASH_KO, ModelRetry message) — full
+  Arabic sweep planned as R2.
+- FileTools root sandbox blocks absolute paths ("path is outside the allowed root", FileTools.kt:213)
+  and archives/search share it — single-workspace-root rework planned as R3.
+- McpClient.MAX_RESULT_CHARS = 20_000 truncates silently — indicator+summary planned as R3.
+- VpnControlTool reports the adblock *setting*, not the tunnel *state* — honest status planned as R2.
+- Terminal has only sh (no python/git/ffmpeg) — real binaries planned as R4 (size-first decision).
