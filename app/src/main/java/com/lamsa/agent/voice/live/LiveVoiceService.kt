@@ -68,30 +68,39 @@ class LiveVoiceService : Service() {
 
     private fun begin(conversation: Long?) {
         scope.launch {
-            val apiKey = runCatching { AppGraph.settings.providerKey(AuthMode.GEMINI).first() }.getOrDefault("")
-            if (apiKey.isBlank()) {
-                fail(tr("Live voice needs a Gemini key — add it in Settings"))
-                return@launch
-            }
             val conv = conversation ?: runCatching { AppGraph.chats.createConversation(tr("Live voice")) }.getOrNull()
-            val resolver = BestModelResolver(fetch = { url -> fetchModelList(url, apiKey) })
-            val outcome = resolver.best(apiKey, BestModelPurpose.LIVE_VOICE)
-            val model = outcome.model
-            if (model == null) {
-                fail(outcome.reason ?: tr("No live model on this account"))
-                return@launch
+            val mode = runCatching { AppGraph.settings.authMode.first() }.getOrDefault(AuthMode.CHATGPT)
+            val apiKey = runCatching { AppGraph.settings.providerKey(AuthMode.GEMINI).first() }.getOrDefault("")
+            if (mode == AuthMode.GEMINI && apiKey.isNotBlank()) {
+                beginRealtime(conv, apiKey)
+            } else {
+                // Every other provider (and Gemini without a bidi model): the listen → ask → speak loop over
+                // the chat's own pipeline, so live voice is never tied to one account or one key.
+                LoopVoiceEngine(this@LiveVoiceService, conv).start()
             }
-            val bridge = LiveToolBridge(this@LiveVoiceService)
-            val e = LiveVoiceEngine(
-                context = this@LiveVoiceService,
-                http = AppGraph.http,
-                onToolCall = { call -> bridge.dispatch(call) },
-                onTurn = { user, reply -> writeTurn(conv, user, reply) },
-            )
-            e.conversationId = conv
-            engine = e
-            e.start(apiKey, model)
         }
+    }
+
+    private suspend fun beginRealtime(conv: Long?, apiKey: String) {
+        val resolver = BestModelResolver(fetch = { url -> fetchModelList(url, apiKey) })
+        val outcome = resolver.best(apiKey, BestModelPurpose.LIVE_VOICE)
+        val model = outcome.model
+        if (model == null) {
+            // No bidi model on the account: the universal loop answers instead of failing.
+            LoopVoiceEngine(this@LiveVoiceService, conv).start()
+            return
+        }
+        val bridge = LiveToolBridge(this@LiveVoiceService)
+        val e = LiveVoiceEngine(
+            context = this@LiveVoiceService,
+            http = AppGraph.http,
+            onToolCall = { call -> bridge.dispatch(call) },
+            onTurn = { user, reply -> writeTurn(conv, user, reply) },
+        )
+        e.conversationId = conv
+        e.frameSource = { com.lamsa.agent.vision.live.VisionFeed.latest() }
+        engine = e
+        e.start(apiKey, model)
     }
 
     private fun fail(message: String) {

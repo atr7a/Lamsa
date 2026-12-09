@@ -512,6 +512,42 @@ fun SettingsScreen(
                     tr("Select text in any app and choose Lamsa to ask about it pre-filled"),
                     onClick = {},
                 )
+                var cameraOn by remember(resumeTick) { mutableStateOf(com.lamsa.agent.vision.live.VisionFeed.active.value) }
+                var cameraDisclosure by remember { mutableStateOf(false) }
+                SwitchRow(
+                    tr("See now (camera)"),
+                    tr("A live glance for the running conversation · ends when you leave the app"),
+                    cameraOn,
+                ) { v ->
+                    if (v) {
+                        cameraDisclosure = true
+                    } else {
+                        com.lamsa.agent.vision.live.LiveVisionService.stop(context)
+                        cameraOn = false
+                    }
+                }
+                if (cameraDisclosure) {
+                    AlertDialog(
+                        onDismissRequest = { cameraDisclosure = false },
+                        title = { Text(tr("Lamsa sees now")) },
+                        text = {
+                            Text(
+                                tr(
+                                    "While this is on, Lamsa's camera looks at what you point it at and shares what it needs with the model you are talking to. Nothing is recorded and nothing is saved: one frame in memory at a time, and the session ends when you leave the app. Frames are sent to your model's provider — turn it off any time from the notification or this switch.",
+                                ),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                cameraDisclosure = false
+                                com.lamsa.agent.vision.live.LiveVisionService.start(context)
+                            }) { Text(tr("Start")) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { cameraDisclosure = false }) { Text(tr("Cancel")) }
+                        },
+                    )
+                }
             }
 
             Section(tr("Power capabilities", "القدرات الموسّعة"))

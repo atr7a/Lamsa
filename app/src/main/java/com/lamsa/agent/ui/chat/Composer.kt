@@ -225,14 +225,14 @@ private fun AttachButton(open: Boolean, onClick: () -> Unit) {
 
 
 /**
- * Live voice exists only on a Google key: the BidiGenerateContent socket is a Gemini feature, so the button
- * only appears there.
+ * Live voice is not tied to one account: a Google key opens the realtime socket, and every other provider
+ * (ChatGPT signed in, API key, Claude, Grok, compatible) gets the universal listen-ask-speak loop.
  */
 @Composable
 private fun liveVoiceReady(): Boolean {
     val mode by AppGraph.settings.authMode.collectAsState(AuthMode.CHATGPT)
-    val key by AppGraph.settings.providerKey(AuthMode.GEMINI).collectAsState("")
-    return mode == AuthMode.GEMINI && key.isNotBlank()
+    val key by AppGraph.settings.providerKey(mode).collectAsState("")
+    return mode == AuthMode.CHATGPT || key.isNotBlank()
 }
 
 /** The live-voice button: asks for the mic permission first, then starts the session. */

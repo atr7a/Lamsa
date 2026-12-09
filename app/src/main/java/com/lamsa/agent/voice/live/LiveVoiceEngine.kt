@@ -49,6 +49,12 @@ class LiveVoiceEngine(
     /** The conversation the transcripts go to; set by the caller before [start]. */
     var conversationId: Long? = null
 
+    /**
+     * The newest live-camera frame (JPEG ≤ 768 px) when a camera session is on; streamed up one per second
+     * while live. Null source or null frame — nothing is sent, the session stays voice-only.
+     */
+    var frameSource: (() -> ByteArray?)? = null
+
     fun start(apiKey: String, model: String) {
         if (!running.compareAndSet(false, true)) return
         stopped.set(false)
@@ -150,6 +156,7 @@ class LiveVoiceEngine(
                     }
                     _state.value = reduceLive(_state.value, LiveEvent.Ready)
                     pumpMic(id)
+                    pumpFrames(id)
                 }
                 is LiveServerEvent.Audio -> scope.launch {
                     val pcm = runCatching {
@@ -201,6 +208,20 @@ class LiveVoiceEngine(
                 }
                 val b64 = Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)
                 if (!runCatching { ws?.send(LiveProtocol.mediaChunk(b64)) ?: false }.getOrDefault(false)) break
+            }
+        }
+    }
+
+    /** The camera pump: one frame per second up the socket while a live camera session feeds [frameSource]. */
+    private fun pumpFrames(id: Int) {
+        scope.launch {
+            while (running.get() && id == session && isActive && _state.value.phase == LivePhase.LIVE) {
+                val frame = frameSource?.invoke()
+                if (frame != null) {
+                    val b64 = Base64.encodeToString(frame, Base64.NO_WRAP)
+                    runCatching { ws?.send(LiveProtocol.imageChunk(b64)) }
+                }
+                delay(1_000L)
             }
         }
     }

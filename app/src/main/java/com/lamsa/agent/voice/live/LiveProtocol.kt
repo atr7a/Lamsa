@@ -51,6 +51,18 @@ object LiveProtocol {
         })
     }.toString()
 
+    /** A live camera frame, base64 JPEG (≤ 768 px, one frame per beat — a glance, never a recording). */
+    fun imageChunk(base64Jpeg: String): String = buildJsonObject {
+        put("realtimeInput", buildJsonObject {
+            put("mediaChunks", buildJsonArray {
+                add(buildJsonObject {
+                    put("mimeType", "image/jpeg")
+                    put("data", base64Jpeg)
+                })
+            })
+        })
+    }.toString()
+
     /** Marks the end of the user's audio (a manual stop). */
     fun audioStreamEnd(): String =
         """{"realtimeInput":{"audioStreamEnd":true}}"""

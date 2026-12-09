@@ -304,6 +304,15 @@ internal object ArabicStrings {
         "Lamsa is listening — its mic is open" to "لمسة تستمع الآن — المايكروفون مفتوح",
         "Live voice cannot run this — ask in the chat" to "الصوت الحي لا يستطيع تنفيذ هذا — اسأل في المحادثة",
         "Confirm it in the chat — live voice does not approve risky steps" to "أكد ذلك في المحادثة — الصوت الحي لا يوافق على الخطوات الحساسة",
+        "See now (camera)" to "ترى الآن (الكاميرا)",
+        "A live glance for the running conversation · ends when you leave the app" to "نظرة حية للمحادثة الجارية · تنتهي عند مغادرة التطبيق",
+        "Live camera" to "الكاميرا الحية",
+        "Lamsa sees now" to "لمسة ترى الآن",
+        "Lamsa sees now — the camera is open" to "لمسة ترى الآن — الكاميرا مفتوحة",
+        "Live camera needs the camera permission" to "الكاميرا الحية تحتاج إذن الكاميرا",
+        "The camera could not start" to "لم تستطع الكاميرا من البدء",
+        "Start" to "بدء",
+        "While this is on, Lamsa's camera looks at what you point it at and shares what it needs with the model you are talking to. Nothing is recorded and nothing is saved: one frame in memory at a time, and the session ends when you leave the app. Frames are sent to your model's provider — turn it off any time from the notification or this switch." to "بينما هذا مفعل، تنظر كاميرا لمسة إلى ما توجهه إليه وتشارك ما يلزم منه مع النموذج الذي تحاوره. لا تسجيل ولا حفظ: إطار واحد في الذاكرة في كل لحظة، والجلسة تنتهي عند مغادرة التطبيق. الإطارات تُرسل إلى مزوّد نموذجك — أقفلها في أي وقت من الإشعار أو هذا المفتاح.",
     )
     fun translate(english: String): String? = values[english]
 }
