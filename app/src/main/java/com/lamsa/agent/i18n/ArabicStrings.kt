@@ -3,6 +3,13 @@ package com.lamsa.agent.i18n
 /** Reviewed Arabic UI translations. Missing entries intentionally fall back to English until translated. */
 internal object ArabicStrings {
     private val values = mapOf(
+        "Verified" to "مُتحقَّق من الاتصال",
+        "tools" to "أداة",
+        "test call" to "مكالمة اختبار",
+        "Discovered only" to "اكتشاف دون تحقق",
+        "test call failed" to "فشلت مكالمة الاختبار",
+        "no safe read-only tool to test" to "لا توجد أداة قراءة آمنة للاختبار",
+        "Connection failed" to "فشل الاتصال",
         "PLAN" to "تخطيط",
         "BUILD" to "تنفيذ",
         "Plan mode: read-only research and planning" to "وضع التخطيط: بحث وتخطيط دون تعديل",

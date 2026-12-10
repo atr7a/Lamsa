@@ -316,6 +316,18 @@ class Connectors(
 /** What [Connectors.verifyServer] proved about one MCP server (directive §7: no fake "connected"). */
 enum class McpVerificationState { VERIFIED_WITH_TEST_CALL, DISCOVERED_ONLY, FAILED }
 
+/** The honest one-line status for [McpVerification]; numeric parts stay in digits for both languages. */
+fun verificationLabel(v: McpVerification): String = when (v.state) {
+    McpVerificationState.VERIFIED_WITH_TEST_CALL ->
+        tr("Verified") + " · " + v.discoveredTools + " " + tr("tools") + " · " + tr("test call") + ": " + v.testCallTool
+    McpVerificationState.DISCOVERED_ONLY ->
+        tr("Discovered only") + " · " + v.discoveredTools + " " + tr("tools") + " · " +
+            (v.testCallTool?.let { tr("test call failed") + ": " + it + (v.detail?.takeIf { d -> d.isNotBlank() }?.let { d -> ": " + d.take(80) } ?: "") }
+                ?: tr("no safe read-only tool to test"))
+    McpVerificationState.FAILED ->
+        tr("Connection failed") + (v.detail?.takeIf { it.isNotBlank() }?.let { ": " + it.take(120) } ?: "")
+}
+
 data class McpVerification(
     val state: McpVerificationState,
     val discoveredTools: Int,

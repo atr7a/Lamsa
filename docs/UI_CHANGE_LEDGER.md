@@ -50,3 +50,12 @@ No element was deleted in U1. No "coming soon" element was touched.
 | "Last screen" attach tile | Attach sheet (+ menu) | screen-capture attachment launcher | Removed (user decision; the only tile they asked to drop) | Attach sheet is now: dictation · camera · album · video · file · workspace folder | `assembleDebug` |
 | Tool-badge timings (e.g. 2895ms) | LiveThinkingTraceCard chip | — (rendered text) | Fixed: Latin timings/name wrapped in LTR isolation (U+2066..U+2069), no vertical shattering in RTL | Same place | visual (device) |
 | Trajectory viewer `#n tool · 1234 ms` | TrajectoryViewerScreen rows | — | Same LTR isolation | Same place | visual (device) |
+
+## Phase 6 (pkg 1) — Connectors screen reflects the real MCP proof
+
+| Change | Reason | Evidence |
+|---|---|---|
+| Connectors screen status lines now come from `Connectors.verifyServer` via `verificationLabel()` (4 sites: add, screen-open check, token set, manual Test) | Directive §7: "$N tools" after a tools/list looked like Connected without proof. The label now states exactly what was proven: `Verified · N tools · test call: <tool>`, `Discovered only · N tools · test call failed: <tool>: <reason>` / `no safe read-only tool to test`, or `Connection failed: <reason>` | `McpVerificationLabelTest` (3) + `McpVerificationTest` (3, real loopback MCP server); Arabic catalogue entries for all 7 label fragments |
+| `add()` runs a full verification after the add-time tools/list check | Add alone no longer claims anything beyond what was proven | same tests |
+
+No removed features; the displayed state only became more precise.

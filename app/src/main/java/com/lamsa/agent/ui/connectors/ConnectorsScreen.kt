@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.connectors.Connectors
 import com.lamsa.agent.connectors.GoogleOAuth
+import com.lamsa.agent.connectors.verificationLabel
 import com.lamsa.agent.mcp.McpException
 import com.lamsa.agent.mcp.MassiveMcpCatalog
 import com.lamsa.agent.mcp.McpTransportKind
@@ -202,7 +203,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     suspend fun add(address: String, preset: String?) {
         val (server, count) = connectors.addServer(address, null, preset)
         if (count >= 0) {
-            status[server.id] = tr("$count tools", "도구 ${count}개")
+            status[server.id] = verificationLabel(connectors.verifyServer(server.id))
         } else {
             status[server.id] = tr("Sign-in needed", "로그인 필요")
             loginServer(server.id)
@@ -215,13 +216,12 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             if (!s.enabled || s.id in status) continue
             launch {
                 status[s.id] = try {
-                    val toolCount = connectors.testServer(s.id)
-                    tr("$toolCount tools", "도구 ${toolCount}개")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    describe(e)
-                }
+                        verificationLabel(connectors.verifyServer(s.id))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        describe(e)
+                    }
             }
         }
     }
@@ -479,29 +479,23 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     act(id) {
                         connectors.setToken(id, token)
                         status[id] = try {
-                            run {
-                                val toolCount = connectors.testServer(id)
-                                tr("$toolCount tools", "도구 ${toolCount}개")
-                            }
+                            verificationLabel(connectors.verifyServer(id))
                         } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            describe(e)
-                        }
+                        throw e
+                    } catch (e: Exception) {
+                        describe(e)
+                    }
                     }
                 },
                 onTest = {
                     act(id) {
                         status[id] = try {
-                            run {
-                                val toolCount = connectors.testServer(id)
-                                tr("$toolCount tools", "도구 ${toolCount}개")
-                            }
+                            verificationLabel(connectors.verifyServer(id))
                         } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            describe(e)
-                        }
+                        throw e
+                    } catch (e: Exception) {
+                        describe(e)
+                    }
                     }
                 },
                 onRemove = {

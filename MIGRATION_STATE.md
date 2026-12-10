@@ -120,3 +120,13 @@ Phase 5 scope executed (directive §4.3/§7/§13-B/§13-E):
 
 Note: real-HTTP MCP tests must use `runBlocking`, not `runTest` (virtual time advances past OkHttp
 timeouts; see ERROR_LEDGER row 10).
+
+| Phase 6 (pkg 1): Connectors UI shows the real MCP proof | `pre-recovery-7` | local gate (see commit); McpVerificationLabelTest 3 |
+
+Phase 6 scope executed (directive §7 UI wiring + §10 honesty):
+- Connectors screen status lines (add / screen-open check / token set / manual Test) now call
+  `Connectors.verifyServer` and render `verificationLabel` — the line states exactly what was proven
+  (Verified with the test-call tool name / Discovered only with the precise reason / Connection failed).
+- `verificationLabel` is a pure function with its own unit tests; 7 Arabic catalogue fragments added
+  (dynamic numerals stay language-neutral).
+- Recorded in `docs/UI_CHANGE_LEDGER.md` (Phase 6 pkg 1 section). No feature removed.
