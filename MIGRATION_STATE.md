@@ -143,7 +143,7 @@ Phase 7 executed (directive §15, §17):
 - Final report docs written: docs/RECOVERY_FINAL_REPORT.md, docs/TEST_EVIDENCE.md,
   docs/KNOWN_LIMITATIONS.md.
 
-| Phase 8 pkg 1: live wire protocol repaired (mediaChunks → realtime audio/video streams; setup requests transcriptions + reply-in-user-language) | `pre-recovery-9` | local gate green; CI pending |
+| Phase 8 pkg 1: live wire protocol repaired (mediaChunks → realtime audio/video streams; setup requests transcriptions + reply-in-user-language) | `pre-recovery-9` | **CI 48593905644 success; 431 tests 0 failures**; lintDebug+assembleDebug green; APK 97,819,566 B |
 
 Phase 8 pkg 1 executed (LAMSA_LIVE_ASSISTANT_SPEC §1 + §11 requirements 1/7):
 - The live voice/camera session sent every mic chunk and camera frame under `realtimeInput.mediaChunks` —

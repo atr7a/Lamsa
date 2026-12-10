@@ -57,3 +57,9 @@ with `-Dorg.gradle.jvmargs="-Xmx1536m …"` + `-Dkotlin.daemon.jvm.options="-Xmx
 - CI: `ci.yml`, `labeler.yml`, `release-check.yml` are `contents: read`; `release.yml` is manual
   dispatch only and only creates a **draft** release (no commits); the auto-committing
   `unpack-source-and-build.yml` was removed (see DECISIONS row 10).
+
+## Phase 8 (Live Assistant) — recovery
+
+| Package | Commit | Tag | CI run | Tests | APK |
+|---|---|---|---|---|---|
+| pkg 1 — live wire protocol repair (`realtimeInput.audio/video` streams, setup transcription + reply-in-language instruction) | `1633261` | `pre-recovery-9` | 48593905644 success | 431 / 0 failures | 97,819,566 B |
