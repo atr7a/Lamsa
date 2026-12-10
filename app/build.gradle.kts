@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.osmdroid)
     implementation(libs.window)
     implementation(libs.play.services.location)
+    implementation(libs.play.services.auth)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.work.runtime)

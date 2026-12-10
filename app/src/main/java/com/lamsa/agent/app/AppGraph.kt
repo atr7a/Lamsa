@@ -45,6 +45,8 @@ import java.util.concurrent.TimeUnit
 
 /** Process-wide singletons, initialised once from LamsaApp.onCreate. */
 object AppGraph {
+    lateinit var appContext: Context
+        private set
     lateinit var settings: SettingsStore
         private set
     lateinit var http: OkHttpClient
@@ -109,6 +111,7 @@ object AppGraph {
 
     fun init(context: Context) {
         val app = context.applicationContext
+        appContext = app
         settings = SettingsStore(app)
         // Runs at every start and does nothing once they are gone; a failure just tries again next start.
         scope.launch { runCatching { settings.dropRetiredSecrets() } }
@@ -170,6 +173,7 @@ object AppGraph {
             http,
             ConnectorStore(read = { settings.readSecret(it) }, write = { k, v -> settings.writeSecret(k, v) }),
             log = { android.util.Log.w("Connectors", it) },
+            nativeGoogleTokens = { scopes -> com.lamsa.agent.connectors.GoogleNativeAuth.silentToken(app, scopes) },
         )
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()

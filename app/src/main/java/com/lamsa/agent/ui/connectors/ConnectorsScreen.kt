@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.connectors.Connectors
+import com.lamsa.agent.connectors.GoogleNativeAuth
 import com.lamsa.agent.connectors.GoogleOAuth
 import com.lamsa.agent.connectors.verificationLabel
 import com.lamsa.agent.mcp.McpException
@@ -425,11 +426,27 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     }
 
     if (googleDialog) {
+        val googleFlow = rememberGoogleAuthorizationFlow()
         GoogleDialog(
             connected = google?.connected == true,
             email = google?.email,
+            nativeConnection = google?.native == true,
             savedClientId = google?.clientId.orEmpty(),
             busy = busy == "google",
+            onNativeConnect = {
+                act("google") {
+                    // One consent through Google Play services: no client ID, no secret, no Cloud project
+                    // for the user. A cancelled or failed consent leaves the old connection untouched.
+                    val token = googleFlow?.token(GoogleNativeAuth.CORE_SCOPES)
+                        ?: throw com.lamsa.agent.auth.AuthException(
+                            tr("Google authorization did not complete. Make sure Google Play services is up to date and try again",
+                               "لم تتم تفويض Google. تأكد من تحديث خدمات Google Play ثم أعد المحاولة"),
+                        )
+                    connectors.connectGoogleNative(token)
+                    Toast.makeText(context, tr("Connected Google", "Google를 연결했어요"), Toast.LENGTH_SHORT).show()
+                    googleDialog = false
+                }
+            },
             onConnect = { id, secret ->
                 act("google") {
                     connectors.connectGoogle(id, secret) { openBrowser(context, it) }
@@ -703,8 +720,10 @@ private fun McpJsonDialog(
 private fun GoogleDialog(
     connected: Boolean,
     email: String?,
+    nativeConnection: Boolean,
     savedClientId: String,
     busy: Boolean,
+    onNativeConnect: () -> Unit,
     onConnect: (String, String?) -> Unit,
     onCancel: () -> Unit,
     onDisconnect: () -> Unit,
@@ -713,6 +732,7 @@ private fun GoogleDialog(
     val c = pu
     var clientId by remember { mutableStateOf(savedClientId) }
     var secret by remember { mutableStateOf("") }
+    var advanced by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
@@ -725,28 +745,49 @@ private fun GoogleDialog(
                     Text(tr("Uses Gmail reading and drafts, and Drive search. Sending mail is always confirmed.", "Gmail 읽기·초안, 드라이브 검색을 써요. 메일 보내기는 항상 확인받아요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
                 }
                 Text(
-                    GoogleOAuth.GUIDE,
+                    tr("Lamsa asks Google for these permissions, and only these: read your mail to search and read it, create drafts and send only after you confirm, a private hidden backup space on your Drive that other apps and your normal Drive view cannot see, and read-only access to Drive files when you ask about them."),
                     Modifier.clip(RoundedCornerShape(10.dp)).background(c.sunken).padding(horizontal = 10.dp, vertical = 8.dp),
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp,
                     color = c.text2,
                 )
-                Field(clientId, { clientId = it.trim() }, tr("Client ID (…apps.googleusercontent.com)", "클라이언트 ID (…apps.googleusercontent.com)"), tr("Google client ID", "Google 클라이언트 ID"))
-                Field(secret, { secret = it.trim() }, if (connected) tr("Client secret (only to change it)", "클라이언트 보안 비밀번호 (바꿀 때만)") else tr("Client secret", "클라이언트 보안 비밀번호"), tr("Google client secret", "Google 클라이언트 보안 비밀번호"), secret = true)
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Finish signing in to Google in your browser", "브라우저에서 Google 로그인을 마쳐 주세요"), Modifier.weight(1f), fontSize = 13.sp, color = c.text2)
+                        Text(tr("Connecting…", "جارٍ الاتصال…"), Modifier.weight(1f), fontSize = 13.sp, color = c.text2)
                         TextButton(onClick = onCancel) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 13.sp) }
                     }
                 }
                 PuButton(
-                    if (connected) tr("Reconnect", "다시 연결") else tr("Connect with Google", "Google로 연결"),
-                    { onConnect(clientId, secret.ifEmpty { null }) },
+                    if (connected) tr("Reconnect", "다시 연결") else tr("Connect Google", "Google 연결"),
+                    onNativeConnect,
                     Modifier.fillMaxWidth(),
-                    enabled = GoogleOAuth.looksLikeClientId(clientId),
                     loading = busy,
                 )
                 if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
+                Text(
+                    tr("Advanced: use your own OAuth client (Desktop app) ›", "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطر مكتب) ›"),
+                    fontSize = 12.5.sp,
+                    color = c.accentText,
+                    modifier = Modifier.clickable { advanced = !advanced }.padding(vertical = 2.dp),
+                )
+                if (advanced) {
+                    Text(
+                        GoogleOAuth.GUIDE,
+                        Modifier.clip(RoundedCornerShape(10.dp)).background(c.sunken).padding(horizontal = 10.dp, vertical = 8.dp),
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        color = c.text2,
+                    )
+                    Field(clientId, { clientId = it.trim() }, tr("Client ID (…apps.googleusercontent.com)", "클라이언트 ID (…apps.googleusercontent.com)"), tr("Google client ID", "Google 클라이언트 ID"))
+                    Field(secret, { secret = it.trim() }, if (connected) tr("Client secret (only to change it)", "클라이언트 보안 비밀번호 (바꿄 때만)") else tr("Client secret", "클라이언트 보안 비밀번호"), tr("Google client secret", "Google 클라이언트 보안 비밀번호"), secret = true)
+                    PuButton(
+                        if (connected) tr("Reconnect", "다시 연결") else tr("Connect with Google", "Google로 연결"),
+                        { onConnect(clientId, secret.ifEmpty { null }) },
+                        Modifier.fillMaxWidth(),
+                        enabled = GoogleOAuth.looksLikeClientId(clientId),
+                        loading = busy,
+                    )
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "닫기"), color = c.text, fontSize = 15.sp) } },

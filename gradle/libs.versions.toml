@@ -18,6 +18,7 @@ osmdroid = "6.1.20"
 sqliteJdbc = "3.54.1.0"
 window = "1.5.0"
 playServicesLocation = "21.4.0"
+playServicesAuth = "21.3.0"
 glance = "1.2.0"
 work = "2.12.0"
 anthropic = "3.8.0"
@@ -58,6 +59,7 @@ xz = { module = "org.tukaani:xz", version.ref = "xz" }
 junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 window = { module = "androidx.window:window", version.ref = "window" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }

@@ -410,6 +410,31 @@ internal object ArabicStrings {
         "Restoring…" to "جارٍ الاستعادة…",
         "Enter the backup passphrase. Restored skills are reinstalled into the vault; provider keys are reapplied." to
             "أدخل عبارة مرور النسخة. تُعاد المهارات إلى الخزنة وتُطبَّق مفاتيح المزودين.",
+        // Native Google connection (AuthorizationClient) + private appDataFolder backup.
+        "Google authorization did not complete. Make sure Google Play services is up to date and try again" to
+            "لم تتم تفويض Google. تأكد من تحديث خدمات Google Play ثم أعد المحاولة",
+        "Could not verify the Google account. Try connecting again" to "تعذّر التحقق من حساب Google. أعد المحاولة",
+        "Google needs reauthorization. Connect it again under Connectors" to "يحتاج Google إلى إعادة تفويض. أعد الاتصال من Connectors",
+        "Connecting…" to "جارٍ الاتصال…",
+        "Lamsa asks Google for these permissions, and only these: read your mail to search and read it, create drafts and send only after you confirm, a private hidden backup space on your Drive that other apps and your normal Drive view cannot see, and read-only access to Drive files when you ask about them." to
+            "يطلب لمسة من Google هذه الأذونات فقط: قراءة بريدك للبحث والقراءة، إنشاء مسودات والإرسال بعد تأكيدك، مساحة نسخ خاصّة مخفية في Drive لا تراها التطبيقات الأخرى، وقراءة ملفات Drive للقراءة فقط عندما تسأل عنها.",
+        "Advanced: use your own OAuth client (Desktop app) ›" to "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطر مكتب) ›",
+        "Skills, conversation index and PIN-sealed keys into Lamsa's private hidden Drive space." to
+            "المهارات وفهرس المحادثات والمفاتيح المختومة إلى مساحة لمسة الخاصّة المخفية في Drive.",
+        "A backup exists" to "يوجد نسخة احتياطية",
+        "No backup in your private Drive space yet" to "لا توجد نسخة في مساحتك الخاصّة في Drive بعد",
+        "Stored in Lamsa's private hidden Drive space (appDataFolder). A new backup replaces the previous one." to
+            "يتم الخزن في مساحة لمسة الخاصّة المخفية (appDataFolder). النسخة الجديدة تستبدل السابقة.",
+        "Enter the backup passphrase. The backup is downloaded, decrypted and validated first; only then are skills reinstalled into the vault and provider keys reapplied." to
+            "أدخل عبارة مرور النسخة. يتم جلب النسخة وفكّ تشفيرها والتحقق منها أولاً؛ ثم فقط تُعاد المهارات إلى الخزنة وتُطبَّق مفاتيح المزودين.",
+        "Restoring replaces the currently applied skills and provider keys with the backup's contents." to
+            "الاستعادة تستبدل المهارات ومفاتيح المزودين المطبقّة حالياً بمحتوى النسخة.",
+        "Drive browsing needs your permission to see your Drive files. It was not granted." to
+            "تصفح Drive يحتاج إذنك لرؤية ملفات Drive. لم يُمنَح الإذن.",
+        "This backup was made by a different Lamsa version; it cannot be applied safely." to
+            "هذه النسخة من إصدار لمسة آخر؛ لا يمكن تطبيقها بأمان.",
+        "The backup contains unsafe skill names; it was not applied." to
+            "النسخة تحتوي أسماء مهارات غير آمنة؛ لم يتم تطبيقها.",
     )
     fun translate(english: String): String? = values[english]
 }

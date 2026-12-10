@@ -31,13 +31,14 @@ class Connectors(
     val store: ConnectorStore,
     private val log: (String) -> Unit = {},
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val nativeGoogleTokens: suspend (List<String>) -> String? = { null },
 ) {
     private val oauth = McpOAuth(http, now)
     private val refreshLock = Mutex()
 
     /** WP-5: the running local stdio bridges, keyed by their added server's id. */
     private val stdioBridges = java.util.concurrent.ConcurrentHashMap<String, com.lamsa.agent.mcp.LocalMcpHttpBridge>()
-    val google = GoogleAuth(http, store, now = now)
+    val google = GoogleAuth(http, store, now = now, nativeTokens = nativeGoogleTokens)
     private val googleApi = GoogleApi(http, token = { google.accessToken() })
     private val googleTools = GoogleTools(googleApi)
     val registry = McpRegistry(clientFor = { server -> McpClient(http, server.url, token = { tokenFor(server.id) }) })
@@ -217,6 +218,13 @@ class Connectors(
             throw e
         } catch (e: Exception) {
             McpVerification(McpVerificationState.DISCOVERED_ONLY, tools.size, probe.tool.name, e.message)
+        }
+    }
+
+    /** The native Android connection: [accessToken] came straight from Google Play services' consent. */
+    suspend fun connectGoogleNative(accessToken: String) {
+        google.connectNative(accessToken) { access ->
+            GoogleApi(http, token = { access }).profileEmail()
         }
     }
 

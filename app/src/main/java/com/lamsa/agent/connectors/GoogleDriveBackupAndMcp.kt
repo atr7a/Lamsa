@@ -282,8 +282,16 @@ class GoogleDriveBackupAndMcp(
         }
     }
 
+    /**
+     * A token set just for the call in progress: the visible-Drive browser asks for the wider drive.file
+     * scope with its own explained consent, and its token is used only for that browser session.
+     */
+    @Volatile
+    var tokenOverride: String? = null
+
     private suspend fun requireToken(): String =
-        accessTokenProvider()?.takeIf { it.isNotBlank() }
+        tokenOverride?.takeIf { it.isNotBlank() }
+            ?: accessTokenProvider()?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Google Drive is not signed in. Connect Google in Lamsa Settings -> Connectors.")
 
     private fun escapeQuery(raw: String): String = raw.replace("\\", "\\\\").replace("'", "\\'")

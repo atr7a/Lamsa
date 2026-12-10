@@ -21,6 +21,8 @@ object GoogleOAuth {
         "https://www.googleapis.com/auth/drive.readonly",
         // Required to create/update the visible Lamsa Backups folder and encrypted backup files.
         "https://www.googleapis.com/auth/drive.file",
+        // The private hidden appDataFolder space the native connection backs up into.
+        GoogleNativeAuth.SCOPE_DRIVE_APPDATA,
     )
 
     /** Shown on the connectors screen next to the client ID field. */
@@ -53,6 +55,12 @@ object GoogleOAuth {
 
     /** A desktop client ID looks like "<numbers>-<id>.apps.googleusercontent.com". */
     fun looksLikeClientId(id: String): Boolean = id.trim().endsWith(".apps.googleusercontent.com") && !id.trim().contains(' ')
+
+    /**
+     * The app's public Android OAuth client identifier (a public value, resolved again server-side from the
+     * package name and signing certificate; never a secret).
+     */
+    const val ANDROID_CLIENT_ID = "611870403497-g2489j8jmenqtlo5avr5lra2shdb6k48.apps.googleusercontent.com"
 }
 
 /**
@@ -65,8 +73,33 @@ class GoogleAuth(
     private val tokenUrl: String = GoogleOAuth.TOKEN,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     private val revokeUrl: String = GoogleOAuth.REVOKE,
+    private val nativeTokens: suspend (List<String>) -> String? = { null },
 ) {
     private val refreshLock = Mutex()
+
+    /**
+     * The native Android connection: Play services authorized the app's own Android OAuth client (package
+     * `com.lamsa.mobile` + the signing certificate), the account's address came back verified, and no token
+     * is stored at all. Every use re-authorizes silently; when the grant no longer stands the user is told
+     * to reconnect — never handed a fabricated success.
+     */
+    suspend fun connectNative(accessToken: String, profileEmail: suspend (String) -> String?) {
+        val email = try {
+            profileEmail(accessToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: throw AuthException(tr("Could not verify the Google account. Try connecting again", "تعذّر التحقق من حساب Google. أعد المحاولة"))
+        // The Android OAuth client ID is a public application identifier, not a secret.
+        store.updateGoogle {
+            GoogleConfig(
+                clientId = GoogleOAuth.ANDROID_CLIENT_ID,
+                email = email,
+                native = true,
+            )
+        }
+    }
 
     /**
      * Signs in through the browser with the given client, then saves client, tokens and the account's address.
@@ -129,7 +162,13 @@ class GoogleAuth(
     suspend fun accessToken(): String {
         store.load()
         val config = store.google.value ?: throw AuthException(tr("Google isn't connected", "Google이 연결되지 않았어요"))
+        if (config.native) {
+            return nativeTokens(GoogleNativeAuth.CORE_SCOPES)
+                ?: throw AuthException(tr("Google needs reauthorization. Connect it again under Connectors", "يحتاج Google إلى إعادة تفويض. أعد الاتصال من Connectors"))
+        }
+        // The native connection stores no tokens at all; silent re-authorization comes first.
         val tokens = config.tokens ?: throw AuthException(tr("Google isn't connected", "Google이 연결되지 않았어요"))
+
         if (!tokens.expiresSoon(now())) return tokens.accessToken
         return refreshLock.withLock {
             val current = store.google.value?.tokens ?: throw AuthException(tr("Google isn't connected", "Google이 연결되지 않았어요"))

@@ -1,0 +1,98 @@
+# Google account + Google Drive setup (Lamsa)
+
+## Native connection (what end users see)
+
+Lamsa connects to Google with **one button**: Settings → Connectors → Google → **Connect Google**.
+Authorization runs through Google Play services' `AuthorizationClient` (Google's current recommended
+API for scope authorization on Android). The app's **Android OAuth client** is resolved server-side
+from the package name and the signing certificate, so:
+
+- End users never create a Google Cloud project, paste a Client ID, or see a Client Secret.
+- No client secret and no access token is stored: the connection saves only the verified account
+  email; every API call re-authorizes silently while the user's grant stands. If the grant is
+  revoked (or Play services can't renew), Lamsa reports "needs reauthorization" — never a fake
+  success.
+- Disconnect removes the stored connection locally; the Google-account grant itself can be revoked
+  by the user at myaccount.google.com/permissions (Lamsa cannot revoke it without a stored token).
+
+### Scopes, and why each one exists
+
+| Scope | Used by |
+|---|---|
+| `gmail.readonly`, `gmail.compose` | The existing Gmail tools (search/read; drafts; sending only after user confirmation) |
+| `drive.appdata` | The private, hidden `appDataFolder` backup space (encrypted backup/restore) |
+| `drive.readonly` | The existing `drive_search` / `drive_read_text` agent tools |
+| `drive.file` | **Not requested at connect.** Asked separately, with an explanation, only when the user opens the visible-Drive browser (it uploads and creates folders there) |
+
+## Google Cloud configuration (owner, already done)
+
+- Project `summer-surfer-477012-h2`, Drive API enabled, consent screen External/Testing, owner as
+  test user.
+- Android OAuth client "Lamsa Android Release": package `com.lamsa.mobile`, SHA-1
+  `3A:80:55:A1:93:12:35:44:EE:E9:B0:66:B2:CC:5E:5E:70:05:24:BB` (from `~/.lamsa/lamsa-release.jks`).
+- **Debug builds**: signed with a different key, so device-testing the *debug* APK needs a second
+  Android OAuth client with the **debug keystore's SHA-1** (`./gradlew signingReport`, package stays
+  `com.lamsa.mobile`). Otherwise Play services return `DEVELOPER_ERROR` — an honest failure, not a
+  bug in the app.
+- While the consent screen is in *Testing*, only test users can authorize. Publishing the app or
+  requesting Google verification is **not** required now and is deliberately not done.
+
+## Backup format and location
+
+Backups live in Drive's `appDataFolder` space (hidden from the user's normal Drive, readable only by
+this app, authorized by the narrow `drive.appdata` scope). Exactly one file is kept —
+`lamsa-backup-latest.enc.json` — and every new backup **updates it in place** (never duplicates).
+Content is the existing Lamsa bundle (formatVersion 1: installed vault skills, conversation index —
+ids/titles only — and the PIN-sealed provider-key vault) sealed by `AutoSyncManager` with
+AES-256-GCM under a passphrase only the user knows. Google stores ciphertext only.
+
+Restore downloads, decrypts, and **validates** (format version, skill-name safety) *before* anything
+local is touched; the UI states plainly that restore replaces applied skills and provider keys.
+Losing the passphrase means the backup cannot be decrypted by anyone — there is no recovery path,
+and Lamsa does not pretend otherwise.
+
+Uninstall/reinstall: appDataFolder data remains in Drive; restoring needs the **same Google account**
+and the **same passphrase**.
+
+## Release signing (persistent keystore)
+
+The keystore `~/.lamsa/lamsa-release.jks` (alias `lamsa`) is the app's permanent identity. **If it or
+its password is lost, no future update can be signed with the same app identity** — keep at least one
+offline copy.
+
+The release workflow (`.github/workflows/release.yml`) already enforces the full security contract:
+secrets-only signing, a hard failure when `RELEASE_KEYSTORE_BASE64` is missing (no ephemeral-key
+fallback), binary-safe `base64 --decode`, no secret values echoed, and an `apksigner` check that the
+built APK's certificate SHA-256 equals the independently verified `LAMSA_RELEASE_CERT_SHA256`
+repository variable.
+
+Owner steps (Cloud Shell → GitHub, secrets never appear in chat or logs):
+
+    # 1. Base64-encode the keystore binary-safely (writes a file; do not cat it to the terminal)
+    base64 -w 0 "$HOME/.lamsa/lamsa-release.jks" > "$HOME/.lamsa/keystore.b64"
+    wc -c "$HOME/.lamsa/keystore.b64"   # size sanity check only
+    # 2. Copy the file's contents into the GitHub secret  RELEASE_KEYSTORE_BASE64
+    #    (github.com/atr7a/Lamsa -> Settings -> Secrets and variables -> Actions -> New repository secret;
+    #     paste from an editor, not from terminal scrollback)
+    # 3. Set RELEASE_STORE_PASSWORD and RELEASE_KEY_PASSWORD from the value in $HOME/.lamsa/keystore.pass
+    #    (open the file only when needed; never paste it into chat, code, or CI logs)
+    # 4. Set RELEASE_KEY_ALIAS=lamsa
+    # 5. Set the repository *variable* LAMSA_RELEASE_CERT_SHA256 to the certificate's SHA-256
+    #    (verify it yourself with: keytool -list -v -keystore ~/.lamsa/lamsa-release.jks)
+
+Secret names used by the workflow are `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`,
+`RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` — the same contract as the brief's `LAMSA_*` names,
+already wired, tested and documented in CONTRIBUTING.md; renaming would only churn the documented
+setup. Verify the signature after the first release run: `apksigner verify --print-certs Lamsa.apk`
+must match the SHA-1 above.
+
+## What is verified vs. what needs a device
+
+Verified by automated tests (JVM): scope contracts, native connect/state handling, token retrieval
+through the provider, appData create-vs-update against a fake Drive endpoint, backup validation.
+
+**DEVICE_TEST_REQUIRED** (documented in docs/KNOWN_LIMITATIONS.md, never claimed done):
+- Live `AuthorizationClient` consent + silent re-authorization on a real device with Play services.
+- Real appDataFolder upload/download/restore with a real test account.
+- Restore after "clear app data" / reinstall with the same account + passphrase.
+- Release-signature SHA-1 matching the Google Android OAuth client (first signed release).

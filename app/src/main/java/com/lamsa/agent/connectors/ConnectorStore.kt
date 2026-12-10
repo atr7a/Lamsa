@@ -13,7 +13,9 @@ import kotlinx.serialization.json.Json
 
 /**
  * The Google connector's settings: the user's own "Desktop app" OAuth client and, once connected, the tokens and
- * the account's address.
+ * the account's address. [native] marks the native Android connection (the app's own Android OAuth client via
+ * Google Play services' AuthorizationClient): no client secret exists, no access token is ever persisted, and
+ * each use re-authorizes silently while the grant stands.
  */
 @Serializable
 data class GoogleConfig(
@@ -21,10 +23,11 @@ data class GoogleConfig(
     val clientSecret: String? = null,
     val tokens: OAuthTokenSet? = null,
     val email: String? = null,
+    val native: Boolean = false,
 ) {
-    val connected: Boolean get() = tokens != null
+    val connected: Boolean get() = native || tokens != null
 
-    override fun toString() = "GoogleConfig(clientId=$clientId, email=$email, connected=$connected, secrets=<redacted>)"
+    override fun toString() = "GoogleConfig(clientId=$clientId, native=$native, email=$email, connected=$connected, secrets=<redacted>)"
 }
 
 /**

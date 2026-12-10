@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.connectors.DriveFileEntry
+import com.lamsa.agent.connectors.GoogleNativeAuth
 import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.sync.AppSyncOutcome
 import com.lamsa.agent.sync.DriveSyncCenter
 import com.lamsa.agent.ui.theme.pu
 import androidx.compose.foundation.text.BasicTextField
@@ -73,7 +75,7 @@ fun GoogleDriveSection(connected: Boolean) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Encrypted backup to Drive"), fontSize = 14.5.sp, color = pu.text)
                 Text(
-                    tr("Skills, conversation index and PIN-sealed keys into the Lamsa Backups folder."),
+                    tr("Skills, conversation index and PIN-sealed keys into Lamsa's private hidden Drive space."),
                     fontSize = 12.sp,
                     color = pu.textSub,
                     maxLines = 1,
@@ -146,8 +148,27 @@ private fun DriveBrowserDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<Pair<String, String>?>(null) }
     var writeMode by remember { mutableStateOf<WriteMode?>(null) }
+    val flow = rememberGoogleAuthorizationFlow()
+    var driveFileGranted by remember { mutableStateOf(false) }
+    var syncRef by remember { mutableStateOf<DriveSyncCenter?>(null) }
+
+    // The visible-Drive browser needs the wider drive.file scope (it uploads and creates folders in the
+    // user's Drive). Google asks for it separately, once, with this explanation on record.
+    LaunchedEffect(Unit) {
+        val token = flow?.token(GoogleNativeAuth.BROWSER_SCOPES)
+        if (token == null) {
+            error = tr("Drive browsing needs your permission to see your Drive files. It was not granted.")
+            loading = false
+        } else {
+            val sync = center(context)
+            syncRef = sync
+            sync.drive.tokenOverride = token
+            driveFileGranted = true
+        }
+    }
 
     suspend fun load(fId: String?) {
+        if (!driveFileGranted) return
         loading = true
         error = null
         try {
@@ -160,8 +181,11 @@ private fun DriveBrowserDialog(onDismiss: () -> Unit) {
         }
         loading = false
     }
-    LaunchedEffect(folderId) { load(folderId) }
+    LaunchedEffect(folderId) { if (driveFileGranted) load(folderId) }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { syncRef?.drive?.tokenOverride = null }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
@@ -367,6 +391,12 @@ private fun DriveBackupDialog(onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val contents = remember { DriveSyncCenter.snapshotContents() }
+    var existing by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        existing = center(context).backupInfo()?.let { f ->
+            tr("A backup exists") + ": ${f.modifiedTime} · ${f.sizeBytes} B"
+        } ?: tr("No backup in your private Drive space yet")
+    }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -375,6 +405,12 @@ private fun DriveBackupDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(contents, fontSize = 12.5.sp, color = c.textSub)
+                existing?.let { Text(it, fontSize = 12.sp, color = c.textSub) }
+                Text(
+                    tr("Stored in Lamsa's private hidden Drive space (appDataFolder). A new backup replaces the previous one."),
+                    fontSize = 12.sp,
+                    color = c.textSub,
+                )
                 Text(
                     tr("Passphrase (min 8 chars). The upload is encrypted AES-256-GCM; Google stores only the ciphertext."),
                     fontSize = 12.sp,
@@ -400,19 +436,14 @@ private fun DriveBackupDialog(onDismiss: () -> Unit) {
                         scope.launch {
                             val result = try {
                                 val sync = center(context)
-                                val bundle = sync.buildSnapshot()
-                                val vault = runCatching { sync.currentApiKeyVault() }.getOrNull()
-                                sync.auto.syncToGoogleDrive(bundle, passphrase, vault)
+                                val outcome: AppSyncOutcome = sync.syncToAppData(passphrase)
+                                outcome.message
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                com.lamsa.agent.sync.AutoSyncResult(
-                                    ok = false,
-                                    target = com.lamsa.agent.sync.AutoSyncTarget.GOOGLE_DRIVE,
-                                    message = e.message ?: e.javaClass.simpleName,
-                                )
+                                e.message ?: e.javaClass.simpleName
                             }
-                            message = result.message
+                            message = result
                             busy = false
                         }
                     },
@@ -440,9 +471,14 @@ private fun DriveRestoreDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    tr("Enter the backup passphrase. Restored skills are reinstalled into the vault; provider keys are reapplied."),
+                    tr("Enter the backup passphrase. The backup is downloaded, decrypted and validated first; only then are skills reinstalled into the vault and provider keys reapplied."),
                     fontSize = 12.5.sp,
                     color = c.textSub,
+                )
+                Text(
+                    tr("Restoring replaces the currently applied skills and provider keys with the backup's contents."),
+                    fontSize = 12.sp,
+                    color = c.danger,
                 )
                 BasicTextField(
                     value = passphrase,
@@ -463,7 +499,7 @@ private fun DriveRestoreDialog(onDismiss: () -> Unit) {
                         message = null
                         scope.launch {
                             val outcome = try {
-                                center(context).restoreLatest(passphrase)
+                                center(context).restoreFromAppData(passphrase)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

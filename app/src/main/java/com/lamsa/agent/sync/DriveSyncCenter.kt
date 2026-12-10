@@ -2,6 +2,8 @@ package com.lamsa.agent.sync
 
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.AuthMode
+import com.lamsa.agent.connectors.AppDataBackupFile
+import com.lamsa.agent.connectors.DriveAppDataBackup
 import com.lamsa.agent.connectors.GoogleDriveBackupAndMcp
 import com.lamsa.agent.policy.CapabilityAccessGate
 import com.lamsa.agent.security.PortableApiKeyVault
@@ -26,7 +28,61 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         accessTokenProvider = { AppGraph.connectors.google.accessToken() },
         gate = gate,
     )
+
+    /** The private hidden appDataFolder space: exactly one encrypted backup file, updated in place. */
+    val appData = DriveAppDataBackup(
+        http = AppGraph.http,
+        accessTokenProvider = { AppGraph.connectors.google.accessToken() },
+    )
     val auto = AutoSyncManager(driveClient = drive)
+
+    /**
+     * Encrypted backup into the private appDataFolder space, as a manual user action (the same convention
+     * as [AutoSyncManager]'s default gate provider): build the real snapshot, seal it with the passphrase
+     * over the PIN-sealed key vault, upload as the single backup file (updated in place, never duplicated).
+     * The reported outcome is the real Drive call's, word for word.
+     */
+    suspend fun syncToAppData(passphrase: String): AppSyncOutcome {
+        val bundle = buildSnapshot()
+        val vault = runCatching { currentApiKeyVault() }.getOrNull()
+        val envelope = auto.buildEncryptedPayload(bundle, passphrase, vault)
+        val file = appData.uploadBackup(envelope.toByteArray(Charsets.UTF_8))
+        return AppSyncOutcome(
+            ok = true,
+            message = "Backed up ${bundle.skills.size} skill(s) and the index of ${conversationCount(bundle)} conversation(s). " +
+                "File ${file.name} (${file.sizeBytes} B, ${file.modifiedTime}).",
+            fileId = file.id,
+            sizeBytes = file.sizeBytes,
+            modifiedTime = file.modifiedTime,
+        )
+    }
+
+    /**
+     * Restore from the private space: download, decrypt with the passphrase, validate format and skill
+     * names, and only then apply. Nothing local is touched before the backup passes validation; every
+     * failure comes back as the exact reason.
+     */
+    suspend fun restoreFromAppData(passphrase: String): RestoreOutcome {
+        val files = appData.listBackups()
+        val file = files.firstOrNull()
+            ?: return RestoreOutcome(false, "No Lamsa backup exists in the private Drive space yet.", 0)
+        val bytes = appData.downloadBackup(file.id)
+        val result = auto.decryptPayload(String(bytes, Charsets.UTF_8), passphrase)
+        val bundle = result.bundle ?: return RestoreOutcome(false, result.message, 0)
+        validateBundle(bundle)?.let { return RestoreOutcome(false, it, 0) }
+        val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
+        result.apiKeyVault?.let { vault -> applyApiKeyVault(vault) }
+        val vaultNote = if (result.apiKeyVault != null) " Provider keys were reapplied." else ""
+        return RestoreOutcome(
+            ok = true,
+            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and the index of " +
+                "${conversationCount(bundle)} conversation(s) from the backup of ${file.modifiedTime}.$vaultNote",
+            skillsApplied = applied,
+        )
+    }
+
+    /** The backup that really exists in the private space right now, or null (nothing / not reachable). */
+    suspend fun backupInfo(): AppDataBackupFile? = runCatching { appData.listBackups().firstOrNull() }.getOrNull()
 
     /**
      * A snapshot of the small app data set: every installed vault skill's SKILL.md and the conversation
@@ -85,6 +141,9 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
     }
 
     companion object {
+        /** The pre-apply validation, straight from the appData client so tests can call it. */
+        fun validateBundle(bundle: LamsaBackupBundle): String? = DriveAppDataBackup.validateBundle(bundle)
+
         /** What this build's backup actually contains; the UI quotes it verbatim. */
         fun snapshotContents(): String =
             "installed skills · conversation index · provider API keys (PIN-sealed AES-256-GCM)"
@@ -126,3 +185,12 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
 }
 
 data class RestoreOutcome(val ok: Boolean, val message: String, val skillsApplied: Int)
+
+/** The real result of an appDataFolder backup upload. */
+data class AppSyncOutcome(
+    val ok: Boolean,
+    val message: String,
+    val fileId: String? = null,
+    val sizeBytes: Long = 0L,
+    val modifiedTime: String = "",
+)
