@@ -131,7 +131,7 @@ Phase 6 scope executed (directive §7 UI wiring + §10 honesty):
   (dynamic numerals stay language-neutral).
 - Recorded in `docs/UI_CHANGE_LEDGER.md` (Phase 6 pkg 1 section). No feature removed.
 
-| Phase 7: full regression + security audit + final report | `pre-recovery-8` | local gate 429/0; security audit (log grep, workflows, permissions) clean after workflow removal; APK analysis recorded in docs/RECOVERY_FINAL_REPORT.md |
+| Phase 7: full regression + security audit + final report | `466aca1` / `pre-recovery-8` | **CI 48588382398 success; 429 tests 0 failures**; lintDebug+assembleDebug green; APK 97,819,566 B |
 
 Phase 7 executed (directive §15, §17):
 - Security audit: sensitive-log grep clean (only token counts + one UI string); 5 `<redacted>` guards;
