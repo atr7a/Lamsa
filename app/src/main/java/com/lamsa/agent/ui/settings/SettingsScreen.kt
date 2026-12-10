@@ -688,6 +688,15 @@ fun SettingsScreen(
                     Text(BuildConfig.VERSION_NAME, style = MonoStyle, fontSize = 13.5.sp, color = c.textSub)
                 }
                 SubRow(tr("Open-source licenses", "تراخيص المصادر المفتوحة"), tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"), onClick = { licensesOpen = true })
+                LinkRow(
+                    tr("Official Website"),
+                    "lamsa-agent.cv",
+                    onClick = {
+                        if (!AboutLinks.open(context, AboutLinks.OFFICIAL_WEBSITE)) {
+                            Toast.makeText(context, tr("No app can open this"), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
             }            }
             SettingsPage.ADVANCED ->             Column(
                 Modifier
@@ -1136,6 +1145,29 @@ private fun SubRow(title: String, sub: String, onClick: () -> Unit, first: Boole
         }
         Spacer(Modifier.width(8.dp))
         Text("›", fontSize = 13.5.sp, color = c.textSub)
+    }
+}
+
+@Composable
+private fun LinkRow(title: String, sub: String, onClick: () -> Unit) {
+    val c = pu
+    RowDivider(false)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(PuIcons.Language, contentDescription = null, tint = c.textSub, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = c.text)
+            Text(sub, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(PuIcons.External, contentDescription = tr("Opens in your browser"), tint = c.textSub, modifier = Modifier.size(16.dp))
     }
 }
 

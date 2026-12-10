@@ -59,3 +59,16 @@ No element was deleted in U1. No "coming soon" element was touched.
 | `add()` runs a full verification after the add-time tools/list check | Add alone no longer claims anything beyond what was proven | same tests |
 
 No removed features; the displayed state only became more precise.
+
+## Website entry (settings About) — user request
+
+- Added "Official Website — lamsa-agent.cv" to Settings → About, directly below the
+  Open-source licenses row. Globe icon (existing `PuIcons.Language`) + external-link
+  indicator (new `PuIcons.External` stroke icon, matching the icon set's convention).
+- Tapping opens `https://lamsa-agent.cv/` via an external `ACTION_VIEW` (never a WebView);
+  URL centralized in `AboutLinks.OFFICIAL_WEBSITE`; only https leaves the app; a missing
+  browser answers with a toast. No new permissions or dependencies.
+- Not added (no real destination exists — zero-placebo): "Privacy Policy" and
+  "Contact & Support" rows. A "Source Code" row to the public repo is possible on request.
+- New `AboutLinksTest` (3): https host correctness + scheme guard. External launch itself
+  is a standard Android path: DEVICE_TEST_REQUIRED.

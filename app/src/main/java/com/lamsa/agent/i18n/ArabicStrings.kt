@@ -4,6 +4,9 @@ package com.lamsa.agent.i18n
 internal object ArabicStrings {
     private val values = mapOf(
         "Verified" to "مُتحقَّق من الاتصال",
+        "Official Website" to "الموقع الرسمي",
+        "Opens in your browser" to "يُفتح في متصفحك",
+        "No app can open this" to "لا يوجد تطبيق يفتح هذا",
         "Always reply in the language the user speaks or writes." to "ردّ دائمًا بلغة المستخدم التي يتحدث بها أو يكتب بها.",
         "tools" to "أداة",
         "test call" to "مكالمة اختبار",

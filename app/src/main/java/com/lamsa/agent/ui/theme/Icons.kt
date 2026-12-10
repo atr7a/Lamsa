@@ -106,6 +106,9 @@ object PuIcons {
     val Language by lazy {
         stroke("language", 1.9f, circle(12f, 12f, 9f), "M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18")
     }
+    val External by lazy {
+        stroke("external", 2f, "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14 21 3")
+    }
     val More by lazy {
         ImageVector.Builder("more", 24.dp, 24.dp, 24f, 24f)
             .addPath(pathData = addPathNodes(circle(5f, 12f, 1.8f) + circle(12f, 12f, 1.8f) + circle(19f, 12f, 1.8f)), fill = SolidColor(Color.Black))
