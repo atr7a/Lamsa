@@ -70,3 +70,26 @@ Conflicts and methodology decisions: `docs/DECISIONS.md`. Fix history: `docs/ERR
 
 Next: Phase 2/3 gate report → approval → Phase 4 (PLAN/BUILD compact UI + BUILD resume +
 orchestration tests incl. skill tool-loop proof).
+
+| Phase 4: PLAN/BUILD orchestration (resume-context injection + plan persistence + composer selector) | `pre-recovery-5` | local gate (see commit); OrchestrationPlanBuildTest 6 cases |
+
+Phase 4 scope executed (directive §3, §6.2, §13-A):
+- `AgentLoop.loop` injects `TaskLedger.renderContextBlock()` as a `DeveloperText`
+  (header `RESUMED_LEDGER_HEADER`) on the first model call whenever the restored
+  ledger carries subtasks or steps — the critical Phase-4 audit gap (resumed runs
+  started blind) is closed.
+- `TaskLedger.renderContextBlock()` now also renders the executed-step trajectory
+  (last 8, OK/FAILED) — previously subtasks+facts only, so "do not repeat completed
+  steps" was unenforceable.
+- `PlanPersistence.persistPlan(goal, ledger, store, tools)`: deterministic
+  `PlannerAgent.buildPlan(goal)` → `setSubtasks` → store save; never overwrites an
+  existing plan, never saves a blank goal. Called from `AgentRunner` on
+  `AgentEvent.Finished` when `startMode == AgentMode.PLAN`, so the following BUILD
+  run reuses the same Task ID (goal-keyed `SqliteTaskLedgerStore`).
+- `Composer`: compact in-composer PLAN/BUILD selector (two chips, تخطيط/PLAN ·
+  تنفيذ/BUILD, ArabicStrings entries added) bound to `AppGraph.agentMode` — no
+  overlay, no card (directive §3 UI requirements).
+- `OrchestrationPlanBuildTest` (6 tests): injection on resume + no injection on
+  fresh ledger, persistence round-trip, no-overwrite/blank guards, goal-keyed
+  BUILD reuse, IN_PROGRESS→PENDING resume semantics with completed steps visible
+  in context.

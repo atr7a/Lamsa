@@ -12,6 +12,7 @@ import android.util.Log
 import android.widget.Toast
 import com.lamsa.agent.core.AgentEvent
 import com.lamsa.agent.core.AgentLoop
+import com.lamsa.agent.core.PlanPersistence
 import com.lamsa.agent.core.CodingAccess
 import com.lamsa.agent.core.SteeringQueue
 import com.lamsa.agent.core.ToolExecutor
@@ -652,6 +653,8 @@ class AgentRunner(
             )
             steps = st.runSteps
             steering = queue
+            // Captured before the run: a mode switch mid-run must not change how its end is treated.
+            val startMode = AppGraph.agentMode.value
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 when (event) {
                     AgentEvent.Thinking -> {
@@ -705,6 +708,16 @@ class AgentRunner(
                         st.reply = WebSearch.stripMarks(event.summary)
                         st.outcome = RunOutcome.FINISHED
                         st.stayInApp = event.stayInApp
+                        // PLAN produced the plan; it is persisted now so BUILD reuses the same Task ID and
+                        // continues from it instead of recreating the task (directive §3, §6.2).
+                        if (startMode == AgentMode.PLAN) {
+                            PlanPersistence.persistPlan(
+                                goal = taskLedger.goal,
+                                taskLedger = taskLedger,
+                                ledgerStore = ledgerStore,
+                                availableTools = st.runExecutor?.specs?.map { it.name }.orEmpty(),
+                            )
+                        }
                     }
                     is AgentEvent.Failed -> {
                         finishing = true

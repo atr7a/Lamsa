@@ -3,6 +3,10 @@ package com.lamsa.agent.i18n
 /** Reviewed Arabic UI translations. Missing entries intentionally fall back to English until translated. */
 internal object ArabicStrings {
     private val values = mapOf(
+        "PLAN" to "تخطيط",
+        "BUILD" to "تنفيذ",
+        "Plan mode: read-only research and planning" to "وضع التخطيط: بحث وتخطيط دون تعديل",
+        "Build mode: executes with tools" to "وضع التنفيذ: تشغيل الأدوات فعلًا",
         "Autonomy and tools" to "الاستقلالية والأدوات",
         "Autonomy level" to "مستوى الاستقلالية",
         "Guided" to "موجّه",

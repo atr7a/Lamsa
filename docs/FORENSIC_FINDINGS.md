@@ -280,3 +280,28 @@ Directive §4. Root cause confirmed against code, then repaired:
   `docs/EXPANSION_INTEGRATION.md`; traceability rows appended in
   `docs/REQUIREMENTS_TRACEABILITY.md`; state now in `MIGRATION_STATE.md` (recovery section);
   fix history in `docs/ERROR_LEDGER.md`; rulings in `docs/DECISIONS.md`.
+
+## Phase 4 resolution status (PLAN/BUILD orchestration) — tag `pre-recovery-5`
+
+Findings closed this phase:
+1. **`renderContextBlock()` had zero call sites** (Phase-4 audit critical gap) — now called in
+   `AgentLoop.loop` (DeveloperText, first model call) whenever the restored ledger has subtasks
+   or steps. Resumed BUILD runs see goal, plan, last 8 executed steps (OK/FAILED) and numeric facts.
+2. **PLAN never persisted a plan** — `update_plan` was ephemeral and not in PLAN_READ_ONLY. Now
+   `PlanPersistence` derives deterministic subtasks from the goal via `PlannerAgent.buildPlan` at
+   PLAN-run end (`AgentRunner`, on `Finished`, `startMode == PLAN`) and saves them through
+   `TaskLedgerStore`, keyed by the same goal text = same Task ID for BUILD.
+3. **No mode selector in the UI** (removed during R1) — compact two-chip selector inside the
+   composer pill, above the input, bound to `AppGraph.agentMode`; no overlay, no card, no
+   obstruction (directive §3 "compact execution interface").
+4. **`renderContextBlock` omitted the step trajectory** (found by the new tests) — fixed in
+   `TaskLedger` (see ERROR_LEDGER row 9).
+
+Security posture unchanged: PLAN remains read-only at the `ToolExecutor` layer
+(§3 gate at ToolExecutor.kt:351, proven by `PlanModeGateTest`); the ledger context is injected as
+a developer message, so the system instructions and the tool list stay byte-identical per run and
+the prompt cache still hits.
+
+Still open in Phase 4 scope (not claimed): skill tool-loop proof inside a live AgentLoop run
+(catalog reachability + invocation registry proven in Phase 2; end-to-end scripted run pending);
+all on-device items stay DEVICE_TEST_REQUIRED.

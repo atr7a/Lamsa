@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.AgentMode
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.ui.theme.IconBtn
 import com.lamsa.agent.ui.theme.PlexSans
@@ -112,7 +114,9 @@ fun Composer(
             .border(1.dp, border, shape)
             .padding(5.dp),
     ) {
-        AnimatedContent(
+        Column(Modifier.fillMaxWidth()) {
+            ModeSelector()
+            AnimatedContent(
             targetState = listening,
             transitionSpec = {
                 (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(150))
@@ -156,6 +160,68 @@ fun Composer(
                 }
             }
         }
+        }
+    }
+}
+
+/**
+ * Compact PLAN/BUILD selector inside the composer (directive §3): two small chips, no overlay, no card.
+ * [AgentMode.PLAN] runs read-only at the executor layer; [AgentMode.BUILD] executes the saved plan.
+ */
+@Composable
+private fun ModeSelector() {
+    val mode by AppGraph.agentMode.collectAsState(AgentMode.BUILD)
+    val c = pu
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ModeChip(
+            selected = mode == AgentMode.PLAN,
+            label = tr("PLAN", "\uc9c0\uc2dc"),
+            contentDescription = tr("Plan mode: read-only research and planning", "\uacc4\ud68d"),
+            onClick = { AppGraph.agentMode.value = AgentMode.PLAN },
+            selectedColor = c.primary,
+            unselectedColor = c.bg,
+        )
+        ModeChip(
+            selected = mode == AgentMode.BUILD,
+            label = tr("BUILD", "\uc2e4\ud589"),
+            contentDescription = tr("Build mode: executes with tools", "\uc2e4\ud589"),
+            onClick = { AppGraph.agentMode.value = AgentMode.BUILD },
+            selectedColor = c.text,
+            unselectedColor = c.bg,
+        )
+    }
+}
+
+@Composable
+private fun ModeChip(
+    selected: Boolean,
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    selectedColor: Color,
+    unselectedColor: Color,
+) {
+    val c = pu
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) selectedColor else unselectedColor)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    ) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontFamily = PlexSans,
+            color = if (selected) c.surface else c.textSub,
+        )
     }
 }
 

@@ -131,6 +131,10 @@ internal const val EMPTY_REPLY_CODE = "empty_reply"
 /** A durable-ledger checkpoint lands in [TaskLedgerStore] every this many executed steps. */
 internal const val LEDGER_CHECKPOINT_EVERY = 5
 
+/** Prepends the restored ledger block given back to the model on a resumed run (see [TaskLedger.renderContextBlock]). */
+internal const val RESUMED_LEDGER_HEADER =
+    "Resumed task state (from the durable ledger — do not repeat completed steps):\n"
+
 /**
  * [instructions] is this run's system prompt (personalization included, see [AgentPrompt.build]); it and the tools
  * stay the same for every step so the prompt cache hits, and per-message context goes in [run]'s note instead.
@@ -226,6 +230,11 @@ class AgentLoop(
     ) {
         val input = ArrayList<InputItem>(history)
         note?.takeIf { it.isNotBlank() }?.let { input += InputItem.DeveloperText(it) }
+        // A resumed BUILD run starts blind without this: the restored ledger (plan, steps, numeric facts)
+        // is given back to the model as a developer message, so it never repeats completed steps.
+        taskLedger
+            ?.takeIf { it.subtasksSnapshot().isNotEmpty() || it.stepsSnapshot().isNotEmpty() }
+            ?.let { input += InputItem.DeveloperText(RESUMED_LEDGER_HEADER + it.renderContextBlock()) }
         input += InputItem.UserText(message, images)
         // Where the newest full screen tree is in the input and that screen; older ones are cut to a one-line digest.
         // Only results that carry a screen (ToolResult.screen) count, never text that merely looks like one.

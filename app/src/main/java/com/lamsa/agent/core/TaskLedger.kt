@@ -106,6 +106,12 @@ class TaskLedger(val goal: String) {
             appendLine("Subtasks:")
             subtasks.forEach { s -> appendLine("  [${s.status}] #${s.id} ${s.description} (expect: ${s.expectedPostCondition})") }
         }
+        if (steps.isNotEmpty()) {
+            appendLine("Executed steps (never repeat the ones marked OK):")
+            steps.takeLast(STEPS_IN_CONTEXT).forEach { s ->
+                appendLine("  #${s.stepIndex} ${s.toolName} ${if (s.succeeded) "OK" else "FAILED"}: ${s.summary}")
+            }
+        }
         val nums = numericFactsSnapshot()
         if (nums.isNotEmpty()) {
             appendLine("Preserved numeric facts:")
@@ -115,6 +121,9 @@ class TaskLedger(val goal: String) {
     }
 
     companion object {
+        /** How many most-recent executed steps [renderContextBlock] shows on a resumed run. */
+        internal const val STEPS_IN_CONTEXT = 8
+
         /**
          * Rebuilds a ledger from its saved [checkpoint], so an interrupted long task resumes from its last
          * completed step instead of starting over: the subtask it was inside goes back to pending, and every

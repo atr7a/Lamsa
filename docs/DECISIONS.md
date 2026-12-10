@@ -11,3 +11,10 @@ Append-only. Each row: conflict, ruling, evidence. No invented middle grounds.
 | 5 | Skills catalog cap (24) vs "no arbitrary count limit" (supplement §7) | Cap is a system-prompt token budget, not a storage limit; vault holds as many skills as storage allows. Recorded so the two are never conflated. | `SkillLoader.mergedCatalog`, `docs/EXPANSION_INTEGRATION.md` |
 | 6 | net-merge (user-cited project) applicability | REFERENCE_ONLY: desktop/router-grade per-connection load balancer (Go, TUN, wintun); its Android app confirms the Android constraint "one VPN at a time", which Lamsa's own VPN/adblock claims must respect. No framework imported. | net-merge README (fetched 2026-12); supplement §12.4 |
 | 7 | anthropics/skills frontmatter spec applicability | ADOPTED (subset): `license` + `compatibility` frontmatter parsing added to inspect-before-install; matches the de-facto open SKILL.md spec. | `GitHubSkillSourceRegistry.inspectText`; `SkillUpdateImportTest.inspectParsesLicenseAndCompatibilityFromRealFrontmatter` |
+8. **Plan source for persistence = the goal text, not the plan's prose reply.** The saved subtasks
+   come from `PlannerAgent.buildPlan(goal, tools)` (deterministic clause split + router), not from
+   parsing the model's plan message. Rationale: deterministic, testable, verifiable post-conditions,
+   stable across runs; the prose reply stays for the user, the ledger stays for the executor.
+9. **Resume context is injected as `DeveloperText`, not as part of `instructions`.** Keeps the
+   system prompt byte-identical across runs so the provider prompt cache still hits on resumed
+   BUILD runs (input-budget compaction untouched).
