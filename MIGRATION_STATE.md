@@ -94,7 +94,7 @@ Phase 4 scope executed (directive §3, §6.2, §13-A):
   BUILD reuse, IN_PROGRESS→PENDING resume semantics with completed steps visible
   in context.
 
-| Phase 5 (pkg 1): MCP honest verification + skill tool-loop proof | `pre-recovery-6` | local gate (see commit); McpVerificationTest 3 + SkillAgentToolLoopTest 2 |
+| Phase 5 (pkg 1): MCP honest verification + skill tool-loop proof | `f5ebe9c` / `pre-recovery-6` | **CI 48472064322 success; 426 tests 0 failures**; lintDebug+assembleDebug green; APK 97,819,566 B |
 
 Phase 5 scope executed (directive §4.3/§7/§13-B/§13-E):
 - **Skill tool-loop proof closed (Phase-4 leftover)**: `SkillAgentToolLoopTest` proves the full
