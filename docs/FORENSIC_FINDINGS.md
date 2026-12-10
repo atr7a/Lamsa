@@ -189,3 +189,53 @@ summary instead of an empty "success". That is a Phase 1 acceptance item
   fails honestly when no tool ran. Tests:
   `TaskLedgerRecoveryTest` (4 cases: empty ledger → null, counts + last
   verified step, no-failure clause, failed-only truthfulness).
+
+## Phase 2 resolution status (skills) — gate: 393 tests / 0 failures / lintDebug + assembleDebug green / APK 97,249,053 B
+
+Directive §4. Root cause confirmed against code, then repaired:
+
+- **F1 core — vault skills never reached the agent (RESOLVED).**
+  The agent's prompt catalog read only `File(filesDir, "lamsa_skills")`
+  (`AgentRunner`) while the Skills Vault UI installs into
+  `.lamsa_internal/skills_vault` (`GitHubSkillSourceRegistry.INTERNAL_VAULT_RELATIVE_PATH`),
+  so every vault install was invisible to the model. Fix:
+  `SkillLoader.mergedCatalog(roots, max)` merges catalog entries across roots
+  with case-insensitive deduplication and a bounded cap (24); `AgentRunner`
+  now builds skills from both `lamsa_skills` and
+  `GitHubSkillSourceRegistry.vaultDir(filesDir)`. Tests:
+  `SkillsLifecycleTest.installedVaultSkillReachesTheAgentCatalog`,
+  `uninstallRemovesTheSkillFromDiskAndCatalog`.
+- **F1 count — hardcoded "Skills Vault · 100 Skills" (RESOLVED).**
+  `SettingsScreen.kt` now derives the dialog title from real state:
+  `tr("Skills Vault") + " · N installed · M available"` where N is the live
+  `listInstalledSkills(filesDir).size` and M is
+  `GitHubSkillSourceRegistry.SOURCES.size` (static keys used so `tr()` can
+  translate each fragment). The settings row already showed the real count
+  and is unchanged.
+- **F1 trust — no unsafe-content gate on the install path (RESOLVED).**
+  `SkillVault.unsafeReason()` moved to the companion object;
+  `GitHubSkillSourceRegistry.unsafeSkillReason()` delegates to it and is now
+  consulted by `installSkill` (bundled summary + downloaded SKILL.md, after
+  the emptiness check) and by `createCustomSkill` (which also now rejects
+  blank bodies with `require`). Rejected installs return
+  `ok=false, "Skill rejected: …"` and write nothing to disk. Tests:
+  `unsafeDownloadedSkillIsRejected` (local HttpServer serves an unsafe
+  SKILL.md; install must refuse), `customSkillRejectsEmptyBodyAndUnsafeInstructions`.
+- **F1 lifecycle — uninstall and update-in-place (RESOLVED).**
+  `deleteSkill(slug, filesRoot)` removes the vault folder (slug sanitized,
+  traversal-safe); re-installing an existing slug overwrites in place and
+  `listInstalledSkills` still reports exactly one entry. Tests:
+  `uninstallRemovesTheSkillFromDiskAndCatalog`, `duplicateSlugInstallUpdatesInPlace`.
+- **Integrity + progressive catalog verified (existing behavior, now tested).**
+  `vaultManifestVerifiesIntegrityByHash` proves `syncManifest()` recomputes
+  SHA-256 for a tampered SKILL.md; `vaultEnableDisableGatesTheProgressiveCatalog`
+  proves disabled skills leave the progressive catalog and return when
+  re-enabled. `searchAndSuggestStayGroundedInTheRealCatalog` pins search to
+  the real 100-entry catalog (`MediaMultimodalSkillsRouterTest` still passes:
+  SOURCES.size == 100 unchanged).
+- **Remaining for Phase 2 (next package):** update flow driven by vault
+  manifest hashes surfaced in UI, inspect-before-install detail view,
+  import-from-local-file entry point, and agent invocation proof beyond the
+  catalog (slash-command path already reads the vault; a full
+  discover→select→execute tool-loop test is planned with Phase 4
+  orchestration tests).

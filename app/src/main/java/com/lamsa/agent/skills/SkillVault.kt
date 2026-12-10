@@ -98,10 +98,7 @@ class SkillVault(private val skillsRoot: File, private val now: () -> Long = Sys
         SkillLoader(skillsRoot).loadAll().filter { isEnabled(it.name) }.take(max)
 
     /** Non-null reason when the skill body tries to run dangerous shell commands. */
-    fun unsafeReason(rawMarkdown: String): String? =
-        UNSAFE_PATTERNS.firstOrNull { it.first.containsMatchIn(rawMarkdown) }?.let { (regex, reason) ->
-            "$reason (${regex.pattern})"
-        }
+    fun unsafeReason(rawMarkdown: String): String? = Companion.unsafeReason(rawMarkdown)
 
     private fun parse(): List<SkillManifestEntry> {
         val raw = try { if (manifestFile.isFile) manifestFile.readText(Charsets.UTF_8) else null } catch (e: Exception) { null }
@@ -134,6 +131,11 @@ class SkillVault(private val skillsRoot: File, private val now: () -> Long = Sys
             }
             return digest.digest().joinToString("") { "%02x".format(it) }
         }
+
+        fun unsafeReason(rawMarkdown: String): String? =
+            UNSAFE_PATTERNS.firstOrNull { it.first.containsMatchIn(rawMarkdown) }?.let { (regex, reason) ->
+                "$reason (${regex.pattern})"
+            }
 
         private val UNSAFE_PATTERNS = listOf(
             Regex("""(?i)\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+/(?:\s|$)""") to "recursive delete of /",

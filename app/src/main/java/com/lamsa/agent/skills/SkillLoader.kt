@@ -46,6 +46,26 @@ class SkillLoader(private val skillsRoot: File) {
     }
 
     companion object {
+
+        /**
+         * Merged progressive-disclosure catalog over several roots (primary first), deduped by name.
+         * The agent prompt uses this so a skill installed from the Skills Vault
+         * (`.lamsa_internal/skills_vault`) is invocable, not just visible.
+         */
+        fun mergedCatalog(roots: List<File>, max: Int = 24): List<LoadedSkill> {
+            val seen = HashSet<String>()
+            val out = ArrayList<LoadedSkill>(max)
+            for (root in roots) {
+                for (skill in SkillLoader(root).loadAll()) {
+                    if (seen.add(skill.name.lowercase())) {
+                        out += skill
+                        if (out.size >= max) return out
+                    }
+                }
+            }
+            return out
+        }
+
         fun parseSkillMarkdown(raw: String, sourcePath: String = "SKILL.md"): LoadedSkill {
             val trimmed = raw.trimStart()
             var name = File(sourcePath).parentFile?.name ?: "unnamed-skill"

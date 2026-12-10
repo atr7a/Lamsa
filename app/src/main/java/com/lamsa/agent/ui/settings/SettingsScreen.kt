@@ -918,12 +918,20 @@ fun SettingsScreen(
     if (skillsDialog) {
         var query by remember { mutableStateOf("") }
         var installMsg by remember { mutableStateOf<String?>(null) }
+        var installedTick by remember { mutableStateOf(0) }
         val filtered = remember(query) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.search(query).take(12) }
+        val installedSkills = remember(installedTick) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir) }
         AlertDialog(
             onDismissRequest = { skillsDialog = false },
             containerColor = c.surface,
             shape = RoundedCornerShape(22.dp),
-            title = { Text(tr("Skills Vault · 100 Skills", "خزنة المهارات · 100 مهارة"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            title = {
+                Text(
+                    tr("Skills Vault") + " · ${installedSkills.size} " + tr("installed") +
+                        " · ${com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.size} " + tr("available"),
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text,
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CompatibleField(query, { query = it }, tr("Search anthropics/skills, pdf, kotlin…", "ابحث في anthropics/skills أو pdf…"), secret = false)
@@ -932,6 +940,39 @@ fun SettingsScreen(
                         Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (installedSkills.isNotEmpty()) {
+                            Text(
+                                tr("Installed", "مثبتة"),
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
+                            )
+                            for (inst in installedSkills) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(c.bg)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("/${inst.slug} · ${inst.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+                                        Text(inst.description, fontSize = 11.5.sp, color = c.textSub, maxLines = 1)
+                                    }
+                                    Text(
+                                        tr("Uninstall", "إزالة"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.danger,
+                                        modifier = Modifier.clickable(role = Role.Button) {
+                                            val removed = com.lamsa.agent.skills.GitHubSkillSourceRegistry.deleteSkill(inst.slug, context.filesDir)
+                                            installMsg = if (removed) "Uninstalled /${inst.slug}." else "Could not uninstall /${inst.slug}."
+                                            if (removed) installedTick++
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         for (src in filtered) {
                             Row(
                                 Modifier
@@ -942,6 +983,7 @@ fun SettingsScreen(
                                         scope.launch {
                                             val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
                                             installMsg = outcome.message
+                                            if (outcome.ok) installedTick++
                                         }
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),

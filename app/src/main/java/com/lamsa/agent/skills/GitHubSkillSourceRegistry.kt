@@ -119,6 +119,9 @@ object GitHubSkillSourceRegistry {
                 message = "Installed built-in skill /${saved.slug} into ${INTERNAL_VAULT_RELATIVE_PATH}.",
             )
         }
+        unsafeSkillReason(source.summary)?.let {
+            return@withContext SkillInstallOutcome(ok = false, message = "Skill rejected: $it")
+        }
         val url = source.rawUrl(rawBaseUrl)
         val req = Request.Builder()
             .url(url)
@@ -138,6 +141,9 @@ object GitHubSkillSourceRegistry {
                 val text = String(rawBytes, StandardCharsets.UTF_8).trim()
                 if (text.isEmpty()) {
                     return@withContext SkillInstallOutcome(ok = false, message = "Downloaded SKILL.md was empty.")
+                }
+                unsafeSkillReason(text)?.let {
+                    return@withContext SkillInstallOutcome(ok = false, message = "Skill rejected: $it")
                 }
                 val saved = saveRawSkill(
                     slug = source.slug,
@@ -166,6 +172,8 @@ object GitHubSkillSourceRegistry {
         appFilesRoot: File,
         sourceRepo: String? = null,
     ): InstalledVaultSkill {
+        require(instructions.isNotBlank()) { "SKILL.md body cannot be empty." }
+        unsafeSkillReason(instructions)?.let { require(false) { "Skill rejected: $it" } }
         val safeSlug = sanitizeSlug(slug)
         val md = buildString {
             appendLine("---")
@@ -195,6 +203,9 @@ object GitHubSkillSourceRegistry {
         val target = File(vaultDir(appFilesRoot), safeSlug)
         return target.exists() && target.deleteRecursively()
     }
+
+    /** Non-null reason when the skill body tries to run dangerous shell commands (same rules as [SkillVault]). */
+    fun unsafeSkillReason(rawMarkdown: String): String? = SkillVault.unsafeReason(rawMarkdown)
 
     fun sanitizeSlug(raw: String): String {
         val cleaned = raw.trim().lowercase(Locale.US)

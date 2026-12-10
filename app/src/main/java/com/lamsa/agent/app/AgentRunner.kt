@@ -185,7 +185,10 @@ class AgentRunner(
     val slashRegistry = com.lamsa.agent.skills.DynamicSlashCommandRegistry { context.filesDir }
 
     /** WP-4: the installed SKILL.md skills, for the on-demand catalog in the system prompt. */
-    private val skillLoader = com.lamsa.agent.skills.SkillLoader(java.io.File(context.filesDir, "lamsa_skills"))
+    private val skillRoots = listOf(
+        java.io.File(context.filesDir, "lamsa_skills"),
+        com.lamsa.agent.skills.GitHubSkillSourceRegistry.vaultDir(context.filesDir),
+    )
 
     private val _currentTask = MutableStateFlow("")
 
@@ -484,7 +487,7 @@ class AgentRunner(
             // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
             // or a connector failing still changes them, and costs that message its cache hit.
             val skills = try {
-                skillLoader.catalog()
+                com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
             } catch (e: Exception) {
                 Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
                 emptyList()

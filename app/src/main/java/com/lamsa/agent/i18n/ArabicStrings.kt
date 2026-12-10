@@ -351,6 +351,10 @@ internal object ArabicStrings {
         "No mail" to "لا بريد",
         "No files" to "لا ملفات",
         "File cannot be read as text" to "تعذّر قراءة الملف كنص",
+        "Skills Vault" to "خزنة المهارات",
+        "installed" to "مثبتة",
+        "available" to "متاحة",
+        "Uninstall" to "إزالة",
     )
     fun translate(english: String): String? = values[english]
 }
