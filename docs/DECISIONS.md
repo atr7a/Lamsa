@@ -18,3 +18,10 @@ Append-only. Each row: conflict, ruling, evidence. No invented middle grounds.
 9. **Resume context is injected as `DeveloperText`, not as part of `instructions`.** Keeps the
    system prompt byte-identical across runs so the provider prompt cache still hits on resumed
    BUILD runs (input-budget compaction untouched).
+10. **`unpack-source-and-build.yml` REMOVED (Phase 7 security).** The bootstrap workflow auto-committed
+    and pushed to main on every push touching itself (contents: write + `git push origin HEAD:main`),
+    violating directive §15 ("CI must remain read-only; no automatic commits from workflows") and the
+    main-protection rule. Its extraction purpose was served long ago (the source tree is the repo).
+11. **`release.yml` contents: write ACCEPTED as the only write exception.** Manual `workflow_dispatch`
+    only, tag-gated, creates a **draft** release; it performs no commits. Every other workflow is
+    `contents: read`. Recorded here so the exception is explicit, not silent.

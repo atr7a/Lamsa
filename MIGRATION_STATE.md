@@ -130,3 +130,15 @@ Phase 6 scope executed (directive §7 UI wiring + §10 honesty):
 - `verificationLabel` is a pure function with its own unit tests; 7 Arabic catalogue fragments added
   (dynamic numerals stay language-neutral).
 - Recorded in `docs/UI_CHANGE_LEDGER.md` (Phase 6 pkg 1 section). No feature removed.
+
+| Phase 7: full regression + security audit + final report | `pre-recovery-8` | local gate 429/0; security audit (log grep, workflows, permissions) clean after workflow removal; APK analysis recorded in docs/RECOVERY_FINAL_REPORT.md |
+
+Phase 7 executed (directive §15, §17):
+- Security audit: sensitive-log grep clean (only token counts + one UI string); 5 `<redacted>` guards;
+  secrets sealed via Keystore-backed SettingsStore; manifest permissions reviewed (runtime-gated).
+- CI workflows: 3 × `contents: read`; `release.yml` = manual dispatch, draft release only (DECISIONS 11);
+  auto-committing `unpack-source-and-build.yml` removed (DECISIONS 10).
+- APK analysis (debug, unzip -l): 1839 entries, uncompressed ≈175.4MB; top: libffmpeg.zip.so 35.6MB,
+  libpython.zip.so 14.3MB (runtime-extracted on-demand), 26 DEX files; on-disk 97,819,566 B.
+- Final report docs written: docs/RECOVERY_FINAL_REPORT.md, docs/TEST_EVIDENCE.md,
+  docs/KNOWN_LIMITATIONS.md.
