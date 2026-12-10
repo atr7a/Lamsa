@@ -603,9 +603,14 @@ fun SettingsScreen(
                 val installedSkillsCount = remember(skillsDialog) {
                     com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
                 }
+                // The real catalog size (bundled + curated GitHub sources), never a hard-coded number.
+                val catalogSkillsCount = remember(skillsDialog) {
+                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.search("").size
+                }
                 SubRow(
                     tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
-                    tr("$installedSkillsCount installed · 100 built-in & GitHub skills", "$installedSkillsCount مثبتة · 100 مهارة مدمجة ومن GitHub"),
+                    // Piecewise so the numbers stay real in both languages (tr matches whole strings).
+                    "$installedSkillsCount " + tr("installed") + " · $catalogSkillsCount " + tr("built-in & GitHub skills"),
                     onClick = { skillsDialog = true },
                 )
             }
@@ -740,10 +745,10 @@ fun SettingsScreen(
             }
 
 
-            Section(tr("Not available on your device") + " (2)")
+            // Google connectors shipped (native sign-in + Drive backup): no longer listed as unavailable.
+            Section(tr("Not available on your device") + " (1)")
             Group {
                 UnavailableRow(tr("Shizuku power tools"), tr("Requires separate setup with elevated permissions"))
-                UnavailableRow(tr("Google account connectors"), tr("Requires account consent"))
             }
             }
         }

@@ -368,6 +368,7 @@ internal object ArabicStrings {
         "File cannot be read as text" to "تعذّر قراءة الملف كنص",
         "Skills Vault" to "خزنة المهارات",
         "installed" to "مثبتة",
+        "built-in & GitHub skills" to "مهارة مدمجة ومن GitHub",
         "available" to "متاحة",
         "Uninstall" to "إزالة",
         "Update" to "تحديث",

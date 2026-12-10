@@ -71,6 +71,35 @@
 | أول APK موقّع + مطابقة SHA-1 | BLOCKED (مالك) | الأسرار تُضاف يدوياً إلى GitHub Actions Secrets، والشهادة تُقارن بعد أول توقيع |
 | اختبارات instrumentation في CI | مؤجل | بند مستقل في backlog (FIX-7)؛ لا يمنع هذه المرحلة |
 
+## المرحلة الثانية — المهارات/المزودون/الكتالوج/MCP/الأدوات
+
+نتيجة الفحص الفعلي على main: معظم بنود هذه المرحلة **منفذة أصلاً ومُختبرة** من الحزم السابقة؛ نُفّذ ما كان ناقصاً فقط.
+
+### ما وُجد منفذاً (بالأدلة)
+| البند من التوجيه | الحالة | الدليل في الكود |
+|---|---|---|
+| تثبيت المهارات من رابط GitHub | منفذ ومختبر | `GitHubSkillSourceRegistry.installFromUserUrl/parseGitHubSkillUrl` + `GitHubSkillUrlParseTest` |
+| استيراد من ملف الجهاز | منفذ | `importSkillFromFile` |
+| سجل + تفعيل/تعطيل/حذف/تحديث/فحص قبل التثبيت/مهارة مخصصة | منفذ | `installSkill/inspectSkill/updateSkill/deleteSkill/createCustomSkill` + `SkillVault.manifest/setEnabled/remove` + `unsafeReason` (رفض المهارات غير الآمنة) |
+| المزودون المتعددون دون استبدال | منفذ ومختبر | `ModelProfile/ModelProfiles` — ملف لكل مزود+موديل، المفتاح في خانة مشفرة مستقلة، `upsert` يحفظ الجميع؛ `ProviderCatalog` بـ13 مزوداً (سحابي/LAN/GGUF) |
+| كتالوج نماذج بقيم مُتحققة فقط | منفذ | `BestModelResolver/BestModelCatalog` — يجلب قائمة /models من API الحقيقي؛ لا يُعرض نموذج إلا من رد فعلي (`rememberListedModels` يُغذّى من الاستجابة فقط)؛ فشل الجلب يُعرض كرسالة سبب لا كقائمة مختلقة |
+| MCP: Streamable HTTP/SSE/قائمة أدوات/استدعاء | منفذ ومختبر | `McpClient` (init→tools/list→tools/call، SSE) + `McpDriveDocsCryptoSyncTest.streamableHttpClientSupportsStatelessPostOnlyServers` |
+| MCP: اختبار قبل "Connected" | منفذ | `Connectors.verifyServer` + `verificationLabel` في `ConnectorsScreen` (زر Check again) |
+| MCP: استيراد mcp.json | منفذ | `Connectors.importMcpConfig` + زر Import mcp.json |
+| MCP: OAuth + تصنيف (hosted/recipe/native) | منفذ | `McpOAuth` + `MassiveMcpCatalog` (اختبار `curatedMcpCatalogContainsNativeToolsRemoteEndpointsAndRealOpenSourceRecipes`) |
+| MCP: stdio محلي | منفذ بشرط | `StdioMcpBridge` — لا يعمل إلا إذا سمحت البيئة؛ البعيد هو الافتراضي |
+| Terminal/Browser/Files مربوطة بعمليات حقيقية | منفذ (مراحل سابقة) | `AndroidSovereignToolBridges.buildAllSovereignModules` → أدوات حقيقية مسجلة في الوكيل |
+
+### ما نُفّذ في هذا الالتزام (كان ناقصاً فعلاً)
+- **FIX-5**: العدد الثابت "100" في الإعدادات استُبدل بعدد الكتالوج الحقيقي (`GitHubSkillSourceRegistry.search("").size`) + عدد المثبتة الفعلي، ببناء قطعي يعمل عربياً وإنجليزياً (`tr` بمطابقة تامة).
+- **FIX-4**: حذف الصف القديم الكاذب "Google account connectors — Requires account consent" من "غير متاح على جهازك" (الميزة منفذة منذ `b2cb579`)؛ بقي Shizuku وحده وهو صادق.
+- مفتاح عربي جديد: "built-in & GitHub skills" → "مهارة مدمجة ومن GitHub".
+
+### ما ناقص في هذه المرحلة (بصدق)
+- **واجهة كتالوج موحّدة** تجلب قوائم النماذج من كل المزودين في شاشة واحدة مع بحث/تصفية: PARTIAL — الأساس موجود (جلب حقيقي لكل مزود + حفظ المُتحقق فقط)، لكن لا توجد شاشة موحّدة متعددة المزودين؛ تُنفذ مع المرحلة 3/4 من إعادة تنظيم الإعدادات.
+- تحديثات المهارات التلقائية (فحص إصدار دوري): التحديث اليدوي موجود (`updateSkill`)، الفحص الدوري غير موجود — يتطلب قراراً بشأن الخدمة الخلفية.
+- عرض "آخر تنفيذ" لكل مهارة: التتبع موجود في TaskLedger، وربطه ببطاقة المهارة UI_ONLY حتى الآن.
+
 ## المراحل التالية (التسلسل من التوجيه)
 
-2: مهارات/مزودون/كتالوج نماذج/MCP/Terminal-Browser-Files · 3: عوالم Live Thinking + المحادثة كمساحة عمل تفاعلية (روابط/مسارات/ملفات مولّدة) · 4: إعادة تنظيم الإعدادات · 5: مساحات المشاريع والذاكرة.
+3: عوالم Live Thinking + المحادثة كمساحة عمل تفاعلية (روابط/مسارات/ملفات مولّدة) · 4: إعادة تنظيم الإعدادات · 5: مساحات المشاريع والذاكرة.
