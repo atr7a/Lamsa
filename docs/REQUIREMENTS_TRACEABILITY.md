@@ -52,3 +52,21 @@ per phase; nothing is marked complete because its documentation exists.
 - Directive Phase 4 (PLAN/BUILD engine) ≈ U3 gate (done, tested); UI part lands in Phase 4/6.
 - Directive Phase 8 ≈ stages 9–12 (done; re-verify only).
 - Directive Phases 2, 3, 5 are genuinely new engineering surface.
+
+## Supplementary directive merge (checkpoint `pre-recovery-4`, SHA base 75441e9)
+
+Source: "LAMSA — PERSONAL AI AGENT PLATFORM EXPANSION". Full mapping + checkpoint:
+`docs/EXPANSION_INTEGRATION.md`. Rows landed in this work package:
+
+| Req | Source | Implementation | Test | Status | Evidence |
+|---|---|---|---|---|---|
+| Inspect-before-install (license/compatibility frontmatter) | Supplement §7.1, anthropics/skills spec | `GitHubSkillSourceRegistry.inspectSkill/inspectText`, nothing written to disk | `SkillUpdateImportTest.inspect*` | IMPLEMENTED_AND_TESTED | code+test |
+| Skill update driven by SHA-256, no fake progress | Supplement §7.2 / Directive §4.2 | `updateSkill` (hash compare, unsafe gate, up-to-date no-op) | `SkillUpdateImportTest.update*` | IMPLEMENTED_AND_TESTED | code+test |
+| Import skill from local file (untrusted until validated) | Supplement §7.2/§7.4 | `importSkillFromFile` (frontmatter required, size cap, unsafe gate) | `SkillUpdateImportTest.import*` | IMPLEMENTED_AND_TESTED | code+test |
+| Agent invocation beyond catalog (`/skill` + prompt injection + trigger match) | Supplement §7.3 | `AgentPrompt.skillCatalog` + `DynamicSlashCommandRegistry` (provider = files root) + `SkillLoader.matchForPrompt` | `SkillUpdateImportTest.installedSkillIsInvocableByTheAgentBeyondTheCatalog` | IMPLEMENTED_AND_TESTED | code+test |
+| No arbitrary skill-count limit | Supplement §7 | vault size storage-bounded only; catalog cap 24 = prompt budget | existing lifecycle tests | IMPLEMENTED_AND_TESTED | code |
+| Multi-file pipeline (refs/checksums/chunking/retrieval) | Directive §5.1–5.3 | `context/MultiFileIntelligence.kt` | `MultiFileIntelligenceTest` | IMPLEMENTED_AND_TESTED | code+test |
+| Consolidation + contradiction recording + dependency graph | Directive §5.2 | `MultiFileIntelligence.analyze` | `MultiFileIntelligenceTest.duplicate*/contradictions*/dependencies*` | IMPLEMENTED_AND_TESTED | code+test |
+| Source-cited unified specification | Directive §5.4 | `buildSpec` with `[ref-N name]` citations + acceptance criteria | `MultiFileIntelligenceTest.unifiedSpec*/directiveStyle*` | IMPLEMENTED_AND_TESTED | code+test |
+| Agent tool for multi-file analysis | Directive §5 | `analyze_documents` ToolModule, DOCUMENT_FORMATS-gated, path-guarded | registered in `AndroidSovereignToolBridges` | IMPLEMENTED_NOT_INTEGRATED (device run pending) | code |
+| Live Thinking rebuild, terminal levels, message actions, file viewers, memory/settings/projects/MCP UX, ecosystem research docs | Supplement §2–§6, §8–§12 | see phase table | — | SCHEDULED (Phase 4–7) | `docs/EXPANSION_INTEGRATION.md` |

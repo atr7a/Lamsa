@@ -40,6 +40,31 @@ data class SkillInstallOutcome(
     val message: String,
 )
 
+/** Real inspect-before-install result: frontmatter facts read from the actual SKILL.md content, nothing written to disk. */
+data class SkillInspection(
+    val ok: Boolean,
+    val message: String,
+    val slug: String,
+    val title: String,
+    val description: String,
+    val license: String?,
+    val compatibility: String?,
+    val repo: String,
+    val category: String,
+    val keywords: List<String>,
+    val contentSha256: String,
+    val sizeBytes: Int,
+)
+
+/** Update result driven by SHA-256 comparison between the installed SKILL.md and the source content. */
+data class SkillUpdateOutcome(
+    val ok: Boolean,
+    val updated: Boolean,
+    val message: String,
+    val previousSha256: String? = null,
+    val newSha256: String? = null,
+)
+
 /**
  * Registry of 100 verifiable skills:
  * - 10 official live GitHub skills from `anthropics/skills` (fetched directly over HTTPS).
@@ -162,6 +187,159 @@ object GitHubSkillSourceRegistry {
                 message = "Failed to install ${source.slug}: ${e.message ?: e.javaClass.simpleName}",
             )
         }
+    }
+
+    /**
+     * Inspect-before-install: fetches (or rebuilds, for bundled entries) the real SKILL.md content,
+     * runs the unsafe-content gate, and reports frontmatter facts (license/compatibility per the
+     * anthropics/skills frontmatter spec). Nothing is written to the vault.
+     */
+    suspend fun inspectSkill(
+        source: GitHubSkillSource,
+        http: OkHttpClient = OkHttpClient(),
+        rawBaseUrl: String = "https://raw.githubusercontent.com",
+    ): SkillInspection {
+        val text = resolveSourceContent(source, http, rawBaseUrl)
+            ?: return SkillInspection(
+                ok = false,
+                message = "Could not fetch ${source.slug} (see message).",
+                slug = source.slug,
+                title = source.title,
+                description = source.summary,
+                license = null,
+                compatibility = null,
+                repo = source.repo,
+                category = source.category,
+                keywords = source.keywords,
+                contentSha256 = "",
+                sizeBytes = 0,
+            )
+        return inspectText(source, text)
+    }
+
+    fun inspectText(source: GitHubSkillSource, text: String): SkillInspection {
+        val unsafe = unsafeSkillReason(text)
+        return SkillInspection(
+            ok = unsafe == null,
+            message = unsafe?.let { "Skill rejected: $it" } ?: "Safe SKILL.md content (${text.length} bytes).",
+            slug = source.slug,
+            title = frontmatterField(text, "title") ?: source.title,
+            description = frontmatterField(text, "description") ?: source.summary,
+            license = frontmatterField(text, "license"),
+            compatibility = frontmatterField(text, "compatibility"),
+            repo = frontmatterField(text, "source") ?: source.repo,
+            category = source.category,
+            keywords = source.keywords,
+            contentSha256 = sha256Hex(text),
+            sizeBytes = text.length,
+        )
+    }
+
+    /**
+     * Real update flow: compares the installed SKILL.md SHA-256 with the source content; only a
+     * changed hash (passing the unsafe gate) is written, so an update never fakes progress.
+     */
+    suspend fun updateSkill(
+        source: GitHubSkillSource,
+        appFilesRoot: File,
+        http: OkHttpClient = OkHttpClient(),
+        rawBaseUrl: String = "https://raw.githubusercontent.com",
+    ): SkillUpdateOutcome = withContext(Dispatchers.IO) {
+        val installedFile = File(File(vaultDir(appFilesRoot), sanitizeSlug(source.slug)), "SKILL.md")
+        if (!installedFile.isFile) {
+            return@withContext SkillUpdateOutcome(ok = false, updated = false, message = "Skill /${source.slug} is not installed.")
+        }
+        val previous = SkillVault.sha256(installedFile)
+        val text = resolveSourceContent(source, http, rawBaseUrl)
+            ?: return@withContext SkillUpdateOutcome(ok = false, updated = false, message = "Could not download ${source.slug} for update.")
+        val candidate = if (source.isBundled) text else ensureFrontmatter(source, text)
+        val newHash = sha256Hex(candidate)
+        if (newHash == previous) {
+            return@withContext SkillUpdateOutcome(
+                ok = true,
+                updated = false,
+                message = "Skill /${source.slug} is already up to date.",
+                previousSha256 = previous,
+                newSha256 = newHash,
+            )
+        }
+        unsafeSkillReason(candidate)?.let {
+            return@withContext SkillUpdateOutcome(
+                ok = false,
+                updated = false,
+                message = "Skill rejected: $it",
+                previousSha256 = previous,
+            )
+        }
+        saveRawSkill(slug = source.slug, rawMarkdown = candidate, appFilesRoot = appFilesRoot)
+        SkillUpdateOutcome(
+            ok = true,
+            updated = true,
+            message = "Updated skill /${source.slug} (${previous.take(8)}… → ${newHash.take(8)}…).",
+            previousSha256 = previous,
+            newSha256 = newHash,
+        )
+    }
+
+    /**
+     * Import a real local SKILL.md file into the vault. Requires genuine frontmatter (must start
+     * with `---`), a resolvable name, and a clean unsafe-content scan. Size-capped like downloads.
+     */
+    fun importSkillFromFile(file: File, appFilesRoot: File): InstalledVaultSkill {
+        require(file.isFile) { "File not found: ${file.name}" }
+        require(file.length() in 1..MAX_SKILL_BYTES.toLong() * 4) {
+            "Skill file is too large (${file.length()} bytes; limit ${MAX_SKILL_BYTES * 4})."
+        }
+        val text = file.readText(StandardCharsets.UTF_8).trim()
+        require(text.startsWith("---")) {
+            "Skill rejected: ${file.name} has no SKILL.md frontmatter (must start with ---)."
+        }
+        val name = frontmatterField(text, "name")
+            ?: frontmatterField(text, "title")
+            ?: file.nameWithoutExtension
+        require(name.isNotBlank()) { "Skill rejected: frontmatter has no usable name." }
+        val raw = if (text.endsWith("\n")) text else "$text\n"
+        unsafeSkillReason(raw)?.let { require(false) { "Skill rejected: $it" } }
+        return saveRawSkill(slug = sanitizeSlug(name), rawMarkdown = raw, appFilesRoot = appFilesRoot)
+    }
+
+    private suspend fun resolveSourceContent(
+        source: GitHubSkillSource,
+        http: OkHttpClient,
+        rawBaseUrl: String,
+    ): String? = withContext(Dispatchers.IO) {
+        if (source.isBundled) return@withContext buildBundledSkillMarkdown(source)
+        val req = Request.Builder()
+            .url(source.rawUrl(rawBaseUrl))
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
+            .get()
+            .build()
+        try {
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val bytes = resp.body?.byteStream()?.use { it.readNBytes(MAX_SKILL_BYTES) } ?: return@withContext null
+                val text = String(bytes, StandardCharsets.UTF_8).trim()
+                text.ifEmpty { null }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Reads one YAML frontmatter key from a SKILL.md document; null when absent or empty. */
+    fun frontmatterField(rawMarkdown: String, key: String): String? {
+        val trimmed = rawMarkdown.trimStart()
+        if (!trimmed.startsWith("---")) return null
+        val endIdx = trimmed.indexOf("\n---", startIndex = 3)
+        if (endIdx <= 3) return null
+        val line = trimmed.substring(3, endIdx).lines().firstOrNull { it.trimStart().startsWith("$key:") } ?: return null
+        val value = line.substringAfter(':').trim().trim('"', '\'')
+        return value.ifEmpty { null }
+    }
+
+    private fun sha256Hex(content: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        return digest.digest(content.toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     fun createCustomSkill(

@@ -355,6 +355,12 @@ internal object ArabicStrings {
         "installed" to "مثبتة",
         "available" to "متاحة",
         "Uninstall" to "إزالة",
+        "Update" to "تحديث",
+        "Category" to "التصنيف",
+        "Source" to "المصدر",
+        "Keywords" to "الكلمات المفتاحية",
+        "Install fetches the real SKILL.md, verifies its structure and rejects unsafe content before anything is written." to
+            "التثبيت يجلب SKILL.md الحقيقي ويتحقق من بنيته ويرفض المحتوى الخطِر قبل كتابة أي شيء.",
     )
     fun translate(english: String): String? = values[english]
 }

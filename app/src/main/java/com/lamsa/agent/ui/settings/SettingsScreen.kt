@@ -919,6 +919,7 @@ fun SettingsScreen(
         var query by remember { mutableStateOf("") }
         var installMsg by remember { mutableStateOf<String?>(null) }
         var installedTick by remember { mutableStateOf(0) }
+        var expandedSlug by remember { mutableStateOf<String?>(null) }
         val filtered = remember(query) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.search(query).take(12) }
         val installedSkills = remember(installedTick) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir) }
         AlertDialog(
@@ -960,6 +961,22 @@ fun SettingsScreen(
                                         Text(inst.description, fontSize = 11.5.sp, color = c.textSub, maxLines = 1)
                                     }
                                     Text(
+                                        tr("Update", "تحديث"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.accentText,
+                                        modifier = Modifier.clickable(role = Role.Button) {
+                                            val source = com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.firstOrNull { it.slug == inst.slug }
+                                            if (source == null) {
+                                                installMsg = "/${inst.slug} has no remote source to update from; it stays as installed."
+                                            } else scope.launch {
+                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.updateSkill(source, context.filesDir, http)
+                                                installMsg = outcome.message
+                                                if (outcome.updated) installedTick++
+                                            }
+                                        },
+                                    )
+                                    Text(
                                         tr("Uninstall", "إزالة"),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -974,27 +991,58 @@ fun SettingsScreen(
                             }
                         }
                         for (src in filtered) {
-                            Row(
+                            Column(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(c.bg)
                                     .clickable(role = Role.Button) {
-                                        scope.launch {
-                                            val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
-                                            installMsg = outcome.message
-                                            if (outcome.ok) installedTick++
-                                        }
+                                        expandedSlug = if (expandedSlug == src.slug) null else src.slug
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("/${src.slug} · ${src.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-                                    Text("${src.repo} — ${src.summary}", fontSize = 11.5.sp, color = c.textSub, maxLines = 2)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("/${src.slug} · ${src.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+                                        Text("${src.repo} — ${src.summary}", fontSize = 11.5.sp, color = c.textSub, maxLines = 2)
+                                    }
+                                    Text(
+                                        tr("Install", "تثبيت"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.accentText,
+                                        modifier = Modifier.clickable(role = Role.Button) {
+                                            scope.launch {
+                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
+                                                installMsg = outcome.message
+                                                if (outcome.ok) installedTick++
+                                            }
+                                        },
+                                    )
                                 }
-                                Text(tr("Install", "تثبيت"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+                                if (expandedSlug == src.slug) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        tr("Category", "التصنيف") + ": ${src.category} · ${tr("Source", "المصدر")}: ${src.repo} (${src.branch}) · ${src.skillPath}",
+                                        fontSize = 11.sp,
+                                        color = c.textSub,
+                                    )
+                                    if (src.keywords.isNotEmpty()) {
+                                        Text(
+                                            tr("Keywords", "الكلمات المفتاحية") + ": ${src.keywords.joinToString(", ")}",
+                                            fontSize = 11.sp,
+                                            color = c.textSub,
+                                        )
+                                    }
+                                    Text(
+                                        tr(
+                                            "Install fetches the real SKILL.md, verifies its structure and rejects unsafe content before anything is written.",
+                                            "التثبيت يجلب SKILL.md الحقيقي ويتحقق من بنيته ويرفض المحتوى الخطِر قبل كتابة أي شيء.",
+                                        ),
+                                        fontSize = 11.sp,
+                                        color = c.textSub,
+                                    )
+                                }
                             }
                         }
                     }

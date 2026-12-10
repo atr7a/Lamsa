@@ -123,7 +123,7 @@ class DocumentFormatTool(
         }
     }
 
-    private fun resolveReadable(rawPath: String): File {
+    fun resolveReadable(rawPath: String): File {
         val cleaned = rawPath.trim().removePrefix("file://")
         require(!cleaned.contains("..")) { "Path traversal is not allowed: $rawPath" }
         val direct = File(cleaned)

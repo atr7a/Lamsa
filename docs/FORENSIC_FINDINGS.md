@@ -239,3 +239,44 @@ Directive §4. Root cause confirmed against code, then repaired:
   catalog (slash-command path already reads the vault; a full
   discover→select→execute tool-loop test is planned with Phase 4
   orchestration tests).
+
+## Phase 2 pkg 2 + Phase 3 resolution status — gate: 415 tests / 0 failures / lintDebug + assembleDebug green / APK debug 97,819,566 B
+
+- **Update flow (RESOLVED).** `GitHubSkillSourceRegistry.updateSkill` compares the installed
+  SKILL.md SHA-256 with the source content (bundled rebuild or HTTPS download); unchanged hash →
+  truthful "already up to date" no-op; changed hash → unsafe-gate → atomic overwrite; not
+  installed → honest refusal. Tests: `SkillUpdateImportTest.updateDetectsChangedRemoteContentByHash`
+  (local HTTP server, two versions), `updateWithUnchangedContentIsANoOp`,
+  `updateRejectsUnsafeRemoteContentAndKeepsTheInstalledFile`, `updateRefusesWhenSkillIsNotInstalled`.
+  UI: Installed rows expose Update (SettingsScreen skills dialog).
+- **Inspect-before-install (RESOLVED).** `inspectSkill/inspectText` report title/description/
+  license/compatibility/repo/category/keywords/content-SHA-256/size from the real SKILL.md without
+  writing to disk; unsafe content reports `ok=false`. UI: tapping a catalog row expands real
+  catalog facts; Install stays an explicit action. Frontmatter keys follow the anthropics/skills
+  spec (license, compatibility).
+- **Local import (RESOLVED).** `importSkillFromFile` requires genuine frontmatter, enforces the
+  download size cap, runs the unsafe gate, and saves into the vault. Tests: valid import reaches
+  `mergedCatalog`; frontmatter-less and unsafe files are refused with reasons.
+- **Agent invocation proof (RESOLVED).** `installedSkillIsInvocableByTheAgentBeyondTheCatalog`
+  proves the full chain: install → `mergedCatalog` entry → `AgentPrompt.skillCatalog` contains
+  name+description → `DynamicSlashCommandRegistry(root=filesRoot)` parses `/slug args` and
+  `buildInjectedPrompt` injects the real instructions with the user arguments →
+  `SkillLoader.matchForPrompt` matches by name. (Fixed a real contract trap: the registry provider
+  takes the app files root, now documented + pinned by this test.)
+- **Phase 3 multi-file intelligence (NEW, IMPLEMENTED_AND_TESTED).**
+  `context/MultiFileIntelligence.kt`: ingestion with per-file refs (`ref-N`), MIME/extension guard,
+  SHA-256, size caps, per-file failure recording (never silent); paragraph-aware chunking with
+  overlap; budgeted term-overlap retrieval with per-document fairness; requirement consolidation
+  (duplicates merged, all source citations kept); contradiction recording for conflicting
+  `subject: value` pairs across documents (never silently resolved, priority = earlier ref unless
+  stated); dependency edges from real cross-document references; unified execution specification
+  with `[ref-N name]` citations, acceptance criteria, and conflict/dependency sections.
+  12 tests in `MultiFileIntelligenceTest`, including PDF/DOCX/XLSX roundtrip through the existing
+  verified formatters and the directive §5.5 three-document stress shape.
+- **`analyze_documents` tool (NEW, IMPLEMENTED_NOT_INTEGRATED / DEVICE_TEST_REQUIRED).**
+  `tools/AnalyzeDocumentsTool.kt` registered in `AndroidSovereignToolBridges` (single ToolExecutor
+  pathway, DOCUMENT_FORMATS-gated, same path-traversal guards as `read_document`).
+- **Expansion addendum integrated at dependency gates** — checkpoint + phase table:
+  `docs/EXPANSION_INTEGRATION.md`; traceability rows appended in
+  `docs/REQUIREMENTS_TRACEABILITY.md`; state now in `MIGRATION_STATE.md` (recovery section);
+  fix history in `docs/ERROR_LEDGER.md`; rulings in `docs/DECISIONS.md`.

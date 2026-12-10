@@ -50,3 +50,23 @@ before the previous one shows `GATE PASSED`.
 | #12 | ~~Settings must show only working switches~~ — CLOSED in stage 7: `WorkingCapabilitiesModel` + Power-capabilities section | ✅ |
 | #13 | ~~Unified `+` attach button~~ — already shipped (Composer `AttachButton` → `AttachSheet`); verified in stage 7 | ✅ |
 | — | MCP kotlin-sdk migration evaluation | 5 |
+
+---
+
+## Sovereign recovery (current execution, post-8-stages)
+
+Living append-only section. Update at the end of every recovery work package.
+
+| Work package | Commit / tag | Gate evidence |
+|---|---|---|
+| Phase 0 forensic baseline | `9beb30e` / `pre-recovery-1` | CI 48417931754 success; 381 tests |
+| Phase 1 agent foundation (F5/F6/F12) | `68b4d76` / `pre-recovery-2` | CI 48422168037 success; 385 tests 0 failures; APK 97,296,824 B |
+| Phase 2 pkg 1: vault→agent integration (F1 core) | `75441e9` / `pre-recovery-3` | CI 48448810930 success; 393 tests 0 failures; APK 97,249,053 B |
+| Phase 2 pkg 2 + Phase 3: update/inspect/import + invocation proof + multi-file intelligence + `analyze_documents` tool | `pre-recovery-4` | local gate BUILD SUCCESSFUL; **415 tests 0 failures**; APK debug 97,819,566 B |
+
+Expansion addendum (أوامر برومبت.md) merged at dependency gates: see
+`docs/EXPANSION_INTEGRATION.md` + `docs/REQUIREMENTS_TRACEABILITY.md` (checkpoint section).
+Conflicts and methodology decisions: `docs/DECISIONS.md`. Fix history: `docs/ERROR_LEDGER.md`.
+
+Next: Phase 2/3 gate report → approval → Phase 4 (PLAN/BUILD compact UI + BUILD resume +
+orchestration tests incl. skill tool-loop proof).

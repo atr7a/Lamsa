@@ -24,6 +24,8 @@ data class SlashCommandEntry(
  * - Real prompt instruction injection when a command or skill is invoked
  */
 class DynamicSlashCommandRegistry(
+    /** Must return the APP FILES ROOT (context.filesDir); the registry resolves
+     *  `.lamsa_internal/skills_vault` from it via [GitHubSkillSourceRegistry.vaultDir] itself. */
     private val vaultRootProvider: () -> File?,
 ) {
     fun allCommands(): List<SlashCommandEntry> {

@@ -90,6 +90,11 @@ object AndroidSovereignToolBridges {
             workspaceRoot = workspaceDir,
             gate = capabilityGate,
         ),
+        // Phase 3 multi-file intelligence: analyze_documents (one task context over several files)
+        AnalyzeDocumentsTool(
+            workspaceRoot = workspaceDir,
+            gate = capabilityGate,
+        ),
         // WP-9 universal converter & archive engine (convert_file / archive_tool)
         ConversionToolModule(
             workspaceRoot = workspaceDir,
