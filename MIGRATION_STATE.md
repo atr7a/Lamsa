@@ -71,7 +71,7 @@ Conflicts and methodology decisions: `docs/DECISIONS.md`. Fix history: `docs/ERR
 Next: Phase 2/3 gate report → approval → Phase 4 (PLAN/BUILD compact UI + BUILD resume +
 orchestration tests incl. skill tool-loop proof).
 
-| Phase 4: PLAN/BUILD orchestration (resume-context injection + plan persistence + composer selector) | `pre-recovery-5` | local gate (see commit); OrchestrationPlanBuildTest 6 cases |
+| Phase 4: PLAN/BUILD orchestration (resume-context injection + plan persistence + composer selector) | `24ac130` / `pre-recovery-5` | **CI 48466800067 success; 421 tests 0 failures**; lintDebug+assembleDebug green; APK 97,819,566 B |
 
 Phase 4 scope executed (directive §3, §6.2, §13-A):
 - `AgentLoop.loop` injects `TaskLedger.renderContextBlock()` as a `DeveloperText`
