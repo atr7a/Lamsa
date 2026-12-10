@@ -243,12 +243,9 @@ fun UserBubble(text: String) {
                 )
             }
             if (remainder.isNotBlank()) {
-                Text(
-                    remainder,
-                    fontSize = 15.sp,
-                    lineHeight = 22.5.sp,
-                    color = pu.text,
-                )
+                // The same linkified renderer as the assistant's answers: bare http(s) URLs and local
+                // file references are tappable in the user's own messages too (long-press still copies).
+                MarkdownText(remainder, color = pu.text)
             }
         }
     }

@@ -24,9 +24,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -37,7 +39,16 @@ import com.lamsa.agent.ui.theme.PlexMono
 import com.lamsa.agent.ui.theme.PuColors
 import com.lamsa.agent.ui.theme.pu
 
-fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedString {
+/**
+ * Renders the spans; [onOpenUrl] and [onOpenPath] receive every http(s) link and every local file
+ * reference the text carries. Defaults do nothing, so pure tests stay pure; the UI passes the real
+ * openers (default browser via ACTION_VIEW, local files via [ChatLinks]).
+ */
+fun List<MdSpan>.toAnnotated(
+    c: PuColors,
+    onOpenUrl: (String) -> Unit = {},
+    onOpenPath: (String) -> Unit = {},
+): AnnotatedString = buildAnnotatedString {
     for (s in this@toAnnotated) {
         val style = SpanStyle(
             fontWeight = if (s.bold) FontWeight.Bold else null,
@@ -47,10 +58,32 @@ fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedStrin
             background = if (s.code) c.sunken else Color.Unspecified,
         )
         val url = s.url
-        if (url != null) {
-            withLink(LinkAnnotation.Url(url, TextLinkStyles(style.copy(color = c.accentText)))) { append(s.text) }
-        } else {
-            withStyle(style) { append(s.text) }
+        val path = s.path
+        val linkStyle = TextLinkStyles(style.copy(color = c.accentText, textDecoration = TextDecoration.Underline))
+        when {
+            path != null -> {
+                // The tag only marks the span; the click goes through our listener, which resolves the
+                // path safely (exists / denied / no viewer) — the OS is never asked to open it directly.
+                withLink(
+                    LinkAnnotation.Url(
+                        ChatLinks.tagFor(path),
+                        linkStyle,
+                        LinkInteractionListener { _ -> onOpenPath(path) },
+                    ),
+                ) { append(s.text) }
+            }
+            url != null -> {
+                // Our listener replaces the default handler so the click goes through the same
+                // https-only ACTION_VIEW path as every other external link in the app.
+                withLink(
+                    LinkAnnotation.Url(
+                        url,
+                        linkStyle,
+                        LinkInteractionListener { _ -> onOpenUrl(url) },
+                    ),
+                ) { append(s.text) }
+            }
+            else -> withStyle(style) { append(s.text) }
         }
     }
 }
@@ -59,13 +92,16 @@ fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedStrin
 @Composable
 fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.text) {
     val c = pu
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val onOpenUrl: (String) -> Unit = remember { { url -> ChatLinks.openUrl(context, url) } }
+    val onOpenPath: (String) -> Unit = remember { { path -> ChatLinks.openPath(context, path) } }
     val blocks = remember(text) { Markdown.parse(text) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (block in blocks) {
             when (block) {
-                is MdBlock.Paragraph -> Text(block.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 25.sp, color = color)
+                is MdBlock.Paragraph -> Text(block.spans.toAnnotated(c, onOpenUrl, onOpenPath), fontSize = 15.sp, lineHeight = 25.sp, color = color)
                 is MdBlock.Heading -> Text(
-                    block.spans.toAnnotated(c),
+                    block.spans.toAnnotated(c, onOpenUrl, onOpenPath),
                     modifier = Modifier.padding(top = 4.dp),
                     fontSize = when (block.level) {
                         1 -> 19.sp
@@ -80,7 +116,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                     for (item in block.items) {
                         Row(Modifier.padding(start = (item.level * 18).dp)) {
                             Text("•", Modifier.width(18.dp), fontSize = 15.sp, lineHeight = 24.sp, color = c.textSub)
-                            Text(item.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 24.sp, color = color)
+                            Text(item.spans.toAnnotated(c, onOpenUrl, onOpenPath), fontSize = 15.sp, lineHeight = 24.sp, color = color)
                         }
                     }
                 }
@@ -97,11 +133,11 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                                 color = c.accentText,
                             )
                             Spacer10()
-                            Text(item.spans.toAnnotated(c), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
+                            Text(item.spans.toAnnotated(c, onOpenUrl, onOpenPath), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
                         }
                     }
                 }
-                is MdBlock.Table -> TableBlock(block, color)
+                is MdBlock.Table -> TableBlock(block, color, onOpenUrl, onOpenPath)
                 is MdBlock.Code -> Box(
                     Modifier
                         .fillMaxWidth()
@@ -119,7 +155,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                 ) {
                     Box(Modifier.padding(start = 10.dp).width(3.dp).height(22.dp).background(c.accent, RoundedCornerShape(2.dp)))
                     Text(
-                        block.spans.toAnnotated(c),
+                        block.spans.toAnnotated(c, onOpenUrl, onOpenPath),
                         Modifier.padding(start = 10.dp, end = 12.dp),
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
@@ -141,7 +177,7 @@ private fun Spacer10() = Box(Modifier.width(10.dp))
  * widths follow when the downloaded font arrives. Scrolls sideways only when the columns cannot all fit.
  */
 @Composable
-private fun TableBlock(table: MdBlock.Table, color: Color) {
+private fun TableBlock(table: MdBlock.Table, color: Color, onOpenUrl: (String) -> Unit, onOpenPath: (String) -> Unit) {
     val c = pu
     val shape = RoundedCornerShape(14.dp)
     BoxWithConstraints(
@@ -155,11 +191,11 @@ private fun TableBlock(table: MdBlock.Table, color: Color) {
         Layout(
             content = {
                 for (cell in table.header) {
-                    Text(cell.toAnnotated(c), fontSize = 12.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+                    Text(cell.toAnnotated(c, onOpenUrl, onOpenPath), fontSize = 12.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
                 }
                 Box(Modifier.background(c.lineSoft))
                 for (row in table.rows) {
-                    for (cell in row) Text(cell.toAnnotated(c), fontSize = 14.sp, lineHeight = 21.sp, color = color)
+                    for (cell in row) Text(cell.toAnnotated(c, onOpenUrl, onOpenPath), fontSize = 14.sp, lineHeight = 21.sp, color = color)
                 }
             },
             modifier = Modifier.horizontalScroll(rememberScrollState()),

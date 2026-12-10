@@ -8,6 +8,8 @@ data class MdSpan(
     val code: Boolean = false,
     /** Set on a link's text: the http(s) address it opens. */
     val url: String? = null,
+    /** Set on a span that is a local file path the app can try to open (or honestly report missing). */
+    val path: String? = null,
 )
 
 data class MdListItem(val spans: List<MdSpan>, val level: Int)
@@ -44,6 +46,18 @@ object Markdown {
     private val quote = Regex("""^\s{0,3}>\s?(.*)$""")
     private val tableSeparator = Regex("""^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$""")
     private val httpUrl = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+
+    // A bare URL in running text (no [label](...) around it). Only http(s): anything else
+    // (javascript:, file:, intent:…) is never turned into a link.
+    private val bareUrl = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+
+    // A local file path as the user or the agent writes it: public storage, /sdcard alias, or the
+    // app's own private data. /Android/data/… is deliberately excluded: on Android 11+ it is not
+    // accessible, so claiming a link there would be a placebo.
+    private val pathPrefix = Regex(
+        """/(?:storage/emulated/0|sdcard|data/user/0|data/data)/[^\s<>"']+""",
+        RegexOption.IGNORE_CASE,
+    )
     private val openLink = Regex("""\[[^\]\n]*(?:](?:\((?:h|ht|htt|https?(?::/{0,2}\S*)?)?)?)?""", RegexOption.IGNORE_CASE)
 
     // Added by OpenAI's hosted web search to the addresses it cites. Group 2 is a following parameter's "&".
@@ -223,7 +237,13 @@ object Markdown {
                 val end = text.indexOf('`', i + 1)
                 if (end > i + 1) {
                     flush()
-                    out += MdSpan(text.substring(i + 1, end), bold = bold, italic = italic, code = true, url = url)
+                    val content = text.substring(i + 1, end)
+                    // A single code token that is a local path (the usual way agent output names files)
+                    // stays monospace but becomes an openable reference.
+                    val asPath = if (url == null && !content.contains(' ') && !content.contains("/Android/data/", ignoreCase = true) &&
+                        !content.contains("/..") && looksLikeFilePath(content) && content.startsWith("/")
+                    ) content else null
+                    out += MdSpan(content, bold = bold, italic = italic, code = true, url = url, path = asPath)
                     i = end + 1
                     continue
                 }
@@ -235,6 +255,32 @@ object Markdown {
                     parseInline(link.label, bold = bold, italic = italic, url = link.url, out)
                     i = link.end
                     continue
+                }
+            }
+            // A bare http(s) URL in running text becomes a link (never inside another link's label).
+            if (url == null && (c == 'h' || c == 'H') && i == 0 || url == null && (c == 'h' || c == 'H') && !text[i - 1].isLetterOrDigit()) {
+                bareUrl.matchAt(text, i)?.let { m ->
+                    val (value, end) = trimmedToken(text, m.value, i)
+                    if (end > i) {
+                        flush()
+                        out += MdSpan(text.substring(i, end), bold = bold, italic = italic, url = value)
+                        i = end
+                        continue
+                    }
+                }
+            }
+            // A local file path becomes an openable reference (outside link labels, not /Android/data).
+            if (url == null && c == '/' && (i == 0 || !text[i - 1].isLetterOrDigit() && text[i - 1] != '/')) {
+                pathPrefix.matchAt(text, i)?.let { m ->
+                    if (!m.value.contains("/Android/data/", ignoreCase = true) && !m.value.contains("/..")) {
+                        val (value, end) = trimmedToken(text, m.value, i)
+                        if (end > i && looksLikeFilePath(value)) {
+                            flush()
+                            out += MdSpan(text.substring(i, end), bold = bold, italic = italic, path = value)
+                            i = end
+                            continue
+                        }
+                    }
                 }
             }
             if (!bold && (text.startsWith("**", i) || text.startsWith("__", i))) {
@@ -262,6 +308,30 @@ object Markdown {
         flush()
     }
 
+    /**
+     * Trailing punctuation that is sentence text, not part of the token: the token matched at [start]
+     * ends at start+[token].length, minus any trailing `,.;:!?…»"'` and an unbalanced `)`.
+     * Returns the value to link and the end index inside [text].
+     */
+    internal fun trimmedToken(text: String, token: String, start: Int): Pair<String, Int> {
+        var end = start + token.length
+        var value = token
+        while (value.isNotEmpty() && value.last() in ".,,;:!?…»\"'”’)" ) {
+            // A URL balanced inside its own parentheses, e.g. (https://en.wikipedia.org/wiki/A_(b)), keeps the `)`.
+            if (value.last() == ')' && value.count { it == '(' } >= value.count { it == ')' }) break
+            value = value.dropLast(1)
+            end--
+        }
+        return value to end
+    }
+
+    /** Only files become openable references: the last segment must carry an extension-like dot. */
+    internal fun looksLikeFilePath(path: String): Boolean {
+        if (path.length > 512 || path.contains(' ')) return false
+        val last = path.substringAfterLast('/', "")
+        return last.contains('.') && !last.startsWith(".") && !last.endsWith(".")
+    }
+
     /** Index of a closing single `*` (not part of `**`, not after whitespace), or -1. */
     private fun findItalicEnd(text: String, from: Int): Int {
         var j = from
@@ -283,7 +353,7 @@ object Markdown {
         for (s in spans) {
             if (s.text.isEmpty()) continue
             val last = merged.lastOrNull()
-            if (last != null && last.bold == s.bold && last.italic == s.italic && last.code == s.code && last.url == s.url) {
+            if (last != null && last.bold == s.bold && last.italic == s.italic && last.code == s.code && last.url == s.url && last.path == s.path) {
                 merged[merged.lastIndex] = last.copy(text = last.text + s.text)
             } else {
                 merged += s
