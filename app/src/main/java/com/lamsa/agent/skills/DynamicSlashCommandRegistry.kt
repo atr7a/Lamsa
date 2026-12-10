@@ -59,7 +59,7 @@ class DynamicSlashCommandRegistry(
      * Empty list once the user has already completed a space and started writing arguments,
      * unless [includeWhenArgumentsPresent] is true.
      */
-    fun suggestionsFor(rawInput: String, limit: Int = 8): List<SlashCommandEntry> {
+    fun suggestionsFor(rawInput: String, limit: Int = 24): List<SlashCommandEntry> {
         val trimmed = rawInput.trimStart()
         if (!trimmed.startsWith("/")) return emptyList()
         if (trimmed.contains(' ') || trimmed.contains('\n')) return emptyList()
@@ -146,6 +146,13 @@ class DynamicSlashCommandRegistry(
                 description = "Browse Drive files/folders and read or upload user-selected files. Full app backup/restore is not active yet.",
                 instructions = "Use `gdrive_list_files`, `gdrive_create_folder`, `gdrive_read_file`, or `gdrive_write_file` only when Google Drive MCP is enabled and authenticated. Do not claim these tools back up or restore the complete Lamsa app state.",
                 badgeColorHex = 0xFFD97706L,
+            ),
+            SlashCommandEntry(
+                command = "/deep",
+                title = "Deep research",
+                description = "Search several independent sources, compare them, and cite what was actually retrieved.",
+                instructions = "The user asked for deep research. Use web fetch / search tools that are actually enabled. Open more than one source. For each source record the URL and one concrete finding. Do not invent pages you did not retrieve. End with what is agreed, what conflicts, and what is still unknown. If search tools are disabled, say so instead of pretending you searched.",
+                badgeColorHex = 0xFF0369A1L,
             ),
             SlashCommandEntry(
                 command = "/skill",

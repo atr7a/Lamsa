@@ -926,6 +926,7 @@ fun SettingsScreen(
     }
     if (skillsDialog) {
         var query by remember { mutableStateOf("") }
+        var skillUrl by remember { mutableStateOf("") }
         var installMsg by remember { mutableStateOf<String?>(null) }
         var installedTick by remember { mutableStateOf(0) }
         var expandedSlug by remember { mutableStateOf<String?>(null) }
@@ -945,6 +946,32 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CompatibleField(query, { query = it }, tr("Search anthropics/skills, pdf, kotlin…", "ابحث في anthropics/skills أو pdf…"), secret = false)
+                    CompatibleField(
+                        skillUrl,
+                        { skillUrl = it; installMsg = null },
+                        tr("GitHub link to a SKILL.md or a repo", "رابط GitHub لمهارة أو مستودع"),
+                        secret = false,
+                    )
+                    Text(
+                        tr("Install from link", "ثبّت من الرابط"),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.accentText,
+                        modifier = Modifier.clickable(role = Role.Button, enabled = skillUrl.isNotBlank()) {
+                            scope.launch {
+                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installFromUserUrl(
+                                    skillUrl,
+                                    context.filesDir,
+                                    http,
+                                )
+                                installMsg = outcome.message
+                                if (outcome.ok) {
+                                    skillUrl = ""
+                                    installedTick++
+                                }
+                            }
+                        },
+                    )
                     installMsg?.let { Text(it, fontSize = 12.sp, color = c.accentText) }
                     Column(
                         Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),

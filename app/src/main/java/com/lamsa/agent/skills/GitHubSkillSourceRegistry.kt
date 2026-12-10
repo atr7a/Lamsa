@@ -34,6 +34,13 @@ data class InstalledVaultSkill(
     val badgeColorHex: Long = 0xFF6D28D9L,
 )
 
+data class ParsedGitHubSkillUrl(
+    val repo: String,
+    val branch: String,
+    val skillPath: String,
+    val slug: String,
+)
+
 data class SkillInstallOutcome(
     val ok: Boolean,
     val skill: InstalledVaultSkill? = null,
@@ -124,6 +131,68 @@ object GitHubSkillSourceRegistry {
             .sortedByDescending { it.second }
             .take(limit)
             .map { it.first }
+    }
+
+    suspend fun installFromUserUrl(
+        rawUrl: String,
+        appFilesRoot: File,
+        http: OkHttpClient = OkHttpClient(),
+    ): SkillInstallOutcome {
+        val parsed = parseGitHubSkillUrl(rawUrl)
+            ?: return SkillInstallOutcome(
+                ok = false,
+                message = "Not a GitHub skill link. Use https://github.com/owner/repo or a raw SKILL.md URL.",
+            )
+        val source = GitHubSkillSource(
+            slug = parsed.slug,
+            repo = parsed.repo,
+            branch = parsed.branch,
+            skillPath = parsed.skillPath,
+            title = parsed.slug,
+            category = "Imported",
+            summary = "Imported from ${parsed.repo}",
+            keywords = listOf("imported", parsed.slug),
+        )
+        return installSkill(source, appFilesRoot, http)
+    }
+
+    fun parseGitHubSkillUrl(raw: String): ParsedGitHubSkillUrl? {
+        val trimmed = raw.trim().removeSuffix("/")
+        if (trimmed.isEmpty()) return null
+        val noQuery = trimmed.substringBefore('?').substringBefore('#')
+        val rawMatch = Regex(
+            """^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$""",
+            RegexOption.IGNORE_CASE,
+        ).matchEntire(noQuery)
+        if (rawMatch != null) {
+            val owner = rawMatch.groupValues[1]
+            val repo = rawMatch.groupValues[2]
+            val branch = rawMatch.groupValues[3]
+            var path = rawMatch.groupValues[4]
+            if (!path.endsWith("SKILL.md", ignoreCase = true)) path = "$path/SKILL.md"
+            return ParsedGitHubSkillUrl("$owner/$repo", branch, path, slugFromPath(path, repo))
+        }
+        val gh = Regex(
+            """^https://github\.com/([^/]+)/([^/]+)(?:/(blob|tree)/([^/]+)(?:/(.+))?)?$""",
+            RegexOption.IGNORE_CASE,
+        ).matchEntire(noQuery) ?: return null
+        val owner = gh.groupValues[1]
+        val repo = gh.groupValues[2]
+        val kind = gh.groupValues[3]
+        val branch = gh.groupValues[4].ifBlank { "main" }
+        var path = gh.groupValues[5]
+        if (kind.isBlank()) {
+            path = "SKILL.md"
+        } else if (!path.endsWith("SKILL.md", ignoreCase = true)) {
+            path = if (path.isBlank()) "SKILL.md" else "$path/SKILL.md"
+        }
+        return ParsedGitHubSkillUrl("$owner/$repo", branch, path, slugFromPath(path, repo))
+    }
+
+    private fun slugFromPath(path: String, repo: String): String {
+        val parent = path.substringBeforeLast("/").substringAfterLast("/").ifBlank { repo }
+        val base = if (parent.equals("skills", ignoreCase = true) || parent.isBlank()) repo else parent
+        return sanitizeSlug(base)
     }
 
     suspend fun installSkill(
