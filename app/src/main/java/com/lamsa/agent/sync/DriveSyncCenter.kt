@@ -2,6 +2,7 @@ package com.lamsa.agent.sync
 
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.AuthMode
+import com.lamsa.agent.chat.AttachmentsColumn
 import com.lamsa.agent.connectors.AppDataBackupFile
 import com.lamsa.agent.connectors.DriveAppDataBackup
 import com.lamsa.agent.connectors.GoogleDriveBackupAndMcp
@@ -11,9 +12,6 @@ import com.lamsa.agent.skills.GitHubSkillSourceRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -49,7 +47,8 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         val file = appData.uploadBackup(envelope.toByteArray(Charsets.UTF_8))
         return AppSyncOutcome(
             ok = true,
-            message = "Backed up ${bundle.skills.size} skill(s) and the index of ${conversationCount(bundle)} conversation(s). " +
+            message = "Backed up ${bundle.skills.size} skill(s) and " +
+                "${messageCount(bundle)} message(s) across ${conversationCount(bundle)} conversation(s). " +
                 "File ${file.name} (${file.sizeBytes} B, ${file.modifiedTime}).",
             fileId = file.id,
             sizeBytes = file.sizeBytes,
@@ -60,7 +59,9 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
     /**
      * Restore from the private space: download, decrypt with the passphrase, validate format and skill
      * names, and only then apply. Nothing local is touched before the backup passes validation; every
-     * failure comes back as the exact reason.
+     * failure comes back as the exact reason. Conversations go back into the real chat store through
+     * [ChatRepository.importRestored] (atomic, ids and timestamps preserved, existing chats untouched)
+     * and the reported numbers are read back from the store, not assumed.
      */
     suspend fun restoreFromAppData(passphrase: String): RestoreOutcome {
         val files = appData.listBackups()
@@ -72,30 +73,74 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         validateBundle(bundle)?.let { return RestoreOutcome(false, it, 0) }
         val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
         result.apiKeyVault?.let { vault -> applyApiKeyVault(vault) }
+        val conversationPart = restoreConversations(bundle.conversationsJson)
         val vaultNote = if (result.apiKeyVault != null) " Provider keys were reapplied." else ""
         return RestoreOutcome(
             ok = true,
-            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and the index of " +
-                "${conversationCount(bundle)} conversation(s) from the backup of ${file.modifiedTime}.$vaultNote",
+            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and " +
+                "$conversationPart from the backup of ${file.modifiedTime}.$vaultNote",
             skillsApplied = applied,
         )
+    }
+
+    /**
+     * The conversations payload of a backup, imported for real and then verified: the numbers in the
+     * returned sentence are counted back from the chat store, so the message can only say "restored"
+     * when the rows are actually there.
+     */
+    private suspend fun restoreConversations(conversationsJson: String): String {
+        val decoded = ConversationBackup.decode(conversationsJson)
+        val conversations = decoded.conversations
+            ?: return "conversations not restored (${decoded.unsupportedReason})"
+        if (conversations.isEmpty()) return "0 conversations (the backup held none)"
+        val report = AppGraph.chats.importRestored(ConversationBackup.toRestored(conversations))
+        val summary = ConversationBackup.importSummary(report, decoded.legacy)
+        if (report.failed) return summary
+        // Verify against the store before claiming success.
+        val storedIds = AppGraph.chats.conversations().first().map { it.id }.toSet()
+        val verifiedConversations = conversations.count { it.id in storedIds }
+        var verifiedMessages = 0
+        for (conversation in conversations) {
+            if (conversation.id in storedIds) {
+                verifiedMessages += AppGraph.chats.messages(conversation.id).first().size
+            }
+        }
+        return "$summary — verified: $verifiedConversations conversation(s) and $verifiedMessages message(s) present"
     }
 
     /** The backup that really exists in the private space right now, or null (nothing / not reachable). */
     suspend fun backupInfo(): AppDataBackupFile? = runCatching { appData.listBackups().firstOrNull() }.getOrNull()
 
     /**
-     * A snapshot of the small app data set: every installed vault skill's SKILL.md and the conversation
-     * index (ids and titles, never message bodies). The PIN-sealed API-key vault is sealed over this
-     * bundle by [AutoSyncManager.buildEncryptedPayload] at sync time.
+     * A snapshot of the small app data set: every installed vault skill's SKILL.md and the conversations
+     * with their full messages (ids, roles, texts, steps, timestamps and attachment records) so a restore
+     * puts the real chats back. The PIN-sealed API-key vault is sealed over this bundle by
+     * [AutoSyncManager.buildEncryptedPayload] at sync time.
      */
     suspend fun buildSnapshot(): LamsaBackupBundle {
         val conversations = runCatching {
-            AppGraph.chats.conversations().first().map { SnapshotConversation(it.id, it.title, it.updatedAt) }
+            AppGraph.chats.conversations().first().map { conversation ->
+                ConversationBackup.BackupConversation(
+                    id = conversation.id,
+                    title = conversation.title,
+                    updatedAt = conversation.updatedAt,
+                    thirdPartySeen = AppGraph.chats.thirdPartySeen(conversation.id),
+                    messages = AppGraph.chats.messages(conversation.id).first().map { message ->
+                        ConversationBackup.BackupMessage(
+                            id = message.id,
+                            role = message.role.name,
+                            text = message.text,
+                            steps = message.steps.map { it.text },
+                            createdAt = message.createdAt,
+                            attachmentsJson = AttachmentsColumn.encode(message.attachments),
+                        )
+                    },
+                )
+            }
         }.getOrDefault(emptyList())
         return LamsaBackupBundle(
             skills = skillsSnapshot(skillRoot(appFilesRoot)),
-            conversationsJson = Json.encodeToString(conversationList, conversations),
+            conversationsJson = ConversationBackup.encode(conversations),
         )
     }
 
@@ -121,11 +166,11 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         val bundle = result.bundle ?: return RestoreOutcome(false, result.message, 0)
         val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
         result.apiKeyVault?.let { vault -> applyApiKeyVault(vault) }
+        val conversationPart = restoreConversations(bundle.conversationsJson)
         val vaultNote = if (result.apiKeyVault != null) " Provider keys were reapplied." else ""
         return RestoreOutcome(
             ok = true,
-            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and the index of " +
-                "${conversationCount(bundle)} conversation(s).$vaultNote",
+            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and $conversationPart.$vaultNote",
             skillsApplied = applied,
         )
     }
@@ -146,7 +191,7 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
 
         /** What this build's backup actually contains; the UI quotes it verbatim. */
         fun snapshotContents(): String =
-            "installed skills · conversation index · provider API keys (PIN-sealed AES-256-GCM)"
+            "installed skills · conversations with their messages · provider API keys (PIN-sealed AES-256-GCM)"
 
         /** Skills live in the same vault root the installer uses. */
         fun skillRoot(appFilesRoot: File): File = GitHubSkillSourceRegistry.vaultDir(appFilesRoot)
@@ -172,14 +217,12 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
                 }.isSuccess
             }
 
-        @Serializable
-        private data class SnapshotConversation(val id: Long, val title: String, val updatedAt: Long)
-
-        private val conversationList = ListSerializer(SnapshotConversation.serializer())
-
         private fun conversationCount(bundle: LamsaBackupBundle): Int =
+            runCatching { ConversationBackup.decode(bundle.conversationsJson).conversations.orEmpty().size }.getOrDefault(0)
+
+        private fun messageCount(bundle: LamsaBackupBundle): Int =
             runCatching {
-                Json.decodeFromString(conversationList, bundle.conversationsJson).size
+                ConversationBackup.decode(bundle.conversationsJson).conversations.orEmpty().sumOf { it.messages.size }
             }.getOrDefault(0)
     }
 }

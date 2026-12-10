@@ -142,12 +142,14 @@ class GoogleAuth(
 
     /**
      * Forgets the tokens (the client ID stays for the next connect) and, with [revoke], asks Google to revoke the
-     * grant. Revoking is best effort: the tokens are gone from the phone either way.
+     * grant. Revoking is best effort: the tokens are gone from the phone either way. The native flag is cleared
+     * with everything else, so [GoogleConfig.connected] really turns false — a disconnected Google never still
+     * shows as connected in the UI.
      */
     suspend fun disconnect(revoke: Boolean = true) {
         store.load()
         val old = store.google.value?.tokens
-        store.updateGoogle { it?.copy(tokens = null, email = null) }
+        store.updateGoogle { it?.copy(tokens = null, email = null, native = false) }
         if (!revoke || old == null) return
         try {
             OAuthTokenEndpoint.revoke(http, revokeUrl, old.refreshToken ?: old.accessToken)

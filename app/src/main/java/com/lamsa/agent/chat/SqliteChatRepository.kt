@@ -128,6 +128,72 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
         attachmentsDir?.let { dir -> withContext(Dispatchers.IO) { AttachmentFiles.delete(files, dir) } }
     }
 
+    /**
+     * One atomic transaction: every conversation and message from the backup is inserted with its own id,
+     * ordering and timestamps, or — if anything fails — the transaction rolls back and the database is left
+     * exactly as it was. An id already on the phone is skipped untouched, so a restore never deletes or
+     * overwrites current chats. Media attachment files are not in the backup; pointers whose file is gone
+     * are dropped (and counted) rather than stored dead, text attachments survive in full.
+     */
+    override suspend fun importRestored(conversations: List<RestoredConversation>): ImportReport =
+        withContext(Dispatchers.IO) {
+            val db = helper.writableDatabase
+            db.beginTransaction()
+            val report = try {
+                var imported = 0
+                var messages = 0
+                var skipped = 0
+                var dropped = 0
+                for (conversation in conversations) {
+                    val exists = db.rawQuery(
+                        "SELECT 1 FROM conversations WHERE id = ?", arrayOf(conversation.id.toString()),
+                    ).use { it.moveToFirst() }
+                    if (exists) {
+                        skipped++
+                        continue
+                    }
+                    db.insertOrThrow("conversations", null, ContentValues().apply {
+                        put("id", conversation.id)
+                        put("title", conversation.title)
+                        put("updated_at", conversation.updatedAt)
+                        put("third_party_seen", if (conversation.thirdPartySeen) 1 else 0)
+                    })
+                    imported++
+                    for (message in conversation.messages) {
+                        val messageExists = db.rawQuery(
+                            "SELECT 1 FROM messages WHERE id = ?", arrayOf(message.id.toString()),
+                        ).use { it.moveToFirst() }
+                        if (messageExists) continue
+                        val kept = message.attachments.filter { a ->
+                            if (a.file == null) true
+                            else attachmentsDir != null && AttachmentFiles.resolve(a, attachmentsDir)?.isFile == true
+                        }
+                        dropped += message.attachments.size - kept.size
+                        db.insertOrThrow("messages", null, ContentValues().apply {
+                            put("id", message.id)
+                            put("conversation_id", conversation.id)
+                            put("role", message.role.name)
+                            put("text", message.text)
+                            put("steps_json", StepsCodec.encode(message.steps))
+                            put("created_at", message.createdAt)
+                            // Result cards and reply extras are UI run artifacts, not backup data: a restored
+                            // message carries its text, steps and attachments only.
+                            AttachmentsColumn.encode(kept)?.let { put("attachments_json", it) }
+                        })
+                        messages++
+                    }
+                }
+                ImportReport(imported, messages, skipped, dropped)
+            } catch (e: Exception) {
+                // The transaction is not marked successful: everything above rolls back, nothing partial stays.
+                ImportReport(0, 0, 0, 0, failed = true, reason = e.message ?: e.javaClass.simpleName)
+            } finally {
+                db.endTransaction()
+            }
+            if (!report.failed && (report.conversations > 0 || report.messages > 0)) version.update { it + 1 }
+            report
+        }
+
     override suspend fun thirdPartySeen(conversationId: Long): Boolean = withContext(Dispatchers.IO) {
         helper.readableDatabase.rawQuery(
             "SELECT third_party_seen FROM conversations WHERE id = ?",

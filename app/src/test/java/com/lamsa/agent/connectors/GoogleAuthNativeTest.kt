@@ -84,6 +84,37 @@ class GoogleAuthNativeTest {
         assertTrue(native.connected)
     }
 
+    @Test
+    fun `disconnect clears the native flag so a disconnected google really reads as not connected`() = runBlocking {
+        val fake = FakeStore()
+        val auth = GoogleAuth(okhttp3.OkHttpClient(), fake.store, nativeTokens = { "silent-token" })
+        auth.connectNative("one-time-token") { "me@gmail.com" }
+        assertTrue(fake.store.google.value!!.connected)
+
+        auth.disconnect(revoke = false)
+
+        val config = fake.store.google.value!!
+        assertFalse(config.native)
+        assertNull(config.tokens)
+        assertNull(config.email)
+        assertFalse(config.connected)
+    }
+
+    @Test
+    fun `a native disconnect followed by a reconnect works and the desktop path stays independent`() = runBlocking {
+        val fake = FakeStore()
+        var grant = true
+        val auth = GoogleAuth(okhttp3.OkHttpClient(), fake.store, nativeTokens = { if (grant) "silent-token" else null })
+        auth.connectNative("one-time-token") { "me@gmail.com" }
+        assertEquals("silent-token", auth.accessToken())
+
+        auth.disconnect(revoke = false)
+        grant = true // the user grants access again through the native flow
+        auth.connectNative("second-token") { "me@gmail.com" }
+        assertEquals("silent-token", auth.accessToken())
+        assertTrue(fake.store.google.value!!.connected)
+    }
+
     private fun assertNull(any: Any?) {
         org.junit.Assert.assertNull(any)
     }

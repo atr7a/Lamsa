@@ -3,6 +3,7 @@ package com.lamsa.agent.chat
 import com.lamsa.agent.cards.CardSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -45,10 +46,74 @@ interface ChatRepository {
     /** Records [thirdPartySeen] for the conversation; it is never cleared. */
     suspend fun markThirdPartySeen(conversationId: Long)
 
+    /**
+     * Imports conversations from a backup, merging into what is already on the phone: an id that exists
+     * locally is skipped untouched, so a restore can never delete or overwrite current chats. The default
+     * goes through the regular write path (new ids are assigned); the SQLite implementation overrides it
+     * with one atomic transaction that preserves the backup's conversation and message ids, ordering and
+     * timestamps, so an interrupted import leaves the database exactly as it was.
+     */
+    suspend fun importRestored(conversations: List<RestoredConversation>): ImportReport {
+        val existing = conversations().first().map { it.id }.toSet()
+        var imported = 0
+        var messages = 0
+        var skipped = 0
+        for (conversation in conversations) {
+            if (conversation.id in existing) {
+                skipped++
+                continue
+            }
+            // The default path cannot choose the row id; only the SQLite implementation restores the
+            // backup's ids, so this best-effort path appends the messages to the new conversation in order.
+            val newId = createConversation(conversation.title)
+            if (newId == NO_MESSAGE) {
+                skipped++
+                continue
+            }
+            imported++
+            for (message in conversation.messages) {
+                val stored = addMessage(newId, message.role, message.text, message.steps, attachments = message.attachments)
+                if (stored != NO_MESSAGE) messages++
+            }
+            if (conversation.thirdPartySeen) markThirdPartySeen(newId)
+        }
+        return ImportReport(conversations = imported, messages = messages, skippedConversations = skipped)
+    }
+
     companion object {
         const val NO_MESSAGE = -1L
     }
 }
+
+/** One message to import back from a backup, exactly as it was stored. */
+data class RestoredMessage(
+    val id: Long,
+    val role: MessageRole,
+    val text: String,
+    val steps: List<StepLog> = emptyList(),
+    val createdAt: Long,
+    val attachments: List<Attachment> = emptyList(),
+)
+
+/** One conversation to import back from a backup, with its own id, ordering and timestamps. */
+data class RestoredConversation(
+    val id: Long,
+    val title: String,
+    val updatedAt: Long,
+    val thirdPartySeen: Boolean = false,
+    val messages: List<RestoredMessage> = emptyList(),
+)
+
+/** What a restore actually wrote, read back from the real writes — never an estimate. */
+data class ImportReport(
+    val conversations: Int,
+    val messages: Int,
+    val skippedConversations: Int,
+    /** Attachments whose image/media file no longer exists on this phone (the files are not in the backup). */
+    val droppedAttachments: Int = 0,
+    val failed: Boolean = false,
+    val reason: String? = null,
+)
 
 /** steps_json: a JSON array of step texts. A value that does not parse reads as no steps. */
 object StepsCodec {

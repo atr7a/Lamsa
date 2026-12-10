@@ -42,12 +42,22 @@ from the package name and the signing certificate, so:
 Backups live in Drive's `appDataFolder` space (hidden from the user's normal Drive, readable only by
 this app, authorized by the narrow `drive.appdata` scope). Exactly one file is kept —
 `lamsa-backup-latest.enc.json` — and every new backup **updates it in place** (never duplicates).
-Content is the existing Lamsa bundle (formatVersion 1: installed vault skills, conversation index —
-ids/titles only — and the PIN-sealed provider-key vault) sealed by `AutoSyncManager` with
+Content is the existing Lamsa bundle (formatVersion 1: installed vault skills, conversations with
+their full messages — ids, roles, texts, steps, timestamps and attachment records, under the payload's
+own `schema: 2` marker — and the PIN-sealed provider-key vault) sealed by `AutoSyncManager` with
 AES-256-GCM under a passphrase only the user knows. Google stores ciphertext only.
 
+Backups made by older versions hold only the conversation index (ids/titles); they still restore —
+as titled conversations without message bodies, stated plainly in the restore message. Newer-schema
+payloads are refused with the exact reason, never half-applied.
+
 Restore downloads, decrypts, and **validates** (format version, skill-name safety) *before* anything
-local is touched; the UI states plainly that restore replaces applied skills and provider keys.
+local is touched; then conversations are imported in **one atomic transaction** that preserves each
+conversation's and message's id, ordering and timestamps, skips ids that already exist on the phone
+(so a restore can never delete or overwrite current chats), drops pointers to attachment files that
+are not on this phone (the files themselves are not in the backup) and rolls back completely on any
+failure. The success message reports counts **verified by reading them back** from the chat store.
+The UI states plainly that restore replaces applied skills and provider keys.
 Losing the passphrase means the backup cannot be decrypted by anyone — there is no recovery path,
 and Lamsa does not pretend otherwise.
 
@@ -94,5 +104,8 @@ through the provider, appData create-vs-update against a fake Drive endpoint, ba
 **DEVICE_TEST_REQUIRED** (documented in docs/KNOWN_LIMITATIONS.md, never claimed done):
 - Live `AuthorizationClient` consent + silent re-authorization on a real device with Play services.
 - Real appDataFolder upload/download/restore with a real test account.
-- Restore after "clear app data" / reinstall with the same account + passphrase.
+- Restore after "clear app data" / reinstall with the same account + passphrase (including the
+  multi-conversation comparison, wrong-passphrase, corrupt-file and unsupported-version steps of the
+  stage-1 test protocol — the corrupt/wrong-pass/unsupported-version paths are covered on the JVM,
+  the full round trip is not).
 - Release-signature SHA-1 matching the Google Android OAuth client (first signed release).
