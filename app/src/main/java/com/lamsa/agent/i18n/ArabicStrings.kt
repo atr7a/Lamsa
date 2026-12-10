@@ -376,6 +376,40 @@ internal object ArabicStrings {
         "Keywords" to "الكلمات المفتاحية",
         "Install fetches the real SKILL.md, verifies its structure and rejects unsafe content before anything is written." to
             "التثبيت يجلب SKILL.md الحقيقي ويتحقق من بنيته ويرفض المحتوى الخطِر قبل كتابة أي شيء.",
+        // Google Drive: encrypted app backup and ordinary Drive browsing (same Google session).
+        "Google Drive" to "جوجل درايف",
+        "Encrypted backup to Drive" to "نسخة مشفّرة إلى Drive",
+        "Skills, conversation index and PIN-sealed keys into the Lamsa Backups folder." to
+            "المهارات وفهرس المحادثات والمفاتيح المختومة بـ PIN إلى مجلد Lamsa Backups.",
+        "Backup" to "نسخ",
+        "Restore from Drive" to "استعادة من Drive",
+        "Downloads the latest encrypted backup, decrypts it with the same passphrase, and applies it." to
+            "يجلب أحدث نسخة مشفّرة ويفكّها بنفس العبارة ويطبّقها.",
+        "Restore" to "استعادة",
+        "Browse Drive files" to "تصفح ملفات Drive",
+        "Your ordinary Drive: open folders, read text, download, upload, create folders." to
+            "درايفك العادي: افتح المجلدات، اقرأ النصوص، نزّل، ارفع، أنشئ مجلدات.",
+        "My Drive" to "My Drive",
+        "Folder" to "مجلد",
+        "Loading…" to "جارٍ التحميل…",
+        "Too large to preview (>2 MB). Use Download." to "أكبر من المعاينة (>2MB). استخدم التنزيل.",
+        "Download" to "تنزيل",
+        "Saved to Downloads/Lamsa-Drive" to "حُفظ في تنزيلات التطبيق/Lamsa-Drive",
+        "New folder" to "مجلد جديد",
+        "Upload text file" to "رفع ملف نصي",
+        "New folder name" to "اسم المجلد الجديد",
+        "Upload a text file" to "رفع ملف نصي",
+        "Folder created in Drive" to "أُنشئ المجلد في Drive",
+        "Uploaded" to "تم الرفع",
+        "Encrypted backup" to "نسخة مشفّرة",
+        "Passphrase (min 8 chars). The upload is encrypted AES-256-GCM; Google stores only the ciphertext." to
+            "عبارة المرور (8 أحرف فأكثر). الرفع مشفّر AES-256-GCM وجوجل تخزّن النص المشفّر فقط.",
+        "Backup now" to "نسخ الآن",
+        "Uploading…" to "جارٍ الرفع…",
+        "Restore latest" to "استعادة الأحدث",
+        "Restoring…" to "جارٍ الاستعادة…",
+        "Enter the backup passphrase. Restored skills are reinstalled into the vault; provider keys are reapplied." to
+            "أدخل عبارة مرور النسخة. تُعاد المهارات إلى الخزنة وتُطبَّق مفاتيح المزودين.",
     )
     fun translate(english: String): String? = values[english]
 }

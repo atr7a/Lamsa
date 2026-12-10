@@ -576,7 +576,14 @@ class AgentRunner(
                 http = http,
                 capabilityGate = capabilityGate,
             )
-            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules)
+            // The real Drive REST tools (gdrive_*), on the same Google session and the same gate
+            // as the UI; the gate decides whether the agent may reach them at all.
+            val driveModule = com.lamsa.agent.connectors.GoogleDriveBackupAndMcp(
+                http = http,
+                accessTokenProvider = { AppGraph.connectors.google.accessToken() },
+                gate = capabilityGate,
+            )
+            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules + driveModule)
             val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
             val taskLedger = ledgerStore.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
             val loop = AgentLoop(
@@ -615,7 +622,7 @@ class AgentRunner(
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
                     capabilityEnforcer = capabilityEnforcer,
-                    extraModules = sovereignModules,
+                    extraModules = sovereignModules + driveModule,
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
                     agentMode = { AppGraph.agentMode.value },

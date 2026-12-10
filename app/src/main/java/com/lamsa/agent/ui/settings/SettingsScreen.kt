@@ -740,11 +740,10 @@ fun SettingsScreen(
             }
 
 
-            Section(tr("Not available on your device") + " (3)")
+            Section(tr("Not available on your device") + " (2)")
             Group {
                 UnavailableRow(tr("Shizuku power tools"), tr("Requires separate setup with elevated permissions"))
                 UnavailableRow(tr("Google account connectors"), tr("Requires account consent"))
-                UnavailableRow(tr("Cloud backup and full restore"), tr("Not active in this build"))
             }
             }
         }

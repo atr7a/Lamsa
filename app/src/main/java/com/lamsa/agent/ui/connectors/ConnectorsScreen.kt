@@ -303,6 +303,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
+            // Real Google Drive, once the Google account session is live: the small encrypted app
+            // backup and an honest browser over the user's ordinary Drive files.
+            GoogleDriveSection(connected = google?.connected == true)
+
             val nativeTools = MassiveMcpCatalog.entries.filter { it.transport == McpTransportKind.LOCAL_KOTLIN }
             SectionLabel(tr("Built into Lamsa", "مدمجة داخل لمسة"), top = 8)
             Card {
