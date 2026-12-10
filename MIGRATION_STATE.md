@@ -121,7 +121,7 @@ Phase 5 scope executed (directive §4.3/§7/§13-B/§13-E):
 Note: real-HTTP MCP tests must use `runBlocking`, not `runTest` (virtual time advances past OkHttp
 timeouts; see ERROR_LEDGER row 10).
 
-| Phase 6 (pkg 1): Connectors UI shows the real MCP proof | `pre-recovery-7` | local gate (see commit); McpVerificationLabelTest 3 |
+| Phase 6 (pkg 1): Connectors UI shows the real MCP proof | `f719080` / `pre-recovery-7` | **CI 48579768129 success; 429 tests 0 failures**; lintDebug+assembleDebug green; APK 97,819,566 B |
 
 Phase 6 scope executed (directive §7 UI wiring + §10 honesty):
 - Connectors screen status lines (add / screen-open check / token set / manual Test) now call
