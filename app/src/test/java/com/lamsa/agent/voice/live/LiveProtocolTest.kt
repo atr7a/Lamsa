@@ -26,11 +26,29 @@ class LiveProtocolTest {
     }
 
     @Test
-    fun `a media chunk names the input rate and carries the data`() {
-        val chunk = obj(LiveProtocol.mediaChunk("QUJD"))
-        val chunks = chunk["realtimeInput"]!!.jsonObject["mediaChunks"]!!.toString()
-        assertTrue(chunks.contains("audio/pcm;rate=16000"))
-        assertTrue(chunks.contains("QUJD"))
+    fun `setup requests both written transcriptions and a reply-in-user-language instruction`() {
+        val inner = obj(LiveProtocol.setup("gemini-3.8-live"))["setup"]!!.jsonObject
+        assertTrue(inner.containsKey("inputAudioTranscription"))
+        assertTrue(inner.containsKey("outputAudioTranscription"))
+        assertTrue(inner["systemInstruction"]!!.jsonPrimitive.content.isNotBlank())
+    }
+
+    @Test
+    fun `audio rides the realtime audio stream, never the ignored mediaChunks key`() {
+        val frame = obj(LiveProtocol.audioChunk("QUJD"))
+        val audio = frame["realtimeInput"]!!.jsonObject["audio"]!!.jsonObject
+        assertEquals("audio/pcm;rate=16000", audio["mimeType"]!!.jsonPrimitive.content)
+        assertEquals("QUJD", audio["data"]!!.jsonPrimitive.content)
+        assertFalse(frame.toString().contains("mediaChunks"))
+    }
+
+    @Test
+    fun `a camera frame rides the realtime video stream, never the ignored mediaChunks key`() {
+        val frame = obj(LiveProtocol.videoChunk("Sk9QRw=="))
+        val video = frame["realtimeInput"]!!.jsonObject["video"]!!.jsonObject
+        assertEquals("image/jpeg", video["mimeType"]!!.jsonPrimitive.content)
+        assertEquals("Sk9QRw==", video["data"]!!.jsonPrimitive.content)
+        assertFalse(frame.toString().contains("mediaChunks"))
     }
 
     @Test

@@ -207,7 +207,7 @@ class LiveVoiceEngine(
                     continue
                 }
                 val b64 = Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)
-                if (!runCatching { ws?.send(LiveProtocol.mediaChunk(b64)) ?: false }.getOrDefault(false)) break
+                if (!runCatching { ws?.send(LiveProtocol.audioChunk(b64)) ?: false }.getOrDefault(false)) break
             }
         }
     }
@@ -219,7 +219,7 @@ class LiveVoiceEngine(
                 val frame = frameSource?.invoke()
                 if (frame != null) {
                     val b64 = Base64.encodeToString(frame, Base64.NO_WRAP)
-                    runCatching { ws?.send(LiveProtocol.imageChunk(b64)) }
+                    runCatching { ws?.send(LiveProtocol.videoChunk(b64)) }
                 }
                 delay(1_000L)
             }

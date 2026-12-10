@@ -1,5 +1,6 @@
 package com.lamsa.agent.voice.live
 
+import com.lamsa.agent.i18n.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -28,7 +29,9 @@ object LiveProtocol {
 
     /**
      * The setup message. Deliberately without languageCodes (the model follows the user's speech) and without
-     * anything account- or model-specific beyond the resolved model name.
+     * anything account- or model-specific beyond the resolved model name. The written transcriptions are
+     * requested explicitly — without them the server never sends inputTranscription/outputTranscription —
+     * and the system instruction keeps the answers in the user's language.
      */
     fun setup(model: String): String = buildJsonObject {
         put("setup", buildJsonObject {
@@ -36,29 +39,28 @@ object LiveProtocol {
             put("generationConfig", buildJsonObject {
                 put("responseModalities", buildJsonArray { add(JsonPrimitive("AUDIO")) })
             })
+            put("systemInstruction", tr("Always reply in the language the user speaks or writes."))
+            put("inputAudioTranscription", buildJsonObject { })
+            put("outputAudioTranscription", buildJsonObject { })
         })
     }.toString()
 
-    /** A chunk of captured microphone audio, base64 of PCM16 16 kHz mono. */
-    fun mediaChunk(base64Pcm: String): String = buildJsonObject {
+    /** A chunk of captured microphone audio: base64 PCM16 16 kHz mono on the realtime audio stream. */
+    fun audioChunk(base64Pcm: String): String = buildJsonObject {
         put("realtimeInput", buildJsonObject {
-            put("mediaChunks", buildJsonArray {
-                add(buildJsonObject {
-                    put("mimeType", "audio/pcm;rate=$INPUT_SAMPLE_RATE")
-                    put("data", base64Pcm)
-                })
+            put("audio", buildJsonObject {
+                put("mimeType", "audio/pcm;rate=$INPUT_SAMPLE_RATE")
+                put("data", base64Pcm)
             })
         })
     }.toString()
 
     /** A live camera frame, base64 JPEG (≤ 768 px, one frame per beat — a glance, never a recording). */
-    fun imageChunk(base64Jpeg: String): String = buildJsonObject {
+    fun videoChunk(base64Jpeg: String): String = buildJsonObject {
         put("realtimeInput", buildJsonObject {
-            put("mediaChunks", buildJsonArray {
-                add(buildJsonObject {
-                    put("mimeType", "image/jpeg")
-                    put("data", base64Jpeg)
-                })
+            put("video", buildJsonObject {
+                put("mimeType", "image/jpeg")
+                put("data", base64Jpeg)
             })
         })
     }.toString()

@@ -142,3 +142,20 @@ Phase 7 executed (directive §15, §17):
   libpython.zip.so 14.3MB (runtime-extracted on-demand), 26 DEX files; on-disk 97,819,566 B.
 - Final report docs written: docs/RECOVERY_FINAL_REPORT.md, docs/TEST_EVIDENCE.md,
   docs/KNOWN_LIMITATIONS.md.
+
+| Phase 8 pkg 1: live wire protocol repaired (mediaChunks → realtime audio/video streams; setup requests transcriptions + reply-in-user-language) | `pre-recovery-9` | local gate green; CI pending |
+
+Phase 8 pkg 1 executed (LAMSA_LIVE_ASSISTANT_SPEC §1 + §11 requirements 1/7):
+- The live voice/camera session sent every mic chunk and camera frame under `realtimeInput.mediaChunks` —
+  the spec (verified against official docs) states this key is **ignored**, so the session would run mute.
+  `LiveProtocol.audioChunk`/`videoChunk` now use the current realtime streams
+  (`realtimeInput.audio{data,mimeType}` / `realtimeInput.video{data,mimeType}`).
+- `setup` never requested written transcriptions even though the parser handled them — the server never
+  sends `inputTranscription`/`outputTranscription` unless asked. `setup` now carries
+  `inputAudioTranscription{}`, `outputAudioTranscription{}` and a `systemInstruction` (translated via
+  ArabicStrings) telling the model to answer in the user's language. No `languageCodes` forced.
+- Regression tests prove both fixes and that `mediaChunks` never reappears on the wire.
+- Universal-provider design unchanged: model resolved at runtime (BestModelResolver), any provider key works;
+  Gemini Live stays the live-socket transport while chat voice (`liveVoiceReady()` loop) remains provider-neutral.
+- Device paths (mic capture on a real phone, AudioTrack playback, CameraX frames, barge-in audibility) remain
+  DEVICE_TEST_REQUIRED — no device in this environment, no success claimed.
