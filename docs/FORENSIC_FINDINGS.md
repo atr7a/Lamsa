@@ -305,3 +305,19 @@ the prompt cache still hits.
 Still open in Phase 4 scope (not claimed): skill tool-loop proof inside a live AgentLoop run
 (catalog reachability + invocation registry proven in Phase 2; end-to-end scripted run pending);
 all on-device items stay DEVICE_TEST_REQUIRED.
+
+## Phase 5 resolution status (MCP + workspace, package 1) — tag `pre-recovery-6`
+
+Closed this package:
+1. **Skill tool-loop proof** (Phase-4 leftover): `SkillAgentToolLoopTest` — installed vault skill →
+   agent prompt catalog → real tool execution through ToolExecutor → ledger record → skill-cited
+   answer. A skill that cannot be invoked is no longer an open claim.
+2. **MCP connection proof** (§7): `Connectors.verifyServer` adds the missing stronger proof beyond
+   discovery: one real read-only `tools/call`. Three honest states; tested against a real
+   stdio→loopback-HTTP server. UI surfacing deferred to Phase 6 (documented, not hidden).
+
+Audited, already compliant (with evidence): pagination, session re-init, schema sanitization,
+verified-only catalog offering, stdio loopback-only bridge, ConnectorStore secret sealing.
+Workspace: `ProjectRegistryTest` + `ChatWorkspaceBindingTest` already cover creation/listing/deletion
+and chat↔workspace binding; project isolation stays under file-tool path guards verified in Phase 2/3
+(`resolveReadable` guards shared by `analyze_documents`).

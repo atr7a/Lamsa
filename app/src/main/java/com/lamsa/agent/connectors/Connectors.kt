@@ -178,6 +178,48 @@ class Connectors(
         return registry.refresh(server).size
     }
 
+    /**
+     * Directive §7 honest verification: discovery alone is not connection proof. After tools/list
+     * succeeds, one read-only tool (server's `readOnlyHint` and no risk category) gets a real
+     * `tools/call` with empty arguments. A server whose every tool can change data is reported
+     * [McpVerificationState.DISCOVERED_ONLY] with that reason — never [McpVerificationState.VERIFIED_WITH_TEST_CALL].
+     */
+    suspend fun verifyServer(serverId: String): McpVerification {
+        val server = store.server(serverId) ?: throw McpException(tr("Server not found", "서버를 찾을 수 없어요"))
+        val tools = try {
+            registry.refresh(server)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return McpVerification(McpVerificationState.FAILED, 0, null, e.message)
+        }
+        if (tools.isEmpty()) {
+            return McpVerification(McpVerificationState.FAILED, 0, null, tr("No tools were discovered", "لم يُكتشف أي أداة"))
+        }
+        val probe = tools.firstOrNull { it.tool.readOnly == true && it.risk == null }
+            ?: tools.firstOrNull { it.risk == null }
+        if (probe == null) {
+            return McpVerification(
+                McpVerificationState.DISCOVERED_ONLY,
+                tools.size,
+                null,
+                tr("Every discovered tool can change data, so no automatic test call was made", "كل الأدوات المكتشفة تعدّل البيانات، لذا لم تُجرَ مكالمة اختبار تلقائية"),
+            )
+        }
+        return try {
+            val result = registry.client(server).callTool(probe.tool.name, kotlinx.serialization.json.buildJsonObject { })
+            if (result.isError) {
+                McpVerification(McpVerificationState.DISCOVERED_ONLY, tools.size, probe.tool.name, result.text.take(200))
+            } else {
+                McpVerification(McpVerificationState.VERIFIED_WITH_TEST_CALL, tools.size, probe.tool.name, result.text.take(200))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            McpVerification(McpVerificationState.DISCOVERED_ONLY, tools.size, probe.tool.name, e.message)
+        }
+    }
+
     suspend fun connectGoogle(clientId: String, clientSecret: String?, openBrowser: (String) -> Unit) {
         google.connect(clientId, clientSecret, openBrowser) { access ->
             GoogleApi(http, token = { access }).profileEmail()
@@ -270,3 +312,15 @@ class Connectors(
         }
     }
 }
+
+/** What [Connectors.verifyServer] proved about one MCP server (directive §7: no fake "connected"). */
+enum class McpVerificationState { VERIFIED_WITH_TEST_CALL, DISCOVERED_ONLY, FAILED }
+
+data class McpVerification(
+    val state: McpVerificationState,
+    val discoveredTools: Int,
+    /** The tool the real test `tools/call` hit; null when no safe read-only tool existed. */
+    val testCallTool: String?,
+    /** First line(s) of the test-call result, or the precise failure reason. Never contains tokens. */
+    val detail: String?,
+)

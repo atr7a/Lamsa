@@ -93,3 +93,30 @@ Phase 4 scope executed (directive §3, §6.2, §13-A):
   fresh ledger, persistence round-trip, no-overwrite/blank guards, goal-keyed
   BUILD reuse, IN_PROGRESS→PENDING resume semantics with completed steps visible
   in context.
+
+| Phase 5 (pkg 1): MCP honest verification + skill tool-loop proof | `pre-recovery-6` | local gate (see commit); McpVerificationTest 3 + SkillAgentToolLoopTest 2 |
+
+Phase 5 scope executed (directive §4.3/§7/§13-B/§13-E):
+- **Skill tool-loop proof closed (Phase-4 leftover)**: `SkillAgentToolLoopTest` proves the full
+  chain on real classes — real vault install layout (`GitHubSkillSourceRegistry.vaultDir`) →
+  `SkillLoader.mergedCatalog` (exactly as AgentRunner wires it) → `AgentPrompt.build` catalog →
+  scripted model picks the skill → runs its instructed tool (`update_plan`) through `ToolExecutor`
+  → `TaskLedger` records the verified step → skill-cited final reply. Also proves a vault with no
+  skills keeps the prompt unchanged (no catalog header).
+- **MCP honest verification (§7)**: new `Connectors.verifyServer(serverId)` → `McpVerification`
+  (VERIFIED_WITH_TEST_CALL / DISCOVERED_ONLY / FAILED). After tools/list, one read-only tool
+  (`readOnlyHint` + no risk category) gets a real `tools/call` with empty arguments; a server whose
+  every tool can change data is reported DISCOVERED_ONLY with that exact reason — never "verified".
+  `McpVerificationTest` drives a real stdio→loopback-HTTP MCP server (`LocalMcpHttpBridge`):
+  verified path, failing test call, and a stopped server (FAILED).
+- Existing MCP behavior audited and confirmed already directive-compliant (evidence, not claims):
+  `tools/list` pagination via `nextCursor` (McpClient.listTools, MAX_PAGES cap), 404→session
+  re-init retry, initialize → notifications/initialized before listing, `format`/`$schema`/nullable
+  type-array schema sanitization (JsonSchemaSanitizer + tests), verified-only catalog offering
+  (McpCatalogHonestyTest), stdio behind loopback-only HTTP bridge (W^X-safe, StdioProcessStage5Test).
+- UI wiring of `verifyServer` into the Connectors screen states is Phase 6 (screen text today says
+  "connection is tested on add", which matches `addServer`'s tools/list check; verifyServer adds the
+  stronger proof for Phase 6 to surface).
+
+Note: real-HTTP MCP tests must use `runBlocking`, not `runTest` (virtual time advances past OkHttp
+timeouts; see ERROR_LEDGER row 10).
