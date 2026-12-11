@@ -153,7 +153,8 @@ object ChatDbSchema {
         7 to v7,
         8 to v8 + v8Seed,
         9 to v9,
-        10 to v10,\n        11 to v11,
+        10 to v10,
+        11 to v11,
     )
 
     /** The statements that take a database from [from] to [to], in order. */
