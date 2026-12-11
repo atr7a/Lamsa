@@ -4,7 +4,6 @@ import com.lamsa.agent.understand.UnderstandScheduler
 import com.lamsa.agent.understand.UnderstandText
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -83,8 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.BuildConfig
 import com.lamsa.agent.core.AnswerLength
-import com.lamsa.agent.entry.LamsaTileService
-import com.lamsa.agent.entry.QuickButtonService
 import com.lamsa.agent.tools.MediaDownloadTool
 import com.lamsa.agent.core.Personalization
 import com.lamsa.agent.app.AuthMode
@@ -406,26 +403,12 @@ fun SettingsScreen(
             }
 
 
+            // The floating button, the Quick Settings tile, the accessibility button and the text-selection
+            // menu remain real services (QuickButtonService / LamsaTileService / the manifest processing
+            // component); their Settings rows were removed per the stage-4 reorganization. "Tap Now" does
+            // not exist in this build's code.
             Section(tr("Quick entry points"))
             Group {
-                var floatingOn by remember(resumeTick) { mutableStateOf(QuickButtonService.enabled(context)) }
-                SwitchRow(
-                    tr("Floating button"),
-                    tr("A small Lamsa button over any app · tap to ask, hold to hide"),
-                    floatingOn,
-                    first = true,
-                ) { v ->
-                    if (v && !android.provider.Settings.canDrawOverlays(context)) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
-                            )
-                        }
-                    } else {
-                        QuickButtonService.setEnabled(context, v)
-                        floatingOn = QuickButtonService.enabled(context) && v
-                    }
-                }
                 val roleManager = remember { context.getSystemService(android.app.role.RoleManager::class.java) }
                 val assistantHeld = remember(resumeTick) { roleManager?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true }
                 if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true && !assistantHeld) {
@@ -440,30 +423,6 @@ fun SettingsScreen(
                         },
                     )
                 }
-                SubRow(
-                    tr("Quick Settings tile"),
-                    tr("Add Lamsa in the Quick Settings editor to open the ask sheet from any screen"),
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES)
-                                    .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, LamsaTileService::class.java)),
-                            )
-                        }
-                    },
-                )
-                SubRow(
-                    tr("Accessibility button"),
-                    tr("Turn Lamsa on in accessibility, then tap the on-screen button to ask"),
-                    onClick = {
-                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    },
-                )
-                SubRow(
-                    tr("Text selection menu"),
-                    tr("Select text in any app and choose Lamsa to ask about it pre-filled"),
-                    onClick = {},
-                )
                 var cameraOn by remember(resumeTick) { mutableStateOf(com.lamsa.agent.vision.live.VisionFeed.active.value) }
                 var cameraDisclosure by remember { mutableStateOf(false) }
                 SwitchRow(
