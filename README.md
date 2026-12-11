@@ -92,11 +92,9 @@ Chosen for one reason: modern, on-device, no compromises.
 
 > **Android 11+** · No root · No ADB
 
-**[⬇ Download the latest APK — direct link](https://github.com/atro779/Lamsa/releases/latest/download/lamsa-debug.apk)**
+**[⬇ Download the latest APK — direct link](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
 
-Alternative: [latest CI build (ZIP)](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip) — extract and install `app-debug.apk`.
-
-1. Install the APK (allow "install from unknown sources" when Android asks).
+1. Download the ZIP, extract it, and install `app-debug.apk` (allow "install from unknown sources" when Android asks).
 2. Open Lamsa → **Settings** → add one provider key.
 3. Grant only the capabilities you want — everything is off by default.
 
