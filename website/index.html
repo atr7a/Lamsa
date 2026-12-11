@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <title>Lamsa — An open AI workspace for Android</title>
+  <meta name="description" content="Meet Lamsa: an open-source Android AI agent by atr7a. Explore its vision, architecture, capabilities, source code and development updates.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <meta name="author" content="atr7a">
+  <link rel="canonical" href="https://lamsa-agent.cv/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Lamsa">
+  <meta property="og:title" content="Lamsa — An open AI workspace for Android">
+  <meta property="og:description" content="An open-source Android AI agent exploring a more capable, transparent and user-controlled mobile experience.">
+  <meta property="og:url" content="https://lamsa-agent.cv/">
+  <meta property="og:image" content="https://lamsa-agent.cv/social-card.svg">
+  <meta property="og:image:alt" content="Lamsa — An open AI workspace for Android">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Lamsa — An open AI workspace for Android">
+  <meta name="twitter:description" content="An open-source Android AI agent by atr7a.">
+  <meta name="twitter:image" content="https://lamsa-agent.cv/social-card.svg">
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@graph":[
+      {"@type":"WebSite","@id":"https://lamsa-agent.cv/#website","url":"https://lamsa-agent.cv/","name":"Lamsa","description":"Official project website for Lamsa, an open-source Android AI agent.","inLanguage":"en","publisher":{"@id":"https://lamsa-agent.cv/#software"}},
+      {"@type":"SoftwareApplication","@id":"https://lamsa-agent.cv/#software","name":"Lamsa","applicationCategory":"ProductivityApplication","operatingSystem":"Android","description":"An open-source Android AI agent project focused on connecting conversational AI with user-controlled mobile tools and workflows. Exact capabilities depend on the installed build, enabled integrations and Android permissions.","url":"https://lamsa-agent.cv/","codeRepository":"https://github.com/atr7a/Lamsa","author":{"@type":"Person","name":"atr7a","url":"https://github.com/atr7a"},"softwareHelp":"https://github.com/atr7a/Lamsa/issues"},
+      {"@type":"FAQPage","@id":"https://lamsa-agent.cv/#faq","mainEntity":[
+        {"@type":"Question","name":"What is Lamsa?","acceptedAnswer":{"@type":"Answer","text":"Lamsa is an open-source Android AI agent project. It explores how conversational AI, configurable model providers and mobile tools can work together in a single Android workspace."}},
+        {"@type":"Question","name":"How does Lamsa work?","acceptedAnswer":{"@type":"Answer","text":"A user gives Lamsa a task. The app uses the configured AI provider to interpret the request and can use tools available in that specific build. Android permissions and app safeguards govern device access and sensitive actions."}},
+        {"@type":"Question","name":"Who develops Lamsa?","acceptedAnswer":{"@type":"Answer","text":"Lamsa is developed by atr7a. The source code, issues and development history are public at https://github.com/atr7a/Lamsa."}},
+        {"@type":"Question","name":"Is Lamsa open source?","acceptedAnswer":{"@type":"Answer","text":"Yes. Lamsa's source code is published at https://github.com/atr7a/Lamsa. Check the repository for the current license, build instructions and project status."}},
+        {"@type":"Question","name":"Does Lamsa control every Android function?","acceptedAnswer":{"@type":"Answer","text":"No. Available actions depend on the installed version, Android permissions, device restrictions and integrations enabled by the user. The website does not claim that every proposed capability is available in every build."}}
+      ]}
+    ]
+  }
+  </script>
+  <style>
+    :root{color-scheme:dark;--bg:#080b12;--panel:#101621;--line:#ffffff16;--ink:#f4f6fb;--muted:#a2adbd;--dim:#6e7b8e;--mint:#a5f1d0;--violet:#a99bff;--max:1160px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}a:hover{color:var(--mint)}.shell{width:min(var(--max),calc(100% - 48px));margin:auto}
+    .topline{height:3px;background:linear-gradient(90deg,#9b8cff,#a5f1d0,transparent)}header{position:sticky;top:0;z-index:10;background:#080b12e8;backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}.nav{height:76px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.08em}.symbol{width:34px;height:34px;border:1px solid #a5f1d077;border-radius:11px;display:grid;place-items:center;color:var(--mint);font-size:18px}.navlinks{display:flex;gap:28px;color:#b7c0ce;font-size:13px}.navcta{display:flex;gap:10px;align-items:center}.button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid #ffffff25;border-radius:9px;padding:11px 16px;font-size:13px;font-weight:700;transition:.2s}.button:hover{border-color:var(--mint);transform:translateY(-1px)}.button.primary{background:var(--mint);color:#08120f;border-color:var(--mint)}
+    .hero{padding:100px 0 90px;display:grid;grid-template-columns:1.03fr .97fr;gap:55px;align-items:center;min-height:650px}.eyebrow{display:inline-flex;align-items:center;gap:10px;border:1px solid #a5f1d044;color:var(--mint);padding:7px 11px;border-radius:4px;font-size:10px;letter-spacing:.16em;text-transform:uppercase}.pulse{width:6px;height:6px;background:var(--mint);border-radius:50%;box-shadow:0 0 12px var(--mint)}h1{font-size:clamp(52px,7vw,88px);line-height:.98;letter-spacing:-.075em;margin:26px 0 22px;font-weight:760}h1 em{font-style:normal;color:var(--mint)}.intro{font-size:18px;line-height:1.75;color:#b1bdcb;max-width:580px}.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 20px}.micro{font-size:11px;color:var(--dim);letter-spacing:.04em}
+    .visual{position:relative;min-height:430px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#151d2a,#0d121c 65%);overflow:hidden;padding:25px;box-shadow:0 35px 100px #0007}.visual:before{content:"";position:absolute;width:360px;height:360px;right:-90px;top:-120px;background:#a99bff22;filter:blur(75px);border-radius:50%}.visual-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:18px;color:#8e9bad;font-size:10px;letter-spacing:.15em}.status{color:var(--mint)}.agent-title{position:relative;margin:38px 0 24px;font-size:12px;color:#9eacc0}.agent-title strong{display:block;color:#f4f6fb;font-size:27px;letter-spacing:-.04em;margin-top:6px}.prompt{position:relative;background:#ffffff08;border:1px solid #ffffff18;padding:17px;border-radius:10px;color:#cbd4df;font-size:13px}.response{position:relative;margin:15px 0 0 34px;border:1px solid #a5f1d044;background:#a5f1d00c;padding:17px;border-radius:10px;color:#c9d9d4;font-size:13px}.toolrow{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:27px}.tool{font-size:10px;color:#9ba9b9;border:1px solid #ffffff1c;border-radius:5px;padding:7px 9px}.visual-foot{position:absolute;bottom:22px;left:25px;right:25px;display:flex;justify-content:space-between;color:#718095;font-size:10px}
+    .ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:18px 0;color:#91a0b2;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.ticker .shell{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}.section{padding:100px 0;border-bottom:1px solid var(--line)}.section-head{display:grid;grid-template-columns:.65fr 1.35fr;gap:40px;margin-bottom:45px}.label{color:var(--mint);font-size:10px;letter-spacing:.17em;text-transform:uppercase;font-weight:800}.section h2{font-size:clamp(34px,4.5vw,55px);letter-spacing:-.06em;line-height:1.08;margin:0 0 16px}.section-lead{color:var(--muted);max-width:700px;margin:0}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.card{border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#121a26,#0c111a);padding:25px;min-height:205px}.card .index{color:var(--mint);font-size:10px;letter-spacing:.13em}.card h3{font-size:17px;margin:28px 0 9px;letter-spacing:-.02em}.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+    .principles{display:grid;grid-template-columns:repeat(3,1fr);gap:35px}.principle{border-top:1px solid #a5f1d077;padding-top:18px}.principle h3{font-size:17px;margin:0 0 9px}.principle p{color:var(--muted);font-size:13px;margin:0}.architecture{display:grid;grid-template-columns:1fr 1fr;gap:16px}.arch{border:1px solid var(--line);padding:25px;border-radius:12px;background:#0e141e}.arch small{color:var(--mint);letter-spacing:.14em;font-size:10px}.arch h3{margin:12px 0 8px}.arch p{color:var(--muted);font-size:13px;margin:0}
+    .faq{max-width:850px}.faq details{border-top:1px solid var(--line);padding:20px 0}.faq details:last-child{border-bottom:1px solid var(--line)}.faq summary{cursor:pointer;font-size:16px;font-weight:650;list-style:none}.faq summary:after{content:"＋";float:right;color:var(--mint)}.faq details[open] summary:after{content:"−"}.faq p{max-width:750px;color:var(--muted);font-size:14px;margin:13px 0 0}
+    .closing{padding:70px 0}.closing-box{border:1px solid #a5f1d044;border-radius:16px;padding:42px;background:radial-gradient(ellipse at 90% 10%,#a99bff1b,transparent 40%),#101722;display:flex;align-items:center;justify-content:space-between;gap:25px}.closing h2{font-size:35px;letter-spacing:-.05em;margin:0 0 7px}.closing p{margin:0;color:var(--muted);font-size:13px}.footer{border-top:1px solid var(--line);padding:30px 0 40px;color:#8190a3;font-size:12px}.footrow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.footlinks{display:flex;gap:20px;flex-wrap:wrap}
+    @media(max-width:850px){.navlinks{display:none}.hero{grid-template-columns:1fr;padding:75px 0;gap:35px}.visual{min-height:390px}.section-head{grid-template-columns:1fr;gap:14px}.cards{grid-template-columns:1fr 1fr}.principles{grid-template-columns:1fr;gap:24px}.closing-box{align-items:flex-start;flex-direction:column}}
+    @media(max-width:560px){.shell{width:calc(100% - 30px)}.nav{height:66px}.navcta .button:not(.primary){display:none}.hero{padding:62px 0}.hero h1{font-size:56px}.intro{font-size:16px}.visual{padding:18px;min-height:380px}.visual-foot{left:18px;right:18px}.cards,.architecture{grid-template-columns:1fr}.section{padding:70px 0}.closing-box{padding:27px}.closing h2{font-size:29px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+  </style>
+</head>
+<body>
+<div class="topline"></div>
+<header><div class="shell nav">
+  <a class="brand" href="#top"><span class="symbol">L</span><span>LAMSA</span></a>
+  <nav class="navlinks" aria-label="Main navigation"><a href="#vision">Vision</a><a href="#capabilities">Capabilities</a><a href="#principles">Principles</a><a href="#faq">FAQ</a></nav>
+  <div class="navcta"><a class="button" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">Source ↗</a><a class="button primary" href="#project">Explore project</a></div>
+</div></header>
+<main id="top">
+<section class="shell hero">
+  <div>
+    <div class="eyebrow"><span class="pulse"></span> Open-source · Android · AI agent</div>
+    <h1>A more capable<br>phone starts with<br><em>a better interface.</em></h1>
+    <p class="intro">Lamsa is an open-source Android AI agent exploring a new way to work with your phone: describe what you need, connect the models and tools you trust, and keep control of what happens on your device.</p>
+    <div class="hero-actions"><a class="button primary" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">Explore the source <span>↗</span></a><a class="button" href="#vision">Discover Lamsa <span>↓</span></a></div>
+    <div class="micro">A community-facing project by atr7a · Built in the open</div>
+  </div>
+  <div class="visual" aria-label="Illustration of an AI agent workflow">
+    <div class="visual-head"><span>LAMSA / AGENT WORKSPACE</span><span class="status">● SYSTEM CONCEPT</span></div>
+    <div class="agent-title">A different way to interact<strong>Intent → Context → Action</strong></div>
+    <div class="prompt">“Help me organise the files for my next project.”</div>
+    <div class="response">I’ll understand the request, identify the tools available in this build, and show you what I plan to do before sensitive actions.</div>
+    <div class="toolrow"><span class="tool">MODEL PROVIDER</span><span class="tool">ANDROID TOOLS</span><span class="tool">USER CONTROL</span></div>
+    <div class="visual-foot"><span>DESIGNED FOR ANDROID</span><span>OPEN DEVELOPMENT ↗</span></div>
+  </div>
+</section>
+<div class="ticker"><div class="shell"><span>Open source by design</span><span>Mobile-first thinking</span><span>Configurable AI</span><span>User-controlled actions</span></div></div>
+<section class="section" id="vision"><div class="shell">
+  <div class="section-head"><div class="label">01 / The vision</div><div><h2>AI should work with your device — not around you.</h2><p class="section-lead">Lamsa is an experiment in bringing agentic workflows to Android. Instead of treating a phone as a small browser, the project explores how an assistant can connect language models, mobile context and practical tools in one place.</p></div></div>
+  <div class="principles">
+    <article class="principle"><h3>One coherent workspace</h3><p>Bring conversations, configured providers and supported tools into a mobile-first experience.</p></article>
+    <article class="principle"><h3>Visible capabilities</h3><p>What the app can do should be determined by real implementations, permissions and the installed build — not empty promises.</p></article>
+    <article class="principle"><h3>Control stays with you</h3><p>Device access is shaped by Android permissions, app safeguards and user decisions.</p></article>
+  </div>
+</div></section>
+<section class="section" id="capabilities"><div class="shell">
+  <div class="section-head"><div class="label">02 / Capability areas</div><div><h2>Designed as an extensible mobile agent.</h2><p class="section-lead">These are the project's capability areas and development direction. Availability is version-dependent; consult the repository and current build before relying on a specific tool.</p></div></div>
+  <div class="cards">
+    <article class="card"><span class="index">CAPABILITY / 01</span><h3>AI model providers</h3><p>A provider-oriented approach that lets users configure the AI services used by the assistant. Provider availability depends on the current implementation.</p></article>
+    <article class="card"><span class="index">CAPABILITY / 02</span><h3>Android interaction</h3><p>Explore device-aware workflows while respecting Android's permission model, OS restrictions and user-granted access.</p></article>
+    <article class="card"><span class="index">CAPABILITY / 03</span><h3>Tools and integrations</h3><p>An extensible tool layer for connecting supported actions and external services, including MCP where implemented.</p></article>
+    <article class="card"><span class="index">CAPABILITY / 04</span><h3>Files and projects</h3><p>A mobile workspace direction for handling files and project material with capabilities defined by the installed build.</p></article>
+    <article class="card"><span class="index">CAPABILITY / 05</span><h3>Permission-aware design</h3><p>Device operations remain subject to platform permissions and app safeguards. Sensitive actions should be clear and reviewable.</p></article>
+    <article class="card"><span class="index">CAPABILITY / 06</span><h3>Open development</h3><p>Source code, issue tracking and build history are public so implementation and progress can be inspected directly.</p></article>
+  </div>
+</div></section>
+<section class="section" id="principles"><div class="shell">
+  <div class="section-head"><div class="label">03 / How it works</div><div><h2>From a request to a controlled action.</h2><p class="section-lead">At a high level, an AI agent connects a user's intent to a configured model and a set of tools. The exact flow and available actions vary with the current app version.</p></div></div>
+  <div class="architecture">
+    <article class="arch"><small>01 — INPUT</small><h3>Describe the task</h3><p>The user explains the goal through the Lamsa interface.</p></article>
+    <article class="arch"><small>02 — REASONING</small><h3>Configured model</h3><p>The app uses the model provider configured by the user to interpret the request.</p></article>
+    <article class="arch"><small>03 — TOOLING</small><h3>Available capabilities</h3><p>The agent can work with tools registered and supported in the installed build.</p></article>
+    <article class="arch"><small>04 — CONTROL</small><h3>Permissions and review</h3><p>Android permissions, device restrictions and app safeguards determine what can happen.</p></article>
+  </div>
+</div></section>
+<section class="section" id="project"><div class="shell">
+  <div class="section-head"><div class="label">04 / The project</div><div><h2>Built in the open. Improved in public.</h2><p class="section-lead">Lamsa is developed by <strong>atr7a</strong>. The repository is the source of truth for implementation details, supported features, build instructions, releases and project status.</p></div></div>
+  <div class="closing-box"><div><h2>Explore the real project.</h2><p>Read the source, inspect development activity or report an issue on GitHub.</p></div><a class="button primary" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">Open atr7a / Lamsa ↗</a></div>
+</div></section>
+<section class="section" id="faq"><div class="shell">
+  <div class="section-head"><div class="label">05 / FAQ</div><div><h2>Questions, answered clearly.</h2><p class="section-lead">A concise introduction to Lamsa and the project behind it.</p></div></div>
+  <div class="faq">
+    <details><summary>What is Lamsa?</summary><p>Lamsa is an open-source Android AI agent project. It explores how conversational AI, configurable model providers and mobile tools can work together in a single Android workspace.</p></details>
+    <details><summary>How does Lamsa work?</summary><p>A user gives Lamsa a task. The app uses the configured AI provider to interpret the request and can use tools available in that specific build. Android permissions and app safeguards govern device access and sensitive actions.</p></details>
+    <details><summary>Who develops Lamsa?</summary><p>Lamsa is developed by atr7a. The source code, issues and development history are public in the <a href="https://github.com/atr7a/Lamsa">GitHub repository</a>.</p></details>
+    <details><summary>Is Lamsa open source?</summary><p>Yes. Lamsa's source code is published at <a href="https://github.com/atr7a/Lamsa">github.com/atr7a/Lamsa</a>. Check the repository for the current license, build instructions and project status.</p></details>
+    <details><summary>Does Lamsa control every Android function?</summary><p>No. Available actions depend on the installed version, Android permissions, device restrictions and integrations enabled by the user. This website does not claim that every proposed capability is available in every build.</p></details>
+  </div>
+</div></section>
+</main>
+<footer class="footer"><div class="shell footrow"><div><strong style="color:#f4f6fb;letter-spacing:.12em">LAMSA</strong><br>Open-source Android AI agent · Developed by atr7a</div><div class="footlinks"><a href="https://github.com/atr7a/Lamsa">GitHub repository ↗</a><a href="https://github.com/atr7a/Lamsa/issues">Issues ↗</a><a href="https://github.com/atr7a">Developer ↗</a><a href="/llms.txt">llms.txt</a></div><div>© 2026 Lamsa Project</div></div></footer>
+</body>
+</html>
