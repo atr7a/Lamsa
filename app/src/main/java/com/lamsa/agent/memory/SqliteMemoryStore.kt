@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 
 /** The SQL of [SqliteMemoryStore]; the FTS lookups are exercised on plain SQLite in the schema tests. */
 object MemorySql {
-    const val COLUMNS = "id, text, kind, confidence, created_at, updated_at, conversation_id, origin, date, due"
+    const val COLUMNS = "id, text, kind, confidence, created_at, updated_at, conversation_id, origin, date, due, workspace_id"
 
     /** Args: FTS MATCH expression, limit. */
     const val MATCHING =
@@ -62,8 +62,10 @@ class SqliteMemoryStore(private val db: ChatDb) : MemoryStore, AppTipStore {
         MemorySecrets.check(memory.text)
         return write { w ->
             val now = System.currentTimeMillis()
+            // Same-text dedup is per scope: a project memory with the same words as a global one is its own row.
             val same = w.rawQuery(
-                "SELECT id, confidence, date, due FROM memories WHERE lower(text) = lower(?) LIMIT 1", arrayOf(text),
+                "SELECT id, confidence, date, due FROM memories WHERE lower(text) = lower(?) AND workspace_id IS ? LIMIT 1",
+                arrayOf(text, memory.workspaceId),
             ).use { c -> if (c.moveToFirst()) Triple(c.getLong(0), c.getString(1), c.getString(2) to c.getString(3)) else null }
             if (same != null) {
                 // The stored kind stays (the user may have chosen it); only missing dates are filled.
@@ -84,6 +86,7 @@ class SqliteMemoryStore(private val db: ChatDb) : MemoryStore, AppTipStore {
                     memory.origin?.let { put("origin", it) }
                     memory.date?.let { put("date", it) }
                     memory.due?.let { put("due", it) }
+                    memory.workspaceId?.let { put("workspace_id", it) }
                     put("created_at", now)
                     put("updated_at", now)
                 })
@@ -198,6 +201,7 @@ class SqliteMemoryStore(private val db: ChatDb) : MemoryStore, AppTipStore {
         origin = c.getString(7),
         date = c.getString(8),
         due = c.getString(9),
+        workspaceId = if (c.isNull(10)) null else c.getString(10),
     )
 
     private suspend fun <T> write(block: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) {

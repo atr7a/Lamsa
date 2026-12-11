@@ -45,6 +45,8 @@ data class Memory(
     val origin: String? = null,
     val date: String? = null,
     val due: String? = null,
+    /** Stage 5: non-null = a project memory of that workspace; null = a global user memory. */
+    val workspaceId: String? = null,
 )
 
 data class NewMemory(
@@ -55,6 +57,7 @@ data class NewMemory(
     val origin: String? = null,
     val date: String? = null,
     val due: String? = null,
+    val workspaceId: String? = null,
 )
 
 /** What [MemoryStore.add] did: [created] false means the text was already stored as [id]. */
@@ -96,7 +99,7 @@ interface MemoryStore {
 
     /** Puts back a memory that was forgotten or deleted (same text, kind, confidence, dates and origin). */
     suspend fun restore(memory: Memory): AddResult =
-        add(NewMemory(memory.text, memory.kind, memory.confidence, memory.conversationId, memory.origin, memory.date, memory.due))
+        add(NewMemory(memory.text, memory.kind, memory.confidence, memory.conversationId, memory.origin, memory.date, memory.due, memory.workspaceId))
 
     /** All memories, newest first, read once. */
     suspend fun observeOnce(): List<Memory>

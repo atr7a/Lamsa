@@ -25,6 +25,7 @@ import com.lamsa.agent.connectors.Connectors
 import com.lamsa.agent.security.AuditLog
 import com.lamsa.agent.security.NetworkAllowlist
 import kotlinx.coroutines.flow.update
+import com.lamsa.agent.workspace.WorkspaceRegistry
 import java.io.File
 import com.lamsa.agent.files.AttachmentStore
 import com.lamsa.agent.memory.SqliteMemoryStore
@@ -64,6 +65,10 @@ object AppGraph {
 
     /** User memories and app tips, in chat.db. */
     lateinit var memories: SqliteMemoryStore
+        private set
+
+    /** Stage 5: project workspaces (metadata + per-project files) under filesDir/workspaces. */
+    lateinit var workspaces: WorkspaceRegistry
         private set
 
     lateinit var auditLog: AuditLog
@@ -169,6 +174,7 @@ object AppGraph {
         }
         usage = UsageStore(app)
         memories = SqliteMemoryStore(app)
+        workspaces = WorkspaceRegistry(File(app.filesDir, "workspaces"))
         connectors = Connectors(
             http,
             ConnectorStore(read = { settings.readSecret(it) }, write = { k, v -> settings.writeSecret(k, v) }),

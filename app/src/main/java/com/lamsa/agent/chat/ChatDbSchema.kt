@@ -6,7 +6,7 @@ package com.lamsa.agent.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 9
+    const val VERSION = 10
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -112,8 +112,17 @@ object ChatDbSchema {
             "updated_at INTEGER NOT NULL)",
     )
 
+    /**
+     * v10: project workspaces (stage 5). A memory may belong to a project workspace: NULL is a global user
+     * memory, a workspace id is a project memory that only that workspace's context ever retrieves.
+     */
+    private val v10: List<String> = listOf(
+        "ALTER TABLE memories ADD COLUMN workspace_id INTEGER",
+        "CREATE INDEX idx_memories_workspace ON memories(workspace_id)",
+    )
+
     /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10
 
     /**
      * leaves them, then rebuilds the file so freed pages holding old text are gone. Run outside a transaction.
@@ -135,6 +144,7 @@ object ChatDbSchema {
         7 to v7,
         8 to v8 + v8Seed,
         9 to v9,
+        10 to v10,
     )
 
     /** The statements that take a database from [from] to [to], in order. */
