@@ -12,7 +12,7 @@ Review the Lamsa Android application, build a fresh debug APK, install it on a p
 - Base commit: `341e3b66e802bf3b49f0e37bf4cf3b08612f9a4b`
 - Keep all work on `lamsa-agent`. Do not push implementation changes directly to `main`.
 
-> Repository identity warning: the project documents mention `atro779/Lamsa`, while the accessible GitHub repository used for this handoff is `atr7a/Lamsa`. Confirm with the project owner that this is the intended repository before making code changes. Do not silently switch repositories.
+- Repository owner confirmation: the project owner confirmed that `atr7a` is the correct GitHub username. Use `atr7a/Lamsa` consistently; do not switch to the old `atro779/Lamsa` name.
 
 ## Mandatory Zero-Placebo rules
 
