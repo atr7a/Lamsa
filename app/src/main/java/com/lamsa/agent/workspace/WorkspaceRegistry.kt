@@ -27,8 +27,14 @@ data class ProjectWorkspace(
  * The registry of project workspaces on disk: one directory per workspace holding
  * [PROJECT_FILE] (metadata, written atomically via temp+rename) and a [FILES_DIR] subdirectory
  * for the project's own files. Deletion only ever touches directories inside [root].
+ *
+ * [clock] is injectable so ordering and update-time behavior can be tested without sleeps or
+ * dependence on the host scheduler's clock resolution.
  */
-class WorkspaceRegistry(private val root: File) {
+class WorkspaceRegistry(
+    private val root: File,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
@@ -40,7 +46,7 @@ class WorkspaceRegistry(private val root: File) {
     fun create(name: String, description: String = "", instructions: String = ""): ProjectWorkspace? {
         val cleanName = name.trim().take(MAX_NAME)
         if (cleanName.isEmpty()) return null
-        val now = System.currentTimeMillis()
+        val now = clock()
         val workspace = ProjectWorkspace(
             id = UUID.randomUUID().toString(),
             name = cleanName,
@@ -77,7 +83,7 @@ class WorkspaceRegistry(private val root: File) {
             name = newName,
             description = (description?.trim() ?: current.description).take(MAX_TEXT),
             instructions = (instructions?.trim() ?: current.instructions).take(MAX_TEXT),
-            updatedAt = System.currentTimeMillis(),
+            updatedAt = clock(),
         )
         return if (writeProjectFile(updated)) updated else null
     }
