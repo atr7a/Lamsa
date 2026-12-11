@@ -1,5 +1,6 @@
 package com.lamsa.agent.skills
 
+import com.lamsa.agent.core.readUpTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -230,7 +231,7 @@ object GitHubSkillSourceRegistry {
                         message = "Could not download ${source.slug} (HTTP ${resp.code}).",
                     )
                 }
-                val rawBytes = resp.body?.byteStream()?.use { it.readNBytes(MAX_SKILL_BYTES) }
+                val rawBytes = resp.body?.byteStream()?.use { it.readUpTo(MAX_SKILL_BYTES) }
                     ?: return@withContext SkillInstallOutcome(ok = false, message = "Empty SKILL.md response.")
                 val text = String(rawBytes, StandardCharsets.UTF_8).trim()
                 if (text.isEmpty()) {
@@ -386,7 +387,7 @@ object GitHubSkillSourceRegistry {
         try {
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
-                val bytes = resp.body?.byteStream()?.use { it.readNBytes(MAX_SKILL_BYTES) } ?: return@withContext null
+                val bytes = resp.body?.byteStream()?.use { it.readUpTo(MAX_SKILL_BYTES) } ?: return@withContext null
                 val text = String(bytes, StandardCharsets.UTF_8).trim()
                 text.ifEmpty { null }
             }

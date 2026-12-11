@@ -1,5 +1,6 @@
 package com.lamsa.agent.entry
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -17,6 +18,9 @@ class LamsaTileService : TileService() {
         qsTile?.updateTile()
         val intent = WidgetLinks.quickAsk(applicationContext, QuickAskMode.ASK)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        // The single-arg overload exists since API 24 and still works on 34+; the platform-37 stub
+        // marks it 34+ only because the two-arg overload was deprecated and later removed.
+        @SuppressLint("NewApi")
         @Suppress("DEPRECATION")
         startActivityAndCollapse(pi)
     }

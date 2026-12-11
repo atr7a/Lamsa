@@ -63,3 +63,47 @@ with `-Dorg.gradle.jvmargs="-Xmx1536m …"` + `-Dkotlin.daemon.jvm.options="-Xmx
 | Package | Commit | Tag | CI run | Tests | APK |
 |---|---|---|---|---|---|
 | pkg 1 — live wire protocol repair (`realtimeInput.audio/video` streams, setup transcription + reply-in-language instruction) | `1633261` | `pre-recovery-9` | 48593905644 success | 431 / 0 failures | 97,819,566 B |
+
+## lamsa-agent agent pass — build verification (no device attached)
+
+Environment: clean Linux sandbox, no Android SDK/adb preinstalled; Temurin JDK 21.0.13.1+2,
+cmdline-tools + `platforms;android-37.0` + `build-tools;37.0.0` + `platform-tools` installed for
+this pass. Branch `lamsa-agent`, base `341e3b6` (main), starting HEAD `46e4a47`.
+
+| Command (exact) | Exit | Result |
+|---|---|---|
+| `bash scripts/check_strings.sh` | 0 | `check_strings ok` |
+| `./gradlew testDebugUnitTest --no-daemon --console=plain --max-workers=1 -Dorg.gradle.jvmargs="-Xmx2048m …" -Dkotlin.daemon.jvm.options="-Xmx1024m"` | 0 | 109 suites / **491 tests, 0 failures, 0 errors, 0 skipped** |
+| `./gradlew lintDebug --no-daemon …` (same memory flags) | 0 | **0 error-level lint issues** (was 48 error entries on entry) |
+| `./gradlew assembleDebug --no-daemon …` | 0 | APK debug produced |
+
+APK (after fixes): `app/build/outputs/apk/debug/app-debug.apk`
+- bytes: 97,651,221 (limit 120,586,240 ✓)
+- package: `com.lamsa.mobile`, versionCode 10, versionName 0.2.0, minSdk 30 / targetSdk 36
+- SHA-256: `6e109fdc8c8f1092b2ddb535544cc746f7e5bafc76dccbeebcd322ad5165dba3`
+
+Note: the first combined `testDebugUnitTest lintDebug assembleDebug` runs killed the Gradle daemon
+(OOM at 4 GiB heap on a 5.9 GiB machine); every command above was then run separately at
+`-Xmx2048m` and passed. This is a sandbox memory constraint, not a project failure.
+
+Device testing: **NOT TESTED** — `adb devices -l` lists no device in this sandbox (platform-tools
+r37.0.3 installed; daemon started, zero devices). Per the Zero-Placebo rule no device claims are
+made; installation/smoke tests are handed to the owner below.
+
+Lint repairs landed on this pass (each verified by the now-clean lint report):
+- `MissingPermission` — added `<uses-permission android:name="android.permission.VIBRATE"/>`
+  (`QuickButtonService` vibrates on drag).
+- `NewApi` ×9 — API-33-only `InputStream.readNBytes` replaced by new `IoCompat.readUpTo`
+  (5 sites) + `URLDecoder/URLEncoder` explicit `"UTF-8"` overloads (2 sites) + TileService
+  startActivityAndCollapse stub-annotation note (`LamsaTileService`).
+- `ThreadConstraint` — `AppShortcuts.push` (ShortcutManager is @WorkerThread) moved off the main
+  thread via `lifecycleScope.launch(Dispatchers.Default)` in `MainActivity.onCreate`.
+- `FullBackupContent` ×2 — removed redundant `attachments/` excludes (path was never included, so
+  behavior is unchanged).
+- `PermissionImpliesUnsupportedChromeOsHardware` — added
+  `<uses-feature android:name="android.hardware.camera" android:required="false"/>`.
+- `UnsafeOptInUsageError` ×10 — file-level `@androidx.annotation.OptIn(UnstableApi::class)` on
+  `VideoCardView` (Media3 opt-in).
+- `UseAppTint` ×13 — suppressed with `tools:ignore="UseAppTint"` on the five `widget_preview_*`
+  layouts: they are static launcher-picker previews inflated without AppCompat, where `app:tint`
+  would be ignored and android:tint is correct.

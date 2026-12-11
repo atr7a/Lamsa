@@ -3,6 +3,7 @@ package com.lamsa.agent.files
 import com.lamsa.agent.chat.Attachment
 import com.lamsa.agent.chat.AttachmentKind
 import com.lamsa.agent.core.ToolContext
+import com.lamsa.agent.core.readUpTo
 import com.lamsa.agent.core.ToolModule
 import com.lamsa.agent.core.ToolResult
 import com.lamsa.agent.model.ToolSpec
@@ -279,7 +280,7 @@ class RestrictedPathAccessResolver(
                     message = "Resolved directory via DIRECT_POSIX: ${file.absolutePath}",
                 )
             } else {
-                val bytes = file.inputStream().use { it.readNBytes(maxReadBytes) }
+                val bytes = file.inputStream().use { it.readUpTo(maxReadBytes) }
                 val text = String(bytes, StandardCharsets.UTF_8)
                 PathAccessResolution(
                     ok = true,

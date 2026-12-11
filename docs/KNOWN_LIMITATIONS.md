@@ -33,3 +33,15 @@ Each item: what is not proven, the precise reason, and the next action.
 
 8. **`testServer` retained** alongside `verifyServer` for compatibility; it reports discovery only
    and is no longer used by the UI.
+
+9. **lamsa-agent pass (agent build verification): device validation remains `NOT TESTED`.** The
+   agent sandbox has no physical device (`adb devices` empty), so install, launch, permissions,
+   and end-to-end runtime behavior of the freshly built APK are unproven. Build evidence:
+   `check_strings` ok; `testDebugUnitTest` 491/0; `lintDebug` 0 error-level issues (repairs
+   recorded in `TEST_EVIDENCE.md`); `assembleDebug` APK debug 97,651,221 bytes, SHA-256
+   `6e109fdc…65dba3`, under the 115 MiB limit.
+
+10. **Remaining lint warnings (non-error)**: ~35 `Typos` (font_certs.xml), 90 `UseKtx`, 9
+    `NewerVersionAvailable`, 11 `GradleDependency`, 6 `UseTomlInstead`, 5 `PrivateResource`,
+    widget `UnusedAttribute` — style/dependency debt only, no runtime crash paths; listed for
+    honesty, not scheduled in this pass.

@@ -2,6 +2,8 @@
 <!-- The widget picker's preview of the quick actions (static; the widget itself is drawn by Glance): two rows of
      tiles with an accent glyph over the label, and the pencil column. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_bg"

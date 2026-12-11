@@ -130,8 +130,9 @@ import com.lamsa.agent.widget.WidgetLinks
 import com.lamsa.agent.widget.WidgetPrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -168,7 +169,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) nudgeRequest = nudgeOf(intent)
         if (savedInstanceState == null) screenRequest = screenOf(intent)
         if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent)
-        com.lamsa.agent.entry.AppShortcuts.push(this)
+        lifecycleScope.launch(Dispatchers.Default) { com.lamsa.agent.entry.AppShortcuts.push(this@MainActivity) }
         com.lamsa.agent.entry.QuickButtonService.ensureStarted(this)
         // The theme is read off the main thread (AppGraph); hold the first frame until it is known, so the
         // screen never flashes the other theme. The window background (values/values-night) shows meanwhile.

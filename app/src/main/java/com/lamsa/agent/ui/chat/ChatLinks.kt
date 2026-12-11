@@ -67,7 +67,7 @@ object ChatLinks {
      * read another app's or the user's shared files anyway.
      */
     fun resolve(raw: String, roots: List<File>): File? {
-        val cleaned = raw.trim().removePrefix("file://").let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
+        val cleaned = raw.trim().removePrefix("file://").let { java.net.URLDecoder.decode(it, "UTF-8") }
         if (cleaned.contains("..") || cleaned.contains('\u0000')) return null
         val candidate = File(cleaned)
         return try {

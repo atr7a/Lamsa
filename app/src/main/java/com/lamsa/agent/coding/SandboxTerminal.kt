@@ -1,6 +1,7 @@
 package com.lamsa.agent.coding
 
 import com.lamsa.agent.policy.PermissionMode
+import com.lamsa.agent.core.readUpTo
 import com.lamsa.agent.security.AuditCategory
 import com.lamsa.agent.security.AuditLog
 import com.lamsa.agent.security.SecretRedactor
@@ -121,14 +122,14 @@ class SandboxTerminal(
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                val partial = process.inputStream.readNBytes(maxOutputBytes).toString(Charsets.UTF_8)
+                val partial = process.inputStream.readUpTo(maxOutputBytes).toString(Charsets.UTF_8)
                 val redacted = SecretRedactor.redact(partial)
                 val dur = System.currentTimeMillis() - start
                 auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout")
                 return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s]", dur, timedOut = true)
             }
 
-            val rawBytes = process.inputStream.readNBytes(maxOutputBytes + 1)
+            val rawBytes = process.inputStream.readUpTo(maxOutputBytes + 1)
             val truncated = rawBytes.size > maxOutputBytes
             val text = rawBytes.take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8)
             val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""

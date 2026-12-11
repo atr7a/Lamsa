@@ -117,5 +117,5 @@ class GitHubResearchEngine(
         json.parseToJsonElement(body) as? JsonObject ?: JsonObject(emptyMap())
 
     private fun encode(raw: String): String =
-        java.net.URLEncoder.encode(raw, Charsets.UTF_8).replace("+", "%20")
+        java.net.URLEncoder.encode(raw, "UTF-8").replace("+", "%20")
 }
