@@ -7,11 +7,11 @@ import org.junit.Test
 import java.sql.DriverManager
 
 /**
- * Stage 5, v10: the memories table gains workspace_id (NULL = global user memory, non-null = a
+ * v10/v11: workspace scoping and optional per-conversation model metadata (NULL = global user memory, non-null = a
  * project workspace's memory). Runs the real schema SQL on plain SQLite through JDBC, both paths:
  * a fresh install at the current version and an upgrade from v9.
  */
-class ChatDbSchemaV10Test {
+class ChatDbSchemaMigrationTest {
 
     private fun connection() = DriverManager.getConnection("jdbc:sqlite::memory:")
 
@@ -30,7 +30,7 @@ class ChatDbSchemaV10Test {
                 }
             }
             assertTrue("workspace_id" in columns)
-            assertEquals(ChatDbSchema.VERSION, 10)
+            assertEquals(ChatDbSchema.VERSION, 11)
         }
     }
 
@@ -93,6 +93,33 @@ class ChatDbSchemaV10Test {
                 }
                 s.executeQuery("SELECT workspace_id FROM memories WHERE updated_at = 2").use { r ->
                     r.next(); assertEquals(null, r.getObject(1))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `v11 adds nullable provider and model fields without changing old conversations`() {
+        connection().use { db ->
+            run(db, ChatDbSchema.create - ChatDbSchema.migrations(10, 11).toSet())
+            db.createStatement().use { s ->
+                s.execute("INSERT INTO conversations (title, updated_at) VALUES ('legacy chat', 42)")
+            }
+            run(db, ChatDbSchema.migrations(10, 11))
+            val columns = mutableListOf<String>()
+            db.createStatement().use { s ->
+                s.executeQuery("PRAGMA table_info(conversations)").use { r ->
+                    while (r.next()) columns.add(r.getString("name"))
+                }
+            }
+            assertTrue("provider_mode" in columns)
+            assertTrue("model_id" in columns)
+            db.createStatement().use { s ->
+                s.executeQuery("SELECT title, provider_mode, model_id FROM conversations").use { r ->
+                    assertTrue(r.next())
+                    assertEquals("legacy chat", r.getString(1))
+                    assertEquals(null, r.getString(2))
+                    assertEquals(null, r.getString(3))
                 }
             }
         }
