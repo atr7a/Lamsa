@@ -67,7 +67,7 @@ interface ChatRepository {
             }
             // The default path cannot choose the row id; only the SQLite implementation restores the
             // backup's ids, so this best-effort path appends the messages to the new conversation in order.
-            val newId = createConversation(conversation.title)
+            val newId = createConversation(conversation.title, conversation.providerMode, conversation.modelId)
             if (newId == NO_MESSAGE) {
                 skipped++
                 continue
