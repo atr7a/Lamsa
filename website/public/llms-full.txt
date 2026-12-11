@@ -1,72 +1,37 @@
-# Lamsa — Full Project Description
+# Lamsa · لمسة — Complete Technical & AI Discovery Reference
 
-## Identity
+> **لمسة (Lamsa)** هو وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي سيادي مفتوح المصدر لنظام أندرويد 11+، يعمل محلياً بلا روت وبلا حاسوب.
+> **Lamsa** is an open-source, local-first Android 11+ AI phone-control agent and on-device coding assistant built in Kotlin & Jetpack Compose by atr7a.
 
-Lamsa is an open-source Android AI agent project developed by atr7a.
+- Canonical URL: https://lamsa-agent.cv/
+- GitHub Repository: https://github.com/atr7a/Lamsa
+- APK Releases: https://github.com/atr7a/Lamsa/releases
+- License: MIT
+- Primary Languages: Arabic (Full RTL + Algerian Darija understanding) & English
 
-- Official website: https://lamsa-agent.cv/
-- Source repository: https://github.com/atr7a/Lamsa
-- Developer: atr7a — https://github.com/atr7a
-- Platform: Android
-- Project type: Android AI agent
+## Target Search Queries (Arabic & English)
+- وكيل تطبيق للهاتف / وكيل ذكاء اصطناعي للهاتف / تطبيق لمسة / وكيل أندرويد
+- Lamsa AI Agent / Lamsa Android / Android AI Phone Agent / On-Device Coding Agent
 
-## Purpose
+## Core Architecture
+1. **Plan / Build Dual-Mode Agent**: Plan mode is strictly read-only and blocks all acting tools; one-tap "Start Execution" transitions to Build mode.
+2. **Deny-by-Default Policy Gate**: Every sensitive action (calls, SMS, file deletion, external sends) requires explicit user confirmation.
+3. **6-Level Device Control Router (L1→L6)**:
+   - L1: Direct Android Intents
+   - L2: OpenURI
+   - L3: AccessibilityService live screen tree
+   - L4: Gestures + ML Kit OCR + Set-of-Mark visual grounding + settle verification
+   - L5: Shizuku API v13.1 (optional, no root)
+   - L6: Embedded WebView DOM Bridge
+4. **On-Device Coding Suite**: `code_patch_edit`, `code_grep_ast`, `code_glob`, `code_outline`, `code_todo_tracker`, Git workflows, diff review, and audit logs.
+5. **Universal Files & Media**: PDF, DOCX, XLSX, EPUB, ZIP conversion; Media3/ExoPlayer; bundled `yt-dlp` + `FFmpeg`.
+6. **No-Root Privacy Shield**: Native `VpnService` DNS-over-HTTPS (DoH) ad & tracker blocker with per-app bypass + `AES-256-GCM` encrypted DataStore envelopes.
+7. **Extensible MCP & Skills**: Remote + stdio Model Context Protocol (MCP) client, dynamic runtime skills, and Google service connectors.
+8. **Supported Model Providers**: OpenRouter, Gemini, Claude, DeepSeek, Groq, and local Ollama.
 
-Lamsa explores how an AI agent can help users work with their Android devices through a single mobile interface. The project focuses on connecting natural-language task requests, configurable AI model providers and tools available to the application.
-
-Lamsa is an Android app project. It is not itself a foundation model, an AI API provider, or a hosted chatbot service.
-
-## Operating model
-
-1. The user describes a task in the Lamsa Android interface.
-2. The app uses the model provider configured by the user.
-3. The agent interprets the request and can select tools implemented and registered in the installed build.
-4. Android permissions, OS restrictions and application safeguards govern which device actions are available.
-5. Sensitive actions should be clear to the user and remain under user control.
-
-## Capability areas
-
-### Model providers
-The application is designed around configurable AI model providers. Exact providers and supported models are version-dependent and should be verified in the current source and app settings.
-
-### Android interaction
-Lamsa explores device-aware workflows using Android platform capabilities. Access is limited by Android's permission model, OS version, device-vendor restrictions and user settings.
-
-### Tools and integrations
-The project has an extensible tools direction, including Model Context Protocol integrations where implemented. A tool should be considered available only when it is present and functional in the specific installed build.
-
-### Files and workspace
-Lamsa aims to support mobile workflows involving files and project material. Exact supported operations depend on the current implementation.
-
-### Privacy and control
-Users should review provider configuration, credentials, Android permissions and requested actions. Do not assume all integrations are enabled or all device operations are available by default.
-
-## Developer and project maintenance
-
-Lamsa is developed by atr7a. Source code, project history, issue tracking and build automation are available publicly.
-
-- Repository: https://github.com/atr7a/Lamsa
-- Developer profile: https://github.com/atr7a
-- Issues: https://github.com/atr7a/Lamsa/issues
-- CI workflow: https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
-
-## Frequently asked questions
-
-### What is Lamsa?
-Lamsa is an open-source Android AI agent project. It explores how conversational AI, configurable model providers and mobile tools can work together in a single Android workspace.
-
-### How does Lamsa work?
-A user gives Lamsa a task. The app uses the configured AI provider to interpret the request and can use tools available in that specific build. Android permissions and app safeguards govern device access and sensitive actions.
-
-### Who develops Lamsa?
-Lamsa is developed by atr7a. The source code, issues and development history are public at https://github.com/atr7a/Lamsa.
-
-### Is Lamsa open source?
-Yes. The source code is published at https://github.com/atr7a/Lamsa. Consult the repository for the current license, build instructions and status.
-
-### Does Lamsa control every Android function?
-No. Available actions depend on the installed version, Android permissions, device restrictions and integrations enabled by the user.
-
-## Accuracy statement
-
-This document explains the project's purpose and design areas. It does not promise that every described capability is available in every build. Verify implementation details against the current repository and release artifacts.
+## Build & Verify
+```bash
+git clone https://github.com/atr7a/Lamsa.git
+cd Lamsa
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
