@@ -48,6 +48,8 @@ object ConversationBackup {
         val updatedAt: Long,
         val thirdPartySeen: Boolean = false,
         val messages: List<BackupMessage> = emptyList(),
+        val providerMode: String? = null,
+        val modelId: String? = null,
     )
 
     @Serializable
@@ -126,6 +128,8 @@ object ConversationBackup {
                 title = conversation.title,
                 updatedAt = conversation.updatedAt,
                 thirdPartySeen = conversation.thirdPartySeen,
+                providerMode = conversation.providerMode,
+                modelId = conversation.modelId,
                 messages = conversation.messages.map { message ->
                     RestoredMessage(
                         id = message.id,
@@ -138,6 +142,8 @@ object ConversationBackup {
                         }.orEmpty(),
                     )
                 },
+                providerMode = conversation.providerMode,
+                modelId = conversation.modelId,
             )
         }
 
