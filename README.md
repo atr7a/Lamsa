@@ -1,162 +1,244 @@
 <div align="center">
 
-# Lamsa · لمسة
+# Lamsa Agent · لمسة
 
-**Lamsa Agent is an open-source Android AI agent that helps people operate, understand, and build on their phones.**
+### An Open-Source AI Agent for Android
 
-Official website: **https://lamsa-agent.cv** · Repository: **https://github.com/atr7a/Lamsa**
+**Lamsa Agent is an AI agent for Android that turns natural-language instructions into permission-aware actions, workflows, and development tasks on your phone.**
 
-**Your phone, driven by your own AI agent.**
+[**Official Website · lamsa-agent.cv**](https://lamsa-agent.cv) · [GitHub Repository](https://github.com/atr7a/Lamsa)
 
-لَمْسَة — وكيل ذكاء اصطناعي يعمل على هاتف Android مباشرة: يفهم الأهداف المكتوبة أو الصوتية، يخطط، ينفّذ إجراءات على الجهاز، ويتحقق من النتائج. كما يوفّر أدوات للعمل على الملفات ومساحات البرمجة وربط مزوّدي النماذج والخدمات.
+*Your phone, driven by your own AI agent.*
 
-[![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![CI](https://img.shields.io/github/actions/workflow/status/atr7a/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square)](LICENSE)
+[![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![CI](https://img.shields.io/github/actions/workflow/status/atr7a/Lamsa/ci.yml?branch=main&style=for-the-badge&label=Build)](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-MIT-111827?style=for-the-badge)](LICENSE)
 
-[Official website](https://lamsa-agent.cv) · [Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
+[Overview](#-overview) · [Features](#-key-capabilities) · [Architecture](#-architecture) · [Installation](#-installation) · [Contributing](#-contributing)
 
 </div>
 
 ---
 
-## Overview
+## ✦ Overview
 
-Lamsa Agent is an Android-first personal AI agent built to turn natural-language goals into controlled actions on a mobile device. It combines a multi-provider AI runtime, Android device-control interfaces, file and media tools, coding workspaces, memory, and extensible integrations.
+**Lamsa Agent** is an open-source, Android-first personal AI agent designed to bridge the gap between conversational AI and practical action on mobile devices.
 
-Lamsa is designed around a verifiable action loop: **perceive → plan → act → verify → report**. Tool execution is governed by permission checks and confirmation policies; actions with external or sensitive consequences should not be treated as silently authorized.
+Traditional AI chatbots mainly respond with text. Lamsa is built around a different idea: connect AI models to a structured set of tools and Android capabilities so users can ask for outcomes, not just answers.
 
-- **Platform:** Android 11 and newer.
-- **Primary implementation:** Kotlin and Jetpack Compose.
-- **Interaction:** Text, voice, camera, accessibility and visual/device-control pathways.
-- **Languages:** Arabic (RTL) and English.
-- **Project type:** Open-source Android AI agent.
-- **Maintainer / developer:** atr7a.
-- **Official website:** https://lamsa-agent.cv
-- **Source code:** https://github.com/atr7a/Lamsa
+The agent is designed to interpret a goal, plan an approach, select available tools, request permission or confirmation when needed, execute supported actions, and verify the result.
 
-## Key Features
+<div align="center">
 
-| Capability | Description |
+**UNDERSTAND → PLAN → ACT → VERIFY → RESPOND**
+
+</div>
+
+Lamsa brings together AI assistance, Android automation, mobile development workflows, file operations, and extensible integrations in one application.
+
+| Project detail | Information |
 |---|---|
-| Plan and Build modes | Plan tasks before execution, then start a separate execution flow. |
-| Android device interaction | Interact with apps and the screen through a layered control router. |
-| Live assistant | Voice and camera-oriented assistant sessions, subject to configured providers and device permissions. |
-| On-device coding workspaces | Inspect and edit project files, review diffs, run supported build commands and use Git workflows. |
-| Project-scoped memory | Keep workspace instructions and project context separated. |
-| Files and media | Work with supported document, archive and media workflows. |
-| Phone tools | Access supported calls, SMS, contacts, alarms and notifications, with confirmation controls for consequential actions. |
-| Privacy controls | Permission settings and a no-root DNS VPN capability. |
-| Extensibility | MCP integrations, skills and external model providers. |
-| Accessibility and localization | Arabic RTL and English interfaces, with accessibility-oriented interaction paths. |
+| Project | Lamsa Agent (لمسة) |
+| Category | Open-source Android AI agent |
+| Platform | Android 11 and newer |
+| Application ID | `com.lamsa.mobile` |
+| Primary language | Kotlin |
+| UI framework | Jetpack Compose |
+| Interface languages | Arabic (RTL) and English |
+| Maintainer | [@atr7a](https://github.com/atr7a) |
+| Official website | [lamsa-agent.cv](https://lamsa-agent.cv) |
 
-Feature availability depends on the installed build, Android version, permissions, configured provider credentials and the capability's implementation status. Consult the current source and release notes before assuming a capability is available on every device.
+## ✦ Key Capabilities
 
-## Architecture
+### AI agent workflows
+- Natural-language task instructions.
+- Planning and execution-oriented workflows.
+- Tool selection and orchestration.
+- Streaming responses and execution feedback.
+- Result checking before reporting completion.
+
+### Android interaction
+- Device and app interaction through supported Android interfaces.
+- Accessibility-based interaction pathways.
+- Supported phone and system tools.
+- Permission-aware operations and confirmation controls.
+
+### AI providers and integrations
+- Extensible architecture for AI model providers.
+- Support for connecting model capabilities to external tools.
+- MCP (Model Context Protocol) integration pathways.
+- Configurable integrations, subject to implementation and provider availability.
+
+### Mobile development workspace
+- Browse and inspect project files.
+- Edit source files and review changes.
+- Work with supported terminal and build operations.
+- Use supported Git-based workflows.
+
+### Files, media, and context
+- File browsing and supported file operations.
+- Archive and media workflows.
+- Project-scoped instructions and context.
+- Voice- and camera-oriented assistant experiences where configured.
+
+### Privacy and user control
+- Android permission controls.
+- Confirmation policies for consequential operations.
+- Encrypted data handling in supported workflows.
+- Optional advanced integrations with their own setup requirements.
+
+> **Capability note:** Lamsa is actively developed. Available features can vary by application build, Android version, device, granted permissions, configured AI provider, and integration setup. A listed integration should not be assumed to work on every device or in every release.
+
+## ✦ Architecture
+
+Lamsa separates the agent experience from tool execution and Android-specific integrations. This makes it possible to evolve model providers, tools, and device capabilities without treating the application as a single chatbot interface.
+
+### Agent execution loop
 
 ```mermaid
-flowchart LR
-    U["User goal<br/>text / voice / camera"] --> A["Agent runtime<br/>plan · stream · verify"]
-    A --> G{"Permission and policy gate"}
-    G -->|allowed| T["Tools and integrations"]
-    G -->|confirmation required| C["User confirmation"]
-    C -->|approved| T
-    T --> D["Android device<br/>apps · files · screen"]
-    D --> V["Result verification"]
+flowchart TD
+    U["User goal<br/>Text · Voice · Camera"] --> A["Agent Runtime"]
+    A --> P["Understand and Plan"]
+    P --> G{"Permission / Policy Gate"}
+    G -->|"Allowed"| T["Select and Execute Tool"]
+    G -->|"Needs approval"| C["Ask User"]
+    C -->|"Approved"| T
+    C -->|"Denied"| R["Return safe result"]
+    T --> D["Android APIs / Integrations"]
+    D --> V["Verify execution result"]
     V --> A
+    R --> F["Final response"]
+    V --> F
 ```
 
-The architecture separates the agent runtime from tools and device-control backends. The policy layer is intended to constrain tool execution, request confirmation where required, and preserve an auditable path for actions.
+### Technology stack
 
-### Main technology
-
-| Layer | Stack |
+| Layer | Technologies |
 |---|---|
-| Language | Kotlin 2.x, coroutines and Flow |
-| UI | Jetpack Compose and Material You |
-| Intelligence | Multi-provider streaming, MCP (Model Context Protocol) |
-| Vision | ML Kit OCR and visual grounding utilities |
-| Media | Media3 / ExoPlayer, yt-dlp and FFmpeg integrations |
-| Device control | Android AccessibilityService and Shizuku |
-| Networking | OkHttp, DNS-over-HTTPS and Android VpnService |
-| Storage | DataStore and AES-256-GCM encrypted data envelopes |
-| Build and CI | Gradle and GitHub Actions |
+| Android application | Kotlin, Android SDK |
+| User interface | Jetpack Compose, Material 3 |
+| Async execution | Kotlin Coroutines, Flow |
+| Networking | OkHttp |
+| Local preferences | Android DataStore |
+| AI and tools | AI provider integrations, MCP |
+| Vision utilities | ML Kit and OCR-related utilities |
+| Device integration | Android AccessibilityService, Shizuku |
+| Media | AndroidX Media3 and supported media integrations |
+| Build system | Gradle |
+| Continuous integration | GitHub Actions |
 
-## Installation & Usage
+## ✦ Installation
 
-**Requirements:** Android 11 or newer. Root is not required.
+### Requirements
 
-**Download:** [Latest CI APK artifact](https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
+- Android 11 (API 30) or newer.
+- ARM64-compatible Android device.
+- Internet access for cloud-based model providers.
+- JDK 21 and Android SDK if building from source.
 
-1. Download and extract the APK archive.
-2. Install the APK. Android may ask you to allow installation from the source you used.
-3. Open Lamsa and configure a supported model provider.
-4. Grant only the Android permissions and capabilities you intend to use.
+The standard installation does not require root access. Some optional integrations may have additional requirements.
 
-**Build from source**
+### Download
+
+<div align="center">
+
+[![Download latest CI APK](https://img.shields.io/badge/Download-Latest%20CI%20APK-2563EB?style=for-the-badge&logo=android&logoColor=white)](https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
+
+[Open GitHub Actions](https://github.com/atr7a/Lamsa/actions)
+
+</div>
+
+The CI download is a build artifact, not necessarily a stable production release. Download the archive, extract the APK, and install it on a compatible Android device. Android may ask you to allow installation from the source you used.
+
+### Build from source
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/atr7a/Lamsa.git
 cd Lamsa
+```
+
+Run the project checks and build the debug APK:
+
+```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-Requires JDK 21 and the Android SDK. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is generated at:
 
-## Frequently Asked Questions
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+### First launch
+
+1. Install and open Lamsa.
+2. Configure an AI provider supported by your build.
+3. Set up any integrations you intend to use.
+4. Review permission requests and grant only what is necessary.
+5. Start with a simple task and verify the result before relying on more complex workflows.
+
+## ✦ Frequently Asked Questions
 
 ### What is Lamsa Agent?
 
-Lamsa Agent is an open-source Android AI agent that helps users operate their phones, work with files, use supported device capabilities and build software in mobile workspaces through natural-language instructions.
+Lamsa Agent is an open-source AI agent for Android. It connects natural-language instructions with supported mobile tools and device capabilities, allowing users to work with their phones through AI-assisted workflows.
 
-### How does Lamsa Agent work?
+### How is it different from a regular AI chatbot?
 
-The user provides a goal through text or supported voice/camera flows. The agent runtime interprets the request, selects available tools, applies permission and confirmation policies, performs supported actions through Android interfaces, and checks the result before reporting back. Actual capabilities depend on the build, device, permissions and configured providers.
+A conventional chatbot primarily generates responses. Lamsa is designed to orchestrate tools and supported Android operations, with permission checks and execution feedback as part of the workflow.
 
-### Who develops Lamsa?
+### Does Lamsa require root?
 
-Lamsa is maintained by **atr7a** with contributions welcome from the open-source community. The source repository is https://github.com/atr7a/Lamsa.
+No. The standard application targets Android 11 and newer and does not require root for installation. Certain optional integrations may have separate requirements.
 
-### Is Lamsa limited to one AI model provider?
+### Can I use different AI models?
 
-No. The project is designed for multiple model providers. Which providers are usable depends on the current implementation and the user's configuration.
+Lamsa is designed with an extensible provider approach. Actual provider availability depends on the current application implementation and your configuration.
 
-### Does Lamsa require root access?
+### Is Lamsa open source?
 
-The project targets Android 11+ and its documented installation does not require root. Some advanced integrations may have their own setup requirements.
+Yes. The source code is available in this repository. Contributions, issue reports, documentation improvements, and security feedback are welcome.
 
-## Official Links
+## ✦ Official Links
 
-- **Official website:** https://lamsa-agent.cv
-- **GitHub repository:** https://github.com/atr7a/Lamsa
-- **CI workflow:** https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
-- **Security reporting:** https://github.com/atr7a/Lamsa/security/advisories/new
-- **Latest CI APK:** https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+| Resource | Link |
+|---|---|
+| Official website | [https://lamsa-agent.cv](https://lamsa-agent.cv) |
+| Source code | [github.com/atr7a/Lamsa](https://github.com/atr7a/Lamsa) |
+| Build status and artifacts | [GitHub Actions](https://github.com/atr7a/Lamsa/actions) |
+| CI workflow | [ci.yml](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml) |
+| Security reporting | [GitHub Security Advisories](https://github.com/atr7a/Lamsa/security/advisories/new) |
+| Latest CI APK | [Download artifact](https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip) |
 
-## Contributing
+## ✦ Contributing
 
-Contributions are welcome: code, skills, translations, documentation and bug reports.
+Lamsa is an evolving open-source project. Contributions are welcome across Android engineering, AI integrations, tool development, testing, accessibility, localization, and documentation.
 
-1. Fork the repository and create a focused feature branch.
-2. Run the project checks:
-   `./gradlew testDebugUnitTest lintDebug assembleDebug`.
-3. Open a pull request describing the motivation, implementation and verification.
+1. Fork the repository.
+2. Create a focused feature branch.
+3. Make your changes and run the relevant checks.
+4. Open a pull request explaining the motivation, implementation, and verification.
 
-For security issues, use [GitHub Security Advisories](https://github.com/atr7a/Lamsa/security/advisories/new) instead of a public issue.
+For security-sensitive reports, please use [GitHub Security Advisories](https://github.com/atr7a/Lamsa/security/advisories/new) rather than disclosing vulnerabilities in a public issue.
 
-## License & Credits
+## ✦ License
 
-Released under the [MIT License](LICENSE).
-
-Copyright © 2026 atr7a and Lamsa contributors.
-
-Lamsa builds on and takes inspiration from projects including [Shizuku](https://github.com/RikkaApps/Shizuku), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org), [Model Context Protocol](https://modelcontextprotocol.io), [Rethink DNS](https://github.com/celzero/rethink-app), [browser-use](https://github.com/browser-use/browser-use), [OpenCode](https://github.com/opencode-ai/opencode) and [Claude Code](https://claude.com/claude-code).
+Lamsa is distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
 
 ---
 
 <div align="center">
-<sub>لمسة واحدة… وهاتفك يعمل عنك.</sub><br/>
-<sub><strong>One touch — and your phone works for you.</strong></sub>
+
+### Lamsa Agent · لمسة
+
+**Beyond chatbots. Toward useful AI on your phone.**
+
+[Website](https://lamsa-agent.cv) · [GitHub](https://github.com/atr7a/Lamsa)
+
+<sub>Built with Kotlin and a vision for more capable, user-controlled mobile AI.</sub>
+
 </div>
