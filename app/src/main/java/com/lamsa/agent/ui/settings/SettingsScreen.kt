@@ -461,31 +461,6 @@ fun SettingsScreen(
                 }
             }
 
-
-            Section(tr("Power capabilities", "القدرات الموسّعة"))
-            Group {
-                val workingModel = remember {
-                    WorkingCapabilitiesModel { cap ->
-                        if (cap == ExtendedCapability.GOOGLE_DRIVE_MCP &&
-                            com.google.android.gms.common.GoogleApiAvailability.getInstance()
-                                .isGooglePlayServicesAvailable(context) != com.google.android.gms.common.ConnectionResult.SUCCESS
-                        ) {
-                            tr("Needs Google Play services", "تتطلب خدمات Google Play")
-                        } else {
-                            null
-                        }
-                    }
-                }
-                val capabilityToggles = remember(extendedCaps) { workingModel.toggles(extendedCaps) }
-                capabilityToggles.forEachIndexed { idx, toggle ->
-                    SwitchRow(
-                        toggle.title,
-                        toggle.description,
-                        toggle.userEnabled,
-                        first = idx == 0,
-                    ) { v -> scope.launch { settings.setExtendedCapabilityEnabled(toggle.capability, v) } }
-                }
-            }
             }
             SettingsPage.NOTIFY ->             Column(
                 Modifier
@@ -687,7 +662,6 @@ fun SettingsScreen(
                         "مفتاح واحد يفعّل أدوات الهاتف والملفات والويب والوسائط والمستندات والروتين. أذونات Android تُطلب عند الحاجة، وتبقى العمليات الحساسة بحاجة إلى تأكيد.",
                     ),
                     assistantToolsEnabled,
-                    first = true,
                 ) { enabled ->
                     scope.launch { settings.setAssistantToolsEnabled(enabled) }
                 }
@@ -700,6 +674,37 @@ fun SettingsScreen(
                     permissionMode != PermissionMode.ASK_ALWAYS,
                 ) { on ->
                     AppGraph.permissionMode.value = if (on) PermissionMode.ALLOW_ALWAYS else PermissionMode.ASK_ALWAYS
+                }
+            }
+
+
+            // Stage-4: power capabilities moved here from Phone control — they are advanced, and
+            // they are shown in understandable groups (WorkingCapabilitiesModel.GROUPS), never one
+            // flat list. Hidden capabilities keep their availability reasons.
+            Section(tr("Power capabilities", "\u0627\u0644\u0642\u062f\u0631\u0627\u062a \u0627\u0644\u0645\u0648\u0633\u0651\u0639\u0629"))
+            Group {
+                val workingModel = remember {
+                    WorkingCapabilitiesModel { cap ->
+                        if (cap == ExtendedCapability.GOOGLE_DRIVE_MCP &&
+                            com.google.android.gms.common.GoogleApiAvailability.getInstance()
+                                .isGooglePlayServicesAvailable(context) != com.google.android.gms.common.ConnectionResult.SUCCESS
+                        ) {
+                            tr("Needs Google Play services", "\u062a\u062a\u0637\u0644\u0628 \u062e\u062f\u0645\u0627\u062a Google Play")
+                        } else {
+                            null
+                        }
+                    }
+                }
+                val capabilityGroups = remember(extendedCaps) { workingModel.groupedToggles(extendedCaps) }
+                capabilityGroups.forEach { group ->
+                    Text(tr(group.titleEn), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.textSub, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
+                    group.toggles.forEach { toggle ->
+                        SwitchRow(
+                            toggle.title,
+                            toggle.description,
+                            toggle.userEnabled,
+                        ) { v -> scope.launch { settings.setExtendedCapabilityEnabled(toggle.capability, v) } }
+                    }
                 }
             }
 
@@ -1667,7 +1672,7 @@ private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsP
     val groups = listOf(
         Triple(tr("Intelligence"), listOf(SettingsPage.MODELS, SettingsPage.MEMORY), "models memory provider key"),
         Triple(tr("Device"), listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS), "phone notifications routines connectors tools media skills"),
-        Triple(tr("App"), listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED), "appearance language privacy data advanced export"),
+        Triple(tr("App"), listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED), "appearance language privacy data advanced export power capabilities"),
     )
     Column(Modifier.fillMaxSize()) {
         val field = RoundedCornerShape(14.dp)
