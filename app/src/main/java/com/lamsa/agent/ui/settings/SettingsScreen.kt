@@ -235,7 +235,6 @@ fun SettingsScreen(
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     val extendedCaps by settings.enabledExtendedCapabilities.collectAsState(emptySet())
     var skillsDialog by remember { mutableStateOf(false) }
-    var vaultPinDialog by remember { mutableStateOf(false) }
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
@@ -403,64 +402,6 @@ fun SettingsScreen(
             }
 
 
-            // The floating button, the Quick Settings tile, the accessibility button and the text-selection
-            // menu remain real services (QuickButtonService / LamsaTileService / the manifest processing
-            // component); their Settings rows were removed per the stage-4 reorganization. "Tap Now" does
-            // not exist in this build's code.
-            Section(tr("Quick entry points"))
-            Group {
-                val roleManager = remember { context.getSystemService(android.app.role.RoleManager::class.java) }
-                val assistantHeld = remember(resumeTick) { roleManager?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true }
-                if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true && !assistantHeld) {
-                    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-                    ValueRow(
-                        tr("Digital assistant"),
-                        tr("Set Lamsa as the phone's assistant · nothing changes without your tap"),
-                        onClick = {
-                            runCatching {
-                                roleRequest.launch(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
-                            }
-                        },
-                    )
-                }
-                var cameraOn by remember(resumeTick) { mutableStateOf(com.lamsa.agent.vision.live.VisionFeed.active.value) }
-                var cameraDisclosure by remember { mutableStateOf(false) }
-                SwitchRow(
-                    tr("See now (camera)"),
-                    tr("A live glance for the running conversation · ends when you leave the app"),
-                    cameraOn,
-                ) { v ->
-                    if (v) {
-                        cameraDisclosure = true
-                    } else {
-                        com.lamsa.agent.vision.live.LiveVisionService.stop(context)
-                        cameraOn = false
-                    }
-                }
-                if (cameraDisclosure) {
-                    AlertDialog(
-                        onDismissRequest = { cameraDisclosure = false },
-                        title = { Text(tr("Lamsa sees now")) },
-                        text = {
-                            Text(
-                                tr(
-                                    "While this is on, Lamsa's camera looks at what you point it at and shares what it needs with the model you are talking to. Nothing is recorded and nothing is saved: one frame in memory at a time, and the session ends when you leave the app. Frames are sent to your model's provider — turn it off any time from the notification or this switch.",
-                                ),
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                cameraDisclosure = false
-                                com.lamsa.agent.vision.live.LiveVisionService.start(context)
-                            }) { Text(tr("Start")) }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { cameraDisclosure = false }) { Text(tr("Cancel")) }
-                        },
-                    )
-                }
-            }
-
             }
             SettingsPage.NOTIFY ->             Column(
                 Modifier
@@ -529,11 +470,6 @@ fun SettingsScreen(
 
             Section(tr("Sync & Skills", "المزامنة والمهارات"))
             Group {
-                SubRow(
-                    tr("Portable API Key Vault (PIN)", "خزنة مفاتيح API المشفرة (PIN)"),
-                    tr("Seal or verify your encrypted cross-device key vault", "تشفير أو التحقق من خزنة مفاتيحك المحمولة"),
-                    onClick = { vaultPinDialog = true },
-                )
                 val installedSkillsCount = remember(skillsDialog) {
                     com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
                 }
@@ -948,58 +884,6 @@ fun SettingsScreen(
                 note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen.", "عند اختيار نص فقط لا تُرسل لقطات الشاشة بل النص والبنية فقط."),
             ) { v -> scope.launch { settings.setScreenContent(v) } }
         }
-    }
-    if (vaultPinDialog) {
-        var pin by remember { mutableStateOf("") }
-        var status by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { vaultPinDialog = false },
-            containerColor = c.surface,
-            shape = RoundedCornerShape(22.dp),
-            title = { Text(tr("Portable API Key Vault (AES-256-GCM)", "خزنة المفاتيح المشفرة (AES-256-GCM)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        tr(
-                            "Encrypt your provider API keys with a portable PIN/Passphrase (PBKDF2-SHA256) so they survive reinstalls in Lamsa Backups.",
-                            "شفّر مفاتيح API الخاصة بك برمز PIN محمول (PBKDF2-SHA256) لاستعادتها بعد إعادة التثبيت.",
-                        ),
-                        fontSize = 13.sp,
-                        color = c.textSub,
-                    )
-                    CompatibleField(pin, { pin = it; status = null }, tr("PIN or Passphrase (min 4 chars)", "رمز PIN أو عبارة مرور (4 أحرف على الأقل)"), secret = true)
-                    status?.let { Text(it, fontSize = 12.5.sp, color = c.accentText) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        try {
-                            val keys = mapOf(
-                                "compatible" to settings.providerKey(AuthMode.COMPATIBLE).first(),
-                                "openai" to settings.providerKey(AuthMode.API_KEY).first(),
-                                "claude" to settings.providerKey(AuthMode.CLAUDE).first(),
-                                "gemini" to settings.providerKey(AuthMode.GEMINI).first(),
-                            ).filterValues { it.isNotBlank() }
-                            val vault = com.lamsa.agent.security.PortableApiKeyVault(
-                                providerKeys = keys,
-                                customEndpoints = mapOf("compatible" to settings.compatibleBaseUrl.first()).filterValues { it.isNotBlank() },
-                            )
-                            val sealed = com.lamsa.agent.security.PortableBackupCrypto.encryptApiKeyVault(vault, pin)
-                            val targetFile = java.io.File(context.filesDir, ".lamsa_internal/portable_vault.enc.json")
-                            targetFile.parentFile?.mkdirs()
-                            targetFile.writeText(sealed, Charsets.UTF_8)
-                            status = tr("Sealed ${keys.size} key(s) into portable AES-256-GCM vault.", "تم تشفير ${keys.size} مفتاح(مفاتيح) داخل الخزنة المحمولة.")
-                        } catch (e: Exception) {
-                            status = e.message ?: tr("Encryption failed", "فشل التشفير")
-                        }
-                    }
-                }) { Text(tr("Seal Vault", "تشفير الخزنة"), color = c.accentText, fontWeight = FontWeight.SemiBold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { vaultPinDialog = false }) { Text(tr("Close", "إغلاق"), color = c.text) }
-            },
-        )
     }
     if (skillsDialog) {
         var query by remember { mutableStateOf("") }
