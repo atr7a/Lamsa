@@ -121,3 +121,16 @@ Verified: `./gradlew testDebugUnitTest assembleDebug --no-daemon` (with the docu
 flags) → BUILD SUCCESSFUL, 491 tests / 0 failures. New APK: 96,457,551 bytes,
 SHA-256 `2fc2685034eafb23dad5d89ad69c891a92136f6d78ebd19a92e8e4db26dc8c75`,
 package `com.lamsa.mobile` versionCode 11 versionName 0.2.1-agent. Device: still NOT TESTED.
+
+## Final gate at 2ccdae0 + direct-download APK
+
+Final all-green pass on the exact owner-test commit:
+- `check_strings` ok; `testDebugUnitTest` 491/0; `lintDebug` 0 error-level; `assembleDebug` ok —
+  APK reproducible at SHA-256 `2fc26850…dc8c75`, 96,457,551 bytes, versionCode 11 (0.2.1-agent).
+- `redmi.md` added at the repo root: MIUI/HyperOS install guide + test checklist for the owner.
+- Direct download for the owner: the debug APK is committed at `dist/Lamsa-0.2.1-agent-debug.apk`
+  (force-added past `*.apk` gitignore; 96.5 MB is under GitHub's 100 MB limit) — raw URL:
+  `https://github.com/atr7a/Lamsa/raw/lamsa-agent/dist/Lamsa-0.2.1-agent-debug.apk`.
+  GitHub Releases creation is not permitted for the agent's credentials, so the in-repo artifact
+  is the direct link. Remove `dist/` from the branch once the owner's device pass is recorded.
+- Device testing remains **NOT TESTED** (no physical device in the agent environment).
