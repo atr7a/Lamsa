@@ -173,6 +173,8 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
                         put("title", conversation.title)
                         put("updated_at", conversation.updatedAt)
                         put("third_party_seen", if (conversation.thirdPartySeen) 1 else 0)
+                        conversation.providerMode?.let { put("provider_mode", it) }
+                        conversation.modelId?.let { put("model_id", it) }
                     })
                     imported++
                     for (message in conversation.messages) {
