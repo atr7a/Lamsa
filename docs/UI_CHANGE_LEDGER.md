@@ -72,3 +72,10 @@ No removed features; the displayed state only became more precise.
   "Contact & Support" rows. A "Source Code" row to the public repo is possible on request.
 - New `AboutLinksTest` (3): https host correctness + scheme guard. External launch itself
   is a standard Android path: DEVICE_TEST_REQUIRED.
+
+## 2026-12-11 — Remove remaining Quick Entry settings and standalone PIN Vault UI
+
+- **Changed:** Removed the remaining Settings rows for `Digital assistant` and `See now (camera)`, including their settings-only disclosure/start-stop UI. Removed the standalone `Portable API Key Vault (PIN)` row and its PIN dialog.
+- **Preserved:** Chat camera attachment and its permission/handler; the `LiveVisionService` engine and its other call sites; `PortableBackupCrypto`, encrypted provider-key backup/restore, and existing backup format.
+- **Reason:** The user requested removal of these settings entry points, not removal of camera capture, live assistant capabilities used elsewhere, or backup cryptography.
+- **Verification:** Source-level reference review performed. CI for the resulting `main` commit is pending; no device test has been performed.
