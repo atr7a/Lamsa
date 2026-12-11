@@ -214,6 +214,15 @@ fun LiveThinkingTraceCard(
                     }
                 }
 
+                // Stage-3 remainder: the same real trace, organized by domain — Timeline (with the
+                // run's real start time), Terminal, Browser & search, Files, MCP, Android actions.
+                // A pane exists only when it has real activity; no pane invents data.
+                LiveDomainsPanel(
+                    steps = steps,
+                    badges = session.toolBadges,
+                    runStartedAtMs = session.startedAtMs,
+                )
+
                 if (session.thinkingText.isNotBlank()) {
                     Row(
                         Modifier

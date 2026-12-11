@@ -174,3 +174,15 @@
 - اختبارات: +5 في `ChatLinksTest` (استخراج المسارات بالترتيب والتكرار والاستبعاد المتعمد لـ /Android/data/، القوائم والاقتباسات وليس الأكواد، بيانات حقيقية لملف نصي، بلا معاينة للثنائية وnull للمفقود/خارج الجذور، تنسيق الحجم) — 16/16 في الملف.
 
 **الحالة**: IMPLEMENTED_AND_TESTED (JVM). بند الجهاز: فتح/مشاركة فعلية من الهاتف = DEVICE_TEST_REQUIRED.
+
+### المرحلة 3 — الجزء 3: لوحات التفكير الحي التخصصية (2026-12-11)
+
+**المطلوب**: لوحات Timeline/Terminal/Browser/MCP/Skills/Android Actions فوق أثر التفكير الحي — الأخضر فقط من نجاح حقيقي.
+
+**ما نُفّذ:**
+- `LiveDomains.kt` (نقي، قابل للاختبار JVM): تصنيف استدعاءات الأدوات الحقيقية (82 أداة مسجلة) إلى لوحات: Terminal (terminal_run، shizuku_exec، git_*، artifact_build_zip، task_queue_update، workspace_*)، Browser & search (web_search، code_web_fetch_markdown)، Files (file_info، list_dir، search_files، mkdir، copy/move/rename/trash)، MCP (أي مصدر يبدأ بـ "MCP")، Skills (أسماء تحوي skill)، Android actions (البقية). استدعاءات إدارة التشغيل (finish/ask_user/hand_to_user/report/show_card/batch/wait) لا تنتمي لأي لوحة.
+- `LiveDomainsPanel.kt`: تبويبات اللوحات داخل بطاقة التفكير الحي — Timeline دائماً (سجل الخطوات + وقت بدء التشغيل الحقيقي HH:mm:ss معزول LTR)، ولوحة تظهر فقط إذا كان لها نشاط حقيقي (لا لوحات فارغة مزيفة). كل حدث: نقطة لون صادقة (أزرق=يعمل، أخضر=نجح، برتقالي=محجوب، أحمر=فشل) + اسم الأداة + أول سطر من الناتج الحقيقي + المدة.
+- `finalEvents()`: يدمج حدثي RUNNING والنهائي لكل استدعاء (آخرها يفوز) ويرتّبها زمنياً — لا ازدواج.
+- الربط في `LiveThinkingTraceCard` أسفل شرائح الأدوات — نفس تدفق الأحداث الحقيقي (LiveToolBadgeEvent)، لا مصدر بيانات ثانٍ.
+- ما لم يُنفّذ (بصدق): عرض stdout/stderr/cwd الكامل للأوامر الطويلة و"إلغاء أمر جارٍ" من اللوحة يتطلب تمرير تدفق الناتج عبر AgentLoop إلى الحالة الحية — سُجل كعمل مرحلة 5 مع تكامل Project Workspaces. عرض Skills الحقيقي ينتظر وجود أداة مهارة مسجلة (اللوحة تظهر فقط عند وجود نشاط).
+- اختبارات: `LiveDomainsTest` (9): تصنيف كل عائلة، أولوية MCP، استثناء إدارة التشغيل، دمج أحداث الاستدعاء الواحد، اللوحات الظاهرة، Timeline وحدها عند لا نشاط، حفظ حالة BLOCKED/FAILED.
