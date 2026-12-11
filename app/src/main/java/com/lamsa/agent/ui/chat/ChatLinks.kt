@@ -131,4 +131,72 @@ object ChatLinks {
     )
 
     private fun guessMime(name: String): String = mimes[name.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"
+
+    /** Readable metadata for a file reference — the honest "what is this" card. */
+    data class FileMeta(
+        val path: String,
+        val name: String,
+        val mimeType: String,
+        val sizeBytes: Long,
+        /** First lines of a text file, or null for binary types (no fake preview). */
+        val preview: String?,
+    )
+
+    /**
+     * Metadata for a file reference in a message: null when the path cannot be resolved into the
+     * app-readable roots, is not a file, or is unreadable — the card is only ever shown with real data.
+     */
+    fun fileMeta(context: Context, raw: String): FileMeta? = fileMeta(raw, allowedRoots(context))
+
+    /** Roots-based core of [fileMeta], JVM-testable. */
+    fun fileMeta(raw: String, roots: List<File>): FileMeta? {
+        val resolved = resolve(raw, roots) ?: return null
+        if (!resolved.isFile || !resolved.canRead()) return null
+        val mime = guessMime(resolved.name)
+        val preview = if (mime.startsWith("text/")) {
+            runCatching {
+                resolved.useLines(Charsets.UTF_8) { lines ->
+                    buildString {
+                        for (line in lines.take(12)) {
+                            append(line).append('\n')
+                            if (length > 600) break
+                        }
+                    }.trim()
+                }
+            }.getOrNull()?.ifEmpty { null }?.take(600)
+        } else null
+        return FileMeta(resolved.path, resolved.name, mime, resolved.length(), preview)
+    }
+
+    /** Human-readable size; the unit symbols are language-neutral. */
+    fun humanSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+    }
+
+    /**
+     * The share affordance of the file metadata card: the same FileProvider read-only URI,
+     * handed to the user's chooser. Honest failure, exactly like [openPath].
+     */
+    fun sharePath(context: Context, raw: String): OpenResult {
+        val resolved = resolve(raw, allowedRoots(context)) ?: return OpenResult.DENIED
+        if (!resolved.isFile) return OpenResult.NOT_FOUND
+        if (!resolved.canRead()) return OpenResult.DENIED
+        return try {
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".attachments", resolved)
+            val intent = Intent(Intent.ACTION_SEND)
+                .setType(guessMime(resolved.name))
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            OpenResult.OPENED
+        } catch (e: ActivityNotFoundException) {
+            OpenResult.NO_VIEWER
+        } catch (e: SecurityException) {
+            OpenResult.DENIED
+        } catch (e: Exception) {
+            OpenResult.DENIED
+        }
+    }
 }

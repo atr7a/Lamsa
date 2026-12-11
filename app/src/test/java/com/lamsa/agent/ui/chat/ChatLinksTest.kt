@@ -122,4 +122,78 @@ class ChatLinksTest {
         assertFalse(ChatLinks.messageFor(ChatLinks.OpenResult.NO_VIEWER)!!.isBlank())
         assertTrue(ChatLinks.tagFor("/a/b.txt").startsWith(ChatLinks.TAG_SCHEME))
     }
+
+    // ---- agent-generated file metadata card (stage-3 remainder) -------------------
+
+    @Test
+    fun `extractPaths collects path spans in first-appearance order and deduplicates`() {
+        val text = listOf(
+            "Saved the report to /data/user/0/com.lamsa.mobile/files/artifacts/report.csv",
+            "and the chart to /storage/emulated/0/Pictures/chart.png",
+            "the same report path again: /data/user/0/com.lamsa.mobile/files/artifacts/report.csv",
+            "(inaccessible app-external paths are excluded by the parser: /storage/emulated/0/Android/data/com.lamsa.mobile/files/chart.png)",
+        ).joinToString("\n")
+        val paths = Markdown.extractPaths(text)
+        assertEquals(
+            listOf(
+                "/data/user/0/com.lamsa.mobile/files/artifacts/report.csv",
+                "/storage/emulated/0/Pictures/chart.png",
+            ),
+            paths,
+        )
+    }
+
+    @Test
+    fun `extractPaths finds paths in lists, quotes and table cells but not in fences`() {
+        val text = """
+            |Files:
+            |- /data/user/0/com.lamsa.mobile/files/workspaces/a.txt
+            |> quoted: /data/user/0/com.lamsa.mobile/files/workspaces/b.txt
+            |
+            |``` /data/user/0/com.lamsa.mobile/files/inside-fence.txt ```
+        """.trimMargin()
+        val paths = Markdown.extractPaths(text)
+        assertTrue(paths.contains("/data/user/0/com.lamsa.mobile/files/workspaces/a.txt"))
+        assertTrue(paths.contains("/data/user/0/com.lamsa.mobile/files/workspaces/b.txt"))
+        // A fenced code block is code, never a file reference.
+        assertTrue(paths.none { it.contains("inside-fence") })
+    }
+
+    @Test
+    fun `fileMeta reads real name, mime, size and a text preview`() {
+        val root = tmp.newFolder("files2")
+        val text = File(root, "artifacts/summary.md").apply {
+            parentFile.mkdirs()
+            writeText("# Summary\nLine two\nLine three\n")
+        }
+        val meta = ChatLinks.fileMeta(text.absolutePath, listOf(root))!!
+        assertEquals("summary.md", meta.name)
+        assertEquals("text/plain", meta.mimeType)
+        assertEquals(text.length(), meta.sizeBytes)
+        assertTrue(meta.preview!!.startsWith("# Summary"))
+    }
+
+    @Test
+    fun `fileMeta gives no preview for binary types and null for missing or outside-roots paths`() {
+        val root = tmp.newFolder("files3")
+        val bin = File(root, "artifacts/pic.png").apply {
+            parentFile.mkdirs()
+            writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
+        }
+        val meta = ChatLinks.fileMeta(bin.absolutePath, listOf(root))!!
+        assertEquals("image/png", meta.mimeType)
+        assertNull(meta.preview)
+        // Missing file inside the roots: no card, not a placebo.
+        assertNull(ChatLinks.fileMeta(root.absolutePath + "/artifacts/gone.txt", listOf(root)))
+        // Outside the roots: never.
+        assertNull(ChatLinks.fileMeta("/storage/emulated/0/Download/secret.txt", listOf(root)))
+    }
+
+    @Test
+    fun `humanSize formats bytes, kilobytes and megabytes honestly`() {
+        assertEquals("999 B", ChatLinks.humanSize(999))
+        assertEquals("1.0 KB", ChatLinks.humanSize(1024))
+        assertEquals("1.5 KB", ChatLinks.humanSize(1536))
+        assertEquals("2.0 MB", ChatLinks.humanSize(2L * 1024 * 1024))
+    }
 }

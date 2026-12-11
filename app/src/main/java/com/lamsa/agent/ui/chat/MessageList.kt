@@ -286,6 +286,27 @@ private fun AssistantMessage(
             ForgottenLine(f, restored = memoryTexts?.contains(f.text) ?: false, onRestore = { onRestoreMemory(f) })
         }
         if (m.text.isNotBlank()) AnswerText(m.text)
+        // Stage-3 remainder: files the agent generated are interactive references — one chip per
+        // path the answer mentions; tapping opens the real metadata card (name/type/size/preview/
+        // open/share/copy-path). A chip whose file cannot be read answers honestly, no placebo card.
+        val generatedPaths = remember(m.id, m.text) { Markdown.extractPaths(m.text) }
+        var infoMeta by remember(m.id) { mutableStateOf<ChatLinks.FileMeta?>(null) }
+        if (generatedPaths.isNotEmpty()) {
+            FileChipRow(generatedPaths) { path ->
+                val meta = ChatLinks.fileMeta(context, path)
+                if (meta != null) {
+                    infoMeta = meta
+                } else {
+                    val inRoots = ChatLinks.resolve(path, ChatLinks.allowedRoots(context)) != null
+                    Toast.makeText(
+                        context,
+                        tr(if (inRoots) "File not found — it isn't on this phone anymore" else "Access denied — Android does not let Lamsa read this location; open it from your file manager"),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+        infoMeta?.let { FileMetaSheet(it) { infoMeta = null } }
         // The ChatGPT plan's usage limit: the one thing to do next is in its usage settings.
         if (m.extras.planUsageLimit) {
             PuButton(

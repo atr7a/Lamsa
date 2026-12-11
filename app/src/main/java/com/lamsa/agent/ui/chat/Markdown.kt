@@ -63,6 +63,33 @@ object Markdown {
     // Added by OpenAI's hosted web search to the addresses it cites. Group 2 is a following parameter's "&".
     private val openAiTracking = Regex("""([?&])utm_source=openai(?=[&#]|$)(&?)""")
 
+    /**
+     * Local file paths referenced anywhere in [text], in first-appearance order, deduplicated.
+     * Feeds the agent-generated-files chip row: every path here is one the parser already decided
+     * is an openable-looking reference (the real open still goes through ChatLinks' root checks).
+     */
+    fun extractPaths(text: String): List<String> {
+        val out = LinkedHashSet<String>()
+        fun collect(spans: List<MdSpan>) {
+            for (s in spans) s.path?.let { out.add(it) }
+        }
+        for (block in parse(text)) {
+            when (block) {
+                is MdBlock.Paragraph -> collect(block.spans)
+                is MdBlock.Heading -> collect(block.spans)
+                is MdBlock.Bullets -> block.items.forEach { collect(it.spans) }
+                is MdBlock.Numbered -> block.items.forEach { collect(it.spans) }
+                is MdBlock.Table -> {
+                    block.header.forEach(::collect)
+                    block.rows.forEach { row -> row.forEach(::collect) }
+                }
+                is MdBlock.Quote -> collect(block.spans)
+                is MdBlock.Code, MdBlock.Rule -> Unit
+            }
+        }
+        return out.toList()
+    }
+
     fun parse(text: String): List<MdBlock> {
         val lines = text.replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<MdBlock>()
