@@ -128,8 +128,6 @@ object ConversationBackup {
                 title = conversation.title,
                 updatedAt = conversation.updatedAt,
                 thirdPartySeen = conversation.thirdPartySeen,
-                providerMode = conversation.providerMode,
-                modelId = conversation.modelId,
                 messages = conversation.messages.map { message ->
                     RestoredMessage(
                         id = message.id,
