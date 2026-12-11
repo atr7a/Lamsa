@@ -13,7 +13,7 @@ Official website: **https://lamsa-agent.cv** · Repository: **https://github.com
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![CI](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/atr7a/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square)](LICENSE)
 
 [Official website](https://lamsa-agent.cv) · [Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
@@ -88,7 +88,7 @@ The architecture separates the agent runtime from tools and device-control backe
 
 **Requirements:** Android 11 or newer. Root is not required.
 
-**Download:** [Latest CI APK artifact](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
+**Download:** [Latest CI APK artifact](https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
 
 1. Download and extract the APK archive.
 2. Install the APK. Android may ask you to allow installation from the source you used.
@@ -133,7 +133,7 @@ The project targets Android 11+ and its documented installation does not require
 - **GitHub repository:** https://github.com/atr7a/Lamsa
 - **CI workflow:** https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
 - **Security reporting:** https://github.com/atr7a/Lamsa/security/advisories/new
-- **Latest CI APK:** https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- **Latest CI APK:** https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
 
 ## Contributing
 
