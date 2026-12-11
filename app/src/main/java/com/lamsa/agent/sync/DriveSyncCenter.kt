@@ -125,6 +125,8 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
                     title = conversation.title,
                     updatedAt = conversation.updatedAt,
                     thirdPartySeen = AppGraph.chats.thirdPartySeen(conversation.id),
+                    providerMode = conversation.providerMode,
+                    modelId = conversation.modelId,
                     messages = AppGraph.chats.messages(conversation.id).first().map { message ->
                         ConversationBackup.BackupMessage(
                             id = message.id,
