@@ -127,7 +127,8 @@ package `com.lamsa.mobile` versionCode 11 versionName 0.2.1-agent. Device: still
 Final all-green pass on the exact owner-test commit:
 - `check_strings` ok; `testDebugUnitTest` 491/0; `lintDebug` 0 error-level; `assembleDebug` ok —
   APK reproducible at SHA-256 `2fc26850…dc8c75`, 96,457,551 bytes, versionCode 11 (0.2.1-agent).
-- `redmi.md` added at the repo root: MIUI/HyperOS install guide + test checklist for the owner.
+- The owner requested the device-specific guide be merged into `README.md` (Install section, with
+the direct APK link) instead of a separate `redmi.md` file, which was removed.
 - Direct download for the owner: the debug APK is committed at `dist/Lamsa-0.2.1-agent-debug.apk`
   (force-added past `*.apk` gitignore; 96.5 MB is under GitHub's 100 MB limit) — raw URL:
   `https://github.com/atr7a/Lamsa/raw/lamsa-agent/dist/Lamsa-0.2.1-agent-debug.apk`.

@@ -9,7 +9,7 @@
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![CI](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/atr7a/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square)](LICENSE)
 
 [Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
@@ -91,16 +91,30 @@ Chosen for one reason: modern, on-device, no compromises.
 
 > **Android 11+** · No root · No ADB
 
-**[⬇ Download the latest APK](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
+**[⬇ Download the latest APK](https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
 
 1. Extract the ZIP and install `app-debug.apk`.
 2. Open Lamsa → **Settings** → add one provider key.
 3. Grant only the capabilities you want — everything is off by default.
 
+> **MIUI / HyperOS (Redmi, Xiaomi, POCO):** enable **Autostart** and set battery saver to
+> **No restrictions** for Lamsa, and lock the app in Recents — otherwise the system kills its
+> background services. If installation is blocked, choose *Install anyway*, or disable
+> *USB app verification* in Developer options.
+
+**Test build (development branch)**
+
+The newest development build is published directly from the `lamsa-agent` branch:
+
+**[⬇ Download Lamsa-0.2.1-agent-debug.apk](https://github.com/atr7a/Lamsa/raw/lamsa-agent/dist/Lamsa-0.2.1-agent-debug.apk)**
+
+- Version `0.2.1-agent` (versionCode 11) · 96,457,551 bytes · SHA-256 `2fc2685034eafb23dad5d89ad69c891a92136f6d78ebd19a92e8e4db26dc8c75`
+- Debug build for testing — not production-ready; verified by automated tests only.
+
 **Build from source**
 
 ```bash
-git clone https://github.com/atro779/Lamsa.git
+git clone https://github.com/atr7a/Lamsa.git
 cd Lamsa
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
@@ -115,12 +129,12 @@ Contributions are welcome — code, skills, translations, and bug reports alike.
 2. Keep the gate green: `./gradlew testDebugUnitTest lintDebug assembleDebug`.
 3. Open a pull request describing the *why*, not just the *what*.
 
-Found a security issue? Please report it privately via [Security Advisories](https://github.com/atro779/Lamsa/security/advisories/new) instead of a public issue.
+Found a security issue? Please report it privately via [Security Advisories](https://github.com/atr7a/Lamsa/security/advisories/new) instead of a public issue.
 
 ## 📄 License & Credits
 
 Released under the [MIT License](LICENSE).
-Copyright © 2026 **atro779** & Lamsa Contributors.
+Copyright © 2026 **atr7a**.
 
 Standing on the shoulders of: [Shizuku](https://github.com/RikkaApps/Shizuku) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [FFmpeg](https://ffmpeg.org) · [Model Context Protocol](https://modelcontextprotocol.io) · [Rethink DNS](https://github.com/celzero/rethink-app) (concept) · [browser-use](https://github.com/browser-use/browser-use) (concept) · [OpenCode](https://github.com/opencode-ai/opencode) & [Claude Code](https://claude.com/claude-code) (inspiration).
 
