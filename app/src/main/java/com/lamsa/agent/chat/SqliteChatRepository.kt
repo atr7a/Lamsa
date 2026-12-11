@@ -24,9 +24,9 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
 
     override fun conversations(): Flow<List<Conversation>> = version.map {
         helper.readableDatabase.query(
-            "conversations", arrayOf("id", "title", "updated_at"), null, null, null, null, "updated_at DESC, id DESC",
+            "conversations", arrayOf("id", "title", "updated_at", "provider_mode", "model_id"), null, null, null, null, "updated_at DESC, id DESC",
         ).use { c ->
-            buildList { while (c.moveToNext()) add(Conversation(c.getLong(0), c.getString(1), c.getLong(2))) }
+            buildList { while (c.moveToNext()) add(Conversation(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3), c.getString(4))) }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -57,11 +57,27 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun createConversation(title: String): Long = write { db ->
+    override suspend fun createConversation(title: String, providerMode: String?, modelId: String?): Long = write { db ->
         db.insertOrThrow("conversations", null, ContentValues().apply {
             put("title", title)
             put("updated_at", System.currentTimeMillis())
+            providerMode?.let { put("provider_mode", it) }
+            modelId?.let { put("model_id", it) }
         })
+    }
+
+    override suspend fun setModelSelection(conversationId: Long, providerMode: String?, modelId: String?) {
+        write { db ->
+            db.update(
+                "conversations",
+                ContentValues().apply {
+                    if (providerMode == null) putNull("provider_mode") else put("provider_mode", providerMode)
+                    if (modelId == null) putNull("model_id") else put("model_id", modelId)
+                },
+                "id = ?",
+                arrayOf(conversationId.toString()),
+            )
+        }
     }
 
     override suspend fun addMessage(
