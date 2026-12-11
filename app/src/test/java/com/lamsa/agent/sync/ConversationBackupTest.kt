@@ -24,6 +24,8 @@ class ConversationBackupTest {
         title = "Trip plan",
         updatedAt = 1_700_000_000_000,
         thirdPartySeen = true,
+        providerMode = "CLAUDE",
+        modelId = "claude-sonnet-test",
         messages = listOf(
             ConversationBackup.BackupMessage(id = 11, role = "USER", text = "hello", createdAt = 1_699_999_000_000),
             ConversationBackup.BackupMessage(
@@ -55,6 +57,8 @@ class ConversationBackupTest {
         assertEquals("Trip plan", restored.title)
         assertEquals(1_700_000_000_000, restored.updatedAt)
         assertTrue(restored.thirdPartySeen)
+        assertEquals("CLAUDE", restored.providerMode)
+        assertEquals("claude-sonnet-test", restored.modelId)
         assertEquals(2, restored.messages.size)
         assertEquals(MessageRole.USER, restored.messages[0].role)
         assertEquals("hello", restored.messages[0].text)
