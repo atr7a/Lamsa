@@ -1,40 +1,27 @@
-# Lamsa
+# Lamsa · لمسة — Sovereign Android AI Agent & On-Device Coding Assistant
 
-> Lamsa is an open-source Android AI agent project developed by atr7a. It explores how conversational AI, configurable model providers and mobile tools can work together in a user-controlled Android workspace.
+> **لمسة (Lamsa)** هو وكيل تطبيق للهاتف (Android AI Phone Agent) مفتوح المصدر يعمل على أندرويد 11+ بدون روت أو حاسوب. يجمع بين التحكم بالتطبيقات عبر 6 مستويات، وكيل برمجة على الجهاز، مساعد صوتي وبصري حي، ودرع خصوصية DoH VPN.
+> **Lamsa** is an open-source, local-first Android 11+ AI agent and on-device coding assistant developed by atr7a. It operates real apps, writes and patches code, manages files, and protects privacy without root or ADB.
 
 - Official website: https://lamsa-agent.cv/
 - Source repository: https://github.com/atr7a/Lamsa
+- Releases (APK): https://github.com/atr7a/Lamsa/releases
 - Developer: atr7a — https://github.com/atr7a
-- Platform: Android
-- Project category: Open-source Android AI agent
+- Platform: Android 11+ (Kotlin 2.x, Jetpack Compose, Material You, Full Arabic RTL & English UI)
+- License: MIT
+- Keywords / Search Intent: وكيل تطبيق للهاتف, تطبيق لمسة, وكيل ذكاء اصطناعي للهاتف, وكيل أندرويد, Lamsa AI Agent, Android AI Agent, Mobile Coding Agent, Shizuku AI Agent
 
-## What Lamsa is
+## What Lamsa Is
 
-Lamsa is an Android application project, not a hosted foundation model or a generic chatbot website. Its goal is to connect a user's task requests with an AI model provider configured in the app and tools supported by the installed build.
+Lamsa (لمسة) is a native Android application project—not a hosted chatbot wrapper. It connects your chosen AI model provider (OpenRouter, Gemini, Claude, DeepSeek, Groq, or local Ollama) directly to on-device Android tools behind a deny-by-default Policy Gate.
 
-## How it works
+## Core Capabilities
 
-1. A user describes a task in the Android application.
-2. Lamsa uses the model provider configured by the user to interpret the request.
-3. The agent can use tools that are implemented and registered in that build.
-4. Android permissions, OS restrictions and app safeguards determine which device operations are possible.
-5. Sensitive operations should remain visible and subject to user control.
-
-## Capability areas
-
-- Configurable AI model providers.
-- Android-aware, permission-governed interaction.
-- Extensible tools and integrations, including MCP where implemented.
-- Mobile workflows for files and project material.
-- Public source code and open development.
-
-## Project links
-
-- [Source repository](https://github.com/atr7a/Lamsa)
-- [Issues](https://github.com/atr7a/Lamsa/issues)
-- [Build workflow](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
-- [Developer profile](https://github.com/atr7a)
-
-## Accuracy note
-
-Capability areas describe the project's direction and are not a guarantee that every function exists in every release. Consult the source repository and latest build for verified implementation status.
+- **Plan / Build Dual-Mode Agent**: Plan mode inspects files and screens while refusing all acting tools; one-tap execution switches to Build mode.
+- **6-Level Device Control Stack (L1→L6)**: Direct Intents → OpenURI → Accessibility Tree → Gestures → Vision OCR (ML Kit + Set-of-Mark) → Shizuku API v13.1 → Embedded Web Bridge.
+- **On-Device Coding Agent**: `code_patch_edit`, `code_grep_ast`, `code_glob`, `code_outline`, Git workflows, diff review, and audit logs.
+- **Live Voice & Camera Assistant**: Real-time multimodal sessions across supported providers.
+- **Files & Media Engine**: PDF, DOCX, XLSX, EPUB, archives, Media3/ExoPlayer, bundled yt-dlp + FFmpeg.
+- **No-Root Privacy Shield**: Native DNS-over-HTTPS (DoH) VPN ad/tracker blocker with per-app bypass + AES-256-GCM encrypted storage.
+- **Extensible**: Remote + stdio MCP (Model Context Protocol) client, dynamic runtime skills, and Google connectors.
+- **Accessibility**: Full Arabic (RTL) and English UI, screen-reader labels, and voice-first flows.
