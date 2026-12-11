@@ -16,7 +16,9 @@ import java.util.concurrent.atomic.AtomicLong
 interface ChatRepository {
     fun conversations(): Flow<List<Conversation>>
     fun messages(conversationId: Long): Flow<List<ChatMessage>>
-    suspend fun createConversation(title: String): Long
+    suspend fun createConversation(title: String, providerMode: String? = null, modelId: String? = null): Long
+    /** Save an explicit provider/model for this conversation; null clears it to inherit global defaults. */
+    suspend fun setModelSelection(conversationId: Long, providerMode: String?, modelId: String?)
     /**
      * Returns the new message id, or [NO_MESSAGE] (nothing stored) when the conversation does not exist (e.g.
      * deleted). [thirdParty]: the message carries (or came from a run that read) text the user did not write; the
@@ -102,6 +104,8 @@ data class RestoredConversation(
     val updatedAt: Long,
     val thirdPartySeen: Boolean = false,
     val messages: List<RestoredMessage> = emptyList(),
+    val providerMode: String? = null,
+    val modelId: String? = null,
 )
 
 /** What a restore actually wrote, read back from the real writes — never an estimate. */
