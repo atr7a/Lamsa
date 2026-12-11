@@ -581,6 +581,17 @@ class SettingsStore internal constructor(
         }
     }
 
+    /**
+     * Stage 5: the active project workspace id (null = no workspace). While set, the agent's memory
+     * prompt and recall see global memories plus this workspace's project memories, its standing
+     * instructions are added to the run's instructions, and remember writes project-scoped memories.
+     */
+    val activeWorkspaceId: Flow<String?> = store.data.map { prefs -> prefs[ACTIVE_WORKSPACE]?.takeIf { it.isNotBlank() } }
+
+    suspend fun setActiveWorkspaceId(v: String?) {
+        store.edit { if (v.isNullOrBlank()) it.remove(ACTIVE_WORKSPACE) else it[ACTIVE_WORKSPACE] = v }
+    }
+
     suspend fun setThemeMode(v: ThemeMode) {
         store.edit { it[THEME] = v.name }
     }
@@ -721,6 +732,7 @@ class SettingsStore internal constructor(
         private val POLITE = booleanPreferencesKey("polite")
         private val ANSWER_LENGTH = stringPreferencesKey("answer_length")
         private val ABOUT_ME = stringPreferencesKey("about_me")
+        private val ACTIVE_WORKSPACE = stringPreferencesKey("active_workspace")
 
         /** "대화 기록 보관" choices in days; 0 = forever. */
         val RETENTION_OPTIONS = listOf(30, 90, 365, 0)

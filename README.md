@@ -28,6 +28,7 @@ Give Lamsa a goal in plain language — Arabic or English — and it plans, acts
 | 📱 **Operates the phone** | Taps, types, scrolls and navigates real apps through a 6-level control stack (Intents → Accessibility → Gestures → Vision → Shizuku → Web), with a live screen tree, set-of-mark grounding and settle-verification after every step |
 | 🎙 **Live assistant** | Real-time voice and camera sessions (every provider, not just one): listen, ask, speak — with a glance at the camera when it helps |
 | 💻 **On-device coding agent** | Edits, greps, outlines, patches, builds and commits inside real project workspaces, with diff review and audit logs |
+| 🖥️ **Project workspaces** | Named workspaces with their own standing instructions, files directory and **project-scoped memories** — the agent never mixes one project's memories with another's (Settings → Advanced) |
 | 🗂 **Files & media** | Converts PDF/DOCX/XLSX/EPUB/archives, downloads media, organizes storage — working folders bound per conversation |
 | ☎ **Phone & messaging** | Calls, SMS, contacts, alarms, notifications — every send always asks |
 | 🛡 **Privacy shield** | Built-in no-root DNS VPN blocks ads and trackers over DoH, with per-app bypass |
@@ -91,9 +92,11 @@ Chosen for one reason: modern, on-device, no compromises.
 
 > **Android 11+** · No root · No ADB
 
-**[⬇ Download the latest APK](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
+**[⬇ Download the latest APK — direct link](https://github.com/atro779/Lamsa/releases/latest/download/lamsa-debug.apk)**
 
-1. Extract the ZIP and install `app-debug.apk`.
+Alternative: [latest CI build (ZIP)](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip) — extract and install `app-debug.apk`.
+
+1. Install the APK (allow "install from unknown sources" when Android asks).
 2. Open Lamsa → **Settings** → add one provider key.
 3. Grant only the capabilities you want — everything is off by default.
 

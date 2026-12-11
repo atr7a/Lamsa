@@ -709,6 +709,115 @@ fun SettingsScreen(
             }
 
 
+            // Stage-5 package 2: project workspaces — create, edit, activate, delete. The active
+            // selection is real state (settings.activeWorkspaceId): AgentRunner scopes memory and adds
+            // the workspace's standing instructions while it is set. No fake selection, no fake storage.
+            Section(tr("Project workspaces", "\u0645\u0633\u0627\u062d\u0627\u062a \u0639\u0645\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0639"))
+            Group {
+                val wsList = remember { mutableStateOf(AppGraph.workspaces.list()) }
+                val activeWs = settings.activeWorkspaceId.collectAsState(initial = null)
+                var wsEditor by remember { mutableStateOf<com.lamsa.agent.workspace.ProjectWorkspace?>(null) }
+                var wsNew by remember { mutableStateOf(false) }
+                fun refreshWorkspaces() { wsList.value = AppGraph.workspaces.list() }
+
+                ValueRow(
+                    tr("New workspace", "\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644 \u062c\u062f\u064a\u062f\u0629"),
+                    "+",
+                    onClick = { wsNew = true },
+                    first = true,
+                    sub = tr("A project with its own instructions, files and memories", "\u0645\u0634\u0631\u0648\u0639 \u0628\u062a\u0639\u0644\u064a\u0645\u0627\u062a\u0647 \u0648\u0645\u0644\u0641\u0627\u062a\u0647 \u0648\u0630\u0627\u0643\u0631\u062a\u0647 \u0627\u0644\u062e\u0627\u0635\u0629"),
+                )
+                if (wsList.value.isEmpty()) {
+                    Text(
+                        tr("No workspaces yet — create one to keep a project's memories and rules separate.", "\u0644\u0627 \u0645\u0633\u0627\u062d\u0627\u062a \u0628\u0639\u062f — \u0623\u0646\u0634\u0626 \u0648\u0627\u062d\u062f\u0629 \u0644\u0641\u0635\u0644 \u0630\u0627\u0643\u0631\u0629 \u0645\u0634\u0631\u0648\u0639\u0643 \u0648\u0642\u0648\u0627\u0639\u062f\u0647."),
+                        fontSize = 12.5.sp, color = c.textSub,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                wsList.value.forEach { ws ->
+                    ValueRow(
+                        ws.name,
+                        if (activeWs.value == ws.id) tr("Active", "\u0646\u0634\u0637\u0629") else tr("Inactive", "\u0645\u062a\u0648\u0642\u0641\u0629"),
+                        onClick = { wsEditor = ws },
+                        sub = ws.description.ifBlank { null },
+                    )
+                }
+
+            // Workspace editor: rename, describe, set standing instructions, activate, delete.
+            wsEditor?.let { ws ->
+                var nm by remember(ws.id) { mutableStateOf(ws.name) }
+                var ds by remember(ws.id) { mutableStateOf(ws.description) }
+                var ins by remember(ws.id) { mutableStateOf(ws.instructions) }
+                AlertDialog(
+                    onDismissRequest = { wsEditor = null },
+                    containerColor = c.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    title = { Text(tr("Edit workspace", "\u062a\u0639\u062f\u064a\u0644 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            DialogField(nm, { nm = it }, tr("Name", "\u0627\u0644\u0627\u0633\u0645"), minHeight = 48.dp, singleLine = true, label = "workspace name")
+                            DialogField(ds, { ds = it }, tr("Description (optional)", "\u0627\u0644\u0648\u0635\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), minHeight = 60.dp, singleLine = false, label = "workspace description")
+                            DialogField(ins, { ins = it }, tr("Standing instructions the agent always follows (optional)", "\u062a\u0639\u0644\u064a\u0645\u0627\u062a \u062f\u0627\u0626\u0645\u0629 \u064a\u062a\u0628\u0639\u0647\u0627 \u0627\u0644\u0648\u0643\u064a\u0644 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), minHeight = 100.dp, singleLine = false, label = "workspace instructions")
+                        }
+                    },
+                    confirmButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(onClick = {
+                                scope.launch { settings.setActiveWorkspaceId(ws.id) }
+                                wsEditor = null
+                            }) { Text(if (activeWs.value == ws.id) tr("Active \u2713", "\u0646\u0634\u0637\u0629 \u2713") else tr("Use", "\u0627\u0633\u062a\u062e\u062f\u0627\u0645"), color = c.accent) }
+                            TextButton(onClick = {
+                                AppGraph.workspaces.delete(ws.id)
+                                if (activeWs.value == ws.id) scope.launch { settings.setActiveWorkspaceId(null) }
+                                refreshWorkspaces()
+                                wsEditor = null
+                            }) { Text(tr("Delete", "\u062d\u0630\u0641"), color = c.danger) }
+                            TextButton(onClick = {
+                                AppGraph.workspaces.update(ws.id, name = nm, description = ds, instructions = ins)
+                                refreshWorkspaces()
+                                wsEditor = null
+                            }) { Text(tr("Save", "\u062d\u0641\u0638"), color = c.text) }
+                        }
+                    },
+                )
+            }
+            // New workspace: a blank name is refused by the registry, and the error is shown honestly.
+            if (wsNew) {
+                var nm by remember { mutableStateOf("") }
+                var ds by remember { mutableStateOf("") }
+                var ins by remember { mutableStateOf("") }
+                var err by remember { mutableStateOf<String?>(null) }
+                AlertDialog(
+                    onDismissRequest = { wsNew = false },
+                    containerColor = c.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    title = { Text(tr("New workspace", "\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644 \u062c\u062f\u064a\u062f\u0629"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            DialogField(nm, { nm = it; err = null }, tr("Name", "\u0627\u0644\u0627\u0633\u0645"), minHeight = 48.dp, singleLine = true, label = "new workspace name")
+                            DialogField(ds, { ds = it }, tr("Description (optional)", "\u0627\u0644\u0648\u0635\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), minHeight = 60.dp, singleLine = false, label = "new workspace description")
+                            DialogField(ins, { ins = it }, tr("Standing instructions the agent always follows (optional)", "\u062a\u0639\u0644\u064a\u0645\u0627\u062a \u062f\u0627\u0626\u0645\u0629 \u064a\u062a\u0628\u0639\u0647\u0627 \u0627\u0644\u0648\u0643\u064a\u0644 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)"), minHeight = 100.dp, singleLine = false, label = "new workspace instructions")
+                            if (err != null) Text(err!!, fontSize = 13.sp, color = c.danger)
+                        }
+                    },
+                    confirmButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(onClick = { wsNew = false }) { Text(tr("Cancel", "\u0625\u0644\u063a\u0627\u0621"), color = c.textSub) }
+                            TextButton(onClick = {
+                                val created = AppGraph.workspaces.create(nm, ds, ins)
+                                if (created == null) {
+                                    err = tr("A name is required", "\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628")
+                                } else {
+                                    refreshWorkspaces()
+                                    wsNew = false
+                                }
+                            }) { Text(tr("Create", "\u0625\u0646\u0634\u0627\u0621"), color = c.accent) }
+                        }
+                    },
+                )
+            }
+            }
+
             // Google connectors shipped (native sign-in + Drive backup): no longer listed as unavailable.
             Section(tr("Not available on your device") + " (1)")
             Group {

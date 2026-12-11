@@ -128,6 +128,33 @@ class WorkspaceRegistry(private val root: File) {
         const val MAX_TEXT = 8000
 
         /**
+         * Stage 5: the standing instructions of the active workspace, as a model-facing block appended
+         * to the run's instructions (null when there is nothing real to add — never an empty block).
+         * Pure and JVM-testable; the prompt cache note in AgentRunner still holds: this only changes
+         * when the user switches or edits the workspace, not message to message.
+         */
+        fun promptBlock(workspace: ProjectWorkspace): String? {
+            val name = workspace.name.trim()
+            if (name.isEmpty()) return null
+            val desc = workspace.description.trim()
+            val ins = workspace.instructions.trim()
+            return buildString {
+                append("Active project workspace: ")
+                append(name)
+                append('.')
+                if (desc.isNotEmpty()) {
+                    append(" About: ")
+                    append(desc)
+                    append('.')
+                }
+                if (ins.isNotEmpty()) {
+                    append("\nStanding instructions for this workspace (follow them):\n")
+                    append(ins)
+                }
+            }.take(MAX_TEXT * 2)
+        }
+
+        /**
          * Prompt-path memory scoping (stage 5): with [activeWorkspaceId] set, the agent sees the
          * global user memories (workspaceId == null) plus that workspace's project memories — and
          * never another workspace's. With no active workspace, only global memories are used.

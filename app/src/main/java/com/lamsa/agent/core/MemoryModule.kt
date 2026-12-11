@@ -36,6 +36,11 @@ class MemoryAccess(
     val allowForget: Boolean = true,
     val offerRemember: Boolean = allowRemember,
     val offerForget: Boolean = allowForget,
+    /**
+     * Stage 5: the active project workspace id (null = none). While set, remember writes
+     * project-scoped memories and recall sees global memories plus this workspace's only.
+     */
+    val workspaceId: String? = null,
 )
 
 /**
@@ -107,8 +112,10 @@ internal class MemoryModule(
                 }
                 "recall" -> {
                     // Unconfirmed guesses stay out of the model's view, as in the prompt's memory block.
+                    // Stage 5: scoped recall — global memories plus the active workspace's own, never another project's.
                     val found = a.store!!.search(args.str("query") ?: throw IllegalArgumentException("query required"), RECALL_LIMIT * 3)
                         .filter { it.confidence == Confidence.SURE }
+                        .let { com.lamsa.agent.workspace.WorkspaceRegistry.scopedMemories(it, a.workspaceId) }
                         .take(RECALL_LIMIT)
                     if (found.isEmpty()) ok("No saved memories found") else ok(found.joinToString("\n") { MemoryRanker.line(it) })
                 }
@@ -152,7 +159,7 @@ internal class MemoryModule(
         val facts = MemoryDistiller.split(text)
         if (facts.size > 1) {
             val ids = facts.map {
-                store.add(NewMemory(it, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due)).id
+                store.add(NewMemory(it, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due, workspaceId = a.workspaceId)).id
             }
             return ToolResult(
                 "OK: distilled into ${facts.size} memories $ids.$note An undo button is available in the chat.",
@@ -165,7 +172,7 @@ internal class MemoryModule(
         // WP-4 conflict update: a restated fact (same subject, new value) overwrites the old memory in place
         // instead of duplicating it. Only the user's own words (SURE) may rewrite; guesses never do.
         if (confidence == Confidence.SURE) {
-            val clash = MemoryDistiller.conflict(fact, store.candidates(fact))
+            val clash = MemoryDistiller.conflict(fact, store.candidates(fact).filter { it.workspaceId == a.workspaceId })
             if (clash != null && store.update(clash.id, fact, kind)) {
                 return ToolResult(
                     "OK: updated [$clash.id].$note An undo button is available in the chat.",
@@ -175,7 +182,7 @@ internal class MemoryModule(
             }
         }
 
-        val result = store.add(NewMemory(fact, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due))
+        val result = store.add(NewMemory(fact, kind, confidence, conversationId = a.conversationId, origin = a.origin, date = date, due = due, workspaceId = a.workspaceId))
         if (!result.created) return ok("OK: already remembered [${result.id}]")
         return ToolResult(
             "OK: remembered [${result.id}].$note An undo button is available in the chat.",

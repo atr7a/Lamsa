@@ -202,7 +202,7 @@ object AppGraph {
             artifacts = artifactMgr,
             onPendingDiff = { diff -> pendingDiffs.update { listOf(diff) + it } },
         )
-        runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding, permissionMode = { permissionMode.value })
+        runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding, permissionMode = { permissionMode.value }, workspaces = workspaces)
         // A run the previous process died in left its question unanswered: say so in that conversation.
         val startedAt = System.currentTimeMillis()
         scope.launch {

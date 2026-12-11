@@ -25,6 +25,8 @@ data class RunMemoryPolicy(
         search: ConversationSearch,
         conversationId: Long?,
         origin: String?,
+        /** Stage 5: the active project workspace; null = global memories only. */
+        workspaceId: String? = null,
     ): MemoryAccess = MemoryAccess(
         store = store.takeIf { inject },
         search = search.takeIf { searchConversations },
@@ -34,6 +36,7 @@ data class RunMemoryPolicy(
         allowForget = forget,
         offerRemember = offerRemember && inject,
         offerForget = offerForget && inject,
+        workspaceId = workspaceId,
     )
 
     companion object {

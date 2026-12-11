@@ -3,6 +3,20 @@ package com.lamsa.agent.i18n
 /** Reviewed Arabic UI translations. Missing entries intentionally fall back to English until translated. */
 internal object ArabicStrings {
     private val values = mapOf(
+        // Stage 5: project workspaces (Settings → Advanced).
+        "Project workspaces" to "مساحات عمل المشروع",
+        "New workspace" to "مساحة عمل جديدة",
+        "A project with its own instructions, files and memories" to "مشروع بتعليماته وملفاته وذاكرته الخاصة",
+        "No workspaces yet — create one to keep a project's memories and rules separate." to "لا مساحات بعد — أنشئ واحدة لفصل ذاكرة مشروعك وقواعده.",
+        "Active" to "نشطة",
+        "Active ✓" to "نشطة ✓",
+        "Inactive" to "متوقفة",
+        "Edit workspace" to "تعديل مساحة العمل",
+        "Name" to "الاسم",
+        "Description (optional)" to "الوصف (اختياري)",
+        "Standing instructions the agent always follows (optional)" to "تعليمات دائمة يتبعها الوكيل (اختياري)",
+        "Use" to "استخدام",
+        "A name is required" to "الاسم مطلوب",
         "Verified" to "مُتحقَّق من الاتصال",
         "Official Website" to "الموقع الرسمي",
         "Opens in your browser" to "يُفتح في متصفحك",

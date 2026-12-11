@@ -146,6 +146,8 @@ class AgentRunner(
     private val coding: CodingAccess? = null,
     /** WP-3 three-tier run permissions; AppGraph feeds its live state flow value. */
     private val permissionMode: () -> com.lamsa.agent.policy.PermissionMode = { com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS },
+    /** Stage 5: project workspaces; null (tests) = no workspace scoping, memory behaves as before. */
+    private val workspaces: com.lamsa.agent.workspace.WorkspaceRegistry? = null,
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
@@ -469,10 +471,26 @@ class AgentRunner(
             val memoryOn = settings.memoryEnabled.first()
             val policy = RunMemoryPolicy.of(memoryOn, settings.autoRemember.first(), source)
             st.tipsOn = policy.appTips
+            // Stage 5: the active project workspace, if any. A missing/failed read degrades to global
+            // memory behaviour — never to a wrong workspace: get() returns null for unknown ids.
+            val activeWorkspace = try {
+                settings.activeWorkspaceId.first()?.let { workspaces?.get(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "active workspace unreadable: ${e.javaClass.simpleName}")
+                null
+            }
             val chosen = if (policy.inject) {
                 try {
                     // A secret saved before the memory filter existed never reaches the model.
-                    MemoryRanker.top(text, memories.candidates(text).filter { com.lamsa.agent.memory.MemorySecrets.refusal(it.text) == null })
+                    // Stage 5: candidates are scoped — global memories plus the active workspace's own.
+                    MemoryRanker.top(
+                        text,
+                        com.lamsa.agent.workspace.WorkspaceRegistry
+                            .scopedMemories(memories.candidates(text), activeWorkspace?.id)
+                            .filter { com.lamsa.agent.memory.MemorySecrets.refusal(it.text) == null },
+                    )
                 } catch (e: Exception) {
                     Log.e(TAG, "reading memories failed", e)
                     emptyList()
@@ -505,6 +523,11 @@ class AgentRunner(
             }
             var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
             modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
+            // Stage 5: the workspace's standing instructions join the instructions. They only change
+            // when the user switches or edits the workspace, so the prompt-cache note above still holds.
+            if (activeWorkspace != null) {
+                com.lamsa.agent.workspace.WorkspaceRegistry.promptBlock(activeWorkspace)?.let { instructions += "\n\n$it" }
+            }
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
             st.runTitle = title
@@ -605,7 +628,7 @@ class AgentRunner(
                         null
                     },
                     trustUserAuthorized = source.trustsUserAuthorized(routine) && !suggested,
-                    memory = policy.access(memories, conversationSearch, id, title),
+                    memory = policy.access(memories, conversationSearch, id, title, workspaceId = activeWorkspace?.id),
                     // A side-button suggestion's text was written from the screen: it never counts as typed.
                     phone = AndroidPhone.access(context, http, vision, source.trigger(text, suggested)) {
                         chats.messages(id).first().flatMap { it.cards }
