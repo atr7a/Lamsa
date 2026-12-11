@@ -107,3 +107,17 @@ Lint repairs landed on this pass (each verified by the now-clean lint report):
 - `UseAppTint` ×13 — suppressed with `tools:ignore="UseAppTint"` on the five `widget_preview_*`
   layouts: they are static launcher-picker previews inflated without AppCompat, where `app:tint`
   would be ignored and android:tint is correct.
+
+## Owner-test build (versionCode 11)
+
+After owner approval, two small changes landed for the install/verify pass:
+- `app/build.gradle.kts`: versionCode 10 → **11**, versionName → **0.2.1-agent** so the owner can
+  confirm in Android Settings that the installed build is this branch.
+- `.github/workflows/ci.yml`: push trigger now includes `lamsa-agent`, so GitHub Actions builds and
+  uploads the `lamsa-debug-apk` artifact on every push to this branch (previously the branch name
+  did not match `lamsa/**` and CI never ran on it).
+
+Verified: `./gradlew testDebugUnitTest assembleDebug --no-daemon` (with the documented memory
+flags) → BUILD SUCCESSFUL, 491 tests / 0 failures. New APK: 96,457,551 bytes,
+SHA-256 `2fc2685034eafb23dad5d89ad69c891a92136f6d78ebd19a92e8e4db26dc8c75`,
+package `com.lamsa.mobile` versionCode 11 versionName 0.2.1-agent. Device: still NOT TESTED.
