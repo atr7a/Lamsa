@@ -1,0 +1,40 @@
+# Lamsa
+
+> Lamsa is an open-source Android AI agent project developed by atr7a. It explores how conversational AI, configurable model providers and mobile tools can work together in a user-controlled Android workspace.
+
+- Official website: https://lamsa-agent.cv/
+- Source repository: https://github.com/atr7a/Lamsa
+- Developer: atr7a — https://github.com/atr7a
+- Platform: Android
+- Project category: Open-source Android AI agent
+
+## What Lamsa is
+
+Lamsa is an Android application project, not a hosted foundation model or a generic chatbot website. Its goal is to connect a user's task requests with an AI model provider configured in the app and tools supported by the installed build.
+
+## How it works
+
+1. A user describes a task in the Android application.
+2. Lamsa uses the model provider configured by the user to interpret the request.
+3. The agent can use tools that are implemented and registered in that build.
+4. Android permissions, OS restrictions and app safeguards determine which device operations are possible.
+5. Sensitive operations should remain visible and subject to user control.
+
+## Capability areas
+
+- Configurable AI model providers.
+- Android-aware, permission-governed interaction.
+- Extensible tools and integrations, including MCP where implemented.
+- Mobile workflows for files and project material.
+- Public source code and open development.
+
+## Project links
+
+- [Source repository](https://github.com/atr7a/Lamsa)
+- [Issues](https://github.com/atr7a/Lamsa/issues)
+- [Build workflow](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
+- [Developer profile](https://github.com/atr7a)
+
+## Accuracy note
+
+Capability areas describe the project's direction and are not a guarantee that every function exists in every release. Consult the source repository and latest build for verified implementation status.

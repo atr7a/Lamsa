@@ -1,0 +1,72 @@
+# Lamsa — Full Project Description
+
+## Identity
+
+Lamsa is an open-source Android AI agent project developed by atr7a.
+
+- Official website: https://lamsa-agent.cv/
+- Source repository: https://github.com/atr7a/Lamsa
+- Developer: atr7a — https://github.com/atr7a
+- Platform: Android
+- Project type: Android AI agent
+
+## Purpose
+
+Lamsa explores how an AI agent can help users work with their Android devices through a single mobile interface. The project focuses on connecting natural-language task requests, configurable AI model providers and tools available to the application.
+
+Lamsa is an Android app project. It is not itself a foundation model, an AI API provider, or a hosted chatbot service.
+
+## Operating model
+
+1. The user describes a task in the Lamsa Android interface.
+2. The app uses the model provider configured by the user.
+3. The agent interprets the request and can select tools implemented and registered in the installed build.
+4. Android permissions, OS restrictions and application safeguards govern which device actions are available.
+5. Sensitive actions should be clear to the user and remain under user control.
+
+## Capability areas
+
+### Model providers
+The application is designed around configurable AI model providers. Exact providers and supported models are version-dependent and should be verified in the current source and app settings.
+
+### Android interaction
+Lamsa explores device-aware workflows using Android platform capabilities. Access is limited by Android's permission model, OS version, device-vendor restrictions and user settings.
+
+### Tools and integrations
+The project has an extensible tools direction, including Model Context Protocol integrations where implemented. A tool should be considered available only when it is present and functional in the specific installed build.
+
+### Files and workspace
+Lamsa aims to support mobile workflows involving files and project material. Exact supported operations depend on the current implementation.
+
+### Privacy and control
+Users should review provider configuration, credentials, Android permissions and requested actions. Do not assume all integrations are enabled or all device operations are available by default.
+
+## Developer and project maintenance
+
+Lamsa is developed by atr7a. Source code, project history, issue tracking and build automation are available publicly.
+
+- Repository: https://github.com/atr7a/Lamsa
+- Developer profile: https://github.com/atr7a
+- Issues: https://github.com/atr7a/Lamsa/issues
+- CI workflow: https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
+
+## Frequently asked questions
+
+### What is Lamsa?
+Lamsa is an open-source Android AI agent project. It explores how conversational AI, configurable model providers and mobile tools can work together in a single Android workspace.
+
+### How does Lamsa work?
+A user gives Lamsa a task. The app uses the configured AI provider to interpret the request and can use tools available in that specific build. Android permissions and app safeguards govern device access and sensitive actions.
+
+### Who develops Lamsa?
+Lamsa is developed by atr7a. The source code, issues and development history are public at https://github.com/atr7a/Lamsa.
+
+### Is Lamsa open source?
+Yes. The source code is published at https://github.com/atr7a/Lamsa. Consult the repository for the current license, build instructions and status.
+
+### Does Lamsa control every Android function?
+No. Available actions depend on the installed version, Android permissions, device restrictions and integrations enabled by the user.
+
+## Accuracy statement
+
+This document explains the project's purpose and design areas. It does not promise that every described capability is available in every build. Verify implementation details against the current repository and release artifacts.
