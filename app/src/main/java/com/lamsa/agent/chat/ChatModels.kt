@@ -68,4 +68,4 @@ data class ChatMessage(
     val sources: List<SourceLink> get() = extras.sources
 }
 
-data class Conversation(val id: Long, val title: String, val updatedAt: Long)
+data class Conversation(\n    val id: Long,\n    val title: String,\n    val updatedAt: Long,\n    /** Null inherits the current account-wide provider/model selection. */\n    val providerMode: String? = null,\n    val modelId: String? = null,\n)
