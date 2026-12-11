@@ -45,13 +45,14 @@ class WorkspaceRegistryTest {
 
     @Test
     fun `list sorts most recently updated first`() {
-        val reg = registry()
+        val timestamps = listOf(100L, 200L, 300L).iterator()
+        root = tmp.newFolder("workspaces-${seq++}")
+        val reg = WorkspaceRegistry(root) { timestamps.next() }
         val a = reg.create("Alpha")!!
-        Thread.sleep(5)
         val b = reg.create("Beta")!!
         reg.update(a.id, instructions = "changed later")
         val names = reg.list().map { it.name }
-        assertTrue(names.indexOf("Alpha") < names.indexOf("Beta"))
+        assertEquals(listOf("Alpha", "Beta"), names)
         assertEquals(2, reg.count())
         assertNotNull(b)
     }
