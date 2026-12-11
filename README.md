@@ -2,9 +2,13 @@
 
 # Lamsa · لمسة
 
+**Lamsa Agent is an open-source Android AI agent that helps people operate, understand, and build on their phones.**
+
+Official website: **https://lamsa-agent.cv** · Repository: **https://github.com/atr7a/Lamsa**
+
 **Your phone, driven by your own AI agent.**
 
-لَمْسَة — وكيل ذكاء اصطناعي يعمل على هاتفك مباشرة: يقرأ الشاشة، ينقر، يكتب، يفتح التطبيقات، يدير ملفاتك ومكالماتك ورسائلك، ويبرمج داخل مساحات عمل حقيقية — كل ذلك على الجهاز، بلا حاسوب وبلا روت.
+لَمْسَة — وكيل ذكاء اصطناعي يعمل على هاتف Android مباشرة: يفهم الأهداف المكتوبة أو الصوتية، يخطط، ينفّذ إجراءات على الجهاز، ويتحقق من النتائج. كما يوفّر أدوات للعمل على الملفات ومساحات البرمجة وربط مزوّدي النماذج والخدمات.
 
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -12,118 +16,143 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/atro779/Lamsa/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/atro779/Lamsa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square)](LICENSE)
 
-[Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
+[Official website](https://lamsa-agent.cv) · [Install](#-install) · [Capabilities](#-capabilities) · [Architecture](#%EF%B8%8F-architecture) · [Technology](#%EF%B8%8F-technology) · [Contribute](#-contributing)
 
 </div>
 
 ---
 
-## ✨ Capabilities
+## Overview
 
-Give Lamsa a goal in plain language — Arabic or English — and it plans, acts, verifies, and reports.
+Lamsa Agent is an Android-first personal AI agent built to turn natural-language goals into controlled actions on a mobile device. It combines a multi-provider AI runtime, Android device-control interfaces, file and media tools, coding workspaces, memory, and extensible integrations.
 
-| | |
+Lamsa is designed around a verifiable action loop: **perceive → plan → act → verify → report**. Tool execution is governed by permission checks and confirmation policies; actions with external or sensitive consequences should not be treated as silently authorized.
+
+- **Platform:** Android 11 and newer.
+- **Primary implementation:** Kotlin and Jetpack Compose.
+- **Interaction:** Text, voice, camera, accessibility and visual/device-control pathways.
+- **Languages:** Arabic (RTL) and English.
+- **Project type:** Open-source Android AI agent.
+- **Maintainer / developer:** atr7a.
+- **Official website:** https://lamsa-agent.cv
+- **Source code:** https://github.com/atr7a/Lamsa
+
+## Key Features
+
+| Capability | Description |
 |---|---|
-| 🧠 **Plan / Build agent** | A **Plan** mode that only looks, reads, and searches — refusing every acting tool before it runs — then a one-tap **Start execution** that turns the plan into a real Build task |
-| 📱 **Operates the phone** | Taps, types, scrolls and navigates real apps through a 6-level control stack (Intents → Accessibility → Gestures → Vision → Shizuku → Web), with a live screen tree, set-of-mark grounding and settle-verification after every step |
-| 🎙 **Live assistant** | Real-time voice and camera sessions (every provider, not just one): listen, ask, speak — with a glance at the camera when it helps |
-| 💻 **On-device coding agent** | Edits, greps, outlines, patches, builds and commits inside real project workspaces, with diff review and audit logs |
-| 🖥️ **Project workspaces** | Named workspaces with their own standing instructions, files directory and **project-scoped memories** — the agent never mixes one project's memories with another's (Settings → Advanced) |
-| 🗂 **Files & media** | Converts PDF/DOCX/XLSX/EPUB/archives, downloads media, organizes storage — working folders bound per conversation |
-| ☎ **Phone & messaging** | Calls, SMS, contacts, alarms, notifications — every send always asks |
-| 🛡 **Privacy shield** | Built-in no-root DNS VPN blocks ads and trackers over DoH, with per-app bypass |
-| 🔌 **Extensible** | MCP (remote + stdio), dynamic skills that load real capabilities at runtime, connectors for Google services |
-| ♿ **For everyone** | Full Arabic (RTL) and English UI, screen-reader labels, voice-first flows — designed so people who cannot see the screen still own their phone |
+| Plan and Build modes | Plan tasks before execution, then start a separate execution flow. |
+| Android device interaction | Interact with apps and the screen through a layered control router. |
+| Live assistant | Voice and camera-oriented assistant sessions, subject to configured providers and device permissions. |
+| On-device coding workspaces | Inspect and edit project files, review diffs, run supported build commands and use Git workflows. |
+| Project-scoped memory | Keep workspace instructions and project context separated. |
+| Files and media | Work with supported document, archive and media workflows. |
+| Phone tools | Access supported calls, SMS, contacts, alarms and notifications, with confirmation controls for consequential actions. |
+| Privacy controls | Permission settings and a no-root DNS VPN capability. |
+| Extensibility | MCP integrations, skills and external model providers. |
+| Accessibility and localization | Arabic RTL and English interfaces, with accessibility-oriented interaction paths. |
 
-## ⚙️ Architecture
+Feature availability depends on the installed build, Android version, permissions, configured provider credentials and the capability's implementation status. Consult the current source and release notes before assuming a capability is available on every device.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    U["👤 Goal<br/>(text / voice / camera)"] --> A["🧠 Agent Core<br/>plan · stream · verify"]
-    A --> G{"Policy Gate<br/>deny-by-default"}
-    G -->|allowed| T["🛠 Tools"]
-    G -->|risky| C["✋ You confirm"]
-    C -->|yes| T
-    T --> S["📱 Android<br/>files · apps · network · screen"]
-    S --> V["👁 Verify result"] --> A
+    U["User goal<br/>text / voice / camera"] --> A["Agent runtime<br/>plan · stream · verify"]
+    A --> G{"Permission and policy gate"}
+    G -->|allowed| T["Tools and integrations"]
+    G -->|confirmation required| C["User confirmation"]
+    C -->|approved| T
+    T --> D["Android device<br/>apps · files · screen"]
+    D --> V["Result verification"]
+    V --> A
 ```
 
-One loop — **perceive → plan → act → verify → report** — with every tool gated, audited, and revocable from Settings.
+The architecture separates the agent runtime from tools and device-control backends. The policy layer is intended to constrain tool execution, request confirmation where required, and preserve an auditable path for actions.
 
-<details>
-<summary><strong>System modules</strong></summary>
-
-```mermaid
-flowchart TB
-    subgraph Core
-        B["Multi-provider streaming engine<br/>OpenRouter · Groq · DeepSeek · Claude · Gemini · Ollama"]
-        M["Distilled long-term memory<br/>+ dynamic skill loader"]
-        P["Three-tier permission engine<br/>ask / sandbox / autonomy"]
-    end
-    subgraph Capabilities
-        D["Mobile coding suite<br/>patch · grep · outline · git"]
-        F["Universal file engine<br/>PDF · DOCX · XLSX · EPUB · zip"]
-        N["No-root DNS VPN<br/>DoH · ad-block · bypass"]
-        I["Device control<br/>L1→L6 interaction router"]
-        X["MCP client<br/>remote + stdio bridge"]
-    end
-    Core --> Capabilities
-```
-
-</details>
-
-## 🛠 Technology
-
-Chosen for one reason: modern, on-device, no compromises.
+### Main technology
 
 | Layer | Stack |
-|-------|-------|
-| Language | **Kotlin 2.x**, coroutines & Flow |
-| UI | **Jetpack Compose** + Material You, full RTL |
-| Intelligence | Multi-provider streaming (SSE/NDJSON), **MCP** (Model Context Protocol) |
-| Vision | **ML Kit** OCR, set-of-Mark grounding, visual diffing |
-| Media | **Media3 / ExoPlayer**, bundled **yt-dlp + FFmpeg** |
-| Device control | **AccessibilityService**, **Shizuku** API v13.1 |
-| Networking | **OkHttp**, DNS-over-HTTPS, native **VpnService** |
-| Storage | DataStore, encrypted **AES-256-GCM** envelopes |
-| Build & CI | Gradle 9, **GitHub Actions** — every push tested, linted, and packaged |
+|---|---|
+| Language | Kotlin 2.x, coroutines and Flow |
+| UI | Jetpack Compose and Material You |
+| Intelligence | Multi-provider streaming, MCP (Model Context Protocol) |
+| Vision | ML Kit OCR and visual grounding utilities |
+| Media | Media3 / ExoPlayer, yt-dlp and FFmpeg integrations |
+| Device control | Android AccessibilityService and Shizuku |
+| Networking | OkHttp, DNS-over-HTTPS and Android VpnService |
+| Storage | DataStore and AES-256-GCM encrypted data envelopes |
+| Build and CI | Gradle and GitHub Actions |
 
-## 📲 Install
+## Installation & Usage
 
-> **Android 11+** · No root · No ADB
+**Requirements:** Android 11 or newer. Root is not required.
 
-**[⬇ Download the latest APK — direct link](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)**
+**Download:** [Latest CI APK artifact](https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip)
 
-1. Download the ZIP, extract it, and install `app-debug.apk` (allow "install from unknown sources" when Android asks).
-2. Open Lamsa → **Settings** → add one provider key.
-3. Grant only the capabilities you want — everything is off by default.
+1. Download and extract the APK archive.
+2. Install the APK. Android may ask you to allow installation from the source you used.
+3. Open Lamsa and configure a supported model provider.
+4. Grant only the Android permissions and capabilities you intend to use.
 
 **Build from source**
 
 ```bash
-git clone https://github.com/atro779/Lamsa.git
+git clone https://github.com/atr7a/Lamsa.git
 cd Lamsa
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-Requires JDK 21 + Android SDK. Output: `app/build/outputs/apk/debug/app-debug.apk`.
+Requires JDK 21 and the Android SDK. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## 🤝 Contributing
+## Frequently Asked Questions
 
-Contributions are welcome — code, skills, translations, and bug reports alike.
+### What is Lamsa Agent?
 
-1. Fork → create a feature branch.
-2. Keep the gate green: `./gradlew testDebugUnitTest lintDebug assembleDebug`.
-3. Open a pull request describing the *why*, not just the *what*.
+Lamsa Agent is an open-source Android AI agent that helps users operate their phones, work with files, use supported device capabilities and build software in mobile workspaces through natural-language instructions.
 
-Found a security issue? Please report it privately via [Security Advisories](https://github.com/atro779/Lamsa/security/advisories/new) instead of a public issue.
+### How does Lamsa Agent work?
 
-## 📄 License & Credits
+The user provides a goal through text or supported voice/camera flows. The agent runtime interprets the request, selects available tools, applies permission and confirmation policies, performs supported actions through Android interfaces, and checks the result before reporting back. Actual capabilities depend on the build, device, permissions and configured providers.
+
+### Who develops Lamsa?
+
+Lamsa is maintained by **atr7a** with contributions welcome from the open-source community. The source repository is https://github.com/atr7a/Lamsa.
+
+### Is Lamsa limited to one AI model provider?
+
+No. The project is designed for multiple model providers. Which providers are usable depends on the current implementation and the user's configuration.
+
+### Does Lamsa require root access?
+
+The project targets Android 11+ and its documented installation does not require root. Some advanced integrations may have their own setup requirements.
+
+## Official Links
+
+- **Official website:** https://lamsa-agent.cv
+- **GitHub repository:** https://github.com/atr7a/Lamsa
+- **CI workflow:** https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
+- **Security reporting:** https://github.com/atr7a/Lamsa/security/advisories/new
+- **Latest CI APK:** https://nightly.link/atro779/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+
+## Contributing
+
+Contributions are welcome: code, skills, translations, documentation and bug reports.
+
+1. Fork the repository and create a focused feature branch.
+2. Run the project checks:
+   `./gradlew testDebugUnitTest lintDebug assembleDebug`.
+3. Open a pull request describing the motivation, implementation and verification.
+
+For security issues, use [GitHub Security Advisories](https://github.com/atr7a/Lamsa/security/advisories/new) instead of a public issue.
+
+## License & Credits
 
 Released under the [MIT License](LICENSE).
-Copyright © 2026 **atro779** & Lamsa Contributors.
 
-Standing on the shoulders of: [Shizuku](https://github.com/RikkaApps/Shizuku) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [FFmpeg](https://ffmpeg.org) · [Model Context Protocol](https://modelcontextprotocol.io) · [Rethink DNS](https://github.com/celzero/rethink-app) (concept) · [browser-use](https://github.com/browser-use/browser-use) (concept) · [OpenCode](https://github.com/opencode-ai/opencode) & [Claude Code](https://claude.com/claude-code) (inspiration).
+Copyright © 2026 atr7a and Lamsa contributors.
+
+Lamsa builds on and takes inspiration from projects including [Shizuku](https://github.com/RikkaApps/Shizuku), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org), [Model Context Protocol](https://modelcontextprotocol.io), [Rethink DNS](https://github.com/celzero/rethink-app), [browser-use](https://github.com/browser-use/browser-use), [OpenCode](https://github.com/opencode-ai/opencode) and [Claude Code](https://claude.com/claude-code).
 
 ---
 
