@@ -27,11 +27,20 @@ class InMemoryChatRepository(private val now: () -> Long = { System.currentTimeM
         data.map { d -> d.messages.filter { it.conversationId == conversationId }.sortedBy { it.id } }
             .distinctUntilChanged()
 
-    override suspend fun createConversation(title: String): Long {
+    override suspend fun createConversation(title: String, providerMode: String?, modelId: String?): Long {
         val id = nextConversationId.getAndIncrement()
         val at = now()
-        data.update { it.copy(conversations = it.conversations + Conversation(id, title, at)) }
+        data.update { it.copy(conversations = it.conversations + Conversation(id, title, at, providerMode, modelId)) }
         return id
+    }
+
+    override suspend fun setModelSelection(conversationId: Long, providerMode: String?, modelId: String?) {
+        data.update { d ->
+            d.copy(conversations = d.conversations.map { conversation ->
+                if (conversation.id == conversationId) conversation.copy(providerMode = providerMode, modelId = modelId)
+                else conversation
+            })
+        }
     }
 
     override suspend fun addMessage(
