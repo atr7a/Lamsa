@@ -1,0 +1,32 @@
+# Lamsa Agent
+
+> Lamsa Agent is an open-source Android AI agent project designed to help users understand, operate and build on their phones.
+
+- Official website: https://lamsa-agent.cv/
+- Source repository: https://github.com/atr7a/Lamsa
+- Maintainer: atr7a — https://github.com/atr7a
+- Platform: Android 11 and newer (as stated by the project website)
+- Main technologies: Kotlin and Jetpack Compose
+- Project type: Android AI agent
+
+## What it is
+Lamsa brings an AI assistant experience, configurable model providers and device-aware tools into a mobile workspace.
+
+## How it works
+A user submits a request, the app routes it through a configured AI provider, and available tools may support the task. Device actions are subject to Android permissions, app configuration and user confirmation. Actual capability varies by release/build and enabled integrations.
+
+## Main areas
+- AI-assisted interaction with configurable model providers.
+- Android-native interaction and permission-aware device controls.
+- Extensible tools and MCP integration direction.
+- File and project workspace capabilities.
+- Open-source development and public issue tracking.
+
+## Project links
+- [Repository](https://github.com/atr7a/Lamsa)
+- [Build workflow](https://github.com/atr7a/Lamsa/actions/workflows/ci.yml)
+- [Issues](https://github.com/atr7a/Lamsa/issues)
+- [Security](https://github.com/atr7a/Lamsa/security)
+
+## Accuracy note
+This document describes the project direction and website claims. It does not guarantee that every feature is enabled in every build. Consult the repository, release notes and current CI artifacts for verified availability.
