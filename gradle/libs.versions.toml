@@ -27,7 +27,7 @@ media3 = "1.11.1"
 youtubedl = "0.18.1"
 commonsCompress = "1.27.1"
 xz = "1.10"
-junrar = "7.5.5"
+junrar = "8.1.2"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
