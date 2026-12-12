@@ -3,21 +3,31 @@
   <url>
     <loc>https://www.lamsa-agent.cv/</loc>
     <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
+    <changefreq>monthly</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/" />
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/" />
   </url>
   <url>
     <loc>https://www.lamsa-agent.cv/llms.txt</loc>
     <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://www.lamsa-agent.cv/llms-full.txt</loc>
     <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
 </urlset>

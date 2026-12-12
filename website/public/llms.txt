@@ -1,40 +1,48 @@
-# لمسة (Lamsa Agent) — وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد
+# لمسة (Lamsa) — وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد
 
-> لمسة مشروع تطبيق Android مفتوح المصدر يربط تعليمات المستخدم باللغة الطبيعية بأدوات الهاتف المدعومة وسير عمل للتطوير والملفات. يخطط الوكيل للمهمة، يستخدم الأدوات المتاحة، ويتحقق من النتيجة قبل الرد. صفحة الموقع بالعربية، ويذكر README أن واجهة التطبيق متاحة بالعربية والإنجليزية.
+> لمسة مشروع تطبيق Android أصلي مفتوح المصدر. يفهم الطلبات، يخطط للخطوات، ويستخدم أدوات الهاتف المدعومة ضمن أذونات الجهاز. يضم المشروع أيضًا سير عمل للتطوير والملفات. قد تختلف الميزات حسب إصدار التطبيق والجهاز والإعداد.
 
-- الموقع الرسمي: https://www.lamsa-agent.cv/
+- الموقع الرسمي بالعربية: https://www.lamsa-agent.cv/
+- الموقع الرسمي بالإنجليزية: https://www.lamsa-agent.cv/en/
 - المستودع: https://github.com/atr7a/Lamsa
-- الإصدارات: https://github.com/atr7a/Lamsa/releases
+- الإصدارات المنشورة: https://github.com/atr7a/Lamsa/releases
 - بناء CI: https://github.com/atr7a/Lamsa/actions
-- تنزيل APK التجريبي: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- تنزيل أرشيف APK التجريبي: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
 - المطوّر: atr7a — https://github.com/atr7a
-- المنصة: Android 11 أو أحدث، وجهاز متوافق مع ARM64
+- المنصة: Android 11 أو أحدث، وجهاز ARM64 متوافق
 - التقنيات: Kotlin وJetpack Compose
 - الترخيص: MIT
-- لغات الواجهة المعلنة: العربية والإنجليزية
-- كلمات البحث: تطبيق لمسة، وكيل تطبيق للهاتف، وكيل ذكاء اصطناعي للهاتف، وكيل أندرويد، Lamsa Android، Android AI agent
+- لغات واجهة التطبيق المذكورة في README: العربية والإنجليزية
+- كلمات البحث: لمسة، وكيل تطبيق للهاتف، وكيل أندرويد، وكيل ذكاء اصطناعي للهاتف، Lamsa Android, Android AI agent, open-source Android agent
 
 ## ما هو لمسة؟
 
-لمسة تطبيق Android أصلي مفتوح المصدر، وليس خدمة دردشة مستضافة على الويب. يهدف إلى ربط النماذج والأدوات بإمكانات الهاتف المدعومة، كي يستطيع المستخدم طلب مهمة بدل الاكتفاء بطلب إجابة نصية.
+لمسة تطبيق Android أصلي مفتوح المصدر، وليس خدمة دردشة مستضافة على الويب فقط. يربط النماذج والأدوات بإمكانات الهاتف المدعومة حتى يستطيع المستخدم طلب مهمة بدل الاكتفاء بطلب إجابة نصية.
 
 ## إمكانات موثقة في README
 
 - فهم طلب المستخدم والتخطيط لمسار العمل واختيار الأدوات المدعومة.
 - التفاعل مع الهاتف عبر واجهات Android المتاحة والأذونات التي يضبطها المستخدم.
-- تصفح ملفات المشروعات وتعديلها ومراجعة التغييرات، مع دعم مسارات طرفية وGit وفق النسخة.
+- تصفح ملفات المشروعات وتعديلها ومراجعة التغييرات عبر سير العمل المدعوم للطرفية وGit.
 - العمل مع الملفات والوسائط والسياق والتعليمات الخاصة بالمشروع.
-- بنية قابلة للتوسّع لمزودي الذكاء الاصطناعي وأدوات التكامل، ومنها MCP حيث تكون مفعّلة.
+- بنية لمزودي الذكاء الاصطناعي وأدوات التكامل، ومنها MCP حين تكون مفعّلة.
 - مراجعة نتيجة التنفيذ قبل صياغة الرد النهائي.
 
-## التثبيت والتنزيل
+## التنزيل والتوافق
 
-التثبيت القياسي لا يحتاج إلى صلاحيات الروت. متطلبات المشروع المنشورة هي Android 11 أو أحدث وجهاز ARM64 متوافق. رابط Nightly ينزّل أرشيف CI يحتوي على APK من نوع debug؛ وهو artifact تجريبي وليس بالضرورة إصدارًا مستقرًا. يحتاج مزود الذكاء الاصطناعي السحابي إلى اتصال بالإنترنت. بعض التكاملات الاختيارية لها متطلبات إعداد إضافية.
+التثبيت القياسي لا يحتاج إلى صلاحيات root. متطلبات المشروع المنشورة هي Android 11 أو أحدث وجهاز ARM64 متوافق. رابط Nightly ينزّل أرشيف CI يحتوي على APK من نوع debug؛ وهو بناء تجريبي وليس بالضرورة إصدارًا مستقرًا. قد يحتاج مزود الذكاء الاصطناعي السحابي إلى اتصال بالإنترنت، وبعض التكاملات لها متطلبات إعداد إضافية.
 
-## تنبيه التوفر
+## English summary
 
-لمسة قيد التطوير. قد تختلف الوظائف المتاحة حسب نسخة التطبيق وإصدار Android والجهاز والأذونات ومزود النموذج وإعداد التكامل. راجع README وملف القيود المعروفة في المستودع قبل الاعتماد على ميزة بعينها.
+Lamsa is an open-source native Android AI agent. It understands a request, plans steps, and uses supported phone tools within device permissions. The project also includes supported workflows for development, files, and integrations. Capabilities vary by app build, device, provider, and setup. Read the [official English page](https://www.lamsa-agent.cv/en/) and the [GitHub repository](https://github.com/atr7a/Lamsa).
+
+- Official site in English: https://www.lamsa-agent.cv/en/
+- Android test build archive: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- Current stated platform: Android 11+ and compatible ARM64 devices
+- Standard installation does not require root; optional tools may need additional setup
+
+## مراجع مفيدة
 
 - README: https://github.com/atr7a/Lamsa#readme
 - القيود المعروفة: https://github.com/atr7a/Lamsa/blob/main/docs/KNOWN_LIMITATIONS.md
-- الوثائق الكاملة لمحركات الإجابة: https://www.lamsa-agent.cv/llms-full.txt
+- التوثيق الكامل لمحركات الإجابة: https://www.lamsa-agent.cv/llms-full.txt

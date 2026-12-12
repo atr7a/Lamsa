@@ -4,7 +4,8 @@
 
 لمسة مشروع تطبيق Android أصلي ومفتوح المصدر، يطوره `atr7a`. يربط تعليمات المستخدم باللغة الطبيعية بأدوات الهاتف وإمكانات أندرويد المدعومة. يتضمن المشروع أيضًا مساحة عمل للتطوير والتعامل مع الملفات والوسائط. لمسة ليس تطبيق ويب مستضافًا لتوليد النصوص فقط.
 
-الموقع الرسمي: https://www.lamsa-agent.cv/
+الموقع الرسمي بالعربية: https://www.lamsa-agent.cv/
+الموقع الرسمي بالإنجليزية: https://www.lamsa-agent.cv/en/
 المستودع: https://github.com/atr7a/Lamsa
 المطوّر: https://github.com/atr7a
 الترخيص: MIT — https://github.com/atr7a/Lamsa/blob/main/LICENSE
@@ -84,3 +85,14 @@ app/build/outputs/apk/debug/app-debug.apk
 - الإصدارات: https://github.com/atr7a/Lamsa/releases
 - GitHub Actions: https://github.com/atr7a/Lamsa/actions
 - معلومات التطبيق: https://www.lamsa-agent.cv/
+- Official English website: https://www.lamsa-agent.cv/en/
+
+## English summary
+
+Lamsa is an open-source native Android AI agent. It understands a request, plans steps, and uses supported phone tools within device permissions. The project also includes supported workflows for development, files, and integrations. Capabilities depend on the app build, device, model provider, and setup.
+
+- Official English page: https://www.lamsa-agent.cv/en/
+- Source code: https://github.com/atr7a/Lamsa
+- Platform stated by the project: Android 11+ and compatible ARM64 devices.
+- A standard install does not require root. Optional tools may require additional setup.
+- The Nightly link provides a debug CI archive, not a stable release: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
