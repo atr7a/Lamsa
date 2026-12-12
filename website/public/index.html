@@ -1,1034 +1,201 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl" class="dark scroll-smooth overflow-x-hidden">
+<!doctype html>
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لمسة (Lamsa) | وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي سيادي للأندرويد</title>
-  <meta name="description" content="لمسة (Lamsa) هو وكيل تطبيق للهاتف مفتوح المصدر يعمل بالذكاء الاصطناعي على أندرويد 11+ بدون روت أو حاسوب. يتحكم بالتطبيقات عبر 6 مستويات، يبرمج على الجهاز، يدير الملفات، ويحمي خصوصيتك بـ DoH VPN.">
-  <meta name="keywords" content="لمسة, تطبيق لمسة, وكيل تطبيق للهاتف, وكيل ذكاء اصطناعي للهاتف, وكيل أندرويد, Lamsa, Lamsa AI Agent, Lamsa Android, Android AI Agent, On-device Coding Agent, Shizuku AI Agent, atr7a Lamsa, تطبيق ذكاء اصطناعي يتحكم بالهاتف">
-  <meta name="author" content="atr7a — Lamsa Contributors">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <link rel="canonical" href="https://lamsa-agent.cv/">
-  <link rel="alternate" hreflang="ar" href="https://lamsa-agent.cv/">
-  <link rel="alternate" hreflang="en" href="https://lamsa-agent.cv/">
-  <link rel="alternate" hreflang="x-default" href="https://lamsa-agent.cv/">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="alternate" type="text/plain" title="LLMs Discovery Summary" href="https://lamsa-agent.cv/llms.txt">
-  <link rel="alternate" type="text/plain" title="LLMs Full Reference" href="https://lamsa-agent.cv/llms-full.txt">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09080d">
+	<meta name="color-scheme" content="dark">
+	<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+	<meta name="description" content="لمسة وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد؛ يفهم تعليماتك، يخطط للعمل، يستخدم الأدوات المتاحة بإذنك، ويتحقق من النتيجة. تعرّف إلى التطبيق وحمّل نسخة CI.">
+	<meta name="keywords" content="تطبيق لمسة, وكيل تطبيق للهاتف, وكيل ذكاء اصطناعي للهاتف, وكيل أندرويد, Lamsa Android, Android AI agent">
+	<meta name="author" content="atr7a">
+	<link rel="canonical" href="https://www.lamsa-agent.cv/">
+	<link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/">
+	<link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="/assets/screen-task.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/purple-wave.webp" fetchpriority="high">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+  <link rel="alternate" type="text/plain" title="ملخص لمسة لمحركات الإجابة" href="https://www.lamsa-agent.cv/llms.txt">
+  <link rel="alternate" type="text/plain" title="المرجع الكامل لمحركات الإجابة" href="https://www.lamsa-agent.cv/llms-full.txt">
+  <title>لمسة (Lamsa) | وكيل ذكاء اصطناعي للهاتف على أندرويد</title>
 
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://lamsa-agent.cv/">
-  <meta property="og:site_name" content="Lamsa · لمسة">
-  <meta property="og:title" content="لمسة (Lamsa) — وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي على أندرويد">
-  <meta property="og:description" content="لمسة واحدة… وهاتفك يعمل عنك. وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد يتحكم بالتطبيقات، يبرمج، ويدير الملفات محلياً وبلا روت.">
-  <meta property="og:image" content="https://lamsa-agent.cv/social-card.svg">
-  <meta property="og:locale" content="ar_DZ">
-  <meta property="og:locale:alternate" content="en_US">
-
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Lamsa · لمسة — Sovereign Android AI & Coding Agent">
-  <meta name="twitter:description" content="Open-source Android AI agent: 6-level phone control, on-device coding, live voice/camera, and no-root DoH privacy shield.">
-  <meta name="twitter:image" content="https://lamsa-agent.cv/social-card.svg">
-  <meta name="theme-color" content="#0B0816">
-
+  <meta property="og:site_name" content="لمسة | Lamsa Agent">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:title" content="لمسة — وكيل ذكاء اصطناعي لهاتفك">
+  <meta property="og:description" content="وكيل أندرويد مفتوح المصدر يفهم طلبك، يخطط، ويستخدم الأدوات المتاحة بإذنك.">
+  <meta property="og:url" content="https://www.lamsa-agent.cv/">
+  <meta property="og:image" content="https://www.lamsa-agent.cv/social-card.png">
+  <meta property="og:image:secure_url" content="https://www.lamsa-agent.cv/social-card.png">
+	<meta property="og:image:type" content="image/png">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="بطاقة لمسة، وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="لمسة — وكيل ذكاء اصطناعي لهاتفك">
+	<meta name="twitter:description" content="وكيل أندرويد مفتوح المصدر يفهم طلبك، يخطط، ويستخدم الأدوات المتاحة بإذنك.">
+  <meta name="twitter:image" content="https://www.lamsa-agent.cv/social-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebSite",
-        "@id": "https://lamsa-agent.cv/#website",
-        "url": "https://lamsa-agent.cv/",
-        "name": "Lamsa · لمسة — Android AI Agent",
-        "alternateName": ["لمسة", "تطبيق لمسة", "وكيل لمسة", "وكيل تطبيق للهاتف", "Lamsa Agent"],
-        "inLanguage": ["ar", "en"],
-        "description": "الموقع الرسمي لمشروع لمسة (Lamsa) — وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي مفتوح المصدر لأجهزة أندرويد."
+        "@id": "https://www.lamsa-agent.cv/#website",
+        "url": "https://www.lamsa-agent.cv/",
+        "name": "لمسة | Lamsa Agent",
+        "inLanguage": "ar"
       },
       {
         "@type": "SoftwareApplication",
-        "@id": "https://lamsa-agent.cv/#software",
-        "name": "Lamsa (لمسة)",
-        "alternateName": ["وكيل لمسة", "Lamsa Android AI Agent", "وكيل تطبيق للهاتف لمسة"],
-        "applicationCategory": "UtilitiesApplication",
-        "applicationSubCategory": "AI Agent / Mobile Automation / On-Device Coding",
-        "operatingSystem": "Android 11+",
-        "softwareVersion": "0.2.0",
-        "isAccessibleForFree": true,
-        "license": "https://opensource.org/licenses/MIT",
-        "url": "https://lamsa-agent.cv/",
-        "downloadUrl": "https://github.com/atr7a/Lamsa/releases",
+        "@id": "https://www.lamsa-agent.cv/#software",
+        "name": "لمسة (Lamsa Agent)",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Android 11 and later",
+        "description": "تطبيق أندرويد مفتوح المصدر يوصل تعليمات المستخدم بأدوات الهاتف المدعومة، ويتضمن مساحة عمل للتطوير والملفات والوسائط.",
+        "url": "https://www.lamsa-agent.cv/",
+        "downloadUrl": "https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip",
+        "license": "https://github.com/atr7a/Lamsa/blob/main/LICENSE",
         "codeRepository": "https://github.com/atr7a/Lamsa",
-        "programmingLanguage": "Kotlin",
-        "inLanguage": ["ar", "en"],
-        "author": {
-          "@type": "Person",
-          "name": "atr7a",
-          "url": "https://github.com/atr7a"
-        },
-        "featureList": [
-          "Plan and Build dual-mode AI agent with deny-by-default Policy Gate",
-          "6-level Android device control stack (Intents, Accessibility, Gestures, Vision OCR, Shizuku API v13.1, Web Bridge)",
-          "On-device coding agent with patch, grep, outline, git, and diff review",
-          "Real-time voice and camera live assistant across multiple AI providers",
-          "No-root DNS-over-HTTPS VPN privacy shield with ad-blocking and per-app bypass",
-          "MCP (Model Context Protocol) remote + stdio bridge and dynamic runtime skills",
-          "Full Arabic RTL and English UI with accessibility support"
-        ]
+        "author": { "@type": "Person", "name": "atr7a", "url": "https://github.com/atr7a" },
+        "inLanguage": ["ar", "en"]
       },
       {
         "@type": "FAQPage",
-        "@id": "https://lamsa-agent.cv/#faq",
+        "@id": "https://www.lamsa-agent.cv/#faq",
         "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "ما هو تطبيق لمسة (Lamsa) وكيف يعمل كوكيل تطبيق للهاتف؟",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "لمسة (Lamsa) هو وكيل تطبيق للهاتف مفتوح المصدر لنظام أندرويد 11+ مبني بلغة Kotlin وJetpack Compose. يفهم أوامرك بالعربية أو الإنجليزية، يخطط للخطوات، ثم ينفذها فعلياً عبر 6 مستويات تحكم تشمل النوايا المباشرة، إمكانية الوصول، الإيماءات، الرؤية البصرية OCR، وShizuku مع تحقق بصري بعد كل خطوة."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "هل يحتاج وكيل لمسة إلى صلاحيات الروت (Root) أو حاسوب؟",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "لا، يعمل لمسة بالكامل على الهاتف دون الحاجة إلى Root أو اتصال دائم بالحاسوب (No ADB required)، مع إمكانية تفعيل Shizuku اختيارياً للصلاحيات المتقدمة."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "ما هي نماذج الذكاء الاصطناعي التي يدعمها وكيل لمسة؟",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "يدعم لمسة تعدد المزودين (Multi-provider streaming) بما في ذلك OpenRouter وGroq وDeepSeek وClaude وGemini وOllama المحلية."
-            }
-          }
+          { "@type": "Question", "name": "ما هو تطبيق لمسة؟", "acceptedAnswer": { "@type": "Answer", "text": "لمسة مشروع تطبيق أندرويد مفتوح المصدر لوكيل ذكاء اصطناعي يربط التعليمات باللغة الطبيعية بأدوات الهاتف والملفات ومساحة عمل للتطوير، وفق الإمكانات المتاحة في البناء والإعداد المستخدم." } },
+          { "@type": "Question", "name": "ما إصدارات أندرويد والأجهزة المتوافقة؟", "acceptedAnswer": { "@type": "Answer", "text": "المتطلبات المنشورة هي Android 11 أو أحدث وجهاز Android متوافق مع ARM64. قد تختلف الإمكانات حسب الجهاز والبناء والأذونات والتكاملات." } },
+          { "@type": "Question", "name": "هل يحتاج التثبيت إلى صلاحيات الروت؟", "acceptedAnswer": { "@type": "Answer", "text": "التثبيت القياسي لا يحتاج إلى روت. قد تتطلب بعض التكاملات الاختيارية إعدادًا أو متطلبات إضافية." } },
+          { "@type": "Question", "name": "هل ملف APK إصدار مستقر؟", "acceptedAnswer": { "@type": "Answer", "text": "رابط Nightly ينزّل أرشيفًا يحتوي على نسخة debug من ناتج CI، وليس بالضرورة إصدارًا مستقرًا. استخرج APK من الأرشيف، وتحقق من متطلبات جهازك قبل التثبيت." } },
+          { "@type": "Question", "name": "هل يعمل لمسة دون إنترنت؟", "acceptedAnswer": { "@type": "Answer", "text": "يحتاج مزود الذكاء الاصطناعي السحابي إلى الإنترنت. يعتمد السلوك على مزود النموذج الذي تهيئه والتكاملات المتاحة في نسخة التطبيق." } }
         ]
       }
     ]
   }
   </script>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            obsidian: '#0B0816',
-            void: '#07050F',
-            glass: '#141022',
-            surface: '#1C1630',
-            violet: { 400: '#A78BFA', 500: '#8B5CF6', 600: '#7C3AED', 700: '#6D28D9' },
-            lavender: '#C084FC',
-            mist: '#E9D5FF'
-          },
-          fontFamily: {
-            sans: ['"IBM Plex Sans Arabic"', '"Inter"', 'system-ui', 'sans-serif'],
-            mono: ['"IBM Plex Mono"', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    :root { color-scheme: dark; }
-    body {
-      background-color: #0B0816;
-      color: #F5F3FF;
-      font-family: "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif;
-      overflow-x: hidden;
-    }
-    .bg-grid-pattern {
-      background-image: radial-gradient(rgba(167, 139, 250, 0.14) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-    .glass-card {
-      background: linear-gradient(145deg, rgba(28, 22, 48, 0.74), rgba(14, 10, 26, 0.90));
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(167, 139, 250, 0.17);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-    .glass-card-hover {
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
-    }
-    .glass-card-hover:hover {
-      transform: translateY(-4px);
-      border-color: rgba(192, 132, 252, 0.45);
-      box-shadow: 0 24px 60px rgba(124, 58, 237, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-    .violet-glow-btn {
-      background: linear-gradient(135deg, #7C3AED 0%, #8B5CF6 50%, #A855F7 100%);
-      box-shadow: 0 10px 30px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-    }
-    .violet-glow-btn:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 14px 38px rgba(139, 92, 246, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      filter: brightness(1.06);
-    }
-    .gradient-text {
-      background: linear-gradient(135deg, #FFFFFF 0%, #E9D5FF 48%, #C084FC 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    .aurora-orb {
-      position: absolute;
-      border-radius: 9999px;
-      filter: blur(110px);
-      pointer-events: none;
-    }
-    .tab-active {
-      background: linear-gradient(135deg, rgba(124, 58, 237, 0.35), rgba(168, 85, 247, 0.22));
-      border-color: rgba(192, 132, 252, 0.65) !important;
-      color: #FFFFFF !important;
-      box-shadow: 0 0 24px rgba(139, 92, 246, 0.28);
-    }
-    .phone-tab-active {
-      color: #E9D5FF !important;
-      background: rgba(139, 92, 246, 0.22);
-    }
-    .faq-content {
-      display: grid;
-      grid-template-rows: 0fr;
-      transition: grid-template-rows 0.28s ease;
-    }
-    .faq-item[data-open="true"] .faq-content { grid-template-rows: 1fr; }
-    .faq-inner { overflow: hidden; }
-    .faq-chevron { transition: transform 0.25s ease; }
-    .faq-item[data-open="true"] .faq-chevron { transform: rotate(180deg); }
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-6px); }
-    }
-    .float-slow { animation: floatSlow 5s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) {
-      .float-slow { animation: none; }
-    }
-  </style>
 </head>
-<body class="bg-obsidian text-slate-100 antialiased selection:bg-violet-600/40 selection:text-white">
-
-  <!-- Top Scroll Progress -->
-  <div id="scrollBar" class="fixed top-0 start-0 h-0.5 bg-gradient-to-r from-violet-600 via-lavender to-mist z-50 transition-[width] duration-75" style="width: 0%"></div>
-
-  <!-- Ambient Background -->
-  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-    <div class="absolute inset-0 bg-grid-pattern opacity-60"></div>
-    <div class="aurora-orb w-[520px] h-[520px] bg-violet-600/25 -top-40 start-1/2 -translate-x-1/2"></div>
-    <div class="aurora-orb w-[420px] h-[420px] bg-purple-700/20 top-[42%] -end-32"></div>
-    <div class="aurora-orb w-[380px] h-[380px] bg-indigo-600/15 bottom-0 -start-24"></div>
-  </div>
-
-  <!-- Toast -->
-  <div id="toast" class="fixed bottom-6 start-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 px-4 py-2.5 rounded-full glass-card border-violet-400/40 text-sm font-medium text-mist shadow-2xl">
-    <i data-lucide="check-circle-2" class="w-4 h-4 text-lavender"></i>
-    <span id="toastText">تم النسخ بنجاح</span>
-  </div>
-
-  <!-- Navbar -->
-  <header class="sticky top-0 z-40 border-b border-violet-400/15 bg-obsidian/80 backdrop-blur-xl">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <a href="#top" class="flex items-center gap-3 shrink-0 group">
-        <div class="w-9 h-9 rounded-xl bg-[#120E24] border border-violet-500/50 flex items-center justify-center shadow-lg shadow-violet-600/20 group-hover:border-lavender transition-colors">
-          <svg viewBox="0 0 132 132" class="w-6 h-6" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="navRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#E9D5FF"/>
-                <stop offset="40%" stop-color="#C084FC"/>
-                <stop offset="100%" stop-color="#7C3AED"/>
-              </linearGradient>
-            </defs>
-            <path d="M52 28 C44 28 38 35 38 44 L38 92 C38 102 46 108 56 108 L92 108 C100 108 106 102 106 94 C106 86 100 80 92 80 L64 80 L64 44 C64 35 59 28 52 28 Z" fill="url(#navRibbon)"/>
-            <circle cx="96" cy="40" r="8" fill="#E9D5FF"/>
-          </svg>
-        </div>
-        <div class="flex flex-col leading-tight">
-          <span class="font-bold text-base tracking-tight text-white">لمسة <span class="text-lavender font-mono text-xs font-medium">Lamsa</span></span>
-          <span class="text-[11px] text-slate-400 hidden sm:inline" data-i18n="navSub">وكيل أندرويد السيادي</span>
-        </div>
+<body>
+  <a class="skip-link" href="#main">انتقل إلى المحتوى</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="لمسة، الصفحة الرئيسية">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><path d="M12 11v15.5c0 5 3.7 8.5 8.7 8.5 5.2 0 8.7-4.2 11.3-8.6V11"/><path d="M6 6v20.5c0 8.4 5.7 14 14 14 8 0 13.8-5.3 18-12.2"/></svg></span>
+        <span class="brand-name">لمسة <small>LAMSA AGENT</small></span>
       </a>
-
-      <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300 font-medium">
-        <a href="#capabilities" class="hover:text-lavender transition-colors" data-i18n="navCap">القدرات</a>
-        <a href="#simulator" class="hover:text-lavender transition-colors" data-i18n="navLoop">حلقة الوكيل</a>
-        <a href="#compare" class="hover:text-lavender transition-colors" data-i18n="navCompare">المقارنة</a>
-        <a href="#architecture" class="hover:text-lavender transition-colors" data-i18n="navArch">المعمارية</a>
-        <a href="#install" class="hover:text-lavender transition-colors" data-i18n="navInstall">التثبيت</a>
-        <a href="#faq" class="hover:text-lavender transition-colors" data-i18n="navFaq">الأسئلة</a>
+      <nav class="primary-nav" id="primary-nav" data-open="false" aria-label="التنقل الرئيسي">
+        <a href="#idea">الفكرة</a><a href="#capabilities">الإمكانات</a><a href="#how-it-works">طريقة العمل</a><a href="#faq">الأسئلة</a>
+        <a class="nav-mobile-cta" href="#download">تنزيل التطبيق <span aria-hidden="true">↙</span></a>
       </nav>
-
-      <div class="flex items-center gap-2.5">
-        <button id="langToggle" type="button" class="px-3 py-1.5 rounded-lg border border-violet-400/25 bg-surface/70 hover:border-lavender/50 text-xs font-semibold text-mist transition-colors flex items-center gap-1.5">
-          <i data-lucide="languages" class="w-3.5 h-3.5 text-lavender"></i>
-          <span id="langLabel">EN</span>
-        </button>
-        <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-violet-400/25 bg-surface/70 hover:border-lavender/60 text-xs font-semibold text-white transition-colors">
-          <i data-lucide="github" class="w-3.5 h-3.5"></i>
-          <span>GitHub</span>
-        </a>
-        <a href="#install" class="violet-glow-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span data-i18n="navDownload">تنزيل APK</span>
-        </a>
-        <button id="mobileMenuBtn" type="button" aria-label="Toggle Menu" class="md:hidden p-2 rounded-lg border border-violet-400/20 bg-surface/70 text-slate-200">
-          <i data-lucide="menu" class="w-5 h-5"></i>
-        </button>
+      <div class="header-actions">
+        <a class="nav-download" href="#download">ابدأ مع لمسة <span aria-hidden="true">↙</span></a>
+        <button class="menu-toggle" type="button" aria-label="فتح قائمة التنقل" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span></button>
       </div>
-    </div>
-
-    <div id="mobileMenu" class="hidden md:hidden border-t border-violet-400/15 bg-obsidian/95 backdrop-blur-xl px-4 py-4 space-y-2 text-sm">
-      <a href="#capabilities" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navCap">القدرات</a>
-      <a href="#simulator" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navLoop">حلقة الوكيل</a>
-      <a href="#compare" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navCompare">المقارنة</a>
-      <a href="#architecture" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navArch">المعمارية</a>
-      <a href="#install" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navInstall">التثبيت</a>
-      <a href="#faq" class="block py-2 px-3 rounded-lg hover:bg-surface text-slate-200" data-i18n="navFaq">الأسئلة</a>
     </div>
   </header>
 
-  <main id="top" class="relative z-10">
-
-    <!-- Hero Section with Interactive Phone UI Mockup -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-20 lg:pb-24">
-      <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-        <div class="lg:col-span-6 space-y-6">
-          <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full glass-card border-violet-400/30 text-xs font-medium text-mist">
-            <span class="w-2 h-2 rounded-full bg-lavender animate-pulse"></span>
-            <span data-i18n="heroBadge">v0.2.0 · مفتوح المصدر (MIT) · Android 11+ · بلا روت</span>
-          </div>
-
-          <h1 class="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight leading-[1.15] gradient-text" data-i18n="heroTitle">
-            لمسة واحدة… وهاتفك يعمل عنك.
-          </h1>
-
-          <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl" data-i18n="heroDesc">
-            <strong class="text-white">لَمْسَة (Lamsa)</strong> هو وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي سيادي يعمل على أندرويد مباشرة: يقرأ الشاشة، ينقر، يكتب، يفتح التطبيقات، يدير ملفاتك ومكالماتك، ويبرمج داخل مساحات عمل حقيقية — كل ذلك على جهازك، بلا حاسوب وبلا روت.
-          </p>
-
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            <a href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener noreferrer" class="violet-glow-btn px-6 py-3.5 rounded-xl text-sm font-bold text-white inline-flex items-center gap-2">
-              <i data-lucide="smartphone" class="w-4 h-4"></i>
-              <span data-i18n="heroCtaPrimary">تحميل أحدث نسخة APK</span>
-            </a>
-            <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer" class="px-5 py-3.5 rounded-xl glass-card hover:border-lavender/50 text-sm font-semibold text-slate-100 inline-flex items-center gap-2 transition-colors">
-              <i data-lucide="code-2" class="w-4 h-4 text-lavender"></i>
-              <span data-i18n="heroCtaSecondary">استكشف الكود على GitHub</span>
-            </a>
-          </div>
-
-          <div class="glass-card rounded-xl p-2.5 flex items-center justify-between gap-3 max-w-xl" dir="ltr">
-            <div class="flex items-center gap-2.5 overflow-x-auto px-2 font-mono text-xs text-slate-300 whitespace-nowrap">
-              <span class="text-lavender select-none">$</span>
-              <code>git clone https://github.com/atr7a/Lamsa.git</code>
-            </div>
-            <button type="button" data-copy="git clone https://github.com/atr7a/Lamsa.git" class="copy-btn shrink-0 px-3 py-1.5 rounded-lg bg-violet-600/25 hover:bg-violet-600/45 border border-violet-400/30 text-xs font-medium text-mist transition-colors flex items-center gap-1.5">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span data-i18n="copyBtn">نسخ</span>
-            </button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400 pt-2">
-            <span class="inline-flex items-center gap-1.5"><i data-lucide="cpu" class="w-3.5 h-3.5 text-lavender"></i> Kotlin 2.x + Jetpack Compose</span>
-            <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-lavender"></i> <span data-i18n="trustGate">بوابة أمان Deny-by-Default</span></span>
-            <span class="inline-flex items-center gap-1.5"><i data-lucide="globe" class="w-3.5 h-3.5 text-lavender"></i> <span data-i18n="trustRtl">واجهة عربية RTL + إنجليزية</span></span>
-          </div>
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-backdrop" aria-hidden="true"></div>
+      <div class="hero-grid container">
+        <div class="hero-copy">
+		  <p class="eyebrow"><span class="eyebrow-dot"></span> وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد</p>
+		  <h1 id="hero-title">من طلبك إلى <span>فعلٍ واضح.</span></h1>
+		  <p class="hero-lede">لمسة وكيل لهاتفك يفهم ما تريد، يخطط للخطوات، ويستخدم أدوات أندرويد المدعومة — مع بقاء الأذونات والقرار بيدك.</p>
+		  <div class="hero-actions">
+		    <a class="button button-primary" href="https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>حمّل أرشيف APK التجريبي</a>
+		    <a class="button button-quiet" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">استكشف المشروع <span aria-hidden="true">↗</span></a>
+		  </div>
+		  <p class="build-note"><span class="build-note-dot"></span> Android 11+ <i aria-hidden="true"></i> أرشيف ZIP من CI، وليس إصدارًا مستقرًا</p>
         </div>
-
-        <!-- Interactive 5-Tab Lamsa App Phone Preview -->
-        <div class="lg:col-span-6 flex justify-center">
-          <div class="relative w-full max-w-[360px] float-slow">
-            <div class="absolute -inset-4 bg-gradient-to-tr from-violet-600/35 via-purple-500/15 to-lavender/30 rounded-[44px] blur-2xl pointer-events-none"></div>
-            <div class="relative rounded-[38px] p-3 glass-card border-violet-400/40 shadow-2xl">
-              <div class="rounded-[28px] bg-void border border-violet-400/20 overflow-hidden flex flex-col h-[500px]">
-                <!-- Phone Top Bar -->
-                <div class="px-5 pt-3 pb-2.5 flex items-center justify-between border-b border-violet-400/10 bg-glass/60">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-violet-500 animate-pulse"></span>
-                    <span class="text-xs font-bold text-white">لمسة · Lamsa</span>
-                  </div>
-                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">DoH VPN ON</span>
-                </div>
-
-                <!-- Phone Screen Body -->
-                <div id="phoneScreen" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs"></div>
-
-                <!-- 5-Tab Bottom Navigation (Real Lamsa Tabs) -->
-                <div class="grid grid-cols-5 gap-1 p-2 border-t border-violet-400/15 bg-glass/90 text-[10px] text-slate-400">
-                  <button type="button" data-ptab="home" class="phone-tab phone-tab-active py-1.5 rounded-xl flex flex-col items-center gap-0.5 transition-colors">
-                    <i data-lucide="home" class="w-3.5 h-3.5"></i>
-                    <span data-i18n="ptabHome">الرئيسية</span>
-                  </button>
-                  <button type="button" data-ptab="chat" class="phone-tab py-1.5 rounded-xl flex flex-col items-center gap-0.5 transition-colors">
-                    <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
-                    <span data-i18n="ptabChat">المحادثات</span>
-                  </button>
-                  <button type="button" data-ptab="projects" class="phone-tab py-1.5 rounded-xl flex flex-col items-center gap-0.5 transition-colors">
-                    <i data-lucide="folder-code" class="w-3.5 h-3.5"></i>
-                    <span data-i18n="ptabProjects">المشاريع</span>
-                  </button>
-                  <button type="button" data-ptab="skills" class="phone-tab py-1.5 rounded-xl flex flex-col items-center gap-0.5 transition-colors">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span data-i18n="ptabSkills">المهارات</span>
-                  </button>
-                  <button type="button" data-ptab="settings" class="phone-tab py-1.5 rounded-xl flex flex-col items-center gap-0.5 transition-colors">
-                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                    <span data-i18n="ptabSettings">الإعدادات</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="hero-visual" aria-label="لقطة شاشة من تطبيق لمسة">
+          <div class="hero-halo" aria-hidden="true"></div><div class="visual-caption"><span class="live-dot"></span> من الطلب إلى النتيجة</div>
+          <figure class="phone-frame"><div class="phone-speaker" aria-hidden="true"></div><img src="/assets/screen-task.webp" alt="لقطة من واجهة لمسة تظهر خطوات تنفيذ طلب ونتيجة المهمة" width="600" height="1333" fetchpriority="high" decoding="async"></figure>
+          <div class="floating-note note-top"><span class="note-icon" aria-hidden="true">✓</span><span><b>خطوات مرئية</b><small>خطة · تنفيذ · تحقق</small></span></div>
+          <div class="floating-note note-bottom"><span class="note-icon note-icon-purple" aria-hidden="true">⌁</span><span><b>أنت صاحب القرار</b><small>الأذونات من إعدادات Android</small></span></div>
+          <span class="visual-index" aria-hidden="true">01 / LAMSA</span>
         </div>
+      </div>
+      <div class="hero-foot container"><span>هاتفك، مع أدوات أكثر من الدردشة</span><a href="#idea" aria-label="انتقل لمعرفة المزيد عن لمسة">اكتشف الفكرة <span aria-hidden="true">↓</span></a></div>
+    </section>
+
+    <section class="signal-bar" aria-label="معلومات عن المشروع"><div class="container signal-grid">
+      <div><span class="signal-number">01</span><span><b>Android أصلي</b><small>تطبيق للهاتف، لا واجهة ويب</small></span></div>
+      <div><span class="signal-number">02</span><span><b>مفتوح المصدر</b><small>الكود والترخيص على GitHub</small></span></div>
+      <div><span class="signal-number">03</span><span><b>مصمم للتنفيذ</b><small>أدوات مدعومة مع تحقق</small></span></div>
+      <div><span class="signal-number">04</span><span><b>عربي وإنجليزي</b><small>واجهة RTL وواجهة English</small></span></div>
+    </div></section>
+
+    <section class="section idea-section container" id="idea" aria-labelledby="idea-title">
+      <div class="section-kicker"><span>01</span><span>الفكرة</span></div>
+      <div class="idea-grid"><div class="section-heading"><p class="eyebrow">ليس مجرد مربع محادثة</p><h2 id="idea-title">اطلب <em>النتيجة.</em><br>واتبع ما يحدث.</h2></div>
+        <div class="idea-body"><p>يربط لمسة التعليمات باللغة الطبيعية بمجموعة من الأدوات والقدرات المتاحة في هاتف Android. بدل أن يكتفي بالرد، يمكنه التخطيط لمهمة، اختيار أداة مناسبة، ثم مراجعة نتيجة التنفيذ قبل أن يجيبك.</p><p class="quiet-copy">يختلف ما تستطيع فعله حسب نسخة التطبيق والجهاز والأذونات ومزود الذكاء الاصطناعي والتكاملات التي أعددتها.</p><a class="text-link" href="https://github.com/atr7a/Lamsa#-overview" target="_blank" rel="noopener noreferrer">اقرأ وصف المشروع من المصدر <span aria-hidden="true">↗</span></a></div>
       </div>
     </section>
 
-    <!-- Provider Strip -->
-    <section class="border-y border-violet-400/10 bg-glass/40">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-4">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400" data-i18n="providersLabel">يعمل مع أي مزود ذكاء اصطناعي تختاره:</span>
-        <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm font-mono text-slate-200">
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20">OpenRouter</span>
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20">Gemini</span>
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20">Claude</span>
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20">DeepSeek</span>
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20">Groq</span>
-          <span class="px-3 py-1 rounded-full bg-surface/80 border border-violet-400/20 text-lavender">Ollama (محلي)</span>
-        </div>
+    <section class="capabilities-section" id="capabilities" aria-labelledby="capabilities-title"><div class="container">
+      <div class="section-topline"><span class="section-kicker"><span>02</span><span>ما الذي يقدمه؟</span></span><span class="section-aside">إمكانات التطبيق، لا وعود عامة</span></div>
+      <div class="capabilities-heading"><h2 id="capabilities-title">أدوات الهاتف.<br><em>في مساحة واحدة.</em></h2><p>يجمع مشروع لمسة بين وكيل الذكاء الاصطناعي، وإمكانات أندرويد المدعومة، وأدوات العمل التي تحتاجها على الهاتف.</p></div>
+      <div class="capability-grid">
+        <article class="capability-card capability-card-featured"><div class="cap-card-head"><span class="cap-number">01</span><span class="cap-icon" aria-hidden="true">↗</span></div><h3>تفاعل مع الهاتف</h3><p>أدوات لاكتشاف ما يدعمه الجهاز والتعامل مع التطبيقات عبر واجهات أندرويد المتاحة، مع صلاحيات يضبطها المستخدم.</p><span class="cap-tag">Android tools</span></article>
+        <article class="capability-card"><div class="cap-card-head"><span class="cap-number">02</span><span class="cap-icon" aria-hidden="true">⌘</span></div><h3>بيئة تطوير متنقلة</h3><p>تصفّح ملفات المشروع، افحصها وعدّلها، وراجع التغييرات مع أدوات الطرفية وGit المدعومة.</p><span class="cap-tag">Code · Terminal · Git</span></article>
+        <article class="capability-card"><div class="cap-card-head"><span class="cap-number">03</span><span class="cap-icon" aria-hidden="true">▧</span></div><h3>ملفات ووسائط وسياق</h3><p>تعامل مع الملفات والوسائط المدعومة، واحتفظ بتعليمات وسياق خاص بمشروعاتك داخل سير العمل.</p><span class="cap-tag">Files · Media · Projects</span></article>
+	        <article class="capability-card"><div class="cap-card-head"><span class="cap-number">04</span><span class="cap-icon" aria-hidden="true">◎</span></div><h3>مزوّدو النماذج والتكاملات</h3><p>بنية قابلة للتوسّع لمزوّدي النماذج وأدوات التكامل. يعتمد التوفر الفعلي على التطبيق والإعداد المستخدم.</p><span class="cap-tag">Providers · MCP</span></article>
       </div>
+    </div></section>
+
+    <section class="workflow-section container" id="how-it-works" aria-labelledby="workflow-title">
+      <div class="workflow-intro"><div class="section-kicker"><span>03</span><span>طريقة العمل</span></div><h2 id="workflow-title">من الفهم إلى <em>التحقق.</em></h2><p>هذا هو المسار الذي يصفه المشروع لوكيل لمسة عند التعامل مع المهمة.</p></div>
+      <ol class="workflow-steps">
+        <li><span class="step-index">01</span><span class="step-line" aria-hidden="true"></span><h3>يفهم</h3><p>يقرأ طلبك وسياقه.</p></li>
+        <li><span class="step-index">02</span><span class="step-line" aria-hidden="true"></span><h3>يخطط</h3><p>يحدد مسارًا وأدوات مناسبة.</p></li>
+        <li><span class="step-index">03</span><span class="step-line" aria-hidden="true"></span><h3>يطلب الإذن</h3><p>عندما تتطلب الخطوة صلاحية أو تأكيدًا.</p></li>
+        <li><span class="step-index">04</span><span class="step-line" aria-hidden="true"></span><h3>ينفّذ</h3><p>يستخدم الأدوات المدعومة في نسختك.</p></li>
+        <li><span class="step-index">05</span><span class="step-line" aria-hidden="true"></span><h3>يتحقق</h3><p>يراجع النتيجة قبل الرد.</p></li>
+      </ol>
+      <p class="workflow-source">المسار موضح في <a href="https://github.com/atr7a/Lamsa#-overview" target="_blank" rel="noopener noreferrer">توثيق المستودع الرسمي</a>.</p>
     </section>
 
-    <!-- Interactive Agent Loop Simulator -->
-    <section id="simulator" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
-      <div class="text-center max-w-3xl mx-auto space-y-3 mb-10">
-        <span class="text-xs font-semibold tracking-wider uppercase text-lavender" data-i18n="simTag">شفافية وتحكم كامل</span>
-        <h2 class="text-3xl sm:text-4xl font-bold text-white" data-i18n="simTitle">كيف يفكّر وكيل لمسة وينفّذ مهامك؟</h2>
-        <p class="text-slate-300 text-sm sm:text-base" data-i18n="simSubtitle">اختر وضع التشغيل لترى كيف يجمع الوكيل بين التخطيط الآمن، بوابة الصلاحيات، والتحقق البصري بعد كل خطوة.</p>
+    <section class="control-section" aria-labelledby="control-title"><div class="container control-grid">
+      <div class="control-copy"><div class="section-kicker"><span>04</span><span>التحكم والشفافية</span></div><h2 id="control-title">أدوات أذكى.<br><em>قرارك أولًا.</em></h2><p>يعتمد التطبيق على صلاحيات Android وإعداداتك ومزود الذكاء الاصطناعي. راجع طلبات الوصول قبل منحها، واستخدم فقط التكاملات التي تحتاجها.</p>
+        <div class="control-points">
+          <div><span aria-hidden="true">01</span><p><b>التثبيت القياسي بلا روت</b><small>بعض التكاملات الاختيارية قد تحتاج إعدادًا إضافيًا.</small></p></div>
+	          <div><span aria-hidden="true">02</span><p><b>اختر مزودك وإعداداتك</b><small>المزوّدات السحابية تحتاج اتصالًا بالإنترنت.</small></p></div>
+          <div><span aria-hidden="true">03</span><p><b>الكود متاح للمراجعة</b><small>تعرّف إلى التنفيذ مباشرة في المستودع العام.</small></p></div>
+        </div>
+        <a class="text-link" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">راجع الكود على GitHub <span aria-hidden="true">↗</span></a>
       </div>
+      <figure class="control-visual"><img src="/assets/screen-device-control.webp" alt="لقطة توثيقية من واجهة لمسة أثناء التفاعل مع إعدادات الهاتف" width="600" height="1333" loading="lazy" decoding="async"><figcaption><span class="fig-line"></span> لقطة من توثيق واجهة المشروع</figcaption><div class="control-stamp" aria-hidden="true"><span>لمسة</span><small>ANDROID AGENT</small></div></figure>
+    </div></section>
 
-      <div class="glass-card rounded-3xl p-4 sm:p-6 lg:p-8">
-        <div class="flex flex-wrap gap-2.5 mb-6" role="tablist">
-          <button type="button" data-mode="plan" class="mode-tab tab-active px-4 py-2.5 rounded-xl border border-violet-400/20 bg-surface/60 text-xs sm:text-sm font-semibold text-slate-300 transition-all flex items-center gap-2">
-            <i data-lucide="compass" class="w-4 h-4"></i>
-            <span data-i18n="tabPlan">وضع التخطيط (Plan)</span>
-          </button>
-          <button type="button" data-mode="build" class="mode-tab px-4 py-2.5 rounded-xl border border-violet-400/20 bg-surface/60 text-xs sm:text-sm font-semibold text-slate-300 transition-all flex items-center gap-2">
-            <i data-lucide="zap" class="w-4 h-4"></i>
-            <span data-i18n="tabBuild">وضع التنفيذ (Build)</span>
-          </button>
-          <button type="button" data-mode="control" class="mode-tab px-4 py-2.5 rounded-xl border border-violet-400/20 bg-surface/60 text-xs sm:text-sm font-semibold text-slate-300 transition-all flex items-center gap-2">
-            <i data-lucide="layers" class="w-4 h-4"></i>
-            <span data-i18n="tabControl">التحكم 6 مستويات</span>
-          </button>
-          <button type="button" data-mode="code" class="mode-tab px-4 py-2.5 rounded-xl border border-violet-400/20 bg-surface/60 text-xs sm:text-sm font-semibold text-slate-300 transition-all flex items-center gap-2">
-            <i data-lucide="terminal" class="w-4 h-4"></i>
-            <span data-i18n="tabCode">وكيل البرمجة</span>
-          </button>
-        </div>
-
-        <div class="grid lg:grid-cols-12 gap-6 items-center">
-          <div class="lg:col-span-6 space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-600/20 border border-violet-400/30 text-xs font-mono text-lavender" id="simBadge">READ-ONLY · ZERO SIDE EFFECTS</div>
-            <h3 class="text-xl sm:text-2xl font-bold text-white" id="simPanelTitle">وضع التخطيط الصارم (Plan Mode)</h3>
-            <p class="text-sm sm:text-base text-slate-300 leading-relaxed" id="simPanelDesc"></p>
-            <ul class="space-y-2.5 text-sm text-slate-200" id="simPanelBullets"></ul>
-          </div>
-          <div class="lg:col-span-6">
-            <div class="rounded-2xl bg-void/90 border border-violet-400/20 p-4 sm:p-5 font-mono text-xs leading-relaxed text-slate-200 shadow-inner" dir="ltr">
-              <div class="flex items-center justify-between pb-3 mb-3 border-b border-violet-400/15 text-[11px] text-slate-400">
-                <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span> lamsa-agent-runtime</span>
-                <span id="simTermStatus" class="text-lavender">POLICY_GATE: STRICT</span>
-              </div>
-              <pre id="simCodeBlock" class="whitespace-pre-wrap text-xs text-mist/90"></pre>
-            </div>
-          </div>
-        </div>
+    <section class="download-section container" id="download" aria-labelledby="download-title"><div class="download-panel">
+      <div class="download-visual" aria-hidden="true"><div class="download-orbit orbit-one"></div><div class="download-orbit orbit-two"></div><span class="download-brand-mark">ل</span><span class="download-platform">ANDROID <i></i> 11+</span></div>
+      <div class="download-copy"><div class="section-kicker"><span>05</span><span>ابدأ التجربة</span></div><h2 id="download-title">لمسة، على <em>هاتفك.</em></h2>
+        <p>نزّل أرشيف CI، فكّه، ثم ثبّت ملف APK على جهاز متوافق. هذه نسخة debug تجريبية وليست بالضرورة إصدارًا مستقرًا.</p>
+        <div class="download-actions"><a class="button button-primary" href="https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>تنزيل أرشيف APK التجريبي</a><a class="button button-light-quiet" href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener noreferrer">صفحة الإصدارات <span aria-hidden="true">↗</span></a></div>
+        <div class="install-steps" aria-label="خطوات التثبيت"><span><b>1</b> نزّل ZIP</span><span><b>2</b> استخرج APK</span><span><b>3</b> ثبّت على Android</span></div>
+        <p class="compat-note">المتطلبات المنشورة: Android 11+ وجهاز ARM64 متوافق. <a href="https://github.com/atr7a/Lamsa#-installation" target="_blank" rel="noopener noreferrer">تفاصيل التثبيت <span aria-hidden="true">↗</span></a></p>
       </div>
-    </section>
+    </div></section>
 
-    <!-- Visual Feature Showcases + Bento Grid -->
-    <section id="capabilities" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 space-y-12">
-      <div class="text-center max-w-3xl mx-auto space-y-3">
-        <span class="text-xs font-semibold tracking-wider uppercase text-lavender" data-i18n="capTag">قدرات استثنائية في جيبك</span>
-        <h2 class="text-3xl sm:text-4xl font-bold text-white" data-i18n="capTitle">مصمم ليكون بديلاً حقيقياً عن الحاسوب</h2>
-        <p class="text-slate-300 text-sm sm:text-base" data-i18n="capSubtitle">كل ميزة مبنية أصلياً بـ Kotlin لتعمل بسلاسة على أندرويد مع احترام كامل للخصوصية.</p>
-      </div>
-
-      <!-- Two Custom Vector Glass Visual Cards -->
-      <div class="grid lg:grid-cols-2 gap-6">
-        <article class="glass-card glass-card-hover rounded-3xl overflow-hidden flex flex-col">
-          <div class="aspect-[16/10] w-full bg-void relative flex items-center justify-center p-6 border-b border-violet-400/15">
-            <svg viewBox="0 0 420 220" class="w-full h-full max-h-56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <defs>
-                <radialGradient id="g1" cx="50%" cy="50%" r="55%">
-                  <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.35"/>
-                  <stop offset="100%" stop-color="#07050F" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <rect width="420" height="220" fill="url(#g1)"/>
-              <rect x="65" y="34" width="290" height="152" rx="18" fill="#141022" stroke="#8B5CF6" stroke-opacity="0.45" stroke-width="1.5"/>
-              <line x1="90" y1="80" x2="330" y2="80" stroke="#A78BFA" stroke-opacity="0.18" stroke-dasharray="4 4"/>
-              <line x1="90" y1="140" x2="330" y2="140" stroke="#A78BFA" stroke-opacity="0.18" stroke-dasharray="4 4"/>
-              <circle cx="135" cy="80" r="20" stroke="#C084FC" stroke-width="2" fill="#7C3AED" fill-opacity="0.22"/>
-              <circle cx="210" cy="110" r="28" stroke="#E9D5FF" stroke-width="2.5" fill="#8B5CF6" fill-opacity="0.3"/>
-              <circle cx="285" cy="140" r="18" stroke="#A78BFA" stroke-width="2" fill="#6D28D9" fill-opacity="0.25"/>
-              <path d="M155 88 L184 102 M236 119 L268 133" stroke="#E9D5FF" stroke-width="1.6" stroke-opacity="0.7"/>
-              <circle cx="210" cy="110" r="6" fill="#E9D5FF"/>
-            </svg>
-          </div>
-          <div class="p-6 sm:p-8 space-y-3 flex-1">
-            <div class="inline-flex items-center gap-2 text-xs font-semibold text-lavender">
-              <i data-lucide="mouse-pointer-click" class="w-4 h-4"></i>
-              <span data-i18n="feat1Tag">محرك التحكم السداسي والرؤية البصرية</span>
-            </div>
-            <h3 class="text-2xl font-bold text-white" data-i18n="feat1Title">يدير هاتفك عبر 6 مستويات ذكية</h3>
-            <p class="text-sm sm:text-base text-slate-300 leading-relaxed" data-i18n="feat1Desc">
-              ينقر ويكتب ويمرر ويتنقل بين التطبيقات الحقيقية عبر مسار متدرج: <span class="text-mist font-mono text-xs">Intents → Accessibility → Gestures → Vision OCR → Shizuku → Web</span> مع شجرة شاشة حية وتحديد دقيق للأزرار وتحقق بعد كل خطوة.
-            </p>
-          </div>
-        </article>
-
-        <article class="glass-card glass-card-hover rounded-3xl overflow-hidden flex flex-col">
-          <div class="aspect-[16/10] w-full bg-void relative flex items-center justify-center p-6 border-b border-violet-400/15">
-            <svg viewBox="0 0 420 220" class="w-full h-full max-h-56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <defs>
-                <radialGradient id="g2" cx="50%" cy="50%" r="55%">
-                  <stop offset="0%" stop-color="#A855F7" stop-opacity="0.35"/>
-                  <stop offset="100%" stop-color="#07050F" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#E9D5FF" stop-opacity="0.35"/>
-                  <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.15"/>
-                </linearGradient>
-              </defs>
-              <rect width="420" height="220" fill="url(#g2)"/>
-              <path d="M210 30 L285 58 V112 C285 154 252 184 210 198 C168 184 135 154 135 112 V58 L210 30 Z" fill="url(#shieldGrad)" stroke="#C084FC" stroke-width="2"/>
-              <path d="M210 52 L265 73 V112 C265 142 241 165 210 176 C179 165 155 142 155 112 V73 L210 52 Z" fill="#141022" stroke="#8B5CF6" stroke-opacity="0.6" stroke-width="1.2"/>
-              <path d="M192 114 L205 127 L232 98" stroke="#E9D5FF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="p-6 sm:p-8 space-y-3 flex-1">
-            <div class="inline-flex items-center gap-2 text-xs font-semibold text-lavender">
-              <i data-lucide="shield" class="w-4 h-4"></i>
-              <span data-i18n="feat2Tag">درع الخصوصية والتشفير المحلي</span>
-            </div>
-            <h3 class="text-2xl font-bold text-white" data-i18n="feat2Title">حماية بلا روت + برمجة محلية مؤمّنة</h3>
-            <p class="text-sm sm:text-base text-slate-300 leading-relaxed" data-i18n="feat2Desc">
-              جدار حماية مدمج عبر <span class="text-mist font-mono text-xs">DNS-over-HTTPS VPN</span> يحجب الإعلانات والمتتبعات مع استثناء لكل تطبيق، وتشفير <span class="text-mist font-mono text-xs">AES-256-GCM</span> للبيانات، وموافقة صريحة قبل أي مكالمة أو رسالة.
-            </p>
-          </div>
-        </article>
-      </div>
-
-      <!-- 6-Card Bento Capabilities -->
-      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="code" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento1Title">وكيل برمجة على الهاتف</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento1Desc">يعدّل الأكواد، يبحث بـ grep وoutline، يطبق رقع برمجية (patch)، ويدير Git مع معاينة الفروقات وسجلات تدقيق كاملة.</p>
-        </div>
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="mic" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento2Title">مساعد صوتي وبصري حي</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento2Desc">جلسات صوت وكاميرا في الوقت الفعلي مع أي مزود تدعمه: استمع، اسأل، وتحدث مع نظرة عبر الكاميرا عند الحاجة.</p>
-        </div>
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="folder-kanban" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento3Title">محرك الملفات والوسائط</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento3Desc">تحويل PDF وDOCX وXLSX وEPUB والأرشيفات، وتنزيل الوسائط ومعالجتها عبر Media3 وyt-dlp وFFmpeg.</p>
-        </div>
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="plug-zap" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento4Title">قابل للتوسيع عبر MCP والمهارات</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento4Desc">دعم بروتوكول MCP (عن بُعد وstdio) ومهارات ديناميكية تُحمّل قدرات جديدة وقت التشغيل مع موصلات Google.</p>
-        </div>
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="phone-call" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento5Title">الهاتف والرسائل تحت سيطرتك</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento5Desc">إدارة المكالمات والرسائل النصية وجهات الاتصال والمنبهات والإشعارات — مع طلب تأكيدك قبل أي إرسال.</p>
-        </div>
-        <div class="glass-card glass-card-hover rounded-2xl p-6 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-lavender"><i data-lucide="accessibility" class="w-5 h-5"></i></div>
-          <h3 class="text-lg font-bold text-white" data-i18n="bento6Title">للجميع · عربي RTL وإنجليزي</h3>
-          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="bento6Desc">واجهة عربية كاملة من اليمين لليسار وإنجليزية، مع تسميات لقارئات الشاشة وتدفقات صوتية لتمكين المكفوفين.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Comparison Matrix -->
-    <section id="compare" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-      <div class="glass-card rounded-3xl p-6 sm:p-10 overflow-hidden">
-        <div class="text-center max-w-2xl mx-auto mb-8 space-y-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-lavender" data-i18n="cmpTag">الفرق الجوهري</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-white" data-i18n="cmpTitle">لماذا لمسة وليس مجرد تطبيق دردشة سحابي؟</h2>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-start border-collapse">
-            <thead>
-              <tr class="border-b border-violet-400/20 text-slate-400 text-xs uppercase">
-                <th class="py-3 px-4 text-start" data-i18n="cmpColFeature">الميزة</th>
-                <th class="py-3 px-4 text-start text-lavender font-bold" data-i18n="cmpColLamsa">لمسة (Lamsa Agent)</th>
-                <th class="py-3 px-4 text-start" data-i18n="cmpColOther">تطبيقات الدردشة التقليدية</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-violet-400/10">
-              <tr>
-                <td class="py-3.5 px-4 font-medium text-white" data-i18n="cmpR1">التحكم الفعلي بالتطبيقات</td>
-                <td class="py-3.5 px-4 text-emerald-300" data-i18n="cmpR1L">6 مستويات (Intents → OCR → Shizuku)</td>
-                <td class="py-3.5 px-4 text-slate-400" data-i18n="cmpR1O">نصوص فقط بدون لمس الهاتف</td>
-              </tr>
-              <tr>
-                <td class="py-3.5 px-4 font-medium text-white" data-i18n="cmpR2">البرمجة داخل الهاتف</td>
-                <td class="py-3.5 px-4 text-emerald-300" data-i18n="cmpR2L">Patch + Grep + Git + Diff Review</td>
-                <td class="py-3.5 px-4 text-slate-400" data-i18n="cmpR2O">نسخ ولصق يدوي بدون مساحة عمل</td>
-              </tr>
-              <tr>
-                <td class="py-3.5 px-4 font-medium text-white" data-i18n="cmpR3">حماية الشبكة والبيانات</td>
-                <td class="py-3.5 px-4 text-emerald-300" data-i18n="cmpR3L">DoH VPN مدمج + AES-256-GCM</td>
-                <td class="py-3.5 px-4 text-slate-400" data-i18n="cmpR3O">اعتماد كامل على السحابة</td>
-              </tr>
-              <tr>
-                <td class="py-3.5 px-4 font-medium text-white" data-i18n="cmpR4">حرية اختيار النموذج</td>
-                <td class="py-3.5 px-4 text-emerald-300" data-i18n="cmpR4L">Gemini · Claude · DeepSeek · Ollama</td>
-                <td class="py-3.5 px-4 text-slate-400" data-i18n="cmpR4O">مقيّد بمزود واحد</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Architecture & Tech Stack -->
-    <section id="architecture" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-      <div class="glass-card rounded-3xl p-6 sm:p-10">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div class="space-y-2">
-            <span class="text-xs font-semibold tracking-wider uppercase text-lavender" data-i18n="archTag">الهندسة التقنية</span>
-            <h2 class="text-2xl sm:text-3xl font-bold text-white" data-i18n="archTitle">مبني بأحدث تقنيات أندرويد الأصيلة</h2>
-          </div>
-          <span class="text-xs font-mono px-3 py-1.5 rounded-lg bg-void/70 border border-violet-400/20 text-mist">Zero External Apps · Pure On-Device</span>
-        </div>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackLangLabel">اللغة والأساس</div>
-            <div class="font-semibold text-white">Kotlin 2.x · Coroutines & Flow</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackUiLabel">واجهة المستخدم</div>
-            <div class="font-semibold text-white">Jetpack Compose · Material You · RTL</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackAiLabel">الذكاء والبروتوكولات</div>
-            <div class="font-semibold text-white">SSE/NDJSON Streaming · MCP Client</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackVisionLabel">الرؤية والتعرّف</div>
-            <div class="font-semibold text-white">ML Kit OCR · Set-of-Mark · Visual Diff</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackCtrlLabel">التحكم والشبكة</div>
-            <div class="font-semibold text-white">Accessibility · Shizuku v13.1 · DoH VPN</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-void/60 border border-violet-400/15 space-y-1">
-            <div class="text-xs font-mono text-lavender" data-i18n="stackSecLabel">التخزين والبناء</div>
-            <div class="font-semibold text-white">AES-256-GCM · Gradle 9 · GitHub CI</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Install & Build Section -->
-    <section id="install" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-      <div class="grid lg:grid-cols-12 gap-8 items-stretch">
-        <div class="lg:col-span-5 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
-          <div class="space-y-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-lavender" data-i18n="instTag">ابدأ في أقل من دقيقة</span>
-            <h2 class="text-2xl sm:text-3xl font-bold text-white" data-i18n="instTitle">التثبيت السريع على هاتفك</h2>
-            <p class="text-sm text-slate-300 leading-relaxed" data-i18n="instDesc">يعمل على أندرويد 11 فأحدث بدون روت وبدون ADB. الصلاحيات مقفلة افتراضياً وتمنح فقط ما تريد.</p>
-          </div>
-          <ol class="space-y-3 text-sm text-slate-200">
-            <li class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-violet-600/30 border border-violet-400/40 text-xs font-bold flex items-center justify-center shrink-0 text-mist">1</span>
-              <span data-i18n="instStep1">حمّل أحدث حزمة من Releases وثبّت <code class="font-mono text-lavender">app-debug.apk</code>.</span>
-            </li>
-            <li class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-violet-600/30 border border-violet-400/40 text-xs font-bold flex items-center justify-center shrink-0 text-mist">2</span>
-              <span data-i18n="instStep2">افتح لمسة ← الإعدادات ← أضف مفتاح مزود واحد (أو Ollama محلياً).</span>
-            </li>
-            <li class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-violet-600/30 border border-violet-400/40 text-xs font-bold flex items-center justify-center shrink-0 text-mist">3</span>
-              <span data-i18n="instStep3">فعّل فقط الصلاحيات التي تحتاجها وابدأ بأمرك الأول.</span>
-            </li>
-          </ol>
-          <a href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener noreferrer" class="violet-glow-btn w-full py-3.5 rounded-xl text-center text-sm font-bold text-white inline-flex items-center justify-center gap-2">
-            <i data-lucide="download" class="w-4 h-4"></i>
-            <span data-i18n="instBtn">الانتقال إلى التنزيلات (GitHub Releases)</span>
-          </a>
-        </div>
-
-        <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-5">
-          <div class="space-y-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-lavender" data-i18n="buildTag">للمطورين</span>
-            <h3 class="text-2xl font-bold text-white" data-i18n="buildTitle">البناء من الكود المصدري</h3>
-            <p class="text-sm text-slate-300" data-i18n="buildDesc">يتطلب JDK 21 وAndroid SDK. كل دفعة (Push) يتم اختبارها وتدقيقها تلقائياً عبر GitHub Actions.</p>
-          </div>
-          <div class="rounded-2xl bg-void border border-violet-400/20 p-4 sm:p-5 space-y-3 font-mono text-xs sm:text-sm text-slate-200" dir="ltr">
-            <div class="flex items-center justify-between text-xs text-slate-400 border-b border-violet-400/15 pb-2.5">
-              <span>bash — build lamsa</span>
-              <button type="button" data-copy="git clone https://github.com/atr7a/Lamsa.git && cd Lamsa && ./gradlew testDebugUnitTest lintDebug assembleDebug" class="copy-btn px-2.5 py-1 rounded-md bg-violet-600/25 hover:bg-violet-600/45 text-mist text-xs flex items-center gap-1.5 transition-colors">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                <span data-i18n="copyBtn">نسخ</span>
-              </button>
-            </div>
-            <pre class="overflow-x-auto leading-relaxed text-mist/95">git clone https://github.com/atr7a/Lamsa.git
-cd Lamsa
-./gradlew testDebugUnitTest lintDebug assembleDebug</pre>
-          </div>
-          <div class="text-xs text-slate-400 font-mono" dir="ltr">
-            Output: <span class="text-lavender">app/build/outputs/apk/debug/app-debug.apk</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ Section -->
-    <section id="faq" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
-      <div class="text-center space-y-3 mb-10">
-        <span class="text-xs font-semibold tracking-wider uppercase text-lavender" data-i18n="faqTag">الأسئلة الشائعة</span>
-        <h2 class="text-3xl font-bold text-white" data-i18n="faqTitle">كل ما تريد معرفته عن وكيل لمسة</h2>
-      </div>
-      <div class="space-y-3.5" id="faqList">
-        <div class="faq-item glass-card rounded-2xl p-5 cursor-pointer" data-open="true">
-          <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 text-start font-semibold text-white text-sm sm:text-base">
-            <span data-i18n="faq1Q">ما هو تطبيق لمسة (Lamsa) وكيف يعمل كـ وكيل تطبيق للهاتف؟</span>
-            <i data-lucide="chevron-down" class="faq-chevron w-5 h-5 text-lavender shrink-0"></i>
-          </button>
-          <div class="faq-content"><div class="faq-inner pt-3 text-sm text-slate-300 leading-relaxed" data-i18n="faq1A">لمسة (Lamsa) هو وكيل تطبيق للهاتف مفتوح المصدر لأندرويد 11+ يربط نماذج الذكاء الاصطناعي بأدوات الجهاز الحقيقية. تعطي الوكيل هدفاً بالعربية أو الإنجليزية، فيفحص الشاشة ويخطط ثم ينفّذ عبر 6 مستويات مع تحقق بعد كل خطوة.</div></div>
-        </div>
-        <div class="faq-item glass-card rounded-2xl p-5 cursor-pointer" data-open="false">
-          <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 text-start font-semibold text-white text-sm sm:text-base">
-            <span data-i18n="faq2Q">هل يحتاج تطبيق لمسة إلى روت (Root) أو اتصال دائم بالحاسوب؟</span>
-            <i data-lucide="chevron-down" class="faq-chevron w-5 h-5 text-lavender shrink-0"></i>
-          </button>
-          <div class="faq-content"><div class="faq-inner pt-3 text-sm text-slate-300 leading-relaxed" data-i18n="faq2A">لا إطلاقاً. يعمل لمسة مباشرة على الهاتف دون روت ودون ADB دائم، ويمكنك اختيارياً ربطه بـ Shizuku API v13.1 إذا أردت قدرات أعمق.</div></div>
-        </div>
-        <div class="faq-item glass-card rounded-2xl p-5 cursor-pointer" data-open="false">
-          <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 text-start font-semibold text-white text-sm sm:text-base">
-            <span data-i18n="faq3Q">ما هي نماذج الذكاء الاصطناعي المدعومة في وكيل لمسة؟</span>
-            <i data-lucide="chevron-down" class="faq-chevron w-5 h-5 text-lavender shrink-0"></i>
-          </button>
-          <div class="faq-content"><div class="faq-inner pt-3 text-sm text-slate-300 leading-relaxed" data-i18n="faq3A">يدعم لمسة تعدد المزودين: OpenRouter وGroq وDeepSeek وClaude وGemini بالإضافة إلى Ollama للتشغيل المحلي بالكامل دون إنترنت.</div></div>
-        </div>
-        <div class="faq-item glass-card rounded-2xl p-5 cursor-pointer" data-open="false">
-          <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 text-start font-semibold text-white text-sm sm:text-base">
-            <span data-i18n="faq4Q">كيف يضمن لمسة الأمان ومنع التصرفات غير المرغوبة؟</span>
-            <i data-lucide="chevron-down" class="faq-chevron w-5 h-5 text-lavender shrink-0"></i>
-          </button>
-          <div class="faq-content"><div class="faq-inner pt-3 text-sm text-slate-300 leading-relaxed" data-i18n="faq4A">يعتمد لمسة بوابة سياسات (Policy Gate) بمبدأ الرفض الافتراضي (Deny-by-Default): العمليات الحساسة تتطلب موافقة صريحة منك، كما يوفر وضع Plan الذي يمنع أي أداة تنفيذية.</div></div>
-        </div>
+    <section class="faq-section container" id="faq" aria-labelledby="faq-title"><div class="faq-heading"><div class="section-kicker"><span>06</span><span>قبل التثبيت</span></div><h2 id="faq-title">أسئلة <em>مباشرة.</em></h2><p>الإجابات مبنية على README ووثائق المشروع الحالية.</p></div>
+      <div class="faq-list">
+        <details><summary>ما هو تطبيق لمسة؟<span aria-hidden="true"></span></summary><p>لمسة مشروع تطبيق أندرويد مفتوح المصدر لوكيل ذكاء اصطناعي يربط التعليمات باللغة الطبيعية بأدوات الهاتف والملفات ومساحة عمل للتطوير، وفق الإمكانات المتاحة في البناء والإعداد المستخدم.</p></details>
+        <details><summary>ما إصدارات أندرويد والأجهزة المتوافقة؟<span aria-hidden="true"></span></summary><p>المتطلبات المنشورة هي Android 11 أو أحدث وجهاز Android متوافق مع ARM64. قد تختلف الإمكانات حسب الجهاز والبناء والأذونات والتكاملات.</p></details>
+        <details><summary>هل يحتاج التثبيت إلى صلاحيات الروت؟<span aria-hidden="true"></span></summary><p>التثبيت القياسي لا يحتاج إلى روت. قد تتطلب بعض التكاملات الاختيارية إعدادًا أو متطلبات إضافية.</p></details>
+        <details><summary>هل ملف APK إصدار مستقر؟<span aria-hidden="true"></span></summary><p>رابط Nightly ينزّل أرشيفًا يحتوي على نسخة debug من ناتج CI، وليس بالضرورة إصدارًا مستقرًا. استخرج APK من الأرشيف، وتحقق من متطلبات جهازك قبل التثبيت.</p></details>
+        <details><summary>هل يعمل لمسة دون إنترنت؟<span aria-hidden="true"></span></summary><p>يحتاج مزود الذكاء الاصطناعي السحابي إلى الإنترنت. يعتمد السلوك على مزود النموذج الذي تهيئه والتكاملات المتاحة في نسخة التطبيق.</p></details>
       </div>
     </section>
   </main>
 
-  <footer class="relative z-10 border-t border-violet-400/15 bg-void/90">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-400">
-      <div class="flex items-center gap-2.5">
-        <span class="font-bold text-white">لمسة · Lamsa</span>
-        <span>—</span>
-        <span data-i18n="footerLicense">رخصة MIT · © 2026 atr7a & Lamsa Contributors</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-5">
-        <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer" class="hover:text-lavender transition-colors">GitHub</a>
-        <a href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener noreferrer" class="hover:text-lavender transition-colors">Releases</a>
-        <a href="https://github.com/atr7a/Lamsa/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" class="hover:text-lavender transition-colors">Security</a>
-        <a href="https://lamsa-agent.cv/llms.txt" target="_blank" rel="noopener noreferrer" class="hover:text-lavender transition-colors font-mono">llms.txt</a>
-      </div>
-    </div>
-  </footer>
-
-  <script>
-    const i18n = {
-      ar: {
-        navSub: 'وكيل أندرويد السيادي', navCap: 'القدرات', navLoop: 'حلقة الوكيل', navCompare: 'المقارنة', navArch: 'المعمارية', navInstall: 'التثبيت', navFaq: 'الأسئلة', navDownload: 'تنزيل APK',
-        heroBadge: 'v0.2.0 · مفتوح المصدر (MIT) · Android 11+ · بلا روت',
-        heroTitle: 'لمسة واحدة… وهاتفك يعمل عنك.',
-        heroDesc: '<strong class="text-white">لَمْسَة (Lamsa)</strong> هو وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي سيادي يعمل على أندرويد مباشرة: يقرأ الشاشة، ينقر، يكتب، يفتح التطبيقات، يدير ملفاتك ومكالماتك، ويبرمج داخل مساحات عمل حقيقية — كل ذلك على جهازك، بلا حاسوب وبلا روت.',
-        heroCtaPrimary: 'تحميل أحدث نسخة APK', heroCtaSecondary: 'استكشف الكود على GitHub',
-        copyBtn: 'نسخ', copiedToast: 'تم نسخ الأمر إلى الحافظة',
-        trustGate: 'بوابة أمان Deny-by-Default', trustRtl: 'واجهة عربية RTL + إنجليزية',
-        ptabHome: 'الرئيسية', ptabChat: 'المحادثات', ptabProjects: 'المشاريع', ptabSkills: 'المهارات', ptabSettings: 'الإعدادات',
-        providersLabel: 'يعمل مع أي مزود ذكاء اصطناعي تختاره:',
-        simTag: 'شفافية وتحكم كامل', simTitle: 'كيف يفكّر وكيل لمسة وينفّذ مهامك؟',
-        simSubtitle: 'اختر وضع التشغيل لترى كيف يجمع الوكيل بين التخطيط الآمن، بوابة الصلاحيات، والتحقق البصري بعد كل خطوة.',
-        tabPlan: 'وضع التخطيط (Plan)', tabBuild: 'وضع التنفيذ (Build)', tabControl: 'التحكم 6 مستويات', tabCode: 'وكيل البرمجة',
-        capTag: 'قدرات استثنائية في جيبك', capTitle: 'مصمم ليكون بديلاً حقيقياً عن الحاسوب',
-        capSubtitle: 'كل ميزة مبنية أصلياً بـ Kotlin لتعمل بسلاسة على أندرويد مع احترام كامل للخصوصية.',
-        feat1Tag: 'محرك التحكم السداسي والرؤية البصرية', feat1Title: 'يدير هاتفك عبر 6 مستويات ذكية',
-        feat1Desc: 'ينقر ويكتب ويمرر ويتنقل بين التطبيقات الحقيقية عبر مسار متدرج: <span class="text-mist font-mono text-xs">Intents → Accessibility → Gestures → Vision OCR → Shizuku → Web</span> مع شجرة شاشة حية وتحديد دقيق للأزرار وتحقق بعد كل خطوة.',
-        feat2Tag: 'درع الخصوصية والتشفير المحلي', feat2Title: 'حماية بلا روت + برمجة محلية مؤمّنة',
-        feat2Desc: 'جدار حماية مدمج عبر <span class="text-mist font-mono text-xs">DNS-over-HTTPS VPN</span> يحجب الإعلانات والمتتبعات مع استثناء لكل تطبيق، وتشفير <span class="text-mist font-mono text-xs">AES-256-GCM</span> للبيانات، وموافقة صريحة قبل أي مكالمة أو رسالة.',
-        bento1Title: 'وكيل برمجة على الهاتف', bento1Desc: 'يعدّل الأكواد، يبحث بـ grep وoutline، يطبق رقع برمجية (patch)، ويدير Git مع معاينة الفروقات وسجلات تدقيق كاملة.',
-        bento2Title: 'مساعد صوتي وبصري حي', bento2Desc: 'جلسات صوت وكاميرا في الوقت الفعلي مع أي مزود تدعمه: استمع، اسأل، وتحدث مع نظرة عبر الكاميرا عند الحاجة.',
-        bento3Title: 'محرك الملفات والوسائط', bento3Desc: 'تحويل PDF وDOCX وXLSX وEPUB والأرشيفات، وتنزيل الوسائط ومعالجتها عبر Media3 وyt-dlp وFFmpeg.',
-        bento4Title: 'قابل للتوسيع عبر MCP والمهارات', bento4Desc: 'دعم بروتوكول MCP (عن بُعد وstdio) ومهارات ديناميكية تُحمّل قدرات جديدة وقت التشغيل مع موصلات Google.',
-        bento5Title: 'الهاتف والرسائل تحت سيطرتك', bento5Desc: 'إدارة المكالمات والرسائل النصية وجهات الاتصال والمنبهات والإشعارات — مع طلب تأكيدك قبل أي إرسال.',
-        bento6Title: 'للجميع · عربي RTL وإنجليزي', bento6Desc: 'واجهة عربية كاملة من اليمين لليسار وإنجليزية، مع تسميات لقارئات الشاشة وتدفقات صوتية لتمكين المكفوفين.',
-        cmpTag: 'الفرق الجوهري', cmpTitle: 'لماذا لمسة وليس مجرد تطبيق دردشة سحابي؟',
-        cmpColFeature: 'الميزة', cmpColLamsa: 'لمسة (Lamsa Agent)', cmpColOther: 'تطبيقات الدردشة التقليدية',
-        cmpR1: 'التحكم الفعلي بالتطبيقات', cmpR1L: '6 مستويات (Intents → OCR → Shizuku)', cmpR1O: 'نصوص فقط بدون لمس الهاتف',
-        cmpR2: 'البرمجة داخل الهاتف', cmpR2L: 'Patch + Grep + Git + Diff Review', cmpR2O: 'نسخ ولصق يدوي بدون مساحة عمل',
-        cmpR3: 'حماية الشبكة والبيانات', cmpR3L: 'DoH VPN مدمج + AES-256-GCM', cmpR3O: 'اعتماد كامل على السحابة',
-        cmpR4: 'حرية اختيار النموذج', cmpR4L: 'Gemini · Claude · DeepSeek · Ollama', cmpR4O: 'مقيّد بمزود واحد',
-        archTag: 'الهندسة التقنية', archTitle: 'مبني بأحدث تقنيات أندرويد الأصيلة',
-        stackLangLabel: 'اللغة والأساس', stackUiLabel: 'واجهة المستخدم', stackAiLabel: 'الذكاء والبروتوكولات', stackVisionLabel: 'الرؤية والتعرّف', stackCtrlLabel: 'التحكم والشبكة', stackSecLabel: 'التخزين والبناء',
-        instTag: 'ابدأ في أقل من دقيقة', instTitle: 'التثبيت السريع على هاتفك', instDesc: 'يعمل على أندرويد 11 فأحدث بدون روت وبدون ADB. الصلاحيات مقفلة افتراضياً وتمنح فقط ما تريد.',
-        instStep1: 'حمّل أحدث حزمة من Releases وثبّت <code class="font-mono text-lavender">app-debug.apk</code>.',
-        instStep2: 'افتح لمسة ← الإعدادات ← أضف مفتاح مزود واحد (أو Ollama محلياً).',
-        instStep3: 'فعّل فقط الصلاحيات التي تحتاجها وابدأ بأمرك الأول.',
-        instBtn: 'الانتقال إلى التنزيلات (GitHub Releases)',
-        buildTag: 'للمطورين', buildTitle: 'البناء من الكود المصدري', buildDesc: 'يتطلب JDK 21 وAndroid SDK. كل دفعة (Push) يتم اختبارها وتدقيقها تلقائياً عبر GitHub Actions.',
-        faqTag: 'الأسئلة الشائعة', faqTitle: 'كل ما تريد معرفته عن وكيل لمسة',
-        faq1Q: 'ما هو تطبيق لمسة (Lamsa) وكيف يعمل كـ وكيل تطبيق للهاتف؟',
-        faq1A: 'لمسة (Lamsa) هو وكيل تطبيق للهاتف مفتوح المصدر لأندرويد 11+ يربط نماذج الذكاء الاصطناعي بأدوات الجهاز الحقيقية. تعطي الوكيل هدفاً بالعربية أو الإنجليزية، فيفحص الشاشة ويخطط ثم ينفّذ عبر 6 مستويات مع تحقق بعد كل خطوة.',
-        faq2Q: 'هل يحتاج تطبيق لمسة إلى روت (Root) أو اتصال دائم بالحاسوب؟',
-        faq2A: 'لا إطلاقاً. يعمل لمسة مباشرة على الهاتف دون روت ودون ADB دائم، ويمكنك اختيارياً ربطه بـ Shizuku API v13.1 إذا أردت قدرات أعمق.',
-        faq3Q: 'ما هي نماذج الذكاء الاصطناعي المدعومة في وكيل لمسة؟',
-        faq3A: 'يدعم لمسة تعدد المزودين: OpenRouter وGroq وDeepSeek وClaude وGemini بالإضافة إلى Ollama للتشغيل المحلي بالكامل دون إنترنت.',
-        faq4Q: 'كيف يضمن لمسة الأمان ومنع التصرفات غير المرغوبة؟',
-        faq4A: 'يعتمد لمسة بوابة سياسات (Policy Gate) بمبدأ الرفض الافتراضي (Deny-by-Default): العمليات الحساسة تتطلب موافقة صريحة منك، كما يوفر وضع Plan الذي يمنع أي أداة تنفيذية.',
-        footerLicense: 'رخصة MIT · © 2026 atr7a & Lamsa Contributors'
-      },
-      en: {
-        navSub: 'Sovereign Android Agent', navCap: 'Capabilities', navLoop: 'Agent Loop', navCompare: 'Compare', navArch: 'Architecture', navInstall: 'Install', navFaq: 'FAQ', navDownload: 'Get APK',
-        heroBadge: 'v0.2.0 · Open Source (MIT) · Android 11+ · No Root',
-        heroTitle: 'One touch — and your phone works for you.',
-        heroDesc: '<strong class="text-white">Lamsa (لمسة)</strong> is an open-source Android AI phone agent and on-device coding assistant: it reads your screen, taps, types, navigates apps, manages files & calls, and codes inside real workspaces — all on-device, no PC, no root.',
-        heroCtaPrimary: 'Download Latest APK', heroCtaSecondary: 'View Source on GitHub',
-        copyBtn: 'Copy', copiedToast: 'Copied command to clipboard',
-        trustGate: 'Deny-by-Default Policy Gate', trustRtl: 'Full Arabic RTL & English UI',
-        ptabHome: 'Home', ptabChat: 'Chats', ptabProjects: 'Projects', ptabSkills: 'Skills', ptabSettings: 'Settings',
-        providersLabel: 'Works with any AI provider you choose:',
-        simTag: 'Full Transparency & Control', simTitle: 'How Lamsa thinks and executes your tasks',
-        simSubtitle: 'Switch modes to see how Lamsa combines safe planning, permission gating, and post-step verification.',
-        tabPlan: 'Plan Mode', tabBuild: 'Build Mode', tabControl: '6-Level Control', tabCode: 'Coding Agent',
-        capTag: 'Sovereign Mobile Capabilities', capTitle: 'Built to replace your desktop workflow',
-        capSubtitle: 'Every module is written natively in Kotlin for smooth Android execution and strict privacy.',
-        feat1Tag: '6-Level Control & Vision Grounding', feat1Title: 'Operates real apps across 6 smart layers',
-        feat1Desc: 'Taps, types, scrolls, and navigates real apps through a progressive stack: <span class="text-mist font-mono text-xs">Intents → Accessibility → Gestures → Vision OCR → Shizuku → Web</span> with live screen trees, Set-of-Mark grounding, and settle verification.',
-        feat2Tag: 'Privacy Shield & Local Encryption', feat2Title: 'No-root protection + encrypted local workspaces',
-        feat2Desc: 'Built-in <span class="text-mist font-mono text-xs">DNS-over-HTTPS VPN</span> blocks ads and trackers with per-app bypass, <span class="text-mist font-mono text-xs">AES-256-GCM</span> encrypted storage, and explicit confirmation before any call or message.',
-        bento1Title: 'On-Device Coding Agent', bento1Desc: 'Edits, greps, outlines, patches, builds, and commits inside real project workspaces with diff review and audit logs.',
-        bento2Title: 'Live Voice & Camera Assistant', bento2Desc: 'Real-time voice and camera sessions across any supported provider: listen, ask, and glance through the camera.',
-        bento3Title: 'Universal Files & Media Engine', bento3Desc: 'Converts PDF, DOCX, XLSX, EPUB, and archives, and downloads or processes media with Media3, yt-dlp, and FFmpeg.',
-        bento4Title: 'Extensible via MCP & Skills', bento4Desc: 'Supports remote + stdio MCP servers, dynamic runtime skills, and native Google service connectors.',
-        bento5Title: 'Phone & Messaging Under Control', bento5Desc: 'Handles calls, SMS, contacts, alarms, and notifications — every send always asks for your confirmation.',
-        bento6Title: 'For Everyone · RTL & English', bento6Desc: 'Full Arabic RTL and English UI, screen-reader labels, and voice-first flows designed for accessibility.',
-        cmpTag: 'Key Difference', cmpTitle: 'Why Lamsa instead of a cloud chatbot?',
-        cmpColFeature: 'Capability', cmpColLamsa: 'Lamsa Agent', cmpColOther: 'Cloud Chat Apps',
-        cmpR1: 'Real App Control', cmpR1L: '6-Level Stack (Intents → OCR → Shizuku)', cmpR1O: 'Text-only, cannot touch apps',
-        cmpR2: 'On-Device Coding', cmpR2L: 'Patch + Grep + Git + Diff Review', cmpR2O: 'Manual copy-paste, no workspace',
-        cmpR3: 'Network & Data Privacy', cmpR3L: 'Built-in DoH VPN + AES-256-GCM', cmpR3O: 'Cloud-only storage',
-        cmpR4: 'Model Freedom', cmpR4L: 'Gemini · Claude · DeepSeek · Ollama', cmpR4O: 'Locked to one provider',
-        archTag: 'Technology Stack', archTitle: 'Engineered with modern native Android',
-        stackLangLabel: 'Language & Core', stackUiLabel: 'User Interface', stackAiLabel: 'AI & Protocols', stackVisionLabel: 'Vision & Grounding', stackCtrlLabel: 'Control & Network', stackSecLabel: 'Storage & CI',
-        instTag: 'Ready in under a minute', instTitle: 'Quick Install on Android', instDesc: 'Runs on Android 11+ with no root and no ADB. Every capability is off by default until you grant it.',
-        instStep1: 'Download the latest release ZIP and install <code class="font-mono text-lavender">app-debug.apk</code>.',
-        instStep2: 'Open Lamsa → Settings → add one provider key (or local Ollama).',
-        instStep3: 'Grant only the permissions you want and run your first goal.',
-        instBtn: 'Go to GitHub Releases',
-        buildTag: 'For Developers', buildTitle: 'Build from Source', buildDesc: 'Requires JDK 21 + Android SDK. Every push is tested, linted, and packaged via GitHub Actions.',
-        faqTag: 'Frequently Asked Questions', faqTitle: 'Everything you need to know about Lamsa',
-        faq1Q: 'What is Lamsa and how does it work as a mobile AI agent?',
-        faq1A: 'Lamsa is an open-source Android 11+ AI agent built in Kotlin and Jetpack Compose. You give it a goal in Arabic or English, and it plans, acts across a 6-level control stack, and verifies each step.',
-        faq2Q: 'Does Lamsa require Root or a PC?',
-        faq2A: 'No. Lamsa runs completely on-device without Root or continuous ADB, with optional Shizuku API v13.1 support for power users.',
-        faq3Q: 'Which AI models and providers are supported?',
-        faq3A: 'Lamsa supports multi-provider streaming including OpenRouter, Groq, DeepSeek, Claude, Gemini, and local Ollama.',
-        faq4Q: 'How does Lamsa keep actions safe?',
-        faq4A: 'Lamsa enforces a deny-by-default Policy Gate: sensitive actions require your explicit confirmation, and Plan mode blocks all acting tools.',
-        footerLicense: 'MIT License · © 2026 atr7a & Lamsa Contributors'
-      }
-    };
-
-    const phoneScreens = {
-      ar: {
-        home: `<div class="p-3 rounded-2xl bg-violet-600/20 border border-violet-400/30 space-y-1.5">
-            <div class="text-[11px] text-lavender font-semibold">مرحباً بك في لمسة</div>
-            <div class="text-white font-bold text-sm">ماذا تريد أن ينجز هاتفك الآن؟</div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">L1→L6</div><div class="text-white font-semibold mt-1">تشغيل التطبيقات</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">AST/GIT</div><div class="text-white font-semibold mt-1">وكيل البرمجة</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">LIVE</div><div class="text-white font-semibold mt-1">صوت وكاميرا</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">MEDIA3</div><div class="text-white font-semibold mt-1">تحويل الملفات</div></div>
-          </div>`,
-        chat: `<div class="space-y-2.5">
-            <div class="p-2.5 rounded-2xl bg-violet-600/30 border border-violet-400/30 text-white ms-6">افتح الإعدادات وفعّل توفير البطارية</div>
-            <div class="p-2.5 rounded-2xl bg-glass border border-violet-400/15 text-slate-200 me-4 space-y-1">
-              <div class="text-[10px] font-mono text-lavender">Plan → PolicyGate: OK</div>
-              <div>تم فتح الإعدادات عبر Accessibility وتفعيل وضع توفير الطاقة مع التحقق البصري.</div>
-            </div>
-          </div>`,
-        projects: `<div class="space-y-2">
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/20 flex items-center justify-between"><div><div class="text-white font-bold">Lamsa-Android</div><div class="text-[10px] font-mono text-slate-400">Kotlin · 142 files</div></div><span class="text-[10px] px-2 py-0.5 rounded bg-violet-600/30 text-mist">main</span></div>
-            <div class="p-3 rounded-xl bg-void border border-violet-400/15 font-mono text-[10px] text-emerald-300" dir="ltr">+ RiskGuard.kt patched<br>+ PolicyGate tests: 431 passed</div>
-          </div>`,
-        skills: `<div class="space-y-2">
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>shizuku_exec</span><span class="text-emerald-300 font-mono">ACTIVE</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>code_patch_edit</span><span class="text-emerald-300 font-mono">ACTIVE</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>mcp_hub_stdio</span><span class="text-lavender font-mono">READY</span></div>
-          </div>`,
-        settings: `<div class="space-y-2">
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>DoH Privacy VPN</span><span class="text-emerald-300 font-mono">ON</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>AES-256-GCM Backup</span><span class="text-mist font-mono">LOCKED</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>Language</span><span class="text-lavender">العربية (RTL)</span></div>
-          </div>`
-      },
-      en: {
-        home: `<div class="p-3 rounded-2xl bg-violet-600/20 border border-violet-400/30 space-y-1.5">
-            <div class="text-[11px] text-lavender font-semibold">Welcome to Lamsa</div>
-            <div class="text-white font-bold text-sm">What should your phone do next?</div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">L1→L6</div><div class="text-white font-semibold mt-1">App Control</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">AST/GIT</div><div class="text-white font-semibold mt-1">Coding Agent</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">LIVE</div><div class="text-white font-semibold mt-1">Voice & Cam</div></div>
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/15"><div class="text-lavender font-mono text-[10px]">MEDIA3</div><div class="text-white font-semibold mt-1">File Engine</div></div>
-          </div>`,
-        chat: `<div class="space-y-2.5">
-            <div class="p-2.5 rounded-2xl bg-violet-600/30 border border-violet-400/30 text-white ms-6">Open Settings and enable Battery Saver</div>
-            <div class="p-2.5 rounded-2xl bg-glass border border-violet-400/15 text-slate-200 me-4 space-y-1">
-              <div class="text-[10px] font-mono text-lavender">Plan → PolicyGate: OK</div>
-              <div>Opened Settings via Accessibility, toggled Battery Saver, and verified screen state.</div>
-            </div>
-          </div>`,
-        projects: `<div class="space-y-2">
-            <div class="p-3 rounded-xl bg-glass border border-violet-400/20 flex items-center justify-between"><div><div class="text-white font-bold">Lamsa-Android</div><div class="text-[10px] font-mono text-slate-400">Kotlin · 142 files</div></div><span class="text-[10px] px-2 py-0.5 rounded bg-violet-600/30 text-mist">main</span></div>
-            <div class="p-3 rounded-xl bg-void border border-violet-400/15 font-mono text-[10px] text-emerald-300">+ RiskGuard.kt patched<br>+ PolicyGate tests: 431 passed</div>
-          </div>`,
-        skills: `<div class="space-y-2">
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>shizuku_exec</span><span class="text-emerald-300 font-mono">ACTIVE</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>code_patch_edit</span><span class="text-emerald-300 font-mono">ACTIVE</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>mcp_hub_stdio</span><span class="text-lavender font-mono">READY</span></div>
-          </div>`,
-        settings: `<div class="space-y-2">
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>DoH Privacy VPN</span><span class="text-emerald-300 font-mono">ON</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>AES-256-GCM Backup</span><span class="text-mist font-mono">LOCKED</span></div>
-            <div class="p-2.5 rounded-xl bg-glass border border-violet-400/20 flex justify-between"><span>Language</span><span class="text-lavender">English (LTR)</span></div>
-          </div>`
-      }
-    };
-
-    const modes = {
-      ar: {
-        plan: { badge: 'READ-ONLY · ZERO SIDE EFFECTS', status: 'POLICY_GATE: PLAN_ONLY', title: 'وضع التخطيط الصارم (Plan Mode)', desc: 'يفحص الوكيل الملفات والشاشة ويبحث دون أن يلمس أي أداة تنفيذية. عند موافقتك، تتحول الخطة بضغطة واحدة إلى مهمة تنفيذ حقيقية.', bullets: ['يرفض تلقائياً أي أداة تعديل أو إرسال أثناء التخطيط', 'يعرض خطة واضحة بالخطوات والأدوات المطلوبة', 'زر «ابدأ التنفيذ» يحوّل الخطة إلى Build فوري'], code: `> goal: "نظّم مجلد Downloads وحوّل الفواتير إلى PDF"\n[agent:plan] reading directory tree... (acting tools: BLOCKED)\n[plan] 1. scan /sdcard/Download (14 files)\n[plan] 2. convert 3 .docx invoices -> .pdf\n[ready] Tap "Start Execution" to switch to Build mode.` },
-        build: { badge: 'EXECUTION · POLICY-GATED', status: 'POLICY_GATE: CONFIRM_RISKY', title: 'وضع التنفيذ والتحقق (Build Mode)', desc: 'ينفّذ الوكيل المهام خطوة بخطوة مع بوابة سياسات تمنع العمليات الحساسة حتى تؤكدها، ويتحقق من النتيجة بعد كل إجراء.', bullets: ['تنفيذ متسلسل مع سجل تدقيق لكل أداة مستخدمة', 'طلب تأكيد صريح قبل المكالمات أو الرسائل أو الحذف', 'تحقق بصري بعد كل خطوة'], code: `> mode: BUILD_ACTIVE\n[tool] file_convert("invoice_01.docx", format="pdf") -> OK\n[gate] action "send_whatsapp" flagged as RISKY\n[ui]   Waiting for user confirmation... [Approve / Deny]\n[verify] 3/3 PDFs verified via SHA-256.` },
-        control: { badge: 'L1 → L6 CONTROL STACK', status: 'ROUTER: ACCESSIBILITY + OCR', title: 'محرك التحكم السداسي بالهاتف', desc: 'يختار لمسة أسرع وأدق وسيلة للتفاعل مع أي تطبيق: من النوايا المباشرة إلى الرؤية البصرية Set-of-Mark وShizuku.', bullets: ['L1-L2: Direct Intents & OpenURI للفتح الفوري', 'L3-L4: Accessibility Tree + Gestures + ML Kit OCR', 'L5-L6: Shizuku API v13.1 + Embedded Web Bridge'], code: `[perceive] screen_tree + Set-of-Mark nodes: 18 targets\n[route]    L1 Intent failed -> escalating to L3 Accessibility\n[act]      tap(node_id=7, label="Settings") -> settled (140ms)\n[verify]   visual_diff() confirmed screen transition.` },
-        code: { badge: 'ON-DEVICE CODING SUITE', status: 'WORKSPACE: /Documents/Lamsa', title: 'وكيل برمجة متكامل على الهاتف', desc: 'عدّل المشاريع، ابحث في البنية البرمجية، راجع الفروقات، وأنشئ التزامات Git مباشرة من هاتفك دون حاسوب.', bullets: ['أدوات code_patch_edit وcode_grep_ast وcode_outline', 'مراجعة الفروقات (Diff Review) قبل حفظ أي ملف', 'دعم Git وربط خوادم MCP الخارجية'], code: `[code] grep_ast("PolicyGate", scope="app/src/") -> 4 hits\n[code] patch_edit("PolicyGate.kt", lines="42-58") -> staged\n[diff] +12 -3 lines (SHA-256 locked)\n[git]  ready to commit on branch feature/safety-gate.` }
-      },
-      en: {
-        plan: { badge: 'READ-ONLY · ZERO SIDE EFFECTS', status: 'POLICY_GATE: PLAN_ONLY', title: 'Strict Plan Mode', desc: 'Inspects files, screens, and context while refusing every acting tool. One tap turns the approved plan into a live Build task.', bullets: ['Automatically blocks write, send, or tap tools during planning', 'Presents a transparent step-by-step execution blueprint', 'One-tap "Start Execution" transitions straight to Build'], code: `> goal: "Organize Downloads and convert invoices to PDF"\n[agent:plan] reading directory tree... (acting tools: BLOCKED)\n[plan] 1. scan /sdcard/Download (14 files)\n[plan] 2. convert 3 .docx invoices -> .pdf\n[ready] Tap "Start Execution" to switch to Build mode.` },
-        build: { badge: 'EXECUTION · POLICY-GATED', status: 'POLICY_GATE: CONFIRM_RISKY', title: 'Build & Verify Mode', desc: 'Executes tools step-by-step behind a deny-by-default Policy Gate, pausing for your confirmation on sensitive actions.', bullets: ['Audited execution log for every tool invocation', 'Explicit user confirmation for calls, SMS, or deletes', 'Post-step verification before proceeding'], code: `> mode: BUILD_ACTIVE\n[tool] file_convert("invoice_01.docx", format="pdf") -> OK\n[gate] action "send_whatsapp" flagged as RISKY\n[ui]   Waiting for user confirmation... [Approve / Deny]\n[verify] 3/3 PDFs verified via SHA-256.` },
-        control: { badge: 'L1 → L6 CONTROL STACK', status: 'ROUTER: ACCESSIBILITY + OCR', title: '6-Level Device Control Stack', desc: 'Selects the fastest reliable layer for any app: from direct Android Intents to Set-of-Mark vision grounding and Shizuku.', bullets: ['L1-L2: Direct Intents & OpenURI for instant launches', 'L3-L4: Accessibility Tree + Gestures + ML Kit OCR', 'L5-L6: Shizuku API v13.1 + Embedded Web Bridge'], code: `[perceive] screen_tree + Set-of-Mark nodes: 18 targets\n[route]    L1 Intent failed -> escalating to L3 Accessibility\n[act]      tap(node_id=7, label="Settings") -> settled (140ms)\n[verify]   visual_diff() confirmed screen transition.` },
-        code: { badge: 'ON-DEVICE CODING SUITE', status: 'WORKSPACE: /Documents/Lamsa', title: 'On-Device Coding Agent', desc: 'Edit repositories, grep ASTs, inspect outlines, review diffs, and commit with Git right from your phone.', bullets: ['Surgical code_patch_edit, code_grep_ast, and code_outline', 'Built-in diff review before applying changes', 'Git integration + external MCP tool servers'], code: `[code] grep_ast("PolicyGate", scope="app/src/") -> 4 hits\n[code] patch_edit("PolicyGate.kt", lines="42-58") -> staged\n[diff] +12 -3 lines (SHA-256 locked)\n[git]  ready to commit on branch feature/safety-gate.` }
-      }
-    };
-
-    let currentLang = 'ar';
-    let currentMode = 'plan';
-    let currentPhoneTab = 'home';
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toastText').textContent = msg;
-      toast.classList.remove('hidden'); toast.classList.add('flex');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('flex'); }, 2400);
-    }
-
-    function renderPhoneTab(tabKey) {
-      currentPhoneTab = tabKey;
-      document.getElementById('phoneScreen').innerHTML = phoneScreens[currentLang][tabKey] || '';
-      document.querySelectorAll('.phone-tab').forEach(btn => {
-        btn.classList.toggle('phone-tab-active', btn.dataset.ptab === tabKey);
-      });
-    }
-
-    function renderMode(modeKey) {
-      currentMode = modeKey;
-      const data = modes[currentLang][modeKey];
-      document.getElementById('simBadge').textContent = data.badge;
-      document.getElementById('simTermStatus').textContent = data.status;
-      document.getElementById('simPanelTitle').textContent = data.title;
-      document.getElementById('simPanelDesc').textContent = data.desc;
-      document.getElementById('simCodeBlock').textContent = data.code;
-      document.getElementById('simPanelBullets').innerHTML = data.bullets.map(b =>
-        `<li class="flex items-start gap-2.5"><i data-lucide="check" class="w-4 h-4 text-lavender shrink-0 mt-0.5"></i><span>${b}</span></li>`
-      ).join('');
-      document.querySelectorAll('.mode-tab').forEach(btn => btn.classList.toggle('tab-active', btn.dataset.mode === modeKey));
-      if (window.lucide) window.lucide.createIcons();
-    }
-
-    function applyLanguage(lang) {
-      currentLang = lang;
-      document.documentElement.lang = lang;
-      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-      document.getElementById('langLabel').textContent = lang === 'ar' ? 'EN' : 'عربي';
-      document.querySelectorAll('[data-i18n]').forEach(el => {
-        if (i18n[lang][el.dataset.i18n] !== undefined) el.innerHTML = i18n[lang][el.dataset.i18n];
-      });
-      renderMode(currentMode);
-      renderPhoneTab(currentPhoneTab);
-      try { localStorage.setItem('lamsa_lang', lang); } catch (e) {}
-    }
-
-    function copyText(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(i18n[currentLang].copiedToast)).catch(() => fallbackCopy(text));
-      } else { fallbackCopy(text); }
-    }
-    function fallbackCopy(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
-      document.body.removeChild(ta);
-      showToast(i18n[currentLang].copiedToast);
-    }
-
-    window.addEventListener('scroll', () => {
-      const h = document.documentElement.scrollHeight - window.innerHeight;
-      if (h > 0) document.getElementById('scrollBar').style.width = `${(window.scrollY / h) * 100}%`;
-    }, { passive: true });
-
-    document.addEventListener('DOMContentLoaded', () => {
-      try {
-        const saved = localStorage.getItem('lamsa_lang');
-        if (saved === 'en' || saved === 'ar') currentLang = saved;
-      } catch (e) {}
-      document.getElementById('langToggle').addEventListener('click', () => applyLanguage(currentLang === 'ar' ? 'en' : 'ar'));
-      document.getElementById('mobileMenuBtn').addEventListener('click', () => document.getElementById('mobileMenu').classList.toggle('hidden'));
-      document.querySelectorAll('#mobileMenu a').forEach(a => a.addEventListener('click', () => document.getElementById('mobileMenu').classList.add('hidden')));
-      document.querySelectorAll('.mode-tab').forEach(btn => btn.addEventListener('click', () => renderMode(btn.dataset.mode)));
-      document.querySelectorAll('.phone-tab').forEach(btn => btn.addEventListener('click', () => renderPhoneTab(btn.dataset.ptab)));
-      document.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', () => copyText(btn.dataset.copy)));
-      document.querySelectorAll('.faq-item').forEach(item => {
-        item.querySelector('.faq-trigger').addEventListener('click', () => {
-          item.setAttribute('data-open', item.getAttribute('data-open') === 'true' ? 'false' : 'true');
-        });
-      });
-      applyLanguage(currentLang);
-      if (window.lucide) window.lucide.createIcons();
-    });
-  </script>
+  <footer class="site-footer"><div class="container footer-main">
+    <a class="brand footer-brand" href="#top" aria-label="العودة إلى أعلى الصفحة"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><path d="M12 11v15.5c0 5 3.7 8.5 8.7 8.5 5.2 0 8.7-4.2 11.3-8.6V11"/><path d="M6 6v20.5c0 8.4 5.7 14 14 14 8 0 13.8-5.3 18-12.2"/></svg></span><span class="brand-name">لمسة <small>LAMSA AGENT</small></span></a>
+    <p>وكيل مفتوح المصدر لهواتف Android.<br>مشروع <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">atr7a/Lamsa</a>.</p>
+    <div class="footer-links"><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a><a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener noreferrer">حالة البناء <span aria-hidden="true">↗</span></a><a href="https://github.com/atr7a/Lamsa/security/advisories/new" target="_blank" rel="noopener noreferrer">إبلاغ أمني <span aria-hidden="true">↗</span></a></div>
+  </div><div class="container footer-bottom"><span>© 2026 Lamsa Agent · ترخيص MIT</span><a href="https://unsplash.com/photos/a-purple-wave-of-light-on-a-black-background-FnGZcsmeD2U" target="_blank" rel="noopener noreferrer">الخلفية: A Chosen Soul عبر Unsplash</a><a href="#top">إلى الأعلى ↑</a></div></footer>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>
