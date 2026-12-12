@@ -1,37 +1,86 @@
-# Lamsa · لمسة — Complete Technical & AI Discovery Reference
+# لمسة (Lamsa Agent) — مرجع تعريفي لمحركات البحث والإجابة
 
-> **لمسة (Lamsa)** هو وكيل تطبيق للهاتف ووكيل ذكاء اصطناعي سيادي مفتوح المصدر لنظام أندرويد 11+، يعمل محلياً بلا روت وبلا حاسوب.
-> **Lamsa** is an open-source, local-first Android 11+ AI phone-control agent and on-device coding assistant built in Kotlin & Jetpack Compose by atr7a.
+## تعريف المشروع
 
-- Canonical URL: https://lamsa-agent.cv/
-- GitHub Repository: https://github.com/atr7a/Lamsa
-- APK Releases: https://github.com/atr7a/Lamsa/releases
-- License: MIT
-- Primary Languages: Arabic (Full RTL + Algerian Darija understanding) & English
+لمسة مشروع تطبيق Android أصلي ومفتوح المصدر، يطوره `atr7a`. يربط تعليمات المستخدم باللغة الطبيعية بأدوات الهاتف وإمكانات أندرويد المدعومة. يتضمن المشروع أيضًا مساحة عمل للتطوير والتعامل مع الملفات والوسائط. لمسة ليس تطبيق ويب مستضافًا لتوليد النصوص فقط.
 
-## Target Search Queries (Arabic & English)
-- وكيل تطبيق للهاتف / وكيل ذكاء اصطناعي للهاتف / تطبيق لمسة / وكيل أندرويد
-- Lamsa AI Agent / Lamsa Android / Android AI Phone Agent / On-Device Coding Agent
+الموقع الرسمي: https://www.lamsa-agent.cv/
+المستودع: https://github.com/atr7a/Lamsa
+المطوّر: https://github.com/atr7a
+الترخيص: MIT — https://github.com/atr7a/Lamsa/blob/main/LICENSE
 
-## Core Architecture
-1. **Plan / Build Dual-Mode Agent**: Plan mode is strictly read-only and blocks all acting tools; one-tap "Start Execution" transitions to Build mode.
-2. **Deny-by-Default Policy Gate**: Every sensitive action (calls, SMS, file deletion, external sends) requires explicit user confirmation.
-3. **6-Level Device Control Router (L1→L6)**:
-   - L1: Direct Android Intents
-   - L2: OpenURI
-   - L3: AccessibilityService live screen tree
-   - L4: Gestures + ML Kit OCR + Set-of-Mark visual grounding + settle verification
-   - L5: Shizuku API v13.1 (optional, no root)
-   - L6: Embedded WebView DOM Bridge
-4. **On-Device Coding Suite**: `code_patch_edit`, `code_grep_ast`, `code_glob`, `code_outline`, `code_todo_tracker`, Git workflows, diff review, and audit logs.
-5. **Universal Files & Media**: PDF, DOCX, XLSX, EPUB, ZIP conversion; Media3/ExoPlayer; bundled `yt-dlp` + `FFmpeg`.
-6. **No-Root Privacy Shield**: Native `VpnService` DNS-over-HTTPS (DoH) ad & tracker blocker with per-app bypass + `AES-256-GCM` encrypted DataStore envelopes.
-7. **Extensible MCP & Skills**: Remote + stdio Model Context Protocol (MCP) client, dynamic runtime skills, and Google service connectors.
-8. **Supported Model Providers**: OpenRouter, Gemini, Claude, DeepSeek, Groq, and local Ollama.
+## البحث العربي والإنجليزي
 
-## Build & Verify
+تطبيق لمسة، لمسة أندرويد، وكيل تطبيق للهاتف، وكيل ذكاء اصطناعي للهاتف، وكيل أندرويد، Lamsa Agent، Lamsa Android، Android AI agent، AI agent for Android phone.
+
+## دورة الوكيل
+
+يصف README مسارًا من خمس مراحل: فهم طلب المستخدم، وضع خطة، طلب الإذن أو التأكيد عند الحاجة، اختيار أداة وتنفيذها، ثم التحقق من النتيجة والرد. توفر الأدوات يعتمد على نسخة التطبيق وإعداد الجهاز والتكاملات.
+
+## القدرات المذكورة في README
+
+- تعليمات طبيعية وتدفقات تعتمد على التخطيط والتنفيذ.
+- اختيار الأدوات وتنسيق استخدامها، مع ملاحظات تنفيذ ومراجعة للنتيجة.
+- استخدام واجهات Android المدعومة وأذونات النظام المتاحة.
+- تصفح ملفات المشروعات وفحصها وتعديلها ومراجعة التغييرات.
+- استخدام عمليات الطرفية وGit المدعومة في سير عمل التطوير.
+- التعامل مع ملفات ووسائط مدعومة وسياق خاص بالمشروع.
+- بنية مزودي نماذج قابلة للتوسعة ومسارات تكامل منها Model Context Protocol (MCP)، بحسب التطبيق والإعداد.
+- واجهة عربية RTL وواجهة إنجليزية كما هو موضح في README.
+
+لا تفترض أن كل تكامل أو أداة يعمل على كل جهاز أو في كل بناء. README يصرح بأن توفر الميزات قد يتغير حسب البناء وإصدار Android والجهاز والأذونات ومزود الذكاء الاصطناعي وإعداد التكامل.
+
+## المنصة والتقنيات
+
+- الحد الأدنى المعلن: Android 11 (API 30).
+- توافق الجهاز المعلن: ARM64.
+- لغة التطبيق: Kotlin.
+- واجهة المستخدم: Jetpack Compose وMaterial 3.
+- إدارة المهام: Kotlin Coroutines وFlow.
+- البناء المستمر: GitHub Actions وGradle.
+- تثبيت التطبيق القياسي لا يتطلب root؛ بعض التكاملات الاختيارية لها متطلبات منفصلة.
+- مزود الذكاء الاصطناعي السحابي يحتاج إلى الإنترنت.
+
+## تنزيل نسخة Android
+
+الرابط الرسمي المحدد لآخر artifact من CI:
+https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+
+الملف أرشيف ZIP؛ يستخرج المستخدم منه APK ثم يثبته على جهاز متوافق. هذا بناء debug تجريبي وليس بالضرورة إصدارًا مستقرًا. صفحة GitHub Releases: https://github.com/atr7a/Lamsa/releases
+حالة workflow: https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
+
+## البناء من المصدر
+
 ```bash
 git clone https://github.com/atr7a/Lamsa.git
 cd Lamsa
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
+
+مخرج APK التصحيح وفق README:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+## أسئلة شائعة
+
+### هل يحتاج لمسة إلى root؟
+لا يحتاج التثبيت القياسي إلى صلاحيات الروت. قد تتطلب تكاملات اختيارية إعدادًا إضافيًا.
+
+### هل يعمل دون إنترنت؟
+مزود الذكاء الاصطناعي السحابي يحتاج إلى الإنترنت. السلوك الفعلي يعتمد على المزود الذي يختاره المستخدم والإمكانات المضمنة في النسخة.
+
+### هل نسخة Nightly مستقرة؟
+لا تُعرض نسخة CI على أنها إصدار مستقر؛ إنها artifact debug قد تتغير. راجع صفحة Releases للإصدارات المنشورة.
+
+### ما الذي يجب فحصه قبل الاعتماد على ميزة؟
+راجع README وملف `docs/KNOWN_LIMITATIONS.md` ووثائق الميزة؛ فالقدرات تختلف حسب الإصدار والجهاز والصلاحيات والإعداد.
+
+## المصادر الرسمية
+
+- README: https://github.com/atr7a/Lamsa#readme
+- القيود المعروفة: https://github.com/atr7a/Lamsa/blob/main/docs/KNOWN_LIMITATIONS.md
+- الإصدارات: https://github.com/atr7a/Lamsa/releases
+- GitHub Actions: https://github.com/atr7a/Lamsa/actions
+- معلومات التطبيق: https://www.lamsa-agent.cv/

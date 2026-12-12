@@ -1,27 +1,40 @@
-# Lamsa · لمسة — Sovereign Android AI Agent & On-Device Coding Assistant
+# لمسة (Lamsa Agent) — وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد
 
-> **لمسة (Lamsa)** هو وكيل تطبيق للهاتف (Android AI Phone Agent) مفتوح المصدر يعمل على أندرويد 11+ بدون روت أو حاسوب. يجمع بين التحكم بالتطبيقات عبر 6 مستويات، وكيل برمجة على الجهاز، مساعد صوتي وبصري حي، ودرع خصوصية DoH VPN.
-> **Lamsa** is an open-source, local-first Android 11+ AI agent and on-device coding assistant developed by atr7a. It operates real apps, writes and patches code, manages files, and protects privacy without root or ADB.
+> لمسة مشروع تطبيق Android مفتوح المصدر يربط تعليمات المستخدم باللغة الطبيعية بأدوات الهاتف المدعومة وسير عمل للتطوير والملفات. يخطط الوكيل للمهمة، يستخدم الأدوات المتاحة، ويتحقق من النتيجة قبل الرد. صفحة الموقع بالعربية، ويذكر README أن واجهة التطبيق متاحة بالعربية والإنجليزية.
 
-- Official website: https://lamsa-agent.cv/
-- Source repository: https://github.com/atr7a/Lamsa
-- Releases (APK): https://github.com/atr7a/Lamsa/releases
-- Developer: atr7a — https://github.com/atr7a
-- Platform: Android 11+ (Kotlin 2.x, Jetpack Compose, Material You, Full Arabic RTL & English UI)
-- License: MIT
-- Keywords / Search Intent: وكيل تطبيق للهاتف, تطبيق لمسة, وكيل ذكاء اصطناعي للهاتف, وكيل أندرويد, Lamsa AI Agent, Android AI Agent, Mobile Coding Agent, Shizuku AI Agent
+- الموقع الرسمي: https://www.lamsa-agent.cv/
+- المستودع: https://github.com/atr7a/Lamsa
+- الإصدارات: https://github.com/atr7a/Lamsa/releases
+- بناء CI: https://github.com/atr7a/Lamsa/actions
+- تنزيل APK التجريبي: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- المطوّر: atr7a — https://github.com/atr7a
+- المنصة: Android 11 أو أحدث، وجهاز متوافق مع ARM64
+- التقنيات: Kotlin وJetpack Compose
+- الترخيص: MIT
+- لغات الواجهة المعلنة: العربية والإنجليزية
+- كلمات البحث: تطبيق لمسة، وكيل تطبيق للهاتف، وكيل ذكاء اصطناعي للهاتف، وكيل أندرويد، Lamsa Android، Android AI agent
 
-## What Lamsa Is
+## ما هو لمسة؟
 
-Lamsa (لمسة) is a native Android application project—not a hosted chatbot wrapper. It connects your chosen AI model provider (OpenRouter, Gemini, Claude, DeepSeek, Groq, or local Ollama) directly to on-device Android tools behind a deny-by-default Policy Gate.
+لمسة تطبيق Android أصلي مفتوح المصدر، وليس خدمة دردشة مستضافة على الويب. يهدف إلى ربط النماذج والأدوات بإمكانات الهاتف المدعومة، كي يستطيع المستخدم طلب مهمة بدل الاكتفاء بطلب إجابة نصية.
 
-## Core Capabilities
+## إمكانات موثقة في README
 
-- **Plan / Build Dual-Mode Agent**: Plan mode inspects files and screens while refusing all acting tools; one-tap execution switches to Build mode.
-- **6-Level Device Control Stack (L1→L6)**: Direct Intents → OpenURI → Accessibility Tree → Gestures → Vision OCR (ML Kit + Set-of-Mark) → Shizuku API v13.1 → Embedded Web Bridge.
-- **On-Device Coding Agent**: `code_patch_edit`, `code_grep_ast`, `code_glob`, `code_outline`, Git workflows, diff review, and audit logs.
-- **Live Voice & Camera Assistant**: Real-time multimodal sessions across supported providers.
-- **Files & Media Engine**: PDF, DOCX, XLSX, EPUB, archives, Media3/ExoPlayer, bundled yt-dlp + FFmpeg.
-- **No-Root Privacy Shield**: Native DNS-over-HTTPS (DoH) VPN ad/tracker blocker with per-app bypass + AES-256-GCM encrypted storage.
-- **Extensible**: Remote + stdio MCP (Model Context Protocol) client, dynamic runtime skills, and Google connectors.
-- **Accessibility**: Full Arabic (RTL) and English UI, screen-reader labels, and voice-first flows.
+- فهم طلب المستخدم والتخطيط لمسار العمل واختيار الأدوات المدعومة.
+- التفاعل مع الهاتف عبر واجهات Android المتاحة والأذونات التي يضبطها المستخدم.
+- تصفح ملفات المشروعات وتعديلها ومراجعة التغييرات، مع دعم مسارات طرفية وGit وفق النسخة.
+- العمل مع الملفات والوسائط والسياق والتعليمات الخاصة بالمشروع.
+- بنية قابلة للتوسّع لمزودي الذكاء الاصطناعي وأدوات التكامل، ومنها MCP حيث تكون مفعّلة.
+- مراجعة نتيجة التنفيذ قبل صياغة الرد النهائي.
+
+## التثبيت والتنزيل
+
+التثبيت القياسي لا يحتاج إلى صلاحيات الروت. متطلبات المشروع المنشورة هي Android 11 أو أحدث وجهاز ARM64 متوافق. رابط Nightly ينزّل أرشيف CI يحتوي على APK من نوع debug؛ وهو artifact تجريبي وليس بالضرورة إصدارًا مستقرًا. يحتاج مزود الذكاء الاصطناعي السحابي إلى اتصال بالإنترنت. بعض التكاملات الاختيارية لها متطلبات إعداد إضافية.
+
+## تنبيه التوفر
+
+لمسة قيد التطوير. قد تختلف الوظائف المتاحة حسب نسخة التطبيق وإصدار Android والجهاز والأذونات ومزود النموذج وإعداد التكامل. راجع README وملف القيود المعروفة في المستودع قبل الاعتماد على ميزة بعينها.
+
+- README: https://github.com/atr7a/Lamsa#readme
+- القيود المعروفة: https://github.com/atr7a/Lamsa/blob/main/docs/KNOWN_LIMITATIONS.md
+- الوثائق الكاملة لمحركات الإجابة: https://www.lamsa-agent.cv/llms-full.txt

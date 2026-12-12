@@ -22,4 +22,4 @@ Allow: /
 User-agent: ClaudeBot
 Allow: /
 
-Sitemap: https://lamsa-agent.cv/sitemap.xml
+Sitemap: https://www.lamsa-agent.cv/sitemap.xml
