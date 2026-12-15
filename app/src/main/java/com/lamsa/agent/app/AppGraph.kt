@@ -92,8 +92,8 @@ object AppGraph {
     val pendingDiffs = MutableStateFlow<List<PendingDiff>>(emptyList())
     val sandboxMode = MutableStateFlow(SandboxMode.STRICT_ALLOWLIST)
 
-    /** WP-3 three-tier run permissions; Settings and the composer write it, each run reads it live. */
-    val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.ASK_ALWAYS)
+    /** WP-3 three-tier run permissions; defaults to fast execution with checkpoints while ConfirmPolicyGate still gates sensitive actions. */
+    val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.ALLOW_ALWAYS)
 
     /** U3: Plan keeps runs read-only (see [AgentMode]); Build is the full agent. */
     val agentMode = MutableStateFlow(AgentMode.BUILD)
@@ -201,6 +201,7 @@ object AppGraph {
             taskQueue = taskQueue,
             artifacts = artifactMgr,
             onPendingDiff = { diff -> pendingDiffs.update { listOf(diff) + it } },
+            onBeforeModify = { file, display -> com.lamsa.agent.coding.WorkspaceCheckpointManager.snapshotActive(file, display) },
         )
         runner = AgentRunner(app, settings, http, chats, uiVisible, usage, memories, memories, SqliteConversationSearch(app), connectors, coding, permissionMode = { permissionMode.value }, workspaces = workspaces)
         // A run the previous process died in left its question unanswered: say so in that conversation.

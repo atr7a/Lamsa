@@ -8,6 +8,7 @@ import java.io.File
 enum class TerminalRunStatus { IDLE, RUNNING, DONE, FAILED, CANCELLED }
 
 data class TerminalSessionState(
+    val sessionId: String = "",
     val command: String = "",
     val status: TerminalRunStatus = TerminalRunStatus.IDLE,
     val lines: List<String> = emptyList(),
@@ -17,7 +18,7 @@ data class TerminalSessionState(
 
 /**
  * Live streaming terminal session for Lamsa with automatic secret redaction,
- * real process cancellation, and `.log` file export.
+ * per-session env/TMPDIR isolation, real process cancellation, and `.log` file export.
  */
 class LiveTerminalSession(
     private val maxDisplayLines: Int = 500,
@@ -32,16 +33,32 @@ class LiveTerminalSession(
     private var activeProcess: Process? = null
 
     fun runCommand(workingDir: File, commandParts: List<String>): TerminalSessionState {
+        val sessionId = java.util.UUID.randomUUID().toString().take(8)
+        val sessionTmp = runCatching {
+            java.nio.file.Files.createTempDirectory("lamsa_live_${sessionId}_").toFile()
+        }.getOrNull()
         val cmdText = redactSecrets(commandParts.joinToString(" "))
         val startMs = System.currentTimeMillis()
         val buffer = mutableListOf<String>()
-        _state.value = TerminalSessionState(command = cmdText, status = TerminalRunStatus.RUNNING)
+        _state.value = TerminalSessionState(sessionId = sessionId, command = cmdText, status = TerminalRunStatus.RUNNING)
 
         return try {
             val pb = ProcessBuilder(commandParts)
                 .directory(workingDir)
                 .redirectErrorStream(true)
-            runtimeBinDir?.let { OnDeviceRuntime.prependPath(pb.environment(), it) }
+            val env = pb.environment()
+            val sensitiveKeys = env.keys.filter { key ->
+                val upper = key.uppercase()
+                SENSITIVE_ENV_TOKENS.any { token -> token in upper }
+            }
+            sensitiveKeys.forEach { env.remove(it) }
+            env["LAMSA_SESSION_ID"] = sessionId
+            sessionTmp?.let {
+                env["TMPDIR"] = it.absolutePath
+                env["TMP"] = it.absolutePath
+                env["TEMP"] = it.absolutePath
+            }
+            runtimeBinDir?.let { OnDeviceRuntime.prependPath(env, it) }
             val proc = pb.start()
             activeProcess = proc
 
@@ -65,6 +82,7 @@ class LiveTerminalSession(
                 TerminalRunStatus.FAILED
             }
             val done = TerminalSessionState(
+                sessionId = sessionId,
                 command = cmdText,
                 status = finalStatus,
                 lines = buffer.toList(),
@@ -75,6 +93,7 @@ class LiveTerminalSession(
             done
         } catch (t: Throwable) {
             val failed = TerminalSessionState(
+                sessionId = sessionId,
                 command = cmdText,
                 status = TerminalRunStatus.FAILED,
                 lines = buffer + redactSecrets("Error: ${t.message}"),
@@ -85,6 +104,7 @@ class LiveTerminalSession(
             failed
         } finally {
             activeProcess = null
+            sessionTmp?.let { runCatching { it.deleteRecursively() } }
         }
     }
 
@@ -108,6 +128,7 @@ class LiveTerminalSession(
     }
 
     companion object {
+        private val SENSITIVE_ENV_TOKENS = listOf("KEY", "SECRET", "TOKEN", "PASSWORD", "PASS", "AUTH", "RELEASE_")
         private val secretPatterns = listOf(
             Regex("""(BOT_TOKEN|API_KEY|TOKEN|PASSWORD|SECRET)\s*=\s*\S+""", RegexOption.IGNORE_CASE),
             Regex("""Bearer\s+[A-Za-z0-9._\-]+""", RegexOption.IGNORE_CASE),

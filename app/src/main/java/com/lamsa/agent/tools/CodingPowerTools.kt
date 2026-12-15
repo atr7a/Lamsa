@@ -40,6 +40,7 @@ data class TodoItem(
 class CodingPowerTools(
     private val workspaceRoot: File,
     private val http: OkHttpClient = OkHttpClient(),
+    private val onBeforeModify: ((File, String) -> Unit)? = null,
 ) : ToolModule {
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
@@ -189,6 +190,7 @@ class CodingPowerTools(
                 return@withContext ToolResult("ERROR: old_string matched $count times in $path; pass replace_all=true or include more surrounding lines.", null, null, null)
             }
             val updated = if (replaceAll) original.replace(oldString, newString) else original.replaceFirst(oldString, newString)
+            onBeforeModify?.invoke(file, path)
             file.writeText(updated, Charsets.UTF_8)
             val replacedCount = if (replaceAll) count else 1
             ToolResult("OK: Patched $path ($replacedCount replacement(s), ${updated.length} chars).", null, null, null)

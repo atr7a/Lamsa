@@ -78,6 +78,8 @@ import com.lamsa.agent.notify.NeedsOk
 import com.lamsa.agent.notify.Notifier
 import com.lamsa.agent.notify.UpdateThrottle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -305,7 +307,7 @@ class AgentRunner(
             overlay = o
             session = o
             val parsedSlash = slashRegistry.parse(text)
-            sessionCoordinator.startRun(parsedSlash)
+            sessionCoordinator.startRun(parsedSlash, tr("Preparing…", "جارٍ التحضير…"))
             sessionCoordinator.registerAbortHook {
                 runCatching { http.dispatcher.runningCalls().forEach { it.cancel() } }
                 runCatching { http.dispatcher.queuedCalls().forEach { it.cancel() } }
@@ -370,10 +372,18 @@ class AgentRunner(
         // while this cleanup sat at the end of the very large body, so nothing was saved, the chat never came
         // back and the running-task notification stayed.
         val st = RunState()
+        val checkpointManager = com.lamsa.agent.coding.WorkspaceCheckpointManager(context.filesDir)
+        val checkpointSession = checkpointManager.beginSession(text.take(80))
+        st.checkpointSession = checkpointSession
+        checkpointManager.activateSession(checkpointSession)
         try {
             runBody(st, conversationId, text, source, overlay, attachments, routine, suggested)
         } finally {
+            checkpointManager.clearActiveSession(checkpointSession)
             st.watcher?.cancel()
+            val capturedThinking = sessionCoordinator.state.value.thinkingText.trim().takeIf { it.isNotBlank() }
+            val cpId = checkpointSession.checkpointId.takeIf { checkpointSession.touchedCount() > 0 }
+            val cpSummary = if (cpId != null) checkpointSession.summaryText() else null
             val runJob = currentCoroutineContext().job
             withContext(NonCancellable) {
                 // The run slot is freed by the job's completion (RunSlot, see send()), never here.
@@ -383,6 +393,7 @@ class AgentRunner(
                         st.usedMemories, st.remembered.toList(), st.forgotten.toList(), st.runSteps.toList(), st.runCards.toList(),
                         st.runExecutor?.thirdPartySeen == true, st.cancelled, source, st.learned, st.tipsOn, st.modelCalls.get(),
                         st.deviceUsed, st.stayInApp, st.outcome, st.runTitle, routine, st.serviceLost.get(), st.failureCode,
+                        capturedThinking, cpId, cpSummary,
                     ),
                     runJob,
                 )
@@ -423,27 +434,12 @@ class AgentRunner(
             val firstId = conversationId ?: chats.createConversation(Attachment.title(text, attachments, TITLE_CHARS))
             st.conversation = firstId
             _activeConversation.value = firstId
-            // One image budget per request: this message's photos first, then the newest earlier ones
-            // (re-read from app storage).
-            val budget = ImageBudget()
-            val parsedSlash = slashRegistry.parse(text)
-            val modelPromptText = if (parsedSlash != null) {
-                slashRegistry.buildInjectedPrompt(parsedSlash, text)
+            val priorMessages = if (conversationId != null && source.usesHistory()) {
+                withContext(Dispatchers.IO) { chats.messages(firstId).first() }
             } else {
-                text
-            }
-            val message = withContext(Dispatchers.IO) {
-                HistoryBuilder.userItem(modelPromptText, attachments, withContent = true, loadImage = budget.load(attachmentStore::loadImage))
-            }
-            // A routine run starts only from its saved prompt; earlier runs stay in the chat for display.
-            val history = if (!source.usesHistory()) {
                 emptyList()
-            } else {
-                withContext(Dispatchers.IO) {
-                    HistoryBuilder.build(chats.messages(firstId).first(), loadImage = budget.load(attachmentStore::loadImage))
-                }
             }
-            // A conversation deleted meanwhile (retention, another screen): the run moves to a new one.
+            // Persist the user message immediately so the UI shows the turn right away before heavy IO work.
             val id = storeUserMessage(firstId, text, attachments, source.messageIsThirdParty(routine, suggested, attachments))
             st.conversation = id
             if (source == Source.ASSIST && !engage()) {
@@ -468,11 +464,66 @@ class AgentRunner(
                 overlay.update(AgentEvent.Failed(msg.offline))
                 return
             }
+
+            val budget = ImageBudget()
+            val parsedSlash = slashRegistry.parse(text)
+            val basePromptText = if (parsedSlash != null) {
+                slashRegistry.buildInjectedPrompt(parsedSlash, text)
+            } else {
+                text
+            }
+            val modelPromptText = appendMentionRouting(basePromptText, text)
+            val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
+
+            val prep = coroutineScope {
+                val msgJob = async(Dispatchers.IO) {
+                    HistoryBuilder.userItem(modelPromptText, attachments, withContent = true, loadImage = budget.load(attachmentStore::loadImage))
+                }
+                val histJob = async(Dispatchers.IO) {
+                    if (priorMessages.isEmpty() || id != firstId) {
+                        emptyList()
+                    } else {
+                        HistoryBuilder.build(priorMessages, loadImage = budget.load(attachmentStore::loadImage))
+                    }
+                }
+                val skillsJob = async(Dispatchers.IO) {
+                    try {
+                        com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
+                        emptyList()
+                    }
+                }
+                val connJob = async(Dispatchers.IO) {
+                    try {
+                        connectors?.forRun()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "connectors unavailable: ${e.javaClass.simpleName}")
+                        null
+                    }
+                }
+                val ledgerJob = async(Dispatchers.IO) {
+                    ledgerStore.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
+                }
+                PreparedRunIO(
+                    message = msgJob.await(),
+                    history = histJob.await(),
+                    skills = skillsJob.await(),
+                    connectorTools = connJob.await(),
+                    taskLedger = ledgerJob.await(),
+                )
+            }
+            val message = prep.message
+            val history = prep.history
+            val skills = prep.skills
+            val connectorTools = prep.connectorTools
+            val taskLedger = prep.taskLedger
+
             val memoryOn = settings.memoryEnabled.first()
             val policy = RunMemoryPolicy.of(memoryOn, settings.autoRemember.first(), source)
             st.tipsOn = policy.appTips
-            // Stage 5: the active project workspace, if any. A missing/failed read degrades to global
-            // memory behaviour — never to a wrong workspace: get() returns null for unknown ids.
             val activeWorkspace = try {
                 settings.activeWorkspaceId.first()?.let { workspaces?.get(it) }
             } catch (e: CancellationException) {
@@ -483,8 +534,6 @@ class AgentRunner(
             }
             val chosen = if (policy.inject) {
                 try {
-                    // A secret saved before the memory filter existed never reaches the model.
-                    // Stage 5: candidates are scoped — global memories plus the active workspace's own.
                     MemoryRanker.top(
                         text,
                         com.lamsa.agent.workspace.WorkspaceRegistry
@@ -500,19 +549,6 @@ class AgentRunner(
             }
             st.usedMemories = chosen.filter { it.score > 0 }.map { MemoryRef(it.memory.id, it.memory.text) }
             val personalization = settings.personalization.first()
-            // The instructions stay the same from message to message (prompt cache); the matching memories
-            // go in a developer message just before this one.
-            // Built from settings only (not from where the message came from): a card run's instructions and
-            // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
-            // or a connector failing still changes them, and costs that message its cache hit.
-            val skills = try {
-                com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
-            } catch (e: Exception) {
-                Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
-                emptyList()
-            }
-            // WP-6 per-model profile: the saved preset of this provider+model overrides the global
-            // inference parameters; a missing profile changes nothing.
             val modelProfile = try {
                 settings.activeModelProfile()
             } catch (e: CancellationException) {
@@ -523,8 +559,6 @@ class AgentRunner(
             }
             var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
             modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
-            // Stage 5: the workspace's standing instructions join the instructions. They only change
-            // when the user switches or edits the workspace, so the prompt-cache note above still holds.
             if (activeWorkspace != null) {
                 com.lamsa.agent.workspace.WorkspaceRegistry.promptBlock(activeWorkspace)?.let { instructions += "\n\n$it" }
             }
@@ -533,15 +567,6 @@ class AgentRunner(
             st.runTitle = title
             st.progress = watchProgress(id, title ?: text)
             val queue = SteeringQueue()
-            // Tools of connected services; a connector that fails is skipped, never the whole run.
-            val connectorTools = try {
-                connectors?.forRun()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "connectors unavailable: ${e.javaClass.simpleName}")
-                null
-            }
             val options = ModelOptions(
                 if (source == Source.ROUTINE) settings.routineModel.first() else settings.model.first(),
                 settings.fastMode.first(),
@@ -598,6 +623,7 @@ class AgentRunner(
                 downloadsDir = downloadsDir,
                 http = http,
                 capabilityGate = capabilityGate,
+                onBeforeFileModify = { file, display -> st.checkpointSession?.snapshotBeforeModify(file, display) },
             )
             // The real Drive REST tools (gdrive_*), on the same Google session and the same gate
             // as the UI; the gate decides whether the agent may reach them at all.
@@ -607,8 +633,6 @@ class AgentRunner(
                 gate = capabilityGate,
             )
             val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules + driveModule)
-            val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
-            val taskLedger = ledgerStore.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
@@ -685,6 +709,7 @@ class AgentRunner(
             steering = queue
             // Captured before the run: a mode switch mid-run must not change how its end is treated.
             val startMode = AppGraph.agentMode.value
+            sessionCoordinator.setPhase(tr("Connecting…", "جارٍ الاتصال…"))
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 when (event) {
                     AgentEvent.Thinking -> {
@@ -693,12 +718,16 @@ class AgentRunner(
                         st.turnSearches.clear()
                         rawStream = ""
                         _streamingText.value = ""
+                        sessionCoordinator.setPhase(tr("Thinking live…", "يفكر الآن…"))
                     }
                     is AgentEvent.ThinkingDelta -> {
                         sessionCoordinator.appendThinking(event.text)
                     }
                     is AgentEvent.ToolBadge -> {
                         sessionCoordinator.recordToolBadge(event.badge)
+                        if (event.badge.status == ToolBadgeStatus.RUNNING) {
+                            sessionCoordinator.setPhase(tr("Running ${event.badge.toolName}…", "تشغيل ${event.badge.toolName}…"))
+                        }
                     }
                     AgentEvent.TextReset -> {
                         st.turnSearches.clear()
@@ -710,6 +739,7 @@ class AgentRunner(
                     is AgentEvent.TextDelta -> {
                         rawStream += event.text
                         _streamingText.value = WebSearch.stripMarks(rawStream)
+                        sessionCoordinator.setPhase(tr("Writing reply…", "يكتب الرد…"))
                         sessionCoordinator.appendAnswer(event.text)
                     }
                     // Handled before the loop touches the device, so touches are blocked in time.
@@ -852,7 +882,16 @@ class AgentRunner(
         @Volatile var runExecutor: ToolExecutor? = null
         val flaggedThirdParty = AtomicBoolean(false)
         @Volatile var tipsOn = false
+        @Volatile var checkpointSession: com.lamsa.agent.coding.WorkspaceCheckpointManager.Session? = null
     }
+
+    private class PreparedRunIO(
+        val message: com.lamsa.agent.model.InputItem.UserText,
+        val history: List<com.lamsa.agent.model.InputItem>,
+        val skills: List<com.lamsa.agent.skills.LoadedSkill>,
+        val connectorTools: com.lamsa.agent.core.ConnectorTools?,
+        val taskLedger: com.lamsa.agent.core.TaskLedger,
+    )
 
     /** What a run leaves for [endRun]; kept out of run() itself, whose size already trips the verifier on device. */
     private class EndOfRun(
@@ -880,6 +919,9 @@ class AgentRunner(
         val routine: RoutineRun?,
         val serviceLost: Boolean,
         val failureCode: String?,
+        val thinkingTrace: String? = null,
+        val checkpointId: String? = null,
+        val checkpointSummary: String? = null,
     )
 
     /** The end of a run: touches back, the reply stored, usage and tips recorded, and the user told. */
@@ -899,13 +941,15 @@ class AgentRunner(
                 val cited = synchronized(e.sources) { e.sources.values.toList() }
                 val extras = ReplyExtras(
                     e.searches, cited, usedMemories = e.usedMemories, remembered = e.remembered, forgotten = e.forgotten,
-                    planUsageLimit = usageLimit,
+                    planUsageLimit = usageLimit, thinkingTrace = e.thinkingTrace,
+                    checkpointId = e.checkpointId, checkpointSummary = e.checkpointSummary,
                 )
                 // A run that read third-party text flags the conversation in the same write as its reply.
                 chats.addMessage(
                     id, MessageRole.ASSISTANT, answer, e.runSteps, withSources(e.runCards, cited), extras,
                     thirdParty = e.thirdPartySeen,
                 )
+                sessionCoordinator.finishRun()
             } catch (x: Exception) {
                 Log.e(TAG, "saving the reply failed", x)
             }
@@ -1098,6 +1142,15 @@ class AgentRunner(
     private data class ProgressLine(val text: String, val steps: Int)
 
     // Kept out of run(): that method is at the size where more code trips D8 (see RunMessages).
+
+    private fun appendMentionRouting(basePrompt: String, rawText: String): String {
+        val hint = com.lamsa.agent.mcp.McpMentionHelper.buildPromptRoutingHint(
+            text = rawText,
+            servers = connectors?.store?.servers?.value.orEmpty(),
+            cachedTools = connectors?.registry?.cachedToolsSnapshot().orEmpty(),
+        )
+        return if (hint.isEmpty()) basePrompt else basePrompt + "\n" + hint
+    }
 
     /** Stops the running-task notification's updates, then takes it away. */
     private suspend fun endProgress(progress: Job?) {

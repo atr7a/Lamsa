@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +132,7 @@ fun SlashCommandAutocompletePopup(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .testTag("slash_autocomplete_popup")
             .clip(RoundedCornerShape(16.dp))
             .background(c.surface)
             .border(1.dp, c.line, RoundedCornerShape(16.dp))
@@ -143,6 +145,8 @@ fun SlashCommandAutocompletePopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("slash_item_${entry.command.removePrefix("/")}")
                         .clickable(role = Role.Button) { onSelect(entry) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

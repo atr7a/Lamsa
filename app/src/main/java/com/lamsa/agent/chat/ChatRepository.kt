@@ -36,6 +36,9 @@ interface ChatRepository {
     ): Long
 
     suspend fun rename(conversationId: Long, title: String)
+    suspend fun setPinned(conversationId: Long, pinned: Boolean) {}
+    suspend fun setCustomization(conversationId: Long, cardColorHex: Long?, badgeColorHex: Long?) {}
+    suspend fun setProject(conversationId: Long, projectId: String?) {}
     /** Removes the conversation together with all of its messages and their attachment files. */
     suspend fun delete(conversationId: Long)
 

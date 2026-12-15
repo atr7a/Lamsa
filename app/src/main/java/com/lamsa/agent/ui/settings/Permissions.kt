@@ -17,6 +17,12 @@ import com.lamsa.agent.service.PhoneUseAccessibilityService
 
 enum class PermissionKey { ACCESSIBILITY, ALL_FILES, NOTIFICATIONS, NOTIFICATION_ACCESS, WRITE_SETTINGS, DND_ACCESS, ASSISTANT, BATTERY }
 
+enum class AccessibilityHealthState {
+    CONNECTED_LIVE,
+    ENABLED_DISCONNECTED,
+    RESTRICTED_OR_OFF,
+}
+
 data class PermissionStatus(
     val key: PermissionKey,
     val title: String,
@@ -31,11 +37,59 @@ data class PermissionStatus(
 object Permissions {
     fun check(context: Context): List<PermissionStatus> = PermissionKey.entries.map { status(context, it) }
 
+    fun accessibilityHealth(context: Context): AccessibilityHealthState {
+        val inst = PhoneUseAccessibilityService.instance
+        if (inst != null && PhoneUseAccessibilityService.connected.value && inst.isConnectionLive()) {
+            return AccessibilityHealthState.CONNECTED_LIVE
+        }
+        return if (isAccessibilityEnabledInSettings(context)) {
+            AccessibilityHealthState.ENABLED_DISCONNECTED
+        } else {
+            AccessibilityHealthState.RESTRICTED_OR_OFF
+        }
+    }
+
+    internal fun isAccessibilityEnabledInSettings(context: Context): Boolean {
+        val enabled = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull() ?: return false
+        val me = ComponentName(context, PhoneUseAccessibilityService::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it.trim()) == me }
+    }
+
     fun status(context: Context, key: PermissionKey): PermissionStatus = when (key) {
-        PermissionKey.ACCESSIBILITY -> PermissionStatus(
-            key, tr("Accessibility service", "접근성 서비스"), tr("Reads the screen and taps for you", "화면을 읽고 대신 눌러요"), accessibilityOn(context),
-            tr("If Lamsa is greyed out in the list: Settings › Apps › Lamsa › top-right ⋮ › Allow restricted settings, then turn it on again.", "목록에서 Lamsa가 회색으로 막혀 있으면: 설정 › 애플리케이션 › Lamsa › 오른쪽 위 ⋮ › ‘제한된 설정 허용’ 후 다시 켜 주세요."),
-        )
+        PermissionKey.ACCESSIBILITY -> {
+            val health = accessibilityHealth(context)
+            when (health) {
+                AccessibilityHealthState.CONNECTED_LIVE -> PermissionStatus(
+                    key = key,
+                    title = tr("Accessibility service", "خدمة إمكانية الوصول"),
+                    purpose = tr("Connected and active", "متصلة وتعمل بشكل طبيعي"),
+                    granted = true,
+                    hint = null,
+                )
+                AccessibilityHealthState.ENABLED_DISCONNECTED -> PermissionStatus(
+                    key = key,
+                    title = tr("Accessibility service", "خدمة إمكانية الوصول"),
+                    purpose = tr("Enabled in Android settings, but connection was interrupted — toggle off and back on", "مُفعّلة في الإعدادات لكن الاتصال انقطع — أطفئها ثم أعد تشغيلها"),
+                    granted = false,
+                    hint = tr(
+                        "Android stopped or unbound the accessibility service. Open Accessibility › toggle Lamsa off and back on, and exempt Lamsa from Battery optimization.",
+                        "أوقف أندرويد ربط خدمة الوصول مؤقتاً. افتح إمكانية الوصول ثم أطفئ لمسة وأعد تشغيلها (واستثنِ التطبيق من تحسين البطارية).",
+                    ),
+                )
+                AccessibilityHealthState.RESTRICTED_OR_OFF -> PermissionStatus(
+                    key = key,
+                    title = tr("Accessibility service", "خدمة إمكانية الوصول"),
+                    purpose = tr("Reads the screen and taps for you", "تقرأ الشاشة وتضغط نيابةً عنك"),
+                    granted = false,
+                    hint = tr(
+                        "Android 13+ blocks sideloaded APKs with 'Restricted setting'. Tap Allow restricted settings › top-right ⋮ › Allow restricted settings, then enable Lamsa in Accessibility.",
+                        "أندرويد 13+ يقفل تطبيقات APK خارج المتجر تحت «إعداد مقيد». اضغط «السماح بالإعدادات المقيدة» › القائمة ⋮ أعلى الشاشة › السماح بالإعدادات المقيدة، ثم فعّل لمسة من إمكانية الوصول.",
+                    ),
+                )
+            }
+        }
         PermissionKey.ALL_FILES -> PermissionStatus(
             key, tr("All files access", "모든 파일 접근"), tr("Tidies your Downloads and Photos folders", "다운로드·사진 폴더를 정리해요"), Environment.isExternalStorageManager(), null,
         )
@@ -66,23 +120,31 @@ object Permissions {
         )
     }
 
-    private fun accessibilityOn(context: Context): Boolean {
-        if (PhoneUseAccessibilityService.connected.value) return true
-        val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val me = ComponentName(context, PhoneUseAccessibilityService::class.java)
-        return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
-    }
+    private fun accessibilityOn(context: Context): Boolean =
+        accessibilityHealth(context) == AccessibilityHealthState.CONNECTED_LIVE
 
     private fun assistantHeld(context: Context): Boolean {
         val rm = context.getSystemService(RoleManager::class.java) ?: return false
         return rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)
     }
 
+    /** Opens App Info so the user can tap ⋮ › Allow restricted settings on Android 13+. */
+    fun openAppInfo(context: Context) {
+        val pkg = Uri.parse("package:${context.packageName}")
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        if (!launchFirst(context, listOf(intent))) {
+            Toast.makeText(context, tr("Couldn't open App Info", "تعذر فتح تفاصيل التطبيق"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /** Opens the system screen for [key]; the first intent that resolves wins. */
     fun open(context: Context, key: PermissionKey) {
         val pkg = Uri.parse("package:${context.packageName}")
         val candidates = when (key) {
-            PermissionKey.ACCESSIBILITY -> listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            PermissionKey.ACCESSIBILITY -> listOf(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg),
+            )
             PermissionKey.ALL_FILES -> listOf(
                 Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg),
                 Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
@@ -109,16 +171,27 @@ object Permissions {
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
             )
         }
+        if (!launchFirst(context, candidates)) {
+            Toast.makeText(context, tr("Couldn't open the settings screen", "설정 화면을 열 수 없어요"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun launchFirst(context: Context, candidates: List<Intent>): Boolean {
         for (intent in candidates) {
             try {
+                if (context !is android.app.Activity) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
                 context.startActivity(intent)
-                return
-            } catch (e: ActivityNotFoundException) {
+                return true
+            } catch (_: ActivityNotFoundException) {
                 continue
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
+                continue
+            } catch (_: RuntimeException) {
                 continue
             }
         }
-        Toast.makeText(context, tr("Couldn't open the settings screen", "설정 화면을 열 수 없어요"), Toast.LENGTH_SHORT).show()
+        return false
     }
 }

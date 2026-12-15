@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,19 +102,28 @@ fun FileMetaSheet(meta: ChatLinks.FileMeta, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Row {
-                TextButton(onClick = {
-                    val result = ChatLinks.openPath(context, meta.path)
-                    ChatLinks.messageFor(result)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
-                    if (result == ChatLinks.OpenResult.OPENED) onDismiss()
-                }) { Text(tr("Open"), color = accent) }
-                TextButton(onClick = {
-                    val result = ChatLinks.sharePath(context, meta.path)
-                    ChatLinks.messageFor(result)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
-                }) { Text(tr("Share"), color = accent) }
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(meta.path))
-                    android.widget.Toast.makeText(context, tr("Path copied", "تم نسخ المسار"), android.widget.Toast.LENGTH_SHORT).show()
-                }) { Text(tr("Copy path", "نسخ المسار"), color = accent) }
+                TextButton(
+                    modifier = androidx.compose.ui.Modifier.testTag("file_meta_open_button"),
+                    onClick = {
+                        val result = ChatLinks.openPathWithChooser(context, meta.path)
+                        ChatLinks.messageFor(result)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                        if (result == ChatLinks.OpenResult.OPENED) onDismiss()
+                    },
+                ) { Text(tr("Open with…", "فتح باستخدام…"), color = accent) }
+                TextButton(
+                    modifier = androidx.compose.ui.Modifier.testTag("file_meta_share_button"),
+                    onClick = {
+                        val result = ChatLinks.sharePath(context, meta.path)
+                        ChatLinks.messageFor(result)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    },
+                ) { Text(tr("Share", "مشاركة"), color = accent) }
+                TextButton(
+                    modifier = androidx.compose.ui.Modifier.testTag("file_meta_copy_button"),
+                    onClick = {
+                        clipboard.setText(AnnotatedString(meta.path))
+                        android.widget.Toast.makeText(context, tr("Path copied", "تم نسخ المسار"), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                ) { Text(tr("Copy path", "نسخ المسار"), color = accent) }
                 TextButton(onClick = onDismiss) { Text(tr("Close", "إغلاق"), color = pu.textSub) }
             }
         },

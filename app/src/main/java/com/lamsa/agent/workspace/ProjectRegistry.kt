@@ -18,6 +18,8 @@ data class SidebarProject(
     val kind: String,
     val path: String,
     val createdAt: Long,
+    val customInstructions: String = "",
+    val colorHex: Long = DEFAULT_COLOR_HEX,
 )
 
 /** One attached doc/link/repo of a [SidebarProject]. */
@@ -39,16 +41,46 @@ class ProjectRegistry(private val prefs: SharedPreferences) {
 
     fun projects(): List<SidebarProject> = parseProjects(prefs.getString(KEY_PROJECTS, null))
 
-    fun createProject(name: String, kind: String, path: String): SidebarProject {
+    fun get(id: String): SidebarProject? = projects().firstOrNull { it.id == id }
+
+    fun createProject(
+        name: String,
+        kind: String,
+        path: String,
+        customInstructions: String = "",
+        colorHex: Long = DEFAULT_COLOR_HEX,
+    ): SidebarProject {
         val project = SidebarProject(
             id = newId("proj"),
             name = name.trim().ifBlank { "Project" },
             kind = if (kind.equals("posix", true)) KIND_POSIX else KIND_SAF,
             path = path.trim(),
             createdAt = System.currentTimeMillis(),
+            customInstructions = customInstructions.trim(),
+            colorHex = colorHex,
         )
         prefs.edit().putString(KEY_PROJECTS, json.encodeToString(PROJECT_LIST, upsert(projects(), project))).apply()
         return project
+    }
+
+    fun updateProject(
+        id: String,
+        name: String? = null,
+        kind: String? = null,
+        path: String? = null,
+        customInstructions: String? = null,
+        colorHex: Long? = null,
+    ): SidebarProject? {
+        val existing = get(id) ?: return null
+        val updated = existing.copy(
+            name = name?.trim()?.ifBlank { existing.name } ?: existing.name,
+            kind = kind?.let { if (it.equals("posix", true)) KIND_POSIX else KIND_SAF } ?: existing.kind,
+            path = path?.trim() ?: existing.path,
+            customInstructions = customInstructions?.trim() ?: existing.customInstructions,
+            colorHex = colorHex ?: existing.colorHex,
+        )
+        prefs.edit().putString(KEY_PROJECTS, json.encodeToString(PROJECT_LIST, upsert(projects(), updated))).apply()
+        return updated
     }
 
     fun deleteProject(id: String) {
@@ -103,6 +135,7 @@ class ProjectRegistry(private val prefs: SharedPreferences) {
     companion object {
         private const val KEY_PROJECTS = "sidebar_projects"
         private const val KEY_SOURCES = "sidebar_project_sources"
+        const val DEFAULT_COLOR_HEX = 0xFF0284C7L
         const val KIND_POSIX = "posix"
         const val KIND_SAF = "saf"
         const val KIND_DOC = "doc"
@@ -120,7 +153,7 @@ class ProjectRegistry(private val prefs: SharedPreferences) {
             if (bound.isEmpty()) return false
             return if (project.kind == KIND_POSIX) {
                 val root = project.path.trimEnd('/')
-                bound == root || bound.startsWith("$root/")
+                root.isNotEmpty() && (bound == root || bound.startsWith("$root/"))
             } else {
                 bound == project.path.trim()
             }
@@ -129,5 +162,27 @@ class ProjectRegistry(private val prefs: SharedPreferences) {
         /** Conversation ids whose workspace binding belongs to [project]. */
         fun chatsUnder(project: SidebarProject, bindings: List<Pair<Long, ChatWorkspaceBinding>>): List<Long> =
             bindings.filter { matches(project, it.second) }.map { it.first }.distinct()
+
+        /** Builds a system-prompt context block from [project]'s custom instructions, path, and sources. */
+        fun promptBlock(project: SidebarProject, sources: List<ProjectSource>): String? {
+            val hasInstructions = project.customInstructions.isNotBlank()
+            val hasPath = project.path.isNotBlank()
+            if (!hasInstructions && !hasPath && sources.isEmpty()) return null
+            return buildString {
+                appendLine("[ACTIVE PROJECT: ${project.name}]")
+                if (hasPath) appendLine("Workspace root (${project.kind}): ${project.path}")
+                if (hasInstructions) {
+                    appendLine("Project instructions (follow unless they conflict with user safety):")
+                    appendLine(project.customInstructions.trim())
+                }
+                if (sources.isNotEmpty()) {
+                    appendLine("Project sources:")
+                    sources.take(12).forEach { s ->
+                        appendLine("- [${s.kind}] ${s.label}: ${s.detail}")
+                    }
+                }
+                append("[END ACTIVE PROJECT]")
+            }.trim()
+        }
     }
 }

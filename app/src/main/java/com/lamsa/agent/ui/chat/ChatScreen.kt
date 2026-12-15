@@ -127,6 +127,9 @@ fun ChatScreen(
     onOpenDigest: () -> Unit = {},
     /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
     paneState: ChatPaneState = remember { ChatPaneState() },
+    onOpenConnectors: () -> Unit = {},
+    onOpenProjectSheet: (() -> Unit)? = null,
+    onOpenTerminal: (() -> Unit)? = null,
 ) {
     val c = pu
     val messages by vm.messages.collectAsState()
@@ -154,6 +157,25 @@ fun ChatScreen(
     val slashSuggestions = remember(input.text, activeSlashCommand) {
         if (activeSlashCommand == null) slashRegistry.suggestionsFor(input.text) else emptyList()
     }
+    val mcpServers by com.lamsa.agent.app.AppGraph.connectors.store.servers.collectAsState()
+    val cachedMcpTools = remember(mcpServers, input.text) {
+        com.lamsa.agent.app.AppGraph.connectors.registry.cachedToolsSnapshot()
+    }
+    val activeAtToken = remember(input.text, input.selection) {
+        com.lamsa.agent.mcp.McpMentionHelper.activeAtToken(input.text, input.selection.start)
+    }
+    val mentionSuggestions = remember(input.text, input.selection, mcpServers, cachedMcpTools) {
+        if (activeAtToken == null) {
+            emptyList()
+        } else {
+            com.lamsa.agent.mcp.McpMentionHelper.suggestionsFor(
+                rawText = input.text,
+                cursor = input.selection.start,
+                servers = mcpServers,
+                cachedTools = cachedMcpTools,
+            )
+        }
+    }
     var attachOpen by paneState::attachOpen
     var dictateTrigger by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
@@ -162,12 +184,13 @@ fun ChatScreen(
         if (focusRequest > 0) runCatching { focus.requestFocus() }
     }
 
-    val home = current == null && messages.isEmpty()
+    val showLive = live || (runningHere && sessionState.isActive)
+    val home = current == null && messages.isEmpty() && !runningHere
     val listState = paneState.listState(current)
     // Newest content is item 0 of the reversed list. The list keeps its position by item key, so a new
     // message would land below the screen: follow new messages and the start/end of a live answer.
     // Only for a change: coming back from flex mode keeps the position the user scrolled to.
-    val followKey = Triple(current, messages.lastOrNull()?.id, live)
+    val followKey = Triple(current, messages.lastOrNull()?.id, showLive)
     val reveal = paneState.reveal
     LaunchedEffect(followKey, reveal) {
         if (paneState.follow.shouldFollow(followKey) && !home) listState.animateScrollToItem(0)
@@ -209,7 +232,8 @@ fun ChatScreen(
         } else {
             TopBar(model, fast, showMenuButton, onMenu, onModelChip, onNewChat = { vm.newChat() },
                 onLiveVoice = { com.lamsa.agent.voice.live.LiveVoiceService.start(context, current) },
-                onLiveCamera = { com.lamsa.agent.vision.live.LiveVisionService.start(context) })
+                onLiveCamera = { com.lamsa.agent.vision.live.LiveVisionService.start(context) },
+                onOpenTerminal = onOpenTerminal)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
@@ -267,7 +291,7 @@ fun ChatScreen(
             } else {
                 MessageList(
                     if (progress) FoldLayoutPolicy.latestExchange(messages) else messages,
-                    live, streaming, liveSteps, listState, Modifier.fillMaxSize(),
+                    showLive, streaming, liveSteps, listState, Modifier.fillMaxSize(),
                     liveSearches = liveSearches,
                     memoryIds = memoryIds,
                     onForgetMemory = onForgetMemory,
@@ -320,7 +344,38 @@ fun ChatScreen(
                 enter = fadeIn() + slideInVertically { it / 3 },
                 exit = fadeOut() + slideOutVertically { it / 3 },
             ) {
-                AttachSheet(attach, onDictate = if (card !is ChatCard.Confirm) ({ attachOpen = false; dictateTrigger++ }) else null)
+                AttachSheet(
+                    actions = attach,
+                    onDictate = if (card !is ChatCard.Confirm) ({ attachOpen = false; dictateTrigger++ }) else null,
+                    onProject = onOpenProjectSheet?.let { openProj ->
+                        {
+                            attachOpen = false
+                            openProj()
+                        }
+                    },
+                )
+            }
+            AnimatedVisibility(
+                visible = mentionSuggestions.isNotEmpty(),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut() + slideOutVertically { it / 3 },
+            ) {
+                McpMentionAutocompletePopup(
+                    suggestions = mentionSuggestions,
+                    onSelect = { entry ->
+                        val token = activeAtToken ?: return@McpMentionAutocompletePopup
+                        val (updated, nextCursor) = com.lamsa.agent.mcp.McpMentionHelper.applySelection(
+                            input.text,
+                            token.first,
+                            entry,
+                        )
+                        onInput(TextFieldValue(updated, TextRange(nextCursor)))
+                        focusRequest++
+                    },
+                    onConnectClick = {
+                        onOpenConnectors()
+                    },
+                )
             }
             AnimatedVisibility(
                 visible = slashSuggestions.isNotEmpty(),
@@ -390,6 +445,7 @@ private fun TopBar(
     /** U3: live voice moved here from the composer row (menu: voice chat, share camera). */
     onLiveVoice: () -> Unit = {},
     onLiveCamera: () -> Unit = {},
+    onOpenTerminal: (() -> Unit)? = null,
 ) {
     val c = pu
     Row(
@@ -420,6 +476,9 @@ private fun TopBar(
                 if (fast) FastTag()
                 Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
             }
+        }
+        if (onOpenTerminal != null) {
+            IconBtn(PuIcons.Terminal, tr("Live terminal", "الطرفية الحية"), onOpenTerminal)
         }
         IconBtn(PuIcons.Plus, tr("New chat", "새 대화"), onNewChat)
     }

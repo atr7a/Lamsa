@@ -37,6 +37,7 @@ data class SovereignSessionState(
     val isActive: Boolean = false,
     val thinkingText: String = "",
     val answerPreview: String = "",
+    val phaseLabel: String = "",
     val startedAtMs: Long = 0L,
     val finishedAtMs: Long? = null,
     val toolBadges: List<LiveToolBadgeEvent> = emptyList(),
@@ -66,16 +67,21 @@ class SovereignSessionCoordinator(
         abortHook = hook
     }
 
-    fun startRun(slashCommand: ParsedSlashCommand? = null) {
+    fun startRun(slashCommand: ParsedSlashCommand? = null, initialPhase: String = "") {
         _state.value = SovereignSessionState(
             isActive = true,
             thinkingText = "",
             answerPreview = "",
+            phaseLabel = initialPhase,
             startedAtMs = clock(),
             finishedAtMs = null,
             toolBadges = emptyList(),
             activeSlashCommand = slashCommand,
         )
+    }
+
+    fun setPhase(label: String) {
+        _state.update { s -> if (!s.isActive) s else s.copy(phaseLabel = label) }
     }
 
     fun appendThinking(delta: String) {
@@ -117,7 +123,7 @@ class SovereignSessionCoordinator(
     fun finishRun() {
         val now = clock()
         _state.update { s ->
-            if (!s.isActive) s else s.copy(isActive = false, finishedAtMs = now)
+            if (!s.isActive) s else s.copy(isActive = false, phaseLabel = "", finishedAtMs = now)
         }
         abortHook = null
     }

@@ -91,25 +91,34 @@ fun DrawerContent(
     onAuditLog: (() -> Unit)? = null,
     onNewProject: () -> Unit = {},
     onOpenProject: (SidebarProject) -> Unit = {},
+    onEditProject: (SidebarProject) -> Unit = {},
+    onStartChatInProject: (SidebarProject) -> Unit = {},
     onPickWorkspaceFolder: () -> Unit = {},
+    onRenameChat: (Long, String) -> Unit = { _, _ -> },
+    onPinChat: (Long, Boolean) -> Unit = { _, _ -> },
+    onCustomizeChat: (Long, Long?, Long?) -> Unit = { _, _, _ -> },
+    onAssignChatProject: (Long, String?) -> Unit = { _, _ -> },
+    projectsRefreshKey: Int = 0,
 ) {
     val c = pu
     var confirmDelete by remember { mutableStateOf<Conversation?>(null) }
+    var manageChatTarget by remember { mutableStateOf<Conversation?>(null) }
     val now = remember(conversations) { System.currentTimeMillis() }
     val zone = remember { ZoneId.systemDefault() }
     val groups = remember(conversations, now) { groupConversations(conversations, now, zone) }
     var projectsTick by remember { mutableStateOf(0) }
-    val projects = remember(projectsTick) { runCatching { AppGraph.projectRegistry.projects() }.getOrDefault(emptyList()) }
+    val projects = remember(projectsTick, projectsRefreshKey) {
+        runCatching { AppGraph.projectRegistry.projects() }.getOrDefault(emptyList())
+    }
     var expandedProjectId by remember { mutableStateOf<String?>(null) }
     var deleteProjectTarget by remember { mutableStateOf<SidebarProject?>(null) }
     var addSourceTarget by remember { mutableStateOf<SidebarProject?>(null) }
     var sourceKind by remember { mutableStateOf(ProjectRegistry.KIND_DOC) }
     var sourceLabel by remember { mutableStateOf("") }
     var sourceDetail by remember { mutableStateOf("") }
-    val activeBinding = remember(current, projectsTick) {
+    val activeBinding = remember(current, projectsTick, projectsRefreshKey) {
         runCatching { current?.let { AppGraph.chatBindings.getBinding(it) } }.getOrNull()
     }
-    fun refreshProjects() = { projectsTick++ }
 
     Column(modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.systemBars)) {
         Row(
@@ -232,39 +241,38 @@ fun DrawerContent(
         }
 
         if (groups.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
-                if (projects.isNotEmpty()) {
-                    ProjectsSection(
-                        projects = projects,
-                        conversations = conversations,
-                        current = current,
-                        expandedId = expandedProjectId,
-                        onToggle = { expandedProjectId = if (expandedProjectId == it.id) null else it.id },
-                        onNewProject = onNewProject,
-                        onOpenProject = onOpenProject,
-                        onDelete = { deleteProjectTarget = it },
-                        onAddSource = { target ->
-                            addSourceTarget = target
-                            sourceKind = ProjectRegistry.KIND_DOC
-                            sourceLabel = ""
-                            sourceDetail = ""
-                        },
-                        onRemoveSource = {
-                            runCatching { AppGraph.projectRegistry.removeSource(it.id) }
-                            projectsTick++
-                        },
-                        onSelect = { onSelect(it) },
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
-                Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                ProjectsSection(
+                    projects = projects,
+                    conversations = conversations,
+                    current = current,
+                    expandedId = expandedProjectId,
+                    onToggle = { expandedProjectId = if (expandedProjectId == it.id) null else it.id },
+                    onNewProject = onNewProject,
+                    onOpenProject = onOpenProject,
+                    onEditProject = onEditProject,
+                    onStartChatInProject = onStartChatInProject,
+                    onDelete = { deleteProjectTarget = it },
+                    onAddSource = { target ->
+                        addSourceTarget = target
+                        sourceKind = ProjectRegistry.KIND_DOC
+                        sourceLabel = ""
+                        sourceDetail = ""
+                    },
+                    onRemoveSource = {
+                        runCatching { AppGraph.projectRegistry.removeSource(it.id) }
+                        projectsTick++
+                    },
+                    onSelect = { onSelect(it) },
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(tr("No chats yet", "لا توجد محادثات بعد"), Modifier.padding(horizontal = 8.dp), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
                 Spacer(Modifier.height(4.dp))
-                Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 13.sp, color = c.textSub)
+                Text(tr("Chats pile up here once you ask for something.", "ستظهر محادثاتك هنا بمجرد بدء أي مهمة."), Modifier.padding(horizontal = 8.dp), fontSize = 13.sp, color = c.textSub)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                if (projects.isNotEmpty()) {
-                    item(key = "projects") {
+                item(key = "projects") {
                     ProjectsSection(
                         projects = projects,
                         conversations = conversations,
@@ -273,6 +281,8 @@ fun DrawerContent(
                         onToggle = { expandedProjectId = if (expandedProjectId == it.id) null else it.id },
                         onNewProject = onNewProject,
                         onOpenProject = onOpenProject,
+                        onEditProject = onEditProject,
+                        onStartChatInProject = onStartChatInProject,
                         onDelete = { deleteProjectTarget = it },
                         onAddSource = { target ->
                             addSourceTarget = target
@@ -286,7 +296,6 @@ fun DrawerContent(
                         },
                         onSelect = { onSelect(it) },
                     )
-                    }
                 }
                 for ((label, list) in groups) {
                     item(key = "sec-$label") {
@@ -299,12 +308,15 @@ fun DrawerContent(
                         )
                     }
                     items(list, key = { it.id }) { conv ->
+                        val proj = conv.projectId?.let { pid -> projects.firstOrNull { it.id == pid } }
                         ConversationRow(
-                            conv,
+                            conv = conv,
+                            projectName = proj?.name,
                             selected = conv.id == current,
                             time = conversationTime(conv.updatedAt, now, zone),
                             onClick = { onSelect(conv.id) },
-                            onLongClick = { confirmDelete = conv },
+                            onLongClick = { manageChatTarget = conv },
+                            onMore = { manageChatTarget = conv },
                         )
                     }
                 }
@@ -478,11 +490,27 @@ fun DrawerContent(
         )
     }
 
+    manageChatTarget?.let { conv ->
+        ChatCustomizeDialog(
+            conversation = conv,
+            projects = projects,
+            onRename = { newName -> onRenameChat(conv.id, newName) },
+            onSetPinned = { pinned -> onPinChat(conv.id, pinned) },
+            onSetColors = { cardHex, badgeHex -> onCustomizeChat(conv.id, cardHex, badgeHex) },
+            onSetProject = { projectId -> onAssignChatProject(conv.id, projectId) },
+            onDeleteRequest = {
+                manageChatTarget = null
+                confirmDelete = conv
+            },
+            onDismiss = { manageChatTarget = null },
+        )
+    }
+
     confirmDelete?.let { conv ->
         DeleteDialog(
-            title = tr("Delete this chat?", "대화를 지울까요?"),
-            body = tr("“${conv.title}” and all its messages will be deleted. This can't be undone.", "‘${conv.title}’ 대화와 메시지가 모두 지워져요. 되돌릴 수 없어요."),
-            confirm = tr("Delete", "삭제"),
+            title = tr("Delete this chat?", "هل تريد حذف هذه المحادثة؟"),
+            body = tr("“${conv.title}” and all its messages will be deleted. This can't be undone.", "سيتم حذف ‘${conv.title}’ وكل رسائلها نهائياً ولا يمكن التراجع."),
+            confirm = tr("Delete", "حذف"),
             onConfirm = {
                 onDelete(conv.id)
                 confirmDelete = null
@@ -527,37 +555,84 @@ private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(conv: Conversation, selected: Boolean, time: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ConversationRow(
+    conv: Conversation,
+    projectName: String?,
+    selected: Boolean,
+    time: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onMore: () -> Unit,
+) {
     val c = pu
     val haptics = LocalHapticFeedback.current
+    val customCardTint = conv.cardColorHex?.let { Color(it).copy(alpha = if (selected) 0.22f else 0.12f) }
+    val customBadgeColor = conv.badgeColorHex?.let(::Color)
+    val rowBg = customCardTint ?: if (selected) c.bubble else Color.Transparent
     Row(
         Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .padding(vertical = 1.5.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) c.bubble else Color.Transparent)
+            .background(rowBg)
+            .then(
+                if (conv.cardColorHex != null) {
+                    Modifier.border(1.dp, Color(conv.cardColorHex).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                } else Modifier,
+            )
             .combinedClickable(
                 onClick = onClick,
-                onLongClickLabel = tr("Delete chat", "대화 삭제"),
+                onLongClickLabel = tr("Customize chat", "تخصيص المحادثة"),
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onLongClick()
                 },
             )
-            .padding(horizontal = 12.dp),
+            .padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            conv.title.ifBlank { tr("New chat", "새 대화") },
-            Modifier.weight(1f),
-            fontSize = 14.5.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = c.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(time, style = MonoStyle, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.textSub)
+        if (customBadgeColor != null) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(customBadgeColor))
+            Spacer(Modifier.width(8.dp))
+        } else if (conv.isPinned) {
+            Icon(PuIcons.BookmarkPin, null, tint = c.primary, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (customBadgeColor != null && conv.isPinned) {
+                    Icon(PuIcons.BookmarkPin, null, tint = customBadgeColor, modifier = Modifier.size(12.dp))
+                }
+                Text(
+                    conv.title.ifBlank { tr("New chat", "محادثة جديدة") },
+                    fontSize = 14.sp,
+                    fontWeight = if (selected || conv.isPinned) FontWeight.SemiBold else FontWeight.Normal,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!projectName.isNullOrBlank()) {
+                Text(
+                    projectName,
+                    fontSize = 10.5.sp,
+                    color = customBadgeColor ?: c.accentText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(time, style = MonoStyle, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = c.textSub)
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onMore),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(PuIcons.More, tr("Customize chat", "تخصيص المحادثة"), tint = c.textSub, modifier = Modifier.size(15.dp))
+        }
     }
 }
 
@@ -570,6 +645,8 @@ private fun ProjectsSection(
     onToggle: (SidebarProject) -> Unit,
     onNewProject: () -> Unit,
     onOpenProject: (SidebarProject) -> Unit,
+    onEditProject: (SidebarProject) -> Unit,
+    onStartChatInProject: (SidebarProject) -> Unit,
     onDelete: (SidebarProject) -> Unit,
     onAddSource: (SidebarProject) -> Unit,
     onRemoveSource: (ProjectSource) -> Unit,
@@ -578,7 +655,7 @@ private fun ProjectsSection(
     val c = pu
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -602,9 +679,18 @@ private fun ProjectsSection(
                 Text(tr("New Project", "مشروع جديد"), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
             }
         }
+        if (projects.isEmpty()) {
+            Text(
+                tr("Create a project with custom instructions, sources & grouped chats.", "أنشئ مشروعاً بتعليمات مخصصة ومصادر ومحادثات منظمة."),
+                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                fontSize = 11.5.sp,
+                color = c.textSub,
+            )
+        }
         projects.forEach { project ->
             val expanded = expandedId == project.id
             val rowShape = RoundedCornerShape(12.dp)
+            val projColor = Color(project.colorHex)
             Column(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier
@@ -615,15 +701,27 @@ private fun ProjectsSection(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (expanded) "▾" else "▸", fontSize = 13.sp, color = c.textSub)
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(projColor))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(project.name, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(project.path, style = MonoStyle, fontSize = 10.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(project.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (project.path.isNotBlank()) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(project.path, style = MonoStyle, fontSize = 10.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else if (project.customInstructions.isNotBlank()) {
+                            Text(project.customInstructions, fontSize = 10.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "✎",
+                        fontSize = 15.sp,
+                        color = c.textSub,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onEditProject(project) }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
                     Text(
                         "×",
                         fontSize = 18.sp,
@@ -636,23 +734,50 @@ private fun ProjectsSection(
                 }
                 if (expanded) {
                     val sources = runCatching { AppGraph.projectRegistry.sources(project.id) }.getOrDefault(emptyList())
-                    val chatIds = runCatching {
+                    val boundChatIds = runCatching {
                         ProjectRegistry.chatsUnder(project, AppGraph.chatBindings.allBindings())
                     }.getOrDefault(emptyList())
-                    Column(Modifier.padding(start = 22.dp, end = 12.dp, bottom = 8.dp)) {
-                        Text(
-                            tr("Open in explorer", "فتح في المستكشف"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = c.accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(role = Role.Button) { onOpenProject(project) }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
+                    val projectChats = conversations.filter { it.projectId == project.id || it.id in boundChatIds }
+                    Column(Modifier.padding(start = 22.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (project.customInstructions.isNotBlank()) {
+                            Text(
+                                project.customInstructions,
+                                fontSize = 11.5.sp,
+                                color = c.text2,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.sunken)
+                                    .padding(8.dp),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "+ " + tr("New chat here", "محادثة بالمشروع"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { onStartChatInProject(project) }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                tr("Explorer", "المستكشف"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = c.accentText,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { onOpenProject(project) }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                        }
                         Text(
                             tr("Sources", "المصادر"),
-                            Modifier.padding(top = 6.dp, bottom = 2.dp),
+                            Modifier.padding(top = 4.dp, bottom = 2.dp),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = c.textSub,
@@ -668,7 +793,7 @@ private fun ProjectsSection(
                                     Text(
                                         when (source.kind) {
                                             ProjectRegistry.KIND_LINK -> "🔗"
-                                            ProjectRegistry.KIND_REPO -> "📅"
+                                            ProjectRegistry.KIND_REPO -> "📦"
                                             else -> "📄"
                                         },
                                         fontSize = 12.sp,
@@ -698,27 +823,26 @@ private fun ProjectsSection(
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                         )
                         Text(
-                            tr("Previous chats", "المحادثات السابقة"),
-                            Modifier.padding(top = 6.dp, bottom = 2.dp),
+                            tr("Project chats", "محادثات المشروع"),
+                            Modifier.padding(top = 4.dp, bottom = 2.dp),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = c.textSub,
                         )
-                        val titles = conversations.associate { it.id to it.title }
-                        if (chatIds.isEmpty()) {
-                            Text(tr("Chats bound to this folder appear here", "المحادثات المرتبطة بهذا المجلد تظهر هنا"), fontSize = 12.sp, color = c.textSub)
+                        if (projectChats.isEmpty()) {
+                            Text(tr("Assign any chat to this project from its menu", "أضف أي محادثة للمشروع من قائمتها"), fontSize = 12.sp, color = c.textSub)
                         } else {
-                            chatIds.forEach { id ->
+                            projectChats.forEach { pc ->
                                 Text(
-                                    titles[id] ?: tr("Chat", "محادثة"),
+                                    pc.title.ifBlank { tr("Chat", "محادثة") },
                                     fontSize = 13.sp,
-                                    color = if (id == current) c.accent else c.text,
+                                    color = if (pc.id == current) c.accent else c.text,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable(role = Role.Button) { onSelect(id) }
+                                        .clickable(role = Role.Button) { onSelect(pc.id) }
                                         .padding(horizontal = 4.dp, vertical = 3.dp),
                                 )
                             }

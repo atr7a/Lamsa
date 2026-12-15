@@ -49,17 +49,21 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     val controller = AccessibilityDeviceController(this)
 
     override fun onServiceConnected() {
-        super.onServiceConnected()
+        runCatching { super.onServiceConnected() }
         instance = this
         _connected.value = true
-        rebuildOverlay()
+        runCatching { rebuildOverlay() }.onFailure { Log.w(TAG, "rebuildOverlay failed on connect", it) }
         debugReceiver?.let { runCatching { unregisterReceiver(it) } }
         debugReceiver = null
-        if (BuildConfig.DEBUG) registerDebugReceiver()
-        routineWatcher?.stop()
-        routineWatcher = RoutineDeviceWatcher(this).also { it.start() }
-        refreshIgnoredWindows()
-        registerAccessibilityButton()
+        if (BuildConfig.DEBUG) {
+            runCatching { registerDebugReceiver() }.onFailure { Log.w(TAG, "registerDebugReceiver failed", it) }
+        }
+        runCatching { routineWatcher?.stop() }
+        routineWatcher = runCatching { RoutineDeviceWatcher(this).also { it.start() } }
+            .onFailure { Log.w(TAG, "routineWatcher failed on connect", it) }
+            .getOrNull()
+        runCatching { refreshIgnoredWindows() }
+        runCatching { registerAccessibilityButton() }
         connections.incrementAndGet()
     }
 
@@ -75,12 +79,13 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         }
         val cb = object : AccessibilityButtonController.AccessibilityButtonCallback() {
             override fun onClicked(controller: AccessibilityButtonController) {
-                startActivity(
-                    com.lamsa.agent.widget.WidgetLinks.quickAsk(
+                runCatching {
+                    val intent = com.lamsa.agent.widget.WidgetLinks.quickAsk(
                         this@PhoneUseAccessibilityService,
                         com.lamsa.agent.widget.QuickAskMode.ASK,
-                    ),
-                )
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                }.onFailure { Log.w(TAG, "accessibility button launch failed", it) }
             }
 
             override fun onAvailabilityChanged(controller: AccessibilityButtonController, available: Boolean) = Unit
@@ -123,12 +128,16 @@ class PhoneUseAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
-        val type = e.eventType
-        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            refreshIgnoredWindows()
+        try {
+            val type = e.eventType
+            if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                refreshIgnoredWindows()
+            }
+            // IdleWaiter keeps only the event types that mean the app's screen changed.
+            idleWaiter.onEvent(e.packageName, type, e.windowId, e.className)
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "ignored exception in onAccessibilityEvent", t)
         }
-        // IdleWaiter keeps only the event types that mean the app's screen changed.
-        idleWaiter.onEvent(e.packageName, type, e.windowId, e.className)
     }
 
     /**
@@ -141,28 +150,32 @@ class PhoneUseAccessibilityService : AccessibilityService() {
             windows
         } catch (_: RuntimeException) {
             return
-        }
+        } ?: return
         val m = resources.displayMetrics
         val screenArea = m.widthPixels.toLong() * m.heightPixels
         val r = Rect()
         val ignored = HashSet<Int>()
         for (w in ws) {
-            val noise = when (w.type) {
-                AccessibilityWindowInfo.TYPE_INPUT_METHOD,
-                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
-                AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY,
-                AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER,
-                -> true
-                AccessibilityWindowInfo.TYPE_SYSTEM -> {
-                    w.getBoundsInScreen(r)
-                    r.width().toLong() * r.height() * SMALL_SYSTEM_WINDOW < screenArea
+            try {
+                val noise = when (w.type) {
+                    AccessibilityWindowInfo.TYPE_INPUT_METHOD,
+                    AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
+                    AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY,
+                    AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER,
+                    -> true
+                    AccessibilityWindowInfo.TYPE_SYSTEM -> {
+                        w.getBoundsInScreen(r)
+                        r.width().toLong() * r.height() * SMALL_SYSTEM_WINDOW < screenArea
+                    }
+                    else -> false
                 }
-                else -> false
+                if (noise) ignored.add(w.id)
+            } catch (_: RuntimeException) {
+                continue
             }
-            if (noise) ignored.add(w.id)
         }
         idleWaiter.ignoredWindows = ignored
-        overlay?.onHandoffWindowsChanged(ws)
+        runCatching { overlay?.onHandoffWindowsChanged(ws) }
     }
 
     override fun onInterrupt() = Unit

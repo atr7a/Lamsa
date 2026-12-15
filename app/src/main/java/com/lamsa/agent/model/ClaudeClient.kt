@@ -75,6 +75,15 @@ class ClaudeClient(
         tools: List<ToolSpec>,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
+    ): ModelTurn = next(instructions, input, tools, onTextDelta, onSearch) {}
+
+    override suspend fun next(
+        instructions: String,
+        input: List<InputItem>,
+        tools: List<ToolSpec>,
+        onTextDelta: (String) -> Unit,
+        onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): ModelTurn {
         val messages = messages(input)
         var turn: ModelTurn? = null
@@ -82,7 +91,7 @@ class ClaudeClient(
         // A server-side search loop that hit its limit pauses; sending the turn back resumes it.
         repeat(MAX_CONTINUATIONS + 1) {
             val resumed = if (content.isEmpty()) messages else messages + assistantMessage(content)
-            val (part, paused) = send(instructions, resumed, tools, onTextDelta, onSearch)
+            val (part, paused) = send(instructions, resumed, tools, onTextDelta, onSearch, onThinkingDelta)
             content = JsonArray(content + part.content)
             turn = merge(turn, part.turn)
             if (!paused) return finish(turn!!, content)
@@ -238,10 +247,11 @@ class ClaudeClient(
         tools: List<ToolSpec>,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): Pair<Part, Boolean> {
         while (true) {
             try {
-                return stream(params(instructions, messages, tools), onTextDelta, onSearch)
+                return stream(params(instructions, messages, tools), onTextDelta, onSearch, onThinkingDelta)
             } catch (e: ModelException) {
                 // Models that take no adaptive thinking or no effort: drop it for the session and try again.
                 if (e.status != 400) throw e
@@ -260,8 +270,9 @@ class ClaudeClient(
         params: MessageCreateParams,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): Pair<Part, Boolean> {
-        val listener = Listener(onTextDelta, onSearch)
+        val listener = Listener(onTextDelta, onSearch, onThinkingDelta)
         val response = withContext(Dispatchers.IO) { client.async().messages().createStreaming(params) }
         var done = false
         try {
@@ -280,10 +291,11 @@ class ClaudeClient(
         return listener.result()
     }
 
-    /** Per-request stream handling (on the SDK's stream thread): text deltas, searches, timings. */
+    /** Per-request stream handling (on the SDK's stream thread): text deltas, thinking deltas, searches, timings. */
     private inner class Listener(
         private val onTextDelta: (String) -> Unit,
         private val onSearch: (WebSearchCall) -> Unit,
+        private val onThinkingDelta: (String) -> Unit,
     ) : AsyncStreamResponse.Handler<RawMessageStreamEvent> {
         private val accumulator = com.anthropic.helpers.MessageAccumulator.create()
         private val searchIds = HashMap<Long, String?>()
@@ -310,6 +322,7 @@ class ClaudeClient(
                 }
                 event.contentBlockDelta().ifPresent { d ->
                     d.delta().text().ifPresent { t -> if (t.text().isNotEmpty()) onTextDelta(t.text()) }
+                    d.delta().thinking().ifPresent { th -> if (th.thinking().isNotEmpty()) onThinkingDelta(th.thinking()) }
                     d.delta().inputJson().ifPresent { j -> searchInput[d.index()]?.append(j.partialJson()) }
                 }
                 event.contentBlockStop().ifPresent { stop ->

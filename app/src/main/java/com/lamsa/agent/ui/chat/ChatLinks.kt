@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.lamsa.agent.i18n.tr
@@ -13,12 +15,11 @@ import java.io.IOException
 /**
  * The chat workspace's link handling, centralized and honest:
  *
- * - [openUrl]: http(s) only, the user's default browser via ACTION_VIEW — never a WebView, never
- *   `javascript:` / `file:` / any other scheme, never a hard-coded browser.
- * - [openPath]: a local file reference from a message. The path is resolved against the roots this
- *   app can actually read (its own private and app-external storage); a missing file says "not
- *   found", an unreadable one says why (no `/Android/data/` claims and no placebo openings).
- *   Opening itself goes through the app's FileProvider so the chosen viewer gets read access only.
+ * - [openUrlWithChooser] / [openUrl]: http(s) only, opens a system app chooser via ACTION_VIEW — never
+ *   `javascript:` / `file:` / any other scheme.
+ * - [openPathWithChooser] / [openPath]: a local file reference from a message. Resolved against
+ *   app-readable roots (and external storage when MANAGE_EXTERNAL_STORAGE is granted); opening goes
+ *   through FileProvider + Intent.createChooser so the user always chooses which app handles it.
  */
 object ChatLinks {
     /** Marker scheme used only inside AnnotatedString links; a click never reaches the OS with it. */
@@ -26,21 +27,41 @@ object ChatLinks {
 
     fun tagFor(path: String): String = "$TAG_SCHEME://$path"
 
-    fun openUrl(context: Context, url: String): Boolean {
+    fun openUrl(context: Context, url: String): Boolean = openUrlWithChooser(context, url)
+
+    fun openUrlWithChooser(context: Context, url: String, chooserTitle: String? = null): Boolean {
         val safe = url.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
         if (safe == null) {
             Toast.makeText(context, tr("This link type can't be opened", "لا يمكن فتح هذا النوع من الروابط"), Toast.LENGTH_SHORT).show()
             return false
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val chooser = Intent.createChooser(intent, chooserTitle ?: tr("Open link with…", "فتح الرابط باستخدام…"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            context.startActivity(intent)
+            context.startActivity(chooser)
             true
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(context, tr("No app can open this", "لا يوجد تطبيق يفتح هذا"), Toast.LENGTH_SHORT).show()
             false
         } catch (e: SecurityException) {
             Toast.makeText(context, tr("No app can open this", "لا يوجد تطبيق يفتح هذا"), Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
+    fun shareUrl(context: Context, url: String): Boolean {
+        val safe = url.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+            ?: return false
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, safe)
+        return try {
+            context.startActivity(
+                Intent.createChooser(send, tr("Share link", "مشاركة الرابط")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        } catch (_: Exception) {
             false
         }
     }
@@ -57,14 +78,16 @@ object ChatLinks {
     /** The roots a chat file reference may open: everything the app can genuinely read. */
     fun allowedRoots(context: Context): List<File> = buildList {
         add(context.filesDir)
+        add(context.cacheDir)
         context.getExternalFilesDir(null)?.let { add(it) }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)) {
+            runCatching { Environment.getExternalStorageDirectory() }.getOrNull()?.let { add(it) }
+        }
     }
 
     /**
      * Resolves [raw] to a readable file under [roots], or null. Traversal (`..`, symlinks escaping a
-     * root) never resolves: the canonical path must stay inside a root. Public-storage paths do not
-     * resolve — the honest DENIED answer covers them, because on Android 11+ the File API cannot
-     * read another app's or the user's shared files anyway.
+     * root) never resolves: the canonical path must stay inside a root.
      */
     fun resolve(raw: String, roots: List<File>): File? {
         val cleaned = raw.trim().removePrefix("file://").let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
@@ -81,10 +104,11 @@ object ChatLinks {
         }
     }
 
-    /** The real open: resolve, check, hand a FileProvider URI to the user's chosen viewer. */
-    fun openPath(context: Context, raw: String): OpenResult {
-        // Outside the app-readable roots (or traversal): whether or not the file exists, Android
-        // does not let Lamsa read it — the honest answer is the same in both cases.
+    /** Opens [raw] directly or through the app chooser. */
+    fun openPath(context: Context, raw: String): OpenResult = openPathWithChooser(context, raw)
+
+    /** Opens [raw] via FileProvider + Intent.createChooser so the user picks the viewer app. */
+    fun openPathWithChooser(context: Context, raw: String, chooserTitle: String? = null): OpenResult {
         val resolved = resolve(raw, allowedRoots(context)) ?: return OpenResult.DENIED
         if (!resolved.isFile) return OpenResult.NOT_FOUND
         if (!resolved.canRead()) return OpenResult.DENIED
@@ -92,8 +116,10 @@ object ChatLinks {
             val uri = FileProvider.getUriForFile(context, context.packageName + ".attachments", resolved)
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, guessMime(resolved.name))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(intent, chooserTitle ?: tr("Open file with…", "فتح الملف باستخدام…"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(chooser)
             OpenResult.OPENED
         } catch (e: ActivityNotFoundException) {
             OpenResult.NO_VIEWER
@@ -114,9 +140,20 @@ object ChatLinks {
         "pdf" to "application/pdf",
         "txt" to "text/plain",
         "md" to "text/plain",
+        "log" to "text/plain",
+        "kt" to "text/plain",
+        "java" to "text/plain",
+        "py" to "text/plain",
+        "js" to "text/plain",
+        "ts" to "text/plain",
+        "sh" to "text/plain",
+        "xml" to "text/xml",
+        "yaml" to "text/plain",
+        "yml" to "text/plain",
         "json" to "application/json",
         "csv" to "text/csv",
         "html" to "text/html",
+        "svg" to "image/svg+xml",
         "png" to "image/png",
         "jpg" to "image/jpeg",
         "jpeg" to "image/jpeg",
@@ -126,11 +163,16 @@ object ChatLinks {
         "wav" to "audio/wav",
         "mp4" to "video/mp4",
         "zip" to "application/zip",
+        "apk" to "application/vnd.android.package-archive",
+        "doc" to "application/msword",
         "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" to "application/vnd.ms-excel",
         "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ppt" to "application/vnd.ms-powerpoint",
+        "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     )
 
-    private fun guessMime(name: String): String = mimes[name.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"
+    private fun guessMime(name: String): String = mimes[name.substringAfterLast('.', "").lowercase()] ?: "*/*"
 
     /** Readable metadata for a file reference — the honest "what is this" card. */
     data class FileMeta(
@@ -153,7 +195,7 @@ object ChatLinks {
         val resolved = resolve(raw, roots) ?: return null
         if (!resolved.isFile || !resolved.canRead()) return null
         val mime = guessMime(resolved.name)
-        val preview = if (mime.startsWith("text/")) {
+        val preview = if (mime.startsWith("text/") || mime == "application/json") {
             runCatching {
                 resolved.useLines(Charsets.UTF_8) { lines ->
                     buildString {
@@ -177,7 +219,7 @@ object ChatLinks {
 
     /**
      * The share affordance of the file metadata card: the same FileProvider read-only URI,
-     * handed to the user's chooser. Honest failure, exactly like [openPath].
+     * handed to the user's chooser. Honest failure, exactly like [openPathWithChooser].
      */
     fun sharePath(context: Context, raw: String): OpenResult {
         val resolved = resolve(raw, allowedRoots(context)) ?: return OpenResult.DENIED
@@ -189,7 +231,7 @@ object ChatLinks {
                 .setType(guessMime(resolved.name))
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, tr("Share file", "مشاركة الملف")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             OpenResult.OPENED
         } catch (e: ActivityNotFoundException) {
             OpenResult.NO_VIEWER

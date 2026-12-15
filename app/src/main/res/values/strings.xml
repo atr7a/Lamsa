@@ -43,7 +43,7 @@
     <string name="widget_memory_preview_count">24 saved</string>
 
     <!-- Brand and drawer -->
-    <string name="brand_full_name">Lamsa · لمسة</string>
+    <string name="brand_full_name">Lamsa</string>
     <string name="drawer_workspace_caption">Multi-model workspace</string>
 
     <!-- Pocket OS connection fields -->

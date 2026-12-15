@@ -22,11 +22,24 @@ data class McpServer(
 }
 
 /** The board's account presets that are MCP servers. */
-enum class McpPreset(val key: String, val title: String, private val subtitleEn: String, private val subtitleKo: String, val url: String?) {
-    NOTION("notion", "Notion", "Find notes · Add to-dos", "메모 찾기 · 할 일 추가", "https://mcp.notion.com/mcp"),
-    OUTLOOK("outlook", "Outlook", "Work mail · Calendar", "회사 메일 · 일정", null),
-    SPOTIFY("spotify", "Spotify", "Playback · Playlists", "재생 · 플레이리스트", null),
+enum class McpPreset(
+    val key: String,
+    val title: String,
+    private val subtitleEn: String,
+    private val subtitleAr: String,
+    val url: String?,
+) {
+    COMPOSIO(
+        "composio",
+        "Composio (250+ Apps)",
+        "Gmail, GitHub, Slack, Drive & more via OAuth",
+        "اربط Gmail وGitHub وSlack وDrive عبر المتصفح",
+        "https://connect.composio.dev/mcp",
+    ),
+    NOTION("notion", "Notion", "Find notes · Add to-dos", "البحث في الملاحظات وإضافة المهام", "https://mcp.notion.com/mcp"),
+    OUTLOOK("outlook", "Outlook", "Work mail · Calendar", "البريد والتقويم (قريباً)", null),
+    SPOTIFY("spotify", "Spotify", "Playback · Playlists", "التشغيل والقوائم (قريباً)", null),
     ;
 
-    val subtitle: String get() = tr(subtitleEn, subtitleKo)
+    val subtitle: String get() = tr(subtitleEn, subtitleAr)
 }

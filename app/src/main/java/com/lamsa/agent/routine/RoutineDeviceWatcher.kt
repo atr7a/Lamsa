@@ -45,16 +45,18 @@ class RoutineDeviceWatcher(private val context: Context) {
         startedAt = SystemClock.elapsedRealtime()
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                when (intent.action) {
-                    Intent.ACTION_POWER_CONNECTED -> RoutineEngine.onDevice(DeviceKind.CHARGER_CONNECTED, null)
-                    Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast && intent.getIntExtra("state", 0) == 1) {
-                        RoutineEngine.onDevice(DeviceKind.HEADSET_PLUGGED, intent.getStringExtra("name"))
+                runCatching {
+                    when (intent.action) {
+                        Intent.ACTION_POWER_CONNECTED -> RoutineEngine.onDevice(DeviceKind.CHARGER_CONNECTED, null)
+                        Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast && intent.getIntExtra("state", 0) == 1) {
+                            RoutineEngine.onDevice(DeviceKind.HEADSET_PLUGGED, intent.getStringExtra("name"))
+                        }
+                        BluetoothDevice.ACTION_ACL_CONNECTED -> RoutineEngine.onDevice(DeviceKind.BLUETOOTH_CONNECTED, bluetoothName(intent))
+                        // Location back on: place routines paused by GEOFENCE_NOT_AVAILABLE register again. A manifest
+                        // receiver would not get this broadcast (API 26+), so it is registered here in the long-lived process.
+                        LocationManager.PROVIDERS_CHANGED_ACTION -> RoutineSystem.get(c).locationChanged()
                     }
-                    BluetoothDevice.ACTION_ACL_CONNECTED -> RoutineEngine.onDevice(DeviceKind.BLUETOOTH_CONNECTED, bluetoothName(intent))
-                    // Location back on: place routines paused by GEOFENCE_NOT_AVAILABLE register again. A manifest
-                    // receiver would not get this broadcast (API 26+), so it is registered here in the long-lived process.
-                    LocationManager.PROVIDERS_CHANGED_ACTION -> RoutineSystem.get(c).locationChanged()
-                }
+                }.onFailure { Log.w(TAG, "device broadcast error: ${intent.action}", it) }
             }
         }
         val filter = IntentFilter().apply {
@@ -136,14 +138,19 @@ class RoutineDeviceWatcher(private val context: Context) {
         wifi = n
         // A network that was already up when watching began is not a new connection.
         if (SystemClock.elapsedRealtime() - startedAt < SETTLE_MS) return
-        val ssid = (caps.transportInfo as? WifiInfo)?.ssid?.trim('"')?.takeIf { it.isNotEmpty() && it != UNKNOWN_SSID }
-        RoutineEngine.onDevice(DeviceKind.WIFI_CONNECTED, ssid)
+        runCatching {
+            val ssid = (caps.transportInfo as? WifiInfo)?.ssid?.trim('"')?.takeIf { it.isNotEmpty() && it != UNKNOWN_SSID }
+            RoutineEngine.onDevice(DeviceKind.WIFI_CONNECTED, ssid)
+        }.onFailure { Log.w(TAG, "wifi trigger error", it) }
     }
 
     private fun watchCalendar() {
         if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return
         // Reads off the main thread.
-        val refresh = Runnable { RoutineSystem.get(context).calendarChanged() }
+        val refresh = Runnable {
+            runCatching { RoutineSystem.get(context).calendarChanged() }
+                .onFailure { Log.w(TAG, "calendar refresh error", it) }
+        }
         val observer = object : ContentObserver(main) {
             override fun onChange(selfChange: Boolean) {
                 // Sync writes come in bursts: read once they settle.

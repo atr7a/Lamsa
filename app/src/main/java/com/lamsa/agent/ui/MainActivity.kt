@@ -408,9 +408,11 @@ private fun AppRoot(
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     // WP-7 sidebar projects: "+ New Project" dialog state and the SAF folder pickers.
     var showNewProject by remember { mutableStateOf(false) }
-    var newProjectName by remember { mutableStateOf("") }
-    var newProjectPath by remember { mutableStateOf("") }
+    var editingProject by remember { mutableStateOf<com.lamsa.agent.workspace.SidebarProject?>(null) }
+    var projectsRefreshKey by remember { mutableIntStateOf(0) }
     var pendingSafProjectName by remember { mutableStateOf("") }
+    var pendingSafProjectInstructions by remember { mutableStateOf("") }
+    var pendingSafProjectColor by remember { mutableStateOf(com.lamsa.agent.workspace.ProjectRegistry.DEFAULT_COLOR_HEX) }
     fun takeTreePermission(uri: android.net.Uri) {
         runCatching {
             context.contentResolver.takePersistableUriPermission(
@@ -422,13 +424,30 @@ private fun AppRoot(
     val newProjectFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: android.net.Uri? ->
         if (uri != null) {
             takeTreePermission(uri)
-            AppGraph.projectRegistry.createProject(
-                pendingSafProjectName.ifBlank { "Project" },
-                com.lamsa.agent.workspace.ProjectRegistry.KIND_SAF,
-                uri.toString(),
-            )
+            val existing = editingProject
+            if (existing != null) {
+                AppGraph.projectRegistry.updateProject(
+                    id = existing.id,
+                    name = pendingSafProjectName.ifBlank { existing.name },
+                    kind = com.lamsa.agent.workspace.ProjectRegistry.KIND_SAF,
+                    path = uri.toString(),
+                    customInstructions = pendingSafProjectInstructions,
+                    colorHex = pendingSafProjectColor,
+                )
+            } else {
+                AppGraph.projectRegistry.createProject(
+                    name = pendingSafProjectName.ifBlank { "Project" },
+                    kind = com.lamsa.agent.workspace.ProjectRegistry.KIND_SAF,
+                    path = uri.toString(),
+                    customInstructions = pendingSafProjectInstructions,
+                    colorHex = pendingSafProjectColor,
+                )
+            }
             pendingSafProjectName = ""
+            pendingSafProjectInstructions = ""
+            editingProject = null
             showNewProject = false
+            projectsRefreshKey++
         }
     }
     val workspaceFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: android.net.Uri? ->
@@ -683,6 +702,11 @@ private fun AppRoot(
                 layout = layout,
                 paneState = chatPaneState,
                 onOpenDigest = { openDigest(Screen.CHAT) },
+                onOpenConnectors = { screen = Screen.CONNECTORS },
+                onOpenProjectSheet = {
+                    editingProject = null
+                    showNewProject = true
+                },
             )
         }
     }
@@ -714,60 +738,52 @@ private fun AppRoot(
 
 
     if (showNewProject) {
-        AlertDialog(
-            onDismissRequest = { showNewProject = false },
-            containerColor = c.surface,
-            shape = RoundedCornerShape(22.dp),
-            title = { Text(tr("New Project", "مشروع جديد"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = newProjectName,
-                        onValueChange = { newProjectName = it },
-                        label = { Text(tr("Project name", "اسم المشروع"), fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = newProjectPath,
-                        onValueChange = { newProjectPath = it },
-                        label = { Text(tr("Folder path (optional, POSIX)", "مسار المجلد (اختياري)"), fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        tr("or pick a folder", "أو اختر مجلدًا"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                pendingSafProjectName = newProjectName
-                                newProjectFolderPicker.launch(null)
-                            }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                    )
+        ProjectEditorDialog(
+            editing = editingProject,
+            onPickSafFolder = { draftName, draftInstructions, draftColor ->
+                pendingSafProjectName = draftName
+                pendingSafProjectInstructions = draftInstructions
+                pendingSafProjectColor = draftColor
+                newProjectFolderPicker.launch(null)
+            },
+            onSave = { cleanName, rawPath, instructions, colorHex ->
+                val resolvedPath = rawPath.ifBlank {
+                    java.io.File(context.filesDir, "workspaces/proj_${cleanName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "default" }}").also { it.mkdirs() }.absolutePath
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = newProjectName.trim()
-                    val path = newProjectPath.trim()
-                    if (name.isNotEmpty() && path.isNotEmpty()) {
-                        runCatching {
-                            AppGraph.projectRegistry.createProject(name, com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX, path)
-                            val convId = AppGraph.shownConversation
-                            if (convId != null && convId != 0L) AppGraph.chatBindings.bindPosix(convId, path)
+                val existing = editingProject
+                runCatching {
+                    if (existing != null) {
+                        val kind = if (resolvedPath.startsWith("content://")) com.lamsa.agent.workspace.ProjectRegistry.KIND_SAF else com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX
+                        AppGraph.projectRegistry.updateProject(
+                            id = existing.id,
+                            name = cleanName,
+                            kind = kind,
+                            path = resolvedPath,
+                            customInstructions = instructions,
+                            colorHex = colorHex,
+                        )
+                    } else {
+                        val created = AppGraph.projectRegistry.createProject(
+                            name = cleanName,
+                            kind = com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX,
+                            path = resolvedPath,
+                            customInstructions = instructions,
+                            colorHex = colorHex,
+                        )
+                        val convId = AppGraph.shownConversation
+                        if (convId != null && convId != 0L) {
+                            AppGraph.chatBindings.bindPosix(convId, resolvedPath)
+                            vm.setProject(convId, created.id)
                         }
-                        newProjectName = ""
-                        newProjectPath = ""
-                        showNewProject = false
                     }
-                }) { Text(tr("Create", "إنشاء"), color = c.accent, fontWeight = FontWeight.SemiBold) }
+                }
+                editingProject = null
+                showNewProject = false
+                projectsRefreshKey++
             },
-            dismissButton = {
-                TextButton(onClick = { showNewProject = false }) { Text(tr("Cancel", "إلغاء"), color = c.text) }
+            onDismiss = {
+                editingProject = null
+                showNewProject = false
             },
         )
     }
@@ -806,12 +822,39 @@ private fun AppRoot(
                 screen = Screen.WORKSPACE
                 scope.launch { drawerState.close() }
             },
-            onNewProject = { showNewProject = true },
+            onNewProject = {
+                editingProject = null
+                showNewProject = true
+            },
             onOpenProject = {
                 screen = Screen.WORKSPACE
                 scope.launch { drawerState.close() }
             },
+            onEditProject = { proj ->
+                editingProject = proj
+                showNewProject = true
+            },
+            onStartChatInProject = { proj ->
+                scope.launch {
+                    val newId = AppGraph.chats.createConversation(proj.name)
+                    AppGraph.chats.setProject(newId, proj.id)
+                    if (proj.path.isNotBlank()) {
+                        if (proj.kind == com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX) {
+                            AppGraph.chatBindings.bindPosix(newId, proj.path)
+                        } else {
+                            runCatching { AppGraph.chatBindings.bindFolder(newId, android.net.Uri.parse(proj.path)) }
+                        }
+                    }
+                    vm.select(newId)
+                    drawerState.close()
+                }
+            },
             onPickWorkspaceFolder = { workspaceFolderPicker.launch(null) },
+            onRenameChat = { id, title -> vm.rename(id, title) },
+            onPinChat = { id, pinned -> vm.setPinned(id, pinned) },
+            onCustomizeChat = { id, cardHex, badgeHex -> vm.setCustomization(id, cardHex, badgeHex) },
+            onAssignChatProject = { id, projId -> vm.setProject(id, projId) },
+            projectsRefreshKey = projectsRefreshKey,
         )
 
         @Composable

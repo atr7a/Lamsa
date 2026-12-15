@@ -109,6 +109,27 @@ object PuIcons {
     val External by lazy {
         stroke("external", 2f, "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14 21 3")
     }
+    val Video by lazy {
+        stroke("video", 2.1f, rect(2.5f, 6f, 13f, 12f, 2.2f), "m15.5 10 5.5-3v10l-5.5-3z")
+    }
+    val Project by lazy {
+        stroke("project", 2f, "M12 3 3 7.5 12 12l9-4.5Z", "M3 12l9 4.5 9-4.5", "M3 16.5 12 21l9-4.5")
+    }
+    val Terminal by lazy {
+        stroke("terminal", 2f, rect(3f, 4f, 18f, 16f, 2.5f), "m7.5 9.5 3 2.5-3 2.5", "M12.5 14.5h4")
+    }
+    val Network by lazy {
+        stroke("network", 2f, circle(12f, 12f, 2.2f), "M6.5 17.5a7.8 7.8 0 0 1 0-11", "M17.5 6.5a7.8 7.8 0 0 1 0 11", "M3.8 20a11.5 11.5 0 0 1 0-16", "M20.2 4a11.5 11.5 0 0 1 0 16")
+    }
+    val BookmarkPin by lazy {
+        stroke("bookmark_pin", 2f, "M9 4h6l-1 5 3 3v2H7v-2l3-3Z", "M12 14v7")
+    }
+    val Palette by lazy {
+        stroke("palette", 2f, "M12 3a9 9 0 0 0 0 18 2 2 0 0 0 2-2v-.5a1.5 1.5 0 0 1 1.5-1.5H17a4 4 0 0 0 4-4c0-5-4-10-9-10z", circle(8.5f, 10.5f, 1.2f), circle(12.5f, 7.5f, 1.2f), circle(16f, 10.5f, 1.2f))
+    }
+    val Sparkle by lazy {
+        stroke("sparkle", 2f, "m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z")
+    }
     val More by lazy {
         ImageVector.Builder("more", 24.dp, 24.dp, 24f, 24f)
             .addPath(pathData = addPathNodes(circle(5f, 12f, 1.8f) + circle(12f, 12f, 1.8f) + circle(19f, 12f, 1.8f)), fill = SolidColor(Color.Black))

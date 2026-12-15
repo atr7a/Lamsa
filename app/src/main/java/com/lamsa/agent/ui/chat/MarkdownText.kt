@@ -1,5 +1,6 @@
 package com.lamsa.agent.ui.chat
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -14,12 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -29,12 +36,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.PlexMono
 import com.lamsa.agent.ui.theme.PuColors
 import com.lamsa.agent.ui.theme.pu
@@ -42,7 +52,7 @@ import com.lamsa.agent.ui.theme.pu
 /**
  * Renders the spans; [onOpenUrl] and [onOpenPath] receive every http(s) link and every local file
  * reference the text carries. Defaults do nothing, so pure tests stay pure; the UI passes the real
- * openers (default browser via ACTION_VIEW, local files via [ChatLinks]).
+ * openers (interactive app chooser, share, and copy).
  */
 fun List<MdSpan>.toAnnotated(
     c: PuColors,
@@ -62,8 +72,8 @@ fun List<MdSpan>.toAnnotated(
         val linkStyle = TextLinkStyles(style.copy(color = c.accentText, textDecoration = TextDecoration.Underline))
         when {
             path != null -> {
-                // The tag only marks the span; the click goes through our listener, which resolves the
-                // path safely (exists / denied / no viewer) — the OS is never asked to open it directly.
+                // The tag only marks the span; the click goes through our listener, which shows the
+                // action/app chooser and safely resolves the path via FileProvider.
                 withLink(
                     LinkAnnotation.Url(
                         ChatLinks.tagFor(path),
@@ -73,8 +83,6 @@ fun List<MdSpan>.toAnnotated(
                 ) { append(s.text) }
             }
             url != null -> {
-                // Our listener replaces the default handler so the click goes through the same
-                // https-only ACTION_VIEW path as every other external link in the app.
                 withLink(
                     LinkAnnotation.Url(
                         url,
@@ -88,14 +96,108 @@ fun List<MdSpan>.toAnnotated(
     }
 }
 
+private sealed interface ChooserTarget {
+    val value: String
+    data class Url(override val value: String) : ChooserTarget
+    data class Path(override val value: String) : ChooserTarget
+}
+
 /** An assistant answer: no bubble, 15sp/1.65 body, with the Markdown subset of [Markdown]. */
 @Composable
 fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.text) {
     val c = pu
     val context = androidx.compose.ui.platform.LocalContext.current
-    val onOpenUrl: (String) -> Unit = remember { { url -> ChatLinks.openUrl(context, url) } }
-    val onOpenPath: (String) -> Unit = remember { { path -> ChatLinks.openPath(context, path) } }
+    var pendingTarget by remember { mutableStateOf<ChooserTarget?>(null) }
+    val onOpenUrl: (String) -> Unit = remember { { url -> pendingTarget = ChooserTarget.Url(url) } }
+    val onOpenPath: (String) -> Unit = remember { { path -> pendingTarget = ChooserTarget.Path(path) } }
     val blocks = remember(text) { Markdown.parse(text) }
+
+    pendingTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingTarget = null },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.testTag("link_file_chooser_dialog"),
+            title = {
+                Text(
+                    when (target) {
+                        is ChooserTarget.Url -> tr("Open link", "فتح الرابط")
+                        is ChooserTarget.Path -> tr("Open file", "فتح الملف")
+                    },
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.text,
+                )
+            },
+            text = {
+                Text(
+                    target.value,
+                    style = MonoStyle,
+                    fontSize = 12.sp,
+                    color = c.textSub,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        modifier = Modifier.testTag("chooser_open_with"),
+                        onClick = {
+                            pendingTarget = null
+                            when (target) {
+                                is ChooserTarget.Url -> ChatLinks.openUrlWithChooser(context, target.value)
+                                is ChooserTarget.Path -> {
+                                    val res = ChatLinks.openPathWithChooser(context, target.value)
+                                    ChatLinks.messageFor(res)?.let {
+                                        Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(tr("Open with…", "فتح باستخدام…"), color = c.accentText, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(
+                        modifier = Modifier.testTag("chooser_share"),
+                        onClick = {
+                            pendingTarget = null
+                            when (target) {
+                                is ChooserTarget.Url -> ChatLinks.shareUrl(context, target.value)
+                                is ChooserTarget.Path -> {
+                                    val res = ChatLinks.sharePath(context, target.value)
+                                    ChatLinks.messageFor(res)?.let {
+                                        Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(tr("Share", "مشاركة"), color = c.accentText)
+                    }
+                    TextButton(
+                        modifier = Modifier.testTag("chooser_copy"),
+                        onClick = {
+                            pendingTarget = null
+                            copyToClipboard(context, target.value)
+                            Toast.makeText(context, tr("Copied", "تم النسخ"), Toast.LENGTH_SHORT).show()
+                        },
+                    ) {
+                        Text(tr("Copy", "نسخ"), color = c.accentText)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    modifier = Modifier.testTag("chooser_close"),
+                    onClick = { pendingTarget = null },
+                ) {
+                    Text(tr("Cancel", "إلغاء"), color = c.textSub)
+                }
+            },
+        )
+    }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (block in blocks) {
             when (block) {

@@ -6,7 +6,7 @@ package com.lamsa.agent.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 11
+    const val VERSION = 12
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -130,8 +130,18 @@ object ChatDbSchema {
         "ALTER TABLE conversations ADD COLUMN model_id TEXT",
     )
 
+    /**
+     * v12: pinned chats, per-chat custom colors (card & badge), and explicit sidebar project membership.
+     */
+    private val v12: List<String> = listOf(
+        "ALTER TABLE conversations ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE conversations ADD COLUMN card_color INTEGER",
+        "ALTER TABLE conversations ADD COLUMN badge_color INTEGER",
+        "ALTER TABLE conversations ADD COLUMN project_id TEXT",
+    )
+
     /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12
 
     /**
      * leaves them, then rebuilds the file so freed pages holding old text are gone. Run outside a transaction.
@@ -155,6 +165,7 @@ object ChatDbSchema {
         9 to v9,
         10 to v10,
         11 to v11,
+        12 to v12,
     )
 
     /** The statements that take a database from [from] to [to], in order. */

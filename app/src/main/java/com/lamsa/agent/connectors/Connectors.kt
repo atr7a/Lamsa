@@ -120,9 +120,13 @@ class Connectors(
      * a loopback-only HTTP bridge and adds it like any remote server, so the same client and tool plumbing
      * serve local and remote MCP alike. The bridge dies with the server entry ([removeServer]).
      */
-    suspend fun addStdioServer(name: String, command: List<String>): Pair<McpServer, Int> {
+    suspend fun addStdioServer(
+        name: String,
+        command: List<String>,
+        env: Map<String, String> = emptyMap(),
+    ): Pair<McpServer, Int> {
         if (command.none { it.isNotBlank() }) throw McpException(tr("The command is empty", "الأمر فارغ"))
-        val bridge = com.lamsa.agent.mcp.LocalMcpHttpBridge(command)
+        val bridge = com.lamsa.agent.mcp.LocalMcpHttpBridge(command, env = env)
         try {
             bridge.start()
             val added = addServer(bridge.url, null, name = name)
@@ -153,11 +157,15 @@ class Connectors(
             try {
                 when {
                     c.isLocalStdio -> {
-                        addStdioServer(c.name, listOf(c.endpointOrCommand) + c.args)
+                        addStdioServer(c.name, listOf(c.endpointOrCommand) + c.args, env = c.env)
                         local++
                     }
                     else -> {
-                        addServer(c.endpointOrCommand, null, name = c.name)
+                        val token = c.env["BEARER_TOKEN"]
+                            ?: c.env["TOKEN"]
+                            ?: c.env["API_KEY"]
+                            ?: c.env["AUTHORIZATION"]?.removePrefix("Bearer ")?.trim()
+                        addServer(c.endpointOrCommand, token, name = c.name)
                         added++
                     }
                 }

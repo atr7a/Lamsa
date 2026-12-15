@@ -66,11 +66,13 @@ fun homeDateLine(now: Long, zone: ZoneId): String {
     )
 }
 
-/** Drawer sections in order: 오늘, 어제, 지난 7일, 이전; empty sections are left out. Keeps the input order inside each. */
+/** Drawer sections in order: Pinned (if any), Today, Yesterday, Previous 7 days, Older; empty sections are left out. */
 fun groupConversations(list: List<Conversation>, now: Long, zone: ZoneId): List<Pair<String, List<Conversation>>> {
-    val labels = listOf(tr("Today", "오늘"), tr("Yesterday", "어제"), tr("Previous 7 days", "지난 7일"), tr("Older", "이전"))
+    val pinned = list.filter { it.isPinned }
+    val unpinned = list.filterNot { it.isPinned }
+    val labels = listOf(tr("Today", "اليوم"), tr("Yesterday", "أمس"), tr("Previous 7 days", "آخر 7 أيام"), tr("Older", "أقدم"))
     val buckets = List(labels.size) { mutableListOf<Conversation>() }
-    for (c in list) {
+    for (c in unpinned) {
         val days = daysBetween(c.updatedAt, now, zone)
         val index = when {
             days <= 0 -> 0
@@ -80,7 +82,14 @@ fun groupConversations(list: List<Conversation>, now: Long, zone: ZoneId): List<
         }
         buckets[index] += c
     }
-    return labels.indices.filter { buckets[it].isNotEmpty() }.map { labels[it] to buckets[it].toList() }
+    val out = mutableListOf<Pair<String, List<Conversation>>>()
+    if (pinned.isNotEmpty()) {
+        out += tr("Pinned", "المثبّتة") to pinned
+    }
+    for (i in labels.indices) {
+        if (buckets[i].isNotEmpty()) out += labels[i] to buckets[i].toList()
+    }
+    return out
 }
 
 /** Drawer row time: "19:20" today, a weekday within the last 7 days, otherwise "10.25". */

@@ -11,12 +11,12 @@ import androidx.compose.ui.graphics.Color
  */
 object StitchColors {
     // Light Mode
-    val LightBackground = Color(0xFFF9F9FB)
+    val LightBackground = Color(0xFFF8FBFF)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightPrimary = Color(0xFF5C3BFE)
-    val LightText = Color(0xFF1A1A1A)
-    val LightSubtleText = Color(0xFF5E6270)
-    val LightBorder = Color(0xFFE6E6EE)
+    val LightPrimary = Color(0xFF0284C7)
+    val LightText = Color(0xFF0F172A)
+    val LightSubtleText = Color(0xFF475569)
+    val LightBorder = Color(0xFFDBEAFE)
 
     // Dark Mode
     val DarkBackground = Color(0xFF121212)

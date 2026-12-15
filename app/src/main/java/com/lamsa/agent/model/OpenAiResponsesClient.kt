@@ -57,13 +57,22 @@ class OpenAiResponsesClient(
         tools: List<ToolSpec>,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
+    ): ModelTurn = next(instructions, input, tools, onTextDelta, onSearch) {}
+
+    override suspend fun next(
+        instructions: String,
+        input: List<InputItem>,
+        tools: List<ToolSpec>,
+        onTextDelta: (String) -> Unit,
+        onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): ModelTurn {
         var verbosity = options.verbosity?.takeIf { verbosityKey() !in noVerbosity }
         var carry = verbosityKey() !in noReasoningCarry
         var droppedCarry = false
         while (true) {
             try {
-                val turn = send(body(instructions, input, tools, verbosity, carry), onTextDelta, onSearch)
+                val turn = send(body(instructions, input, tools, verbosity, carry), onTextDelta, onSearch, onThinkingDelta)
                 // Remembered only once the request without it went through: a 400 that merely mentioned it (and
                 // fails anyway) must not turn reasoning carry off for every later run.
                 if (droppedCarry) noReasoningCarry += verbosityKey()
@@ -91,6 +100,9 @@ class OpenAiResponsesClient(
                     carry && rejectsReasoning(e.message) -> {
                         carry = false
                         droppedCarry = true
+                    }
+                    !off("reasoning_summary") && rejectsReasoningSummary(e.message) -> {
+                        rejected += verbosityKey() + "|reasoning_summary"
                     }
                     else -> throw e
                 }
@@ -136,7 +148,10 @@ class OpenAiResponsesClient(
             put("stream", true)
             // Lets update_plan and data lookups go along with an action; the agent loop runs at most one phone action per turn.
             if (!off("parallel_tool_calls")) put("parallel_tool_calls", true)
-            if (!off("reasoning")) put("reasoning", buildJsonObject { put("effort", options.effort) })
+            if (!off("reasoning")) put("reasoning", buildJsonObject {
+                put("effort", options.effort)
+                if (!off("reasoning_summary")) put("summary", "auto")
+            })
             if (!off("prompt_cache_key")) options.promptCacheKey?.let { put("prompt_cache_key", it) }
             if (!off("text")) verbosity?.let { v -> put("text", buildJsonObject { put("verbosity", v) }) }
             if (options.fast && !off("service_tier")) put("service_tier", "priority")
@@ -167,6 +182,12 @@ class OpenAiResponsesClient(
         return errorField(message, "param") == "include"
     }
 
+    private fun rejectsReasoningSummary(message: String?): Boolean {
+        if (message == null) return false
+        return message.contains("reasoning.summary", ignoreCase = true) ||
+            (message.contains("summary", ignoreCase = true) && errorField(message, "param")?.contains("summary", ignoreCase = true) == true)
+    }
+
     /** [field] of the error object in a JSON error body (`{"error":{...}}` or the root), or null. */
     private fun errorField(body: String, field: String): String? = try {
         val root = json.parseToJsonElement(body).jsonObject
@@ -180,6 +201,7 @@ class OpenAiResponsesClient(
         body: String,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
+        onThinkingDelta: (String) -> Unit,
     ): ModelTurn {
         var refreshed = false
         while (true) {
@@ -189,7 +211,7 @@ class OpenAiResponsesClient(
             val sent = auth.headers()
             sent.forEach { (k, v) -> builder.header(k, v) }
             try {
-                return withContext(Dispatchers.IO) { cancellable(builder.build(), Listener(onTextDelta, onSearch)) }
+                return withContext(Dispatchers.IO) { cancellable(builder.build(), Listener(onTextDelta, onSearch, onThinkingDelta)) }
             } catch (e: ModelException) {
                 if (auth.planUsage) planFailure(e)?.let {
                     if (it.code == ModelException.PLAN_USAGE_LIMIT) auth.onUsageLimit()
@@ -204,7 +226,11 @@ class OpenAiResponsesClient(
     }
 
     /** Per-request callbacks; reports each `web_search_call` item once. Also notes when output first came. */
-    private class Listener(val onTextDelta: (String) -> Unit, private val onSearch: (WebSearchCall) -> Unit) {
+    private class Listener(
+        val onTextDelta: (String) -> Unit,
+        private val onSearch: (WebSearchCall) -> Unit,
+        val onThinkingDelta: (String) -> Unit,
+    ) {
         private val reported = HashSet<String>()
         /** Items from `output_item.done`, in order: a stream may complete with an empty `output`. */
         val doneItems = ArrayList<JsonElement>()
@@ -294,6 +320,19 @@ class OpenAiResponsesClient(
                     listener.appendText(delta)
                     listener.onTextDelta(delta)
                 }
+            }
+            "response.reasoning_summary_text.delta",
+            "response.reasoning_text.delta",
+            "response.reasoning.delta",
+            -> {
+                val delta = extractReasoningDelta(type, event.data)
+                if (!delta.isNullOrEmpty()) {
+                    listener.output()
+                    listener.onThinkingDelta(delta)
+                }
+            }
+            "response.reasoning_summary_part.done" -> {
+                listener.onThinkingDelta("\n")
             }
             "response.output_item.added", "response.output_item.done" -> {
                 listener.output()
@@ -447,6 +486,25 @@ class OpenAiResponsesClient(
 
     internal companion object {
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private val REASONING_DELTA_EVENTS = setOf(
+            "response.reasoning_summary_text.delta",
+            "response.reasoning_text.delta",
+            "response.reasoning.delta",
+        )
+        private val companionJson = Json { ignoreUnknownKeys = true }
+
+        /** Extracts streaming reasoning delta text from OpenAI Responses SSE event payloads. */
+        internal fun extractReasoningDelta(eventType: String?, payload: String): String? {
+            val obj = runCatching { companionJson.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return null
+            val type = eventType ?: obj["type"]?.jsonPrimitive?.contentOrNull
+            if (type !in REASONING_DELTA_EVENTS) return null
+            val delta = obj["delta"]
+            return when (delta) {
+                is JsonPrimitive -> delta.contentOrNull
+                is JsonObject -> (delta["text"] as? JsonPrimitive)?.contentOrNull
+                else -> (obj["text"] as? JsonPrimitive)?.contentOrNull
+            }?.takeIf { it.isNotEmpty() }
+        }
 
         /** Error types that name the case better than the code beside them. */
         private val KNOWN_CODES = setOf("usage_limit_reached", "usage_not_included", "insufficient_quota")

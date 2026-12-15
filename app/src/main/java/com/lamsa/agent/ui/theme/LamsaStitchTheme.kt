@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.sp
  */
 object LamsaStitchPalette {
     // Light Mode
-    val LightBackground = Color(0xFFF9F9FB)
+    val LightBackground = Color(0xFFF8FBFF)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightPrimary = Color(0xFF5C3BFE)
-    val LightText = Color(0xFF1A1A1A)
-    val LightTextMuted = Color(0xFF6B6B76)
-    val LightBorder = Color(0xFFE6E6EE)
+    val LightPrimary = Color(0xFF0284C7)
+    val LightText = Color(0xFF0F172A)
+    val LightTextMuted = Color(0xFF475569)
+    val LightBorder = Color(0xFFDBEAFE)
 
     // Dark Mode
     val DarkBackground = Color(0xFF121212)
@@ -53,7 +53,7 @@ val LamsaStitchLightColorScheme = lightColorScheme(
     onBackground = LamsaStitchPalette.LightText,
     surface = LamsaStitchPalette.LightSurface,
     onSurface = LamsaStitchPalette.LightText,
-    surfaceVariant = Color(0xFFF1F1F6),
+    surfaceVariant = Color(0xFFE0F2FE),
     onSurfaceVariant = LamsaStitchPalette.LightTextMuted,
     outline = LamsaStitchPalette.LightBorder,
 )

@@ -36,6 +36,7 @@ object AndroidSovereignToolBridges {
         downloadsDir: File,
         http: OkHttpClient,
         capabilityGate: CapabilityAccessGate,
+        onBeforeFileModify: ((File, String) -> Unit)? = null,
     ): List<ToolModule> = listOf(
         // 3. File Workbench (ZIP / Regex / SHA-256 duplicates)
         FileWorkbenchToolModule(
@@ -131,6 +132,7 @@ object AndroidSovereignToolBridges {
         CodingPowerTools(
             workspaceRoot = workspaceDir,
             http = http,
+            onBeforeModify = onBeforeFileModify,
         ),
     )
 

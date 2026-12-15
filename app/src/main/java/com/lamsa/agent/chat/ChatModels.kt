@@ -39,10 +39,14 @@ data class ReplyExtras(
     val remembered: List<MemoryRef> = emptyList(),
     val forgotten: List<ForgottenMemory> = emptyList(),
     val planUsageLimit: Boolean = false,
+    val thinkingTrace: String? = null,
+    val checkpointId: String? = null,
+    val checkpointSummary: String? = null,
 ) {
     val isEmpty: Boolean
         get() = webSearches <= 0 && sources.isEmpty() && notice.isNullOrBlank() && usedMemories.isEmpty() &&
-            remembered.isEmpty() && forgotten.isEmpty() && !planUsageLimit
+            remembered.isEmpty() && forgotten.isEmpty() && !planUsageLimit &&
+            thinkingTrace.isNullOrBlank() && checkpointId.isNullOrBlank()
 
     val usedMemoryIds: List<Long> get() = usedMemories.map { it.id }
 
@@ -75,4 +79,8 @@ data class Conversation(
     /** Null inherits the current account-wide provider/model selection. */
     val providerMode: String? = null,
     val modelId: String? = null,
+    val isPinned: Boolean = false,
+    val cardColorHex: Long? = null,
+    val badgeColorHex: Long? = null,
+    val projectId: String? = null,
 )

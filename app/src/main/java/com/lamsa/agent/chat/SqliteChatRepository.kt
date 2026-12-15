@@ -24,9 +24,28 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
 
     override fun conversations(): Flow<List<Conversation>> = version.map {
         helper.readableDatabase.query(
-            "conversations", arrayOf("id", "title", "updated_at", "provider_mode", "model_id"), null, null, null, null, "updated_at DESC, id DESC",
+            "conversations",
+            arrayOf("id", "title", "updated_at", "provider_mode", "model_id", "is_pinned", "card_color", "badge_color", "project_id"),
+            null, null, null, null,
+            "is_pinned DESC, updated_at DESC, id DESC",
         ).use { c ->
-            buildList { while (c.moveToNext()) add(Conversation(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3), c.getString(4))) }
+            buildList {
+                while (c.moveToNext()) {
+                    add(
+                        Conversation(
+                            id = c.getLong(0),
+                            title = c.getString(1),
+                            updatedAt = c.getLong(2),
+                            providerMode = c.getString(3),
+                            modelId = c.getString(4),
+                            isPinned = c.getInt(5) != 0,
+                            cardColorHex = if (c.isNull(6)) null else c.getLong(6),
+                            badgeColorHex = if (c.isNull(7)) null else c.getLong(7),
+                            projectId = c.getString(8),
+                        ),
+                    )
+                }
+            }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -127,6 +146,39 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
     override suspend fun rename(conversationId: Long, title: String) {
         write { db ->
             db.update("conversations", ContentValues().apply { put("title", title) }, "id = ?", arrayOf(conversationId.toString()))
+        }
+    }
+
+    override suspend fun setPinned(conversationId: Long, pinned: Boolean) {
+        write { db ->
+            db.update("conversations", ContentValues().apply { put("is_pinned", if (pinned) 1 else 0) }, "id = ?", arrayOf(conversationId.toString()))
+        }
+    }
+
+    override suspend fun setCustomization(conversationId: Long, cardColorHex: Long?, badgeColorHex: Long?) {
+        write { db ->
+            db.update(
+                "conversations",
+                ContentValues().apply {
+                    if (cardColorHex == null) putNull("card_color") else put("card_color", cardColorHex)
+                    if (badgeColorHex == null) putNull("badge_color") else put("badge_color", badgeColorHex)
+                },
+                "id = ?",
+                arrayOf(conversationId.toString()),
+            )
+        }
+    }
+
+    override suspend fun setProject(conversationId: Long, projectId: String?) {
+        write { db ->
+            db.update(
+                "conversations",
+                ContentValues().apply {
+                    if (projectId.isNullOrBlank()) putNull("project_id") else put("project_id", projectId)
+                },
+                "id = ?",
+                arrayOf(conversationId.toString()),
+            )
         }
     }
 

@@ -30,7 +30,7 @@ class ChatDbSchemaMigrationTest {
                 }
             }
             assertTrue("workspace_id" in columns)
-            assertEquals(ChatDbSchema.VERSION, 11)
+            assertEquals(12, ChatDbSchema.VERSION)
         }
     }
 
@@ -136,6 +136,37 @@ class ChatDbSchemaMigrationTest {
             throw AssertionError("expected require() to fail")
         } catch (e: IllegalArgumentException) {
             assertTrue(e.message!!.contains("no migration"))
+        }
+    }
+
+    @Test
+    fun `v12 adds pinning, custom color, and project membership columns cleanly`() {
+        connection().use { db ->
+            run(db, ChatDbSchema.create - ChatDbSchema.migrations(11, 12).toSet())
+            db.createStatement().use { s ->
+                s.execute("INSERT INTO conversations (title, updated_at) VALUES ('v11 chat', 99)")
+            }
+            run(db, ChatDbSchema.migrations(11, 12))
+            val columns = mutableListOf<String>()
+            db.createStatement().use { s ->
+                s.executeQuery("PRAGMA table_info(conversations)").use { r ->
+                    while (r.next()) columns.add(r.getString("name"))
+                }
+            }
+            assertTrue("is_pinned" in columns)
+            assertTrue("card_color" in columns)
+            assertTrue("badge_color" in columns)
+            assertTrue("project_id" in columns)
+            db.createStatement().use { s ->
+                s.executeQuery("SELECT title, is_pinned, card_color, badge_color, project_id FROM conversations").use { r ->
+                    assertTrue(r.next())
+                    assertEquals("v11 chat", r.getString(1))
+                    assertEquals(0, r.getInt(2))
+                    assertEquals(null, r.getObject(3))
+                    assertEquals(null, r.getObject(4))
+                    assertEquals(null, r.getObject(5))
+                }
+            }
         }
     }
 }

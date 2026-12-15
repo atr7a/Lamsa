@@ -95,6 +95,11 @@ class SandboxTerminal(
             return TerminalResult(command, -1, "Working directory does not exist", 0L, blockedReason = "missing_dir")
         }
 
+        val sessionId = java.util.UUID.randomUUID().toString().take(8)
+        val sessionDir = runCatching {
+            java.nio.file.Files.createTempDirectory("lamsa_term_${sessionId}_").toFile()
+        }.getOrNull()
+
         return try {
             val pb = ProcessBuilder("/system/bin/sh", "-c", command)
                 .directory(canonicalDir)
@@ -113,7 +118,13 @@ class SandboxTerminal(
             }
             sensitiveKeys.forEach { env.remove(it) }
             env["LAMSA_SANDBOX"] = "1"
-            env["HOME"] = canonicalDir.absolutePath
+            env["LAMSA_SESSION_ID"] = sessionId
+            env["LAMSA_WORKSPACE"] = canonicalDir.absolutePath
+            val isolatedHome = sessionDir ?: canonicalDir
+            env["HOME"] = isolatedHome.absolutePath
+            env["TMPDIR"] = isolatedHome.absolutePath
+            env["TMP"] = isolatedHome.absolutePath
+            env["TEMP"] = isolatedHome.absolutePath
             runtimeBinDir?.let { OnDeviceRuntime.prependPath(env, it) }
 
             val process = pb.start()
@@ -124,8 +135,8 @@ class SandboxTerminal(
                 val partial = process.inputStream.readNBytes(maxOutputBytes).toString(Charsets.UTF_8)
                 val redacted = SecretRedactor.redact(partial)
                 val dur = System.currentTimeMillis() - start
-                auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout")
-                return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s]", dur, timedOut = true)
+                auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout,session=$sessionId")
+                return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s; session=$sessionId]", dur, timedOut = true)
             }
 
             val rawBytes = process.inputStream.readNBytes(maxOutputBytes + 1)
@@ -134,13 +145,16 @@ class SandboxTerminal(
             val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""
             val code = process.exitValue()
             val dur = System.currentTimeMillis() - start
-            auditLog?.record(AuditCategory.TERMINAL, "exec", command, "exit=$code", "ms=$dur")
-            TerminalResult(command, code, redacted, dur)
+            val formatted = if (code != 0 && redacted.isBlank()) "[Command exited with code $code; no output]" else redacted
+            auditLog?.record(AuditCategory.TERMINAL, "exec", command, "exit=$code", "ms=$dur,session=$sessionId")
+            TerminalResult(command, code, formatted, dur)
         } catch (e: Exception) {
             val dur = System.currentTimeMillis() - start
             val msg = SecretRedactor.redact(e.message ?: "Execution failed")
-            auditLog?.record(AuditCategory.TERMINAL, "exec_error", command, "error", msg)
+            auditLog?.record(AuditCategory.TERMINAL, "exec_error", command, "error", "session=$sessionId,$msg")
             TerminalResult(command, -1, "ERROR: $msg", dur)
+        } finally {
+            sessionDir?.let { runCatching { it.deleteRecursively() } }
         }
     }
 

@@ -8,27 +8,27 @@ import androidx.compose.ui.graphics.Color
  */
 object LamsaColors {
     val BackgroundDark = Color(0xFF0E0D1A)
-    val BackgroundLight = Color(0xFFF6F5FB)
+    val BackgroundLight = Color(0xFFF8FBFF)
     val CardDark = Color(0xFF181629)
     val CardLight = Color(0xFFFFFFFF)
     val LineDark = Color(0xFF2A2745)
-    val LineLight = Color(0xFFE4E1F0)
+    val LineLight = Color(0xFFDBEAFE)
     val TextDark = Color(0xFFECEAF7)
-    val TextLight = Color(0xFF1B1930)
+    val TextLight = Color(0xFF0F172A)
     val TextSecondaryDark = Color(0xFFA19DBE)
-    val TextSecondaryLight = Color(0xFF67647F)
+    val TextSecondaryLight = Color(0xFF475569)
     val PrimaryDark = Color(0xFF9A8CFF)
-    val PrimaryLight = Color(0xFF5B4BDB)
+    val PrimaryLight = Color(0xFF0284C7)
     val PrimarySoftDark = Color(0x299A8CFF)
-    val PrimarySoftLight = Color(0xFFECE9FD)
+    val PrimarySoftLight = Color(0xFFE0F2FE)
     val SuccessDark = Color(0xFF4FD1A5)
     val SuccessLight = Color(0xFF0F7F5E)
     val SkyCardBgDark = Color(0xFF0B2A3A)
-    val SkyCardBgLight = Color(0xFFE1F5FE)
+    val SkyCardBgLight = Color(0xFFE0F2FE)
     val SkyCardTextDark = Color(0xFFB3E5FC)
-    val SkyCardTextLight = Color(0xFF01579B)
+    val SkyCardTextLight = Color(0xFF0C4A6E)
     val SkyCardLineDark = Color(0xFF1F5675)
-    val SkyCardLineLight = Color(0xFF81D4FA)
+    val SkyCardLineLight = Color(0xFF7DD3FC)
     val DangerDark = Color(0xFFFF7A90)
     val DangerLight = Color(0xFFC2334D)
 
@@ -37,24 +37,24 @@ object LamsaColors {
     val OnPrimaryLight = Color(0xFFFFFFFF)
 }
 
-/** The approved light palette. */
+/** The approved light palette — clean white & sky-blue. */
 val LightPu = PuColors(
     dark = false,
     bg = LamsaColors.BackgroundLight,
     surface = LamsaColors.CardLight,
     line = LamsaColors.LineLight,
-    lineSoft = Color(0xFFEFEDF8),
-    inputBorder = Color(0xFFDAD7EA),
+    lineSoft = Color(0xFFEDF6FF),
+    inputBorder = Color(0xFFBAE6FD),
     text = LamsaColors.TextLight,
     textSub = LamsaColors.TextSecondaryLight,
-    text2 = Color(0xFF3A3752),
-    bubble = Color(0xFFEFEDF8),
+    text2 = Color(0xFF1E3A5F),
+    bubble = Color(0xFFE0F2FE),
     primary = LamsaColors.PrimaryLight,
     onPrimary = LamsaColors.OnPrimaryLight,
-    accent = LamsaColors.PrimaryLight,
-    accentText = Color(0xFF4A3AC4),
+    accent = Color(0xFF0EA5E9),
+    accentText = Color(0xFF0369A1),
     accentSoft = LamsaColors.PrimarySoftLight,
-    accentBorder = Color(0xFFC7C0F5),
+    accentBorder = Color(0xFF7DD3FC),
     danger = LamsaColors.DangerLight,
     dangerSoft = Color(0xFFFBE9EC),
     dangerBorder = Color(0xFFEFBFC8),
@@ -65,22 +65,22 @@ val LightPu = PuColors(
     secureSoft = Color(0xFFDDF3EB),
     secureBorder = Color(0xFFB3DFCF),
     success = LamsaColors.SuccessLight,
-    sunken = Color(0xFFF0EEF9),
-    chip = Color(0xFFF4F2FC),
-    segmentBg = Color(0xFFEFEDF8),
+    sunken = Color(0xFFF0F9FF),
+    chip = Color(0xFFF0F9FF),
+    segmentBg = Color(0xFFE0F2FE),
     segmentOn = Color(0xFFFFFFFF),
-    switchOff = Color(0xFFCFCBE4),
-    radioOff = Color(0xFF9C98B8),
-    scrim = Color(0x520E0D1A),
-    glow = LamsaColors.PrimaryLight,
-    agentDot = Color(0xFF7A6BE4),
+    switchOff = Color(0xFFCBD5E1),
+    radioOff = Color(0xFF94A3B8),
+    scrim = Color(0x520C4A6E),
+    glow = Color(0xFF0EA5E9),
+    agentDot = Color(0xFF0EA5E9),
     liveBg = LamsaColors.SkyCardBgLight,
     liveBorder = LamsaColors.SkyCardLineLight,
     liveText = LamsaColors.SkyCardTextLight,
     memory = LamsaColors.PrimaryLight,
     memorySoft = LamsaColors.PrimarySoftLight,
-    memoryText = LamsaColors.TextLight,
-    guessBg = Color(0xFFF6F4FE),
+    memoryText = Color(0xFF0C4A6E),
+    guessBg = Color(0xFFF0F9FF),
 )
 
 /** The approved dark palette. */

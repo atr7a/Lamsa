@@ -194,7 +194,7 @@ fun runCardAction(
         }
         // Stored cards are not re-validated, so the scheme is checked here too.
         is CardAction.OpenUrl -> if (action.url.startsWith("https://") || action.url.startsWith("http://")) {
-            start(context, Intent(Intent.ACTION_VIEW, Uri.parse(action.url)))
+            com.lamsa.agent.ui.chat.ChatLinks.openUrlWithChooser(context, action.url)
         }
         is CardAction.CopyText -> copyToClipboard(context, action.text)
         is CardAction.Prompt -> onPrompt(action.text)

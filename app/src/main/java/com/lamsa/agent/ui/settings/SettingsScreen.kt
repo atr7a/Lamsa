@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -234,11 +235,28 @@ fun SettingsScreen(
     val permissionMode by AppGraph.permissionMode.collectAsState()
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     val extendedCaps by settings.enabledExtendedCapabilities.collectAsState(emptySet())
+    val shizukuEnabled by settings.toolEnabled(ToolCapability.SHIZUKU_POWER).collectAsState(false)
+    val shizukuExecutor = remember { com.lamsa.agent.control.RikkaShizukuExecutor() }
+    var shizukuStatus by remember { mutableStateOf("") }
+    LaunchedEffect(resumeTick, shizukuEnabled) {
+        shizukuStatus = withContext(Dispatchers.IO) {
+            if (shizukuExecutor.isAvailable()) {
+                tr("Ready and authorized", "جاهز ومُفوّض")
+            } else {
+                shizukuExecutor.unavailableReason()
+            }
+        }
+    }
     var skillsDialog by remember { mutableStateOf(false) }
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
-        PermissionsPage(permissions, onBack = { permissionsOpen = false }, modifier = modifier)
+        PermissionsPage(
+            permissions = permissions,
+            onRefresh = { permissions = Permissions.check(context) },
+            onBack = { permissionsOpen = false },
+            modifier = modifier,
+        )
         return
     }
     if (licensesOpen) {
@@ -271,6 +289,17 @@ fun SettingsScreen(
     val notifySummary = summaryLabel(summaryMinute)
     val appearanceSummary = THEME_OPTIONS.first { it.first == theme }.second + " · " + LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second
     val privacySummary = label(SCREEN_LABELS, screenContent)
+    val advancedSummary = buildList {
+        add(label(AUTONOMY_LEVEL_LABELS, autonomyLevel))
+        add(
+            if (permissionMode != PermissionMode.ASK_ALWAYS) {
+                tr("Fast auto-run", "تشغيل سريع")
+            } else {
+                tr("Confirm edits", "تأكيد التعديلات")
+            },
+        )
+        if (shizukuEnabled) add(tr("Shizuku on", "Shizuku نشط"))
+    }.joinToString(" · ")
 
     Column(
         modifier
@@ -297,7 +326,7 @@ fun SettingsScreen(
                     SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers") },
                     SettingsPage.APPEARANCE to appearanceSummary,
                     SettingsPage.PRIVACY to privacySummary,
-                    SettingsPage.ADVANCED to tr("3 things need setup or are not active"),
+                    SettingsPage.ADVANCED to advancedSummary,
                 ),
                 onOpen = { page = it },
             )
@@ -754,10 +783,74 @@ fun SettingsScreen(
             }
             }
 
-            // Google connectors shipped (native sign-in + Drive backup): no longer listed as unavailable.
-            Section(tr("Not available on your device") + " (1)")
+            Section(tr("Shizuku power layer", "طبقة قوة Shizuku"))
             Group {
-                UnavailableRow(tr("Shizuku power tools"), tr("Requires separate setup with elevated permissions"))
+                SwitchRow(
+                    tr("Shizuku power tools", "أدوات Shizuku المتقدمة"),
+                    tr(
+                        "Direct device tap/swipe and safe shell commands through Shizuku without root.",
+                        "أوامر نظام مباشرة وتنفيذ سريع للنقرات والسحب عبر Shizuku بدون روت.",
+                    ),
+                    shizukuEnabled,
+                    first = true,
+                ) { enabled ->
+                    scope.launch {
+                        settings.setToolEnabled(ToolCapability.SHIZUKU_POWER, enabled)
+                        if (enabled) {
+                            withContext(Dispatchers.IO) {
+                                shizukuExecutor.requestPermissionIfNeeded()
+                                shizukuStatus = if (shizukuExecutor.isAvailable()) {
+                                    tr("Ready and authorized", "جاهز ومُفوّض")
+                                } else {
+                                    shizukuExecutor.unavailableReason()
+                                }
+                            }
+                        }
+                    }
+                }
+                RowDivider(false)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .testTag("shizuku_status_row")
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr("Shizuku service status", "حالة خدمة Shizuku"), fontSize = 14.5.sp, color = c.text)
+                        Text(
+                            shizukuStatus.ifBlank { tr("Checking Shizuku…", "جارٍ فحص Shizuku…") },
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = if (shizukuStatus == tr("Ready and authorized", "جاهز ومُفوّض")) c.success else c.textSub,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    PuButton(
+                        tr("Authorize", "تفويض"),
+                        {
+                            scope.launch {
+                                val msg = withContext(Dispatchers.IO) {
+                                    val backend = com.lamsa.agent.control.ShizukuBackend(shizukuExecutor) { shizukuEnabled }
+                                    val result = backend.recover()
+                                    shizukuStatus = if (shizukuExecutor.isAvailable()) {
+                                        tr("Ready and authorized", "جاهز ومُفوّض")
+                                    } else {
+                                        shizukuExecutor.unavailableReason()
+                                    }
+                                    result
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        Modifier.testTag("shizuku_authorize_button"),
+                        kind = ButtonKind.OUTLINE,
+                        height = 36.dp,
+                        radius = 12.dp,
+                        fontSize = 12,
+                    )
+                }
             }
             }
         }
@@ -1324,7 +1417,12 @@ internal fun backgroundUseNote(): String =
 
 /** Phone permissions page: each permission with what it is for and the way to grant it. */
 @Composable
-private fun PermissionsPage(permissions: List<PermissionStatus>, onBack: () -> Unit, modifier: Modifier) {
+private fun PermissionsPage(
+    permissions: List<PermissionStatus>,
+    onRefresh: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     val c = pu
     val context = LocalContext.current
     Column(modifier.fillMaxSize().background(c.bg)) {
@@ -1334,7 +1432,9 @@ private fun PermissionsPage(permissions: List<PermissionStatus>, onBack: () -> U
         ) {
             IconBtn(PuIcons.Back, tr("Back", "رجوع"), onBack)
             Text(tr("Phone permissions", "أذونات الهاتف"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-            Spacer(Modifier.width(44.dp))
+            TextButton(onClick = onRefresh, modifier = Modifier.testTag("refresh_permissions_button")) {
+                Text(tr("Refresh", "تحديث"), fontSize = 13.sp, color = c.accentText)
+            }
         }
         Column(
             Modifier
@@ -1344,7 +1444,14 @@ private fun PermissionsPage(permissions: List<PermissionStatus>, onBack: () -> U
         ) {
             Group {
                 permissions.forEachIndexed { i, p ->
-                    PermissionRow(p, first = i == 0) { Permissions.open(context, p.key) }
+                    PermissionRow(
+                        p = p,
+                        first = i == 0,
+                        onOpen = { Permissions.open(context, p.key) },
+                        onOpenAppInfo = if (p.key == PermissionKey.ACCESSIBILITY && !p.granted) {
+                            { Permissions.openAppInfo(context) }
+                        } else null,
+                    )
                 }
             }
         }
@@ -1422,10 +1529,15 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun PermissionRow(p: PermissionStatus, first: Boolean, onOpen: () -> Unit) {
+private fun PermissionRow(
+    p: PermissionStatus,
+    first: Boolean,
+    onOpen: () -> Unit,
+    onOpenAppInfo: (() -> Unit)? = null,
+) {
     val c = pu
     RowDivider(first)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (p.granted) PuIcons.Check else PuIcons.Alert,
@@ -1444,7 +1556,15 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onOpen: () -> Uni
                 )
             }
             Spacer(Modifier.width(8.dp))
-            PuButton(tr("Open", "فتح"), onOpen, kind = if (p.granted) ButtonKind.OUTLINE else ButtonKind.PRIMARY, height = 36.dp, radius = 12.dp, fontSize = 13)
+            PuButton(
+                tr("Open", "فتح"),
+                onOpen,
+                Modifier.testTag("permission_open_${p.key.name.lowercase()}"),
+                kind = if (p.granted) ButtonKind.OUTLINE else ButtonKind.PRIMARY,
+                height = 36.dp,
+                radius = 12.dp,
+                fontSize = 13,
+            )
         }
         val hint = p.hint
         if (hint != null && (!p.granted || p.key == PermissionKey.ASSISTANT)) {
@@ -1459,6 +1579,31 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onOpen: () -> Uni
                 lineHeight = 18.sp,
                 color = c.text2,
             )
+        }
+        if (onOpenAppInfo != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PuButton(
+                    tr("Allow restricted settings", "السماح بالإعدادات المقيدة"),
+                    onOpenAppInfo,
+                    Modifier.weight(1f).testTag("allow_restricted_settings_button"),
+                    kind = ButtonKind.PRIMARY,
+                    height = 38.dp,
+                    radius = 12.dp,
+                    fontSize = 12,
+                )
+                PuButton(
+                    tr("Accessibility", "إمكانية الوصول"),
+                    onOpen,
+                    Modifier.testTag("open_accessibility_button"),
+                    kind = ButtonKind.OUTLINE,
+                    height = 38.dp,
+                    radius = 12.dp,
+                    fontSize = 12,
+                )
+            }
         }
     }
 }
@@ -1755,21 +1900,5 @@ private fun HubCard(page: SettingsPage, summary: String, first: Boolean, onClick
         }
         Spacer(Modifier.width(6.dp))
         Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(16.dp))
-    }
-}
-
-/** A capability that exists in the codebase but needs setup or is not active on this build — never a fake toggle. */
-@Composable
-private fun UnavailableRow(title: String, reason: String) {
-    val c = pu
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, color = c.textSub)
-            Text(reason, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
-        }
-        Icon(PuIcons.Lock, null, tint = c.textSub, modifier = Modifier.size(16.dp))
     }
 }

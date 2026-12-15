@@ -229,8 +229,9 @@ class StdioMcpProcess(
 class LocalMcpHttpBridge(
     private val command: List<String>,
     private val workDir: File? = null,
+    private val env: Map<String, String> = emptyMap(),
 ) : Closeable {
-    private val proc = StdioMcpProcess(command, workDir)
+    private val proc = StdioMcpProcess(command, workDir, env)
     private var serverSocket: ServerSocket? = null
 
     @Volatile private var accepting = false

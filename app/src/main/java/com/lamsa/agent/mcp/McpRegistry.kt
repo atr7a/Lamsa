@@ -75,6 +75,11 @@ class McpRegistry(
     /** Drops [serverId]'s client and cached tools; returns the client so its session can be closed. */
     fun forget(serverId: String): McpClient? = synchronized(entries) { entries.remove(serverId)?.client }
 
+    /** Snapshot of already-cached discovered MCP tools across active entries without performing network calls. */
+    fun cachedToolsSnapshot(): List<ExposedTool> = synchronized(entries) {
+        entries.values.flatMap { it.tools.orEmpty() }
+    }
+
     private suspend fun toolsOf(server: McpServer): List<ExposedTool> {
         val e = entry(server)
         lock.withLock { e.tools?.takeIf { now() - e.at < ttlMs }?.let { return it } }

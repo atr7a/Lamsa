@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,15 +36,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.LiveToolBadgeEvent
-import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.app.ToolBadgeStatus
+import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.PuIcons
@@ -51,12 +55,11 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
- * Collapsible live thinking card displayed during an active agent turn:
- * - Real-time elapsed timer (`0.0s`)
- * - Current step + deduplicated step log (tool announcements covered by badges are hidden)
- * - Raw chain-of-thought stream behind a "Show raw thinking" toggle
- * - Live MCP & native tool badges with execution status + duration
- * - Instant Stop button wired to cancel the underlying OkHttp call
+ * Compact live thinking bar that expands on tap:
+ * - Starts compact (`expanded = false`) and opens on tap
+ * - Real-time phase label + elapsed timer (`0.0s`) + active tool count
+ * - Native text selection (`SelectionContainer`) plus Copy and Copy All buttons
+ * - Instant Stop button wired to cancel the active call
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,12 +73,10 @@ fun LiveThinkingTraceCard(
     if (!hasContent) return
 
     val c = pu
-    var expanded by rememberSaveable { mutableStateOf(true) }
-    var showRawThinking by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    // Tool badges already tell the tool story; step lines that only announce the same tool are dropped
-    // so the compact log and the chip row never repeat each other.
     val dedupedSteps = steps.filter { step ->
         session.toolBadges.none { it.toolName.isNotEmpty() && step.text.contains(it.toolName) }
     }
@@ -91,6 +92,39 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1fs", elapsedSec)
     val shape = RoundedCornerShape(16.dp)
+    val thinkingClean = session.thinkingText.trim()
+
+    val headerLabel = when {
+        session.isActive && session.phaseLabel.isNotBlank() && thinkingClean.isEmpty() && session.toolBadges.isEmpty() ->
+            "${session.phaseLabel} · $timerText"
+        session.isActive ->
+            tr("Thinking live · $timerText", "تفكير حي · $timerText")
+        else ->
+            tr("Thought for $timerText", "فكّر لمدة $timerText")
+    }
+
+    val fullCopyText = remember(headerLabel, thinkingClean, steps, session.toolBadges) {
+        buildString {
+            appendLine(headerLabel)
+            if (steps.isNotEmpty()) {
+                appendLine()
+                appendLine(tr("Steps:", "الخطوات:"))
+                steps.forEach { appendLine("• ${it.text}") }
+            }
+            if (session.toolBadges.isNotEmpty()) {
+                appendLine()
+                appendLine(tr("Tools:", "الأدوات:"))
+                session.toolBadges.forEach { b ->
+                    appendLine("- ${b.source} · ${b.toolName} (${b.status.name.lowercase()}, ${b.durationMs}ms)")
+                }
+            }
+            if (thinkingClean.isNotEmpty()) {
+                appendLine()
+                appendLine(tr("Reasoning:", "التفكير:"))
+                appendLine(thinkingClean)
+            }
+        }.trim()
+    }
 
     Column(
         modifier
@@ -102,6 +136,8 @@ fun LiveThinkingTraceCard(
         Row(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("live_thinking_header")
                 .clickable(role = Role.Button) { expanded = !expanded }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -113,11 +149,7 @@ fun LiveThinkingTraceCard(
                 Icon(PuIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
             }
             Text(
-                text = if (session.isActive) {
-                    tr("Thinking live · $timerText", "تفكير حي · $timerText")
-                } else {
-                    tr("Thought for $timerText", "فكّر لمدة $timerText")
-                },
+                text = headerLabel,
                 modifier = Modifier.weight(1f),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -138,8 +170,9 @@ fun LiveThinkingTraceCard(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(c.dangerSoft)
+                        .testTag("stop_thinking_button")
                         .clickable(role = Role.Button, onClick = onStop)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
                         tr("Stop", "إيقاف"),
@@ -151,7 +184,7 @@ fun LiveThinkingTraceCard(
             }
             Icon(
                 if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                contentDescription = null,
+                contentDescription = if (expanded) tr("Collapse thinking", "طي التفكير") else tr("Expand thinking", "فتح التفكير"),
                 tint = c.textSub,
                 modifier = Modifier.size(16.dp),
             )
@@ -166,103 +199,249 @@ fun LiveThinkingTraceCard(
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
 
-                if (steps.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        Icon(PuIcons.Step, contentDescription = null, tint = c.textSub, modifier = Modifier.size(15.dp))
-                        Text(
-                            tr("Working · ${steps.last().text}", "العمل · ${steps.last().text}"),
-                            modifier = Modifier.weight(1f),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = c.text2,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            tr("${steps.size} steps", "${steps.size} خطوات"),
-                            style = MonoStyle,
-                            fontSize = 11.sp,
-                            color = c.textSub,
-                        )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val copyPayload = thinkingClean.ifEmpty {
+                        steps.joinToString("\n") { "• ${it.text}" }.ifEmpty { headerLabel }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        dedupedSteps.takeLast(8).forEach { step ->
+                    TraceActionPill(
+                        label = tr("Copy", "نسخ"),
+                        onClick = { copyToClipboard(context, copyPayload) },
+                        modifier = Modifier.testTag("copy_thinking_button"),
+                    )
+                    TraceActionPill(
+                        label = tr("Copy all", "نسخ الكل"),
+                        onClick = { copyToClipboard(context, fullCopyText) },
+                        modifier = Modifier.testTag("copy_all_thinking_button"),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        tr("Long-press text to select", "اضغط مطولاً للتحديد"),
+                        fontSize = 11.sp,
+                        color = c.textSub,
+                    )
+                }
+
+                SelectionContainer {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (steps.isNotEmpty()) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Icon(PuIcons.Step, contentDescription = null, tint = c.textSub, modifier = Modifier.size(15.dp))
+                                Text(
+                                    tr("Working · ${steps.last().text}", "العمل · ${steps.last().text}"),
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.text2,
+                                )
+                                Text(
+                                    tr("${steps.size} steps", "${steps.size} خطوات"),
+                                    style = MonoStyle,
+                                    fontSize = 11.sp,
+                                    color = c.textSub,
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                dedupedSteps.takeLast(12).forEach { step ->
+                                    Text(
+                                        text = "• ${step.text}",
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = c.textSub,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (session.toolBadges.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                session.toolBadges.forEach { badge ->
+                                    ToolBadgeChip(badge)
+                                }
+                            }
+                        }
+
+                        LiveDomainsPanel(
+                            steps = steps,
+                            badges = session.toolBadges,
+                            runStartedAtMs = session.startedAtMs,
+                        )
+
+                        if (thinkingClean.isNotEmpty()) {
                             Text(
-                                text = "• ${step.text}",
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
+                                text = thinkingClean,
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                                color = c.text2,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(c.surface.copy(alpha = 0.65f))
+                                    .padding(10.dp),
+                            )
+                        } else if (session.isActive && session.toolBadges.isEmpty()) {
+                            Text(
+                                text = session.phaseLabel.ifBlank {
+                                    tr("Streaming reasoning and tool calls…", "جارٍ بث التفكير واستدعاء الأدوات…")
+                                },
+                                fontSize = 12.5.sp,
                                 color = c.textSub,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+}
 
-                if (session.toolBadges.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        session.toolBadges.forEach { badge ->
-                            ToolBadgeChip(badge)
-                        }
-                    }
-                }
+/** Post-reply compact bar holding the saved thinking trace with SelectionContainer + Copy / Copy All. */
+@Composable
+fun SavedThinkingBar(
+    thinkingTrace: String,
+    steps: List<StepLog> = emptyList(),
+    answerText: String = "",
+    modifier: Modifier = Modifier,
+) {
+    val clean = thinkingTrace.trim()
+    if (clean.isEmpty()) return
+    val c = pu
+    val context = LocalContext.current
+    var expanded by rememberSaveable(clean.hashCode()) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    val fullText = remember(clean, steps, answerText) {
+        buildString {
+            if (steps.isNotEmpty()) {
+                appendLine(tr("Steps:", "الخطوات:"))
+                steps.forEach { appendLine("• ${it.text}") }
+                appendLine()
+            }
+            appendLine(tr("Reasoning:", "التفكير:"))
+            appendLine(clean)
+            if (answerText.isNotBlank()) {
+                appendLine()
+                appendLine(tr("Reply:", "الرد:"))
+                appendLine(answerText.trim())
+            }
+        }.trim()
+    }
 
-                // Stage-3 remainder: the same real trace, organized by domain — Timeline (with the
-                // run's real start time), Terminal, Browser & search, Files, MCP, Android actions.
-                // A pane exists only when it has real activity; no pane invents data.
-                LiveDomainsPanel(
-                    steps = steps,
-                    badges = session.toolBadges,
-                    runStartedAtMs = session.startedAtMs,
-                )
-
-                if (session.thinkingText.isNotBlank()) {
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button) { showRawThinking = !showRawThinking }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            if (showRawThinking) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = c.textSub,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            tr("Show raw thinking", "إظهار التفكير الخام"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = c.textSub,
-                        )
-                    }
-                    AnimatedVisibility(visible = showRawThinking, enter = expandVertically(), exit = shrinkVertically()) {
-                        Text(
-                            text = session.thinkingText.trim(),
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            color = c.text2,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                } else if (session.isActive && session.toolBadges.isEmpty()) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.liveBg)
+            .border(1.dp, c.liveBorder, shape),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .testTag("saved_thinking_header")
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(PuIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(15.dp))
+            Text(
+                text = tr("Thinking trace", "سجل التفكير"),
+                modifier = Modifier.weight(1f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.liveText,
+            )
+            Icon(
+                if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
+                contentDescription = if (expanded) tr("Collapse thinking", "طي التفكير") else tr("Expand thinking", "فتح التفكير"),
+                tint = c.textSub,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TraceActionPill(
+                        label = tr("Copy", "نسخ"),
+                        onClick = { copyToClipboard(context, clean) },
+                        modifier = Modifier.testTag("copy_saved_thinking_button"),
+                    )
+                    TraceActionPill(
+                        label = tr("Copy all", "نسخ الكل"),
+                        onClick = { copyToClipboard(context, fullText) },
+                        modifier = Modifier.testTag("copy_all_saved_thinking_button"),
+                    )
+                    Spacer(Modifier.weight(1f))
                     Text(
-                        text = tr("Streaming reasoning and tool calls…", "جارٍ بث التفكير واستدعاء الأدوات…"),
-                        fontSize = 12.5.sp,
+                        tr("Long-press text to select", "اضغط مطولاً للتحديد"),
+                        fontSize = 11.sp,
                         color = c.textSub,
+                    )
+                }
+                SelectionContainer {
+                    Text(
+                        text = clean,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        color = c.text2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(c.surface.copy(alpha = 0.65f))
+                            .padding(10.dp),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TraceActionPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = pu
+    Box(
+        modifier
+            .heightIn(min = 32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.surface)
+            .border(1.dp, c.line, RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = c.text,
+        )
     }
 }
 

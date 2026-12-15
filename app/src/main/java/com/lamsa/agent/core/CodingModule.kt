@@ -23,6 +23,7 @@ class CodingAccess(
     val taskQueue: TaskQueueManager,
     val artifacts: ArtifactManager,
     val onPendingDiff: (PendingDiff) -> Unit = {},
+    val onBeforeModify: ((java.io.File, String) -> Unit)? = null,
 )
 
 /**
@@ -72,6 +73,8 @@ internal class CodingModule(
                 if (!gate.confirm(RiskCategory.CHANGE, summary)) {
                     ok("DECLINED by user (diff saved to review queue as ${pending.id})")
                 } else {
+                    val target = coding.workspace.resolveInProject(project, path)
+                    coding.onBeforeModify?.invoke(target, "$project/$path")
                     coding.workspace.writeFile(project, path, content)
                     ok("Wrote $project/$path (+${pending.additions} -${pending.deletions} lines)")
                 }
@@ -94,12 +97,14 @@ internal class CodingModule(
                             ok("DECLINED by user")
                         } else {
                             val res = coding.terminal.execute(dir, command)
-                            ok("exit=${res.exitCode} (${res.durationMs}ms)\n${res.output}")
+                            val body = res.output.ifBlank { "(no output)" }
+                            ok("exit=${res.exitCode}${if (res.timedOut) " timedOut=true" else ""} (${res.durationMs}ms)\n$body")
                         }
                     }
                     SandboxTerminal.PolicyCheck.Allowed -> {
                         val res = coding.terminal.execute(dir, command)
-                        ok("exit=${res.exitCode} (${res.durationMs}ms)\n${res.output}")
+                        val body = res.output.ifBlank { "(no output)" }
+                        ok("exit=${res.exitCode}${if (res.timedOut) " timedOut=true" else ""} (${res.durationMs}ms)\n$body")
                     }
                 }
             }

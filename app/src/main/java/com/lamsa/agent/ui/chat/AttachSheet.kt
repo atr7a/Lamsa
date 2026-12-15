@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -77,6 +80,7 @@ class AttachActions(
     val screen: () -> Unit,
     val file: () -> Unit,
     val folder: () -> Unit = {},
+    val project: () -> Unit = {},
     /** True while picked items are being copied in. */
     val busy: () -> Boolean,
 )
@@ -263,44 +267,64 @@ private val DOCUMENT_TYPES = arrayOf(
 )
 
 /**
- * The composer's + sheet. [onDictate] (U3) adds the in-place dictation tile that used to sit next to the
- * send button; null hides it (a confirmation card owns the answer while it is up).
+ * The composer's + sheet. Renders a clean horizontal scrollable row of actions with distinct icons.
  */
 @Composable
-fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier, onDictate: (() -> Unit)? = null) {
+fun AttachSheet(
+    actions: AttachActions,
+    modifier: Modifier = Modifier,
+    onDictate: (() -> Unit)? = null,
+    onProject: (() -> Unit)? = null,
+) {
     val c = pu
+    val ar = com.lamsa.agent.i18n.Lang.arabic
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(c.surface)
             .border(1.dp, c.line, RoundedCornerShape(18.dp))
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onDictate != null) AttachTile(PuIcons.Mic, tr("Voice dictation"), onDictate, Modifier.weight(1f))
-        AttachTile(PuIcons.Camera, tr("Camera"), actions.camera, Modifier.weight(1f))
-        AttachTile(PuIcons.Photo, tr("Album"), actions.album, Modifier.weight(1f))
-        AttachTile(PuIcons.Photo, tr("Video"), actions.video, Modifier.weight(1f))
-        AttachTile(PuIcons.File, tr("File"), actions.file, Modifier.weight(1f))
-        AttachTile(PuIcons.File, if (com.lamsa.agent.i18n.Lang.arabic) "مجلد عمل" else "Folder", actions.folder, Modifier.weight(1f))
+        if (onDictate != null) AttachTile(PuIcons.Mic, tr("Voice"), onDictate)
+        AttachTile(PuIcons.Camera, tr("Camera"), actions.camera)
+        AttachTile(PuIcons.Photo, tr("Album"), actions.album)
+        AttachTile(PuIcons.Video, if (ar) "فيديو" else "Video", actions.video)
+        AttachTile(PuIcons.File, tr("File"), actions.file)
+        AttachTile(PuIcons.Folder, if (ar) "مجلد" else "Folder", actions.folder)
+        if (onProject != null) {
+            AttachTile(PuIcons.Project, if (ar) "مشروع" else "Project", onProject)
+        }
     }
 }
 
 @Composable
-private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = pu
     Column(
         modifier
-            .height(72.dp)
+            .width(74.dp)
+            .height(68.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(c.bg)
-            .clickable(role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            .background(c.sunken)
+            .border(1.dp, c.lineSoft, RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
+        Icon(icon, contentDescription = label, tint = c.primary, modifier = Modifier.size(20.dp))
+        Text(
+            label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = c.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

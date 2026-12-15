@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,8 +51,12 @@ import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.ReadAloud
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -60,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -277,7 +283,16 @@ private fun AssistantMessage(
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        m.extras.thinkingTrace?.takeIf { it.isNotBlank() }?.let { trace ->
+            SavedThinkingBar(thinkingTrace = trace, steps = m.steps, answerText = m.text)
+        }
         if (m.steps.isNotEmpty()) StepsPanel(m.steps)
+        m.extras.checkpointId?.takeIf { it.isNotBlank() }?.let { cpId ->
+            CheckpointUndoBar(
+                checkpointId = cpId,
+                summary = m.extras.checkpointSummary.orEmpty(),
+            )
+        }
         if (m.extras.webSearches > 0) SearchLine(m.extras.webSearches)
         // Board ChatMemory: the memories this answer drew on, then what it saved, both above the answer.
         if (m.extras.usedMemories.isNotEmpty()) UsedMemoryChips(m.extras.usedMemories, onOpenMemory)
@@ -491,10 +506,98 @@ private fun NoticeLine(text: String) {
     }
 }
 
-/** "작업 n단계" — collapsed by default; expands to the step lines. */
+/** 1-tap checkpoint rollback bar shown whenever the agent modified or created files in this reply. */
+@Composable
+private fun CheckpointUndoBar(
+    checkpointId: String,
+    summary: String,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var restored by rememberSaveable(checkpointId) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (restored) pu.sunken else pu.accentSoft)
+            .border(1.dp, if (restored) pu.line else pu.accent.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+            .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            PuIcons.Check,
+            contentDescription = null,
+            tint = if (restored) pu.success else pu.accentText,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = if (restored) {
+                tr("Previous version restored", "تمت استعادة النسخة السابقة")
+            } else if (summary.isNotBlank()) {
+                tr("Checkpoint · $summary", "نقطة حفظ · $summary")
+            } else {
+                tr("Checkpoint saved", "تم حفظ نقطة استعادة")
+            },
+            modifier = Modifier.weight(1f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = pu.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!restored) {
+            Box(
+                Modifier
+                    .heightIn(min = 34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(pu.surface)
+                    .border(1.dp, pu.line, RoundedCornerShape(9.dp))
+                    .testTag("restore_checkpoint_button")
+                    .clickable(enabled = !busy, role = Role.Button) {
+                        busy = true
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                com.lamsa.agent.coding.WorkspaceCheckpointManager(context.filesDir).restore(checkpointId)
+                            }
+                            busy = false
+                            if (res != null && res.totalAffected > 0) {
+                                restored = true
+                                Toast.makeText(
+                                    context,
+                                    tr("Restored ${res.totalAffected} file(s)", "تمت استعادة ${res.totalAffected} ملفات"),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    tr("Nothing to restore for this checkpoint", "لا توجد تغييرات لاستعادتها"),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    tr("Undo edits", "تراجع عن التعديلات"),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pu.accentText,
+                )
+            }
+        }
+    }
+}
+
+/** "작업 n단계" — collapsed by default; expands to selectable and copyable step lines. */
 @Composable
 private fun StepsPanel(steps: List<StepLog>) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier
@@ -506,9 +609,10 @@ private fun StepsPanel(steps: List<StepLog>) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .heightIn(min = 44.dp)
+                .testTag("steps_panel_header")
                 .clickable(onClickLabel = if (open) tr("Collapse steps", "단계 접기") else tr("Expand steps", "단계 펼치기")) { open = !open }
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(PuIcons.Check, null, tint = pu.success, modifier = Modifier.size(16.dp))
@@ -525,21 +629,54 @@ private fun StepsPanel(steps: List<StepLog>) {
             Icon(if (open) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = pu.textSub, modifier = Modifier.size(16.dp))
         }
         AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
-            StepLines(steps, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
+            StepLines(
+                steps = steps,
+                onCopySteps = {
+                    copyToClipboard(context, steps.joinToString("\n") { "• ${it.text}" })
+                },
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun StepLines(steps: List<StepLog>, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
+private fun StepLines(
+    steps: List<StepLog>,
+    onCopySteps: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(pu.lineSoft))
-        Spacer(Modifier.height(6.dp))
-        for (s in steps) {
-            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                Icon(PuIcons.Step, null, tint = pu.textSub, modifier = Modifier.padding(top = 3.dp).size(14.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(s.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .heightIn(min = 32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(pu.sunken)
+                    .border(1.dp, pu.line, RoundedCornerShape(8.dp))
+                    .testTag("copy_steps_button")
+                    .clickable(role = Role.Button, onClick = onCopySteps)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(tr("Copy steps", "نسخ الخطوات"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+            }
+            Text(tr("Long-press text to select", "اضغط مطولاً للتحديد"), fontSize = 11.sp, color = pu.textSub)
+        }
+        SelectionContainer {
+            Column(Modifier.fillMaxWidth()) {
+                for (s in steps) {
+                    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                        Icon(PuIcons.Step, null, tint = pu.textSub, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(s.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+                    }
+                }
             }
         }
     }

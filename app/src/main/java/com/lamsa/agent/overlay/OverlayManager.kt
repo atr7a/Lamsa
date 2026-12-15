@@ -193,8 +193,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     fun hide() = onMain {
         if (!shown) return@onMain
         shown = false
-        displayManager.unregisterDisplayListener(displayListener)
-        for (v in listOfNotNull(dock, border, blocker)) runCatching { wm.removeView(v) }
+        runCatching { displayManager.unregisterDisplayListener(displayListener) }
+        for (v in listOfNotNull(dock, border, blocker)) runCatching { wm.removeViewImmediate(v) }
         dock = null
         border = null
         blocker = null
@@ -332,8 +332,16 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             for (v in views) {
                 suspendCancellableCoroutine<Unit> { cont ->
                     onMain {
-                        v.viewTreeObserver.registerFrameCommitCallback { if (cont.isActive) cont.resume(Unit) }
-                        v.invalidate()
+                        try {
+                            if (v.isAttachedToWindow && v.viewTreeObserver.isAlive) {
+                                v.viewTreeObserver.registerFrameCommitCallback { if (cont.isActive) cont.resume(Unit) }
+                                v.invalidate()
+                            } else if (cont.isActive) {
+                                cont.resume(Unit)
+                            }
+                        } catch (_: RuntimeException) {
+                            if (cont.isActive) cont.resume(Unit)
+                        }
                     }
                 }
             }
@@ -413,7 +421,15 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     /** Window metadata, without reading nodes from a dialog or keyboard that opens during handoff. */
     internal fun onHandoffWindowsChanged(windows: List<AccessibilityWindowInfo>) {
         if (handoffId == null) return
-        val next = HandoffWindows.from(windows.map { HandoffWindow(it.id, it.type, it.layer, it.frame()) })
+        val next = HandoffWindows.from(
+            windows.mapNotNull { w ->
+                try {
+                    HandoffWindow(w.id, w.type, w.layer, w.frame())
+                } catch (_: RuntimeException) {
+                    null
+                }
+            },
+        )
         if (next == handoffWindows) return
         // A dialog or keyboard can replace the controls the user had moved the bar away from.
         if (next.appIds != handoffWindows.appIds || (next.keyboard == null) != (handoffWindows.keyboard == null)) {
@@ -442,39 +458,41 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         if (handoffId == null) return
         val v = dock ?: return
         val p = dockParams ?: return
-        val metrics = wm.currentWindowMetrics
-        val display = metrics.bounds
-        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val area = Bounds(
-            display.left + insets.left, display.top + insets.top,
-            display.right - insets.right, display.bottom - insets.bottom,
-        )
-        val ime = handoffWindows.keyboard
-        val density = service.resources.displayMetrics.density
-        val minHeight = (HANDOFF_BAR_COLLAPSED_DP * density).roundToInt()
-        if (moveFrom != null) movedFrom = moveFrom
-        val usable = handoffArea(area, ime, minHeight, movedFrom)
-        // Bound the expanded instructions as well. Move needs room to uncover the previous footprint.
-        handoffSize = IntSize(
-            (usable.right - usable.left).coerceAtLeast(0),
-            handoffBarMaxHeight(usable.bottom - usable.top, minHeight),
-        )
-        if (moveFrom != null) {
-            handoffAtBottom = moveFrom.centerY <= usable.centerY
-        }
-        val controls = service.controller.lastShownControls(handoffWindows, display.width(), display.height())
-        val dialog = handoffWindows.dialog?.takeUnless { it.contains(usable) }
-        val avoid = controls.targets + listOfNotNull(dialog, movedFrom)
-        val containers = controls.containers + listOfNotNull(ime?.takeUnless { it.contains(usable) })
-        val y = handoffBarTop(
-            usable, v.width, v.height, avoid, handoffAtBottom, containers, clearance = (8 * density).roundToInt(),
-        ) - display.top
-        val x = usable.centerX - display.centerX()
-        if (p.x != x || p.y != y) {
-            p.x = x
-            p.y = y
-            update(v, p)
-        }
+        runCatching {
+            val metrics = wm.currentWindowMetrics
+            val display = metrics.bounds
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val area = Bounds(
+                display.left + insets.left, display.top + insets.top,
+                display.right - insets.right, display.bottom - insets.bottom,
+            )
+            val ime = handoffWindows.keyboard
+            val density = service.resources.displayMetrics.density
+            val minHeight = (HANDOFF_BAR_COLLAPSED_DP * density).roundToInt()
+            if (moveFrom != null) movedFrom = moveFrom
+            val usable = handoffArea(area, ime, minHeight, movedFrom)
+            // Bound the expanded instructions as well. Move needs room to uncover the previous footprint.
+            handoffSize = IntSize(
+                (usable.right - usable.left).coerceAtLeast(0),
+                handoffBarMaxHeight(usable.bottom - usable.top, minHeight),
+            )
+            if (moveFrom != null) {
+                handoffAtBottom = moveFrom.centerY <= usable.centerY
+            }
+            val controls = service.controller.lastShownControls(handoffWindows, display.width(), display.height())
+            val dialog = handoffWindows.dialog?.takeUnless { it.contains(usable) }
+            val avoid = controls.targets + listOfNotNull(dialog, movedFrom)
+            val containers = controls.containers + listOfNotNull(ime?.takeUnless { it.contains(usable) })
+            val y = handoffBarTop(
+                usable, v.width, v.height, avoid, handoffAtBottom, containers, clearance = (8 * density).roundToInt(),
+            ) - display.top
+            val x = usable.centerX - display.centerX()
+            if (p.x != x || p.y != y) {
+                p.x = x
+                p.y = y
+                update(v, p)
+            }
+        }.onFailure { Log.w(TAG, "positionHandoff failed", it) }
     }
 
     /** Recomputes flags and visibility of all windows from the current counters. Main thread only. */

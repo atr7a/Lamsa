@@ -497,86 +497,37 @@ private fun CompatibleServerFields(
     }
 
     urlError?.let { Text(it, fontSize = 12.5.sp, color = c.danger) }
-    PuButton(if (saved) tr("Saved", "تم الحفظ") else tr("Save", "حفظ"), {
-        when (val parsed = com.lamsa.agent.app.CompatibleEndpoints.parse(urlText)) {
-            is com.lamsa.agent.app.CompatibleEndpoints.Parsed.Ok -> scope.launch {
-                settings.setCompatibleBaseUrl(parsed.baseUrl)
-                settings.setCompatibleKeyForUrl(parsed.baseUrl, keyText)
-                numCtxText.toIntOrNull()?.let { settings.setOllamaNumCtx(it) }
-                if (keepAliveText.isNotBlank()) settings.setOllamaKeepAlive(keepAliveText)
-                tempText.toFloatOrNull()?.let { settings.setInferenceTemperature(it) }
-                maxTokensText.toIntOrNull()?.let { settings.setInferenceMaxTokens(it) }
-                urlText = parsed.baseUrl
-                saved = true
-                onAccountChanged()
-            }
-            com.lamsa.agent.app.CompatibleEndpoints.Parsed.NeedsHttps -> urlError = tr(
-                "Plain http works for localhost and private LAN IPs (Ollama / LM Studio). Use https for public servers.",
-                "يعمل http مع الخادم المحلي والشبكة المحلية LAN فقط. استخدم https للخوادم العامة.",
-            )
-            com.lamsa.agent.app.CompatibleEndpoints.Parsed.Invalid -> urlError =
-                tr("Enter the server address, e.g. https://integrate.api.nvidia.com/v1", "أدخل عنوان الخادم مثل https://integrate.api.nvidia.com/v1")
-        }
-    }, Modifier.fillMaxWidth(), height = 44.dp, radius = 12.dp, fontSize = 14)
-
-    PuButton(
-        if (probing) tr("Testing providers…", "اختبار المزوّدين…") else tr("Choose best saved provider", "اختيار أفضل مزوّد محفوظ"),
-        {
-            if (!probing) {
-                probing = true
-                probeStatus = tr("Testing saved endpoints. Each successful probe may consume a small amount of provider quota.", "يتم اختبار العناوين المحفوظة. قد يستهلك كل اختبار ناجح جزءاً صغيراً من رصيد المزوّد.")
-                scope.launch {
-                    data class Candidate(
-                        val url: String,
-                        val key: String,
-                        val model: String,
-                        val latency: Long,
-                        val tools: Boolean,
-                    )
-                    val candidates = mutableListOf<Candidate>()
-                    val endpoints = (savedProviders + urlText.trim()).filter(String::isNotBlank).distinct()
-                    for (endpoint in endpoints) {
-                        val candidateKey = if (endpoint == urlText.trim()) keyText.trim()
-                            else settings.compatibleKeyForUrl(endpoint)
-                        val modelsResult = apiEngine.fetchModels(endpoint, candidateKey)
-                        val modelIds = modelsResult.getOrNull().orEmpty()
-                        val candidateModel = modelIds.firstOrNull() ?: continue
-                        val probe = apiEngine.testConnectionAndToolCalling(endpoint, candidateKey, candidateModel)
-                        if (probe.ok) candidates += Candidate(
-                            endpoint, candidateKey, candidateModel, probe.latencyMs, probe.toolCallingSupported,
-                        )
-                    }
-                    val best = candidates.sortedWith(
-                        compareBy<Candidate> { if (it.tools) 0 else 1 }.thenBy { it.latency }
-                    ).firstOrNull()
-                    if (best == null) {
-                        probeStatus = tr("No saved provider passed the connection test. Check keys, model access and endpoint URLs.", "لم ينجح أي مزوّد محفوظ في اختبار الاتصال. تحقق من المفاتيح والنماذج والعناوين.")
-                    } else {
-                        settings.setCompatibleBaseUrl(best.url)
-                        settings.setCompatibleKeyForUrl(best.url, best.key)
-                        settings.setModel(best.model)
-                        urlText = best.url
-                        keyText = best.key
-                        saved = true
-                        probeStatus = tr(
-                            "Selected ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · tools=${best.tools}",
-                            "تم اختيار ${com.lamsa.agent.app.CompatibleEndpoints.displayHost(best.url)} · ${best.model} · ${best.latency}ms · الأدوات=${best.tools}",
-                        )
-                        onAccountChanged()
-                    }
-                    probing = false
-                }
-            }
-        },
-        Modifier.fillMaxWidth(),
-        height = 44.dp,
-        radius = 12.dp,
-        fontSize = 14,
-    )
-
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PuButton(
-            if (probing) tr("Working…", "جارٍ…") else tr("Fetch Models", "جلب النماذج"),
+            if (saved) tr("Saved", "تم الحفظ") else tr("Save", "حفظ"),
+            {
+                when (val parsed = com.lamsa.agent.app.CompatibleEndpoints.parse(urlText)) {
+                    is com.lamsa.agent.app.CompatibleEndpoints.Parsed.Ok -> scope.launch {
+                        settings.setCompatibleBaseUrl(parsed.baseUrl)
+                        settings.setCompatibleKeyForUrl(parsed.baseUrl, keyText)
+                        numCtxText.toIntOrNull()?.let { settings.setOllamaNumCtx(it) }
+                        if (keepAliveText.isNotBlank()) settings.setOllamaKeepAlive(keepAliveText)
+                        tempText.toFloatOrNull()?.let { settings.setInferenceTemperature(it) }
+                        maxTokensText.toIntOrNull()?.let { settings.setInferenceMaxTokens(it) }
+                        urlText = parsed.baseUrl
+                        saved = true
+                        onAccountChanged()
+                    }
+                    com.lamsa.agent.app.CompatibleEndpoints.Parsed.NeedsHttps -> urlError = tr(
+                        "Plain http works for localhost and private LAN IPs (Ollama / LM Studio). Use https for public servers.",
+                        "يعمل http مع الخادم المحلي والشبكة المحلية LAN فقط. استخدم https للخوادم العامة.",
+                    )
+                    com.lamsa.agent.app.CompatibleEndpoints.Parsed.Invalid -> urlError =
+                        tr("Enter the server address, e.g. https://integrate.api.nvidia.com/v1", "أدخل عنوان الخادم مثل https://integrate.api.nvidia.com/v1")
+                }
+            },
+            Modifier.weight(1f),
+            height = 44.dp,
+            radius = 12.dp,
+            fontSize = 14,
+        )
+        PuButton(
+            if (probing) tr("Fetching…", "جارٍ الجلب…") else tr("Fetch Models", "جلب النماذج"),
             {
                 if (!probing && urlText.isNotBlank()) {
                     probing = true
@@ -595,8 +546,8 @@ private fun CompatibleServerFields(
                                     tr("No models returned from endpoint.", "لم يُعثر على نماذج من هذا الخادم.")
                                 } else {
                                     tr(
-                                        "Fetched ${list.size} model(s): ${list.take(5).joinToString(", ")}",
-                                        "تم جلب ${list.size} نموذجاً: ${list.take(5).joinToString(", ")}",
+                                        "Fetched ${list.size} model(s). Tap a model below to select it.",
+                                        "تم جلب ${list.size} نموذجاً. اضغط على أي نموذج لاختياره.",
                                     )
                                 }
                             },
@@ -610,29 +561,48 @@ private fun CompatibleServerFields(
                 }
             },
             Modifier.weight(1f),
-            height = 40.dp,
-            radius = 10.dp,
-            fontSize = 13,
+            kind = ButtonKind.OUTLINE,
+            height = 44.dp,
+            radius = 12.dp,
+            fontSize = 14,
         )
-        PuButton(
-            tr("Test + Tools", "اختبار + أدوات"),
-            {
-                if (!probing && urlText.isNotBlank()) {
-                    probing = true
-                    probeStatus = null
-                    scope.launch {
-                        val candidateModel = fetchedModels.firstOrNull() ?: settings.model.first().ifBlank { "gpt-4o-mini" }
-                        val res = apiEngine.testConnectionAndToolCalling(urlText.trim(), keyText.trim(), candidateModel)
-                        probeStatus = "${if (res.ok) "OK" else "ERR"} (${res.latencyMs}ms, tools=${res.toolCallingSupported}): ${res.message}"
-                        probing = false
-                    }
-                }
-            },
-            Modifier.weight(1f),
-            height = 40.dp,
-            radius = 10.dp,
-            fontSize = 13,
-        )
+    }
+
+    if (fetchedModels.isNotEmpty()) {
+        val selectedModel by settings.model.collectAsState("")
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (modelId in fetchedModels.take(18)) {
+                val active = selectedModel == modelId
+                val chipShape = RoundedCornerShape(10.dp)
+                Text(
+                    modelId,
+                    Modifier
+                        .clip(chipShape)
+                        .background(if (active) c.accentSoft else Color.Transparent)
+                        .border(1.dp, if (active) c.accentBorder else c.inputBorder, chipShape)
+                        .clickable(role = Role.Button) {
+                            scope.launch {
+                                val parsed = com.lamsa.agent.app.CompatibleEndpoints.parse(urlText)
+                                if (parsed is com.lamsa.agent.app.CompatibleEndpoints.Parsed.Ok) {
+                                    settings.setCompatibleBaseUrl(parsed.baseUrl)
+                                    settings.setCompatibleKeyForUrl(parsed.baseUrl, keyText)
+                                    urlText = parsed.baseUrl
+                                    saved = true
+                                }
+                                settings.setModel(modelId)
+                                probeStatus = tr("Active model: $modelId", "النموذج النشط: $modelId")
+                                onAccountChanged()
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    fontSize = 12.sp,
+                    color = if (active) c.accentText else c.text2,
+                )
+            }
+        }
     }
 
     if (urlText.contains("11434") || urlText.contains("ollama", ignoreCase = true) || urlText.contains("1234")) {
@@ -651,7 +621,7 @@ private fun CompatibleServerFields(
     }
     if (account.compatibleBaseUrl.isNotBlank() && !account.hasModel) {
         Text(
-            tr("Next, choose a model from the model menu on the chat screen.", "الآن اختر نموذجاً من قائمة النماذج في شاشة المحادثة."),
+            tr("Next, choose a model from the list above or the model menu on the chat screen.", "الآن اختر نموذجاً من القائمة أعلاه أو من قائمة النماذج في شاشة المحادثة."),
             fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub,
         )
     }

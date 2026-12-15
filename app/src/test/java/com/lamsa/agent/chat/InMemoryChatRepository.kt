@@ -20,7 +20,13 @@ class InMemoryChatRepository(private val now: () -> Long = { System.currentTimeM
     private val nextMessageId = AtomicLong(1)
 
     override fun conversations(): Flow<List<Conversation>> =
-        data.map { d -> d.conversations.sortedWith(compareByDescending<Conversation> { it.updatedAt }.thenByDescending { it.id }) }
+        data.map { d ->
+            d.conversations.sortedWith(
+                compareByDescending<Conversation> { it.isPinned }
+                    .thenByDescending { it.updatedAt }
+                    .thenByDescending { it.id },
+            )
+        }
             .distinctUntilChanged()
 
     override fun messages(conversationId: Long): Flow<List<ChatMessage>> =
@@ -70,6 +76,22 @@ class InMemoryChatRepository(private val now: () -> Long = { System.currentTimeM
 
     override suspend fun rename(conversationId: Long, title: String) {
         data.update { d -> d.copy(conversations = d.conversations.map { if (it.id == conversationId) it.copy(title = title) else it }) }
+    }
+
+    override suspend fun setPinned(conversationId: Long, pinned: Boolean) {
+        data.update { d -> d.copy(conversations = d.conversations.map { if (it.id == conversationId) it.copy(isPinned = pinned) else it }) }
+    }
+
+    override suspend fun setCustomization(conversationId: Long, cardColorHex: Long?, badgeColorHex: Long?) {
+        data.update { d ->
+            d.copy(conversations = d.conversations.map {
+                if (it.id == conversationId) it.copy(cardColorHex = cardColorHex, badgeColorHex = badgeColorHex) else it
+            })
+        }
+    }
+
+    override suspend fun setProject(conversationId: Long, projectId: String?) {
+        data.update { d -> d.copy(conversations = d.conversations.map { if (it.id == conversationId) it.copy(projectId = projectId) else it }) }
     }
 
     private val thirdParty = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()

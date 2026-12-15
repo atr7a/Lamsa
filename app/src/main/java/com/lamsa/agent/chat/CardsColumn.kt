@@ -31,6 +31,9 @@ object CardsColumn {
         val remembered: List<MemoryRef> = emptyList(),
         val forgotten: List<ForgottenMemory> = emptyList(),
         val planUsageLimit: Boolean = false,
+        val thinkingTrace: String? = null,
+        val checkpointId: String? = null,
+        val checkpointSummary: String? = null,
     )
 
     /** Null when there is nothing to store, so the column stays NULL. */
@@ -52,6 +55,9 @@ object CardsColumn {
                         remembered = extras.remembered,
                         forgotten = extras.forgotten,
                         planUsageLimit = extras.planUsageLimit,
+                        thinkingTrace = extras.thinkingTrace,
+                        checkpointId = extras.checkpointId,
+                        checkpointSummary = extras.checkpointSummary,
                     ),
                 ),
             )
@@ -73,6 +79,17 @@ object CardsColumn {
         } catch (e: Exception) {
             return cards to ReplyExtras.NONE
         }
-        return cards to ReplyExtras(stored.searches, stored.sources, stored.notice, stored.usedMemories, stored.remembered, stored.forgotten, stored.planUsageLimit)
+        return cards to ReplyExtras(
+            stored.searches,
+            stored.sources,
+            stored.notice,
+            stored.usedMemories,
+            stored.remembered,
+            stored.forgotten,
+            stored.planUsageLimit,
+            stored.thinkingTrace,
+            stored.checkpointId,
+            stored.checkpointSummary,
+        )
     }
 }

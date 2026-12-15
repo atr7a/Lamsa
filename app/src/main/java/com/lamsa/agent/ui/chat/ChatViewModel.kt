@@ -375,6 +375,24 @@ class ChatViewModel(
         _current.value = id
     }
 
+    fun rename(id: Long, title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        scope.launch { repo.rename(id, clean) }
+    }
+
+    fun setPinned(id: Long, pinned: Boolean) {
+        scope.launch { repo.setPinned(id, pinned) }
+    }
+
+    fun setCustomization(id: Long, cardColorHex: Long?, badgeColorHex: Long?) {
+        scope.launch { repo.setCustomization(id, cardColorHex, badgeColorHex) }
+    }
+
+    fun setProject(id: Long, projectId: String?) {
+        scope.launch { repo.setProject(id, projectId) }
+    }
+
     /** Deletes a conversation; a run inside it is stopped, and the screen falls back to a new chat. */
     fun delete(id: Long) {
         if (runner.running.value && runner.activeConversation.value == id) runner.stop()

@@ -33,9 +33,19 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
 
     /** As above, with a [budget] that another thread may extend or stop while the read runs. */
     fun snapshot(displayWidth: Int, displayHeight: Int, density: Float, budget: ReadBudget): ScreenSnapshot {
-        val windows = service.windows
+        val windows = try {
+            service.windows
+        } catch (_: RuntimeException) {
+            null
+        }.orEmpty()
         // What each window covers, for the windows below it.
-        val covers = windows.map { w -> w.layer to (if (coversBelow(w)) regionRects(w) else emptyList()) }
+        val covers = windows.mapNotNull { w ->
+            try {
+                w.layer to (if (coversBelow(w)) regionRects(w) else emptyList())
+            } catch (_: RuntimeException) {
+                null
+            }
+        }
         val appRoots = ArrayList<UiNode>()
         val otherRoots = ArrayList<UiNode>()
         val systemIds = HashSet<Int>()
@@ -45,32 +55,37 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         var activeIsSystem = false
         var keyboard = false
         for (w in windows) {
-            // The keyboard only matters as a flag; its keys would shift every element index.
-            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                keyboard = true
+            try {
+                // The keyboard only matters as a flag; its keys would shift every element index.
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    keyboard = true
+                    continue
+                }
+                if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                val root = w.root ?: continue
+                val pkg = root.packageName?.toString()
+                val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
+                if (pkg == OWN_PACKAGE) {
+                    if (isApp) ownApp = true
+                    continue
+                }
+                if (w.isActive && activePackage == null) {
+                    activePackage = pkg
+                    activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+                }
+                if (isApp && firstAppPackage == null) firstAppPackage = pkg
+                val wLayer = w.layer
+                val above = covers.filter { it.first > wLayer }.flatMap { it.second }
+                val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget) ?: continue
+                // App windows first (keeping their order), then system windows such as the status bar.
+                if (isApp) {
+                    appRoots.add(node)
+                } else {
+                    otherRoots.add(node)
+                    systemIds.add(w.id)
+                }
+            } catch (_: RuntimeException) {
                 continue
-            }
-            if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
-            val root = w.root ?: continue
-            val pkg = root.packageName?.toString()
-            val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
-            if (pkg == OWN_PACKAGE) {
-                if (isApp) ownApp = true
-                continue
-            }
-            if (w.isActive && activePackage == null) {
-                activePackage = pkg
-                activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
-            }
-            if (isApp && firstAppPackage == null) firstAppPackage = pkg
-            val above = covers.filter { it.first > w.layer }.flatMap { it.second }
-            val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget)
-            // App windows first (keeping their order), then system windows such as the status bar.
-            if (isApp) {
-                appRoots.add(node)
-            } else {
-                otherRoots.add(node)
-                systemIds.add(w.id)
             }
         }
         val packageName = activePackage ?: firstAppPackage
@@ -122,7 +137,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         width: Int,
         height: Int,
         budget: ReadBudget,
-    ): UiNode {
+    ): UiNode? = try {
         val r = Rect()
         n.getBoundsInScreen(r)
         val bounds = Bounds(r.left, r.top, r.right, r.bottom)
@@ -132,10 +147,11 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         val children = ArrayList<UiNode>()
         // A hidden view off the screen (a pre-laid-out page, an off-screen pager tab) shows nothing below it.
         if (!(offScreen && !visibleToUser) && !budget.spent()) {
-            for (i in 0 until n.childCount) {
+            val count = runCatching { n.childCount }.getOrDefault(0)
+            for (i in 0 until count) {
                 if (budget.truncated) break
-                val c = n.getChild(i) ?: continue
-                children.add(convert(c, windowId, path + i, above, width, height, budget))
+                val c = runCatching { n.getChild(i) }.getOrNull() ?: continue
+                convert(c, windowId, path + i, above, width, height, budget)?.let { children.add(it) }
             }
         }
         var uncovered: Bounds? = null
@@ -146,12 +162,12 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             if (part == null) covered = true else if (part != shown) uncovered = part
         }
         // Lists offer forward / down only while there is more to see, so these say whether the list goes on.
-        val acts = if (n.isScrollable) n.actionList else emptyList()
+        val acts = if (n.isScrollable) runCatching { n.actionList }.getOrDefault(emptyList()) else emptyList()
         val down = AccessibilityAction.ACTION_SCROLL_DOWN in acts
         val up = AccessibilityAction.ACTION_SCROLL_UP in acts
         val right = AccessibilityAction.ACTION_SCROLL_RIGHT in acts
         val left = AccessibilityAction.ACTION_SCROLL_LEFT in acts
-        return UiNode(
+        UiNode(
             windowId = windowId,
             path = path,
             className = n.className?.toString(),
@@ -174,11 +190,13 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             moreBefore = up || left || AccessibilityAction.ACTION_SCROLL_BACKWARD in acts,
             horizontal = (left || right) && !(up || down),
             visibleToUser = visibleToUser,
-            hasRange = n.rangeInfo != null,
+            hasRange = runCatching { n.rangeInfo != null }.getOrDefault(false),
             uncovered = uncovered,
             covered = covered,
             children = children,
         )
+    } catch (_: RuntimeException) {
+        null
     }
 
     /**
@@ -186,24 +204,28 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
      * deepest node of the same class and about the same size at its position (see [NodeMatch]); null if none.
      */
     fun resolve(node: UiNode): AccessibilityNodeInfo? {
-        val window = service.windows.firstOrNull { it.id == node.windowId } ?: return null
-        val root = window.root ?: return null
-        var cur: AccessibilityNodeInfo? = root
-        for (i in node.path) {
-            cur = cur?.getChild(i)
-            if (cur == null) break
+        return try {
+            val window = service.windows?.firstOrNull { it.id == node.windowId } ?: return null
+            val root = window.root ?: return null
+            var cur: AccessibilityNodeInfo? = root
+            for (i in node.path) {
+                cur = runCatching { cur?.getChild(i) }.getOrNull()
+                if (cur == null) break
+            }
+            if (cur != null && matchesAtPath(cur, node)) return cur
+            findByPosition(root, node, 0, MAX_SEARCH_DEPTH)?.first
+        } catch (_: RuntimeException) {
+            null
         }
-        if (cur != null && matchesAtPath(cur, node)) return cur
-        return findByPosition(root, node, 0, MAX_SEARCH_DEPTH)?.first
     }
 
     private fun boundsOf(n: AccessibilityNodeInfo): Bounds {
         val r = Rect()
-        n.getBoundsInScreen(r)
+        runCatching { n.getBoundsInScreen(r) }
         return Bounds(r.left, r.top, r.right, r.bottom)
     }
 
-    private fun matchesAtPath(live: AccessibilityNodeInfo, node: UiNode): Boolean =
+    private fun matchesAtPath(live: AccessibilityNodeInfo, node: UiNode): Boolean = try {
         NodeMatch.atPath(
             node,
             live.className?.toString(),
@@ -212,16 +234,21 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             live.contentDescription?.toString(),
             boundsOf(live),
         )
+    } catch (_: RuntimeException) {
+        false
+    }
 
     /** The deepest match under [n] and its depth; only subtrees containing the element's centre are searched. */
     private fun findByPosition(n: AccessibilityNodeInfo, node: UiNode, depth: Int, maxDepth: Int): Pair<AccessibilityNodeInfo, Int>? {
         val b = boundsOf(n)
         if (!b.isEmpty && !b.containsPoint(node.bounds.centerX, node.bounds.centerY)) return null
+        val cls = runCatching { n.className?.toString() }.getOrNull()
         var best: Pair<AccessibilityNodeInfo, Int>? =
-            if (NodeMatch.byPosition(node, n.className?.toString(), b)) n to depth else null
+            if (NodeMatch.byPosition(node, cls, b)) n to depth else null
         if (depth >= maxDepth) return best
-        for (i in 0 until n.childCount) {
-            val c = n.getChild(i) ?: continue
+        val count = runCatching { n.childCount }.getOrDefault(0)
+        for (i in 0 until count) {
+            val c = runCatching { n.getChild(i) }.getOrNull() ?: continue
             val found = findByPosition(c, node, depth + 1, maxDepth) ?: continue
             if (best == null || found.second > best.second) best = found
         }
