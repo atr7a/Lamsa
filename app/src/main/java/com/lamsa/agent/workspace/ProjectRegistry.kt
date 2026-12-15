@@ -19,7 +19,7 @@ data class SidebarProject(
     val path: String,
     val createdAt: Long,
     val customInstructions: String = "",
-    val colorHex: Long = DEFAULT_COLOR_HEX,
+    val colorHex: Long = ProjectRegistry.DEFAULT_COLOR_HEX,
 )
 
 /** One attached doc/link/repo of a [SidebarProject]. */
