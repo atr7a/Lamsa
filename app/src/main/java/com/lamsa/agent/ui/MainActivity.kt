@@ -3,6 +3,7 @@ package com.lamsa.agent.ui
 import com.lamsa.agent.understand.UnderstandScheduler
 import com.lamsa.agent.understand.UnderstandText
 import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.ui.chat.ProjectEditorDialog
 import android.Manifest
 import android.content.Context
 import android.content.Intent
