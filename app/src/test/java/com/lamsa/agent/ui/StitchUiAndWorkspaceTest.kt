@@ -9,15 +9,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StitchUiAndWorkspaceTest {
-    @Test fun stitchThemeDefinesExactMinimalLightAndDarkPalettes() {
-        assertEquals(0xFFF9F9FB.toInt(), StitchColors.LightBackground.toArgb())
-        assertEquals(0xFF5C3BFE.toInt(), StitchColors.LightPrimary.toArgb())
+    @Test
+    fun stitchThemeDefinesExactMinimalLightAndDarkPalettes() {
+        assertEquals(0xFFF8FBFF.toInt(), StitchColors.LightBackground.toArgb())
+        assertEquals(0xFF0284C7.toInt(), StitchColors.LightPrimary.toArgb())
         assertEquals(0xFF121212.toInt(), StitchColors.DarkBackground.toArgb())
         assertEquals(0xFF8C7BFF.toInt(), StitchColors.DarkPrimary.toArgb())
         assertTrue(StitchMotion.STANDARD_MS in 200..300)
     }
 
-    @Test fun stitchDrawerIncludesProjectsMcpHubAndSettings() {
+    @Test
+    fun stitchDrawerIncludesProjectsMcpHubAndSettings() {
         val names = StitchDrawerDestination.entries.map { it.labelEn }
         assertTrue(names.contains("Projects"))
         assertTrue(names.contains("MCP Hub"))
