@@ -79,7 +79,7 @@ data class McpCatalogEntry(
  * ConnectorsScreen successfully performs tools/list; self-hosted projects are recipes, not connections.
  */
 object MassiveMcpCatalog {
-    const val TARGET_CATALOG_SIZE = 34
+    const val TARGET_CATALOG_SIZE = 44
 
     private val entriesInternal: List<McpCatalogEntry> = listOf(
         // Native Kotlin features already shipped inside Lamsa. These are not remote MCP servers.
@@ -224,6 +224,50 @@ object MassiveMcpCatalog {
             keywords = listOf("github", "issue", "pr", "pull request", "gist", "commit", "release"),
             sampleTools = listOf("search_repositories", "get_file_contents", "list_issues"),
             icon = "🐙", sourceRepository = "https://github.com/github/github-mcp-server",
+        ),
+        McpCatalogEntry(
+            id = "remote_vercel",
+            name = "Vercel Official MCP",
+            description = "Manage Vercel deployments, domains, build logs and projects via OAuth.",
+            endpointUrl = "https://mcp.vercel.com",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("vercel", "deploy", "nextjs", "preview", "logs", "نشر", "سيرفر"),
+            sampleTools = listOf("list_projects", "list_deployments", "get_deployment_build_logs"),
+            icon = "▲",
+        ),
+        McpCatalogEntry(
+            id = "remote_figma",
+            name = "Figma Official MCP",
+            description = "Inspect Figma frames, design tokens, components and layout specs directly.",
+            endpointUrl = "https://mcp.figma.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("figma", "design", "ui", "ux", "tokens", "تصميم", "فيجما"),
+            sampleTools = listOf("get_design_context", "get_variable_defs", "get_screenshot"),
+            icon = "🎨",
+        ),
+        McpCatalogEntry(
+            id = "remote_neon",
+            name = "Neon Postgres MCP",
+            description = "Serverless Postgres branches, SQL queries and schema migrations via OAuth.",
+            endpointUrl = "https://mcp.neon.tech/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DATA_SCIENCE, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("neon", "postgres", "sql", "database", "branch", "قاعدة بيانات"),
+            sampleTools = listOf("list_projects", "run_sql", "describe_table_schema"),
+            icon = "🗄️",
+        ),
+        McpCatalogEntry(
+            id = "remote_paypal",
+            name = "PayPal Official MCP",
+            description = "PayPal orders, invoices and payment links (mutating actions remain confirmation-gated).",
+            endpointUrl = "https://mcp.paypal.com/mcp",
+            transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("paypal", "payments", "invoices", "orders"),
+            sampleTools = listOf("list_invoices", "get_order"),
+            icon = "💳",
         ),
         McpCatalogEntry(
             id = "remote_linear",
@@ -375,6 +419,50 @@ object MassiveMcpCatalog {
         ),
 
         // Open-source reference servers / community implementations. The Android client cannot launch stdio.
+        McpCatalogEntry(
+            id = "host_postgres",
+            name = "PostgreSQL MCP",
+            description = "Read-only schema inspection and SQL queries. Host behind Streamable HTTP.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DATA_SCIENCE, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("postgres", "postgresql", "sql", "database", "query"),
+            sampleTools = listOf("query"),
+            sourceRepository = "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/postgres",
+            selfHostedOnly = true, icon = "🐘",
+        ),
+        McpCatalogEntry(
+            id = "host_docker",
+            name = "Docker MCP",
+            description = "Manage containers, images, compose stacks and logs via a hosted HTTP bridge.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("docker", "container", "compose", "logs", "devops"),
+            sampleTools = listOf("list_containers", "get_container_logs"),
+            sourceRepository = "https://github.com/docker/mcp-servers",
+            selfHostedOnly = true, icon = "🐳",
+        ),
+        McpCatalogEntry(
+            id = "host_slack",
+            name = "Slack MCP",
+            description = "Read channels, search threads and post messages (confirmation-gated). Host via HTTP.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.PRODUCTIVITY, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("slack", "chat", "channels", "messages", "team"),
+            sampleTools = listOf("slack_list_channels", "slack_post_message"),
+            sourceRepository = "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/slack",
+            selfHostedOnly = true, icon = "💬",
+        ),
+        McpCatalogEntry(
+            id = "host_firebase",
+            name = "Firebase MCP",
+            description = "Inspect Firestore, Auth, Crashlytics and Hosting. Host via Streamable HTTP.",
+            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
+            category = McpCatalogCategory.DEVELOPER, requiresAuth = true, autoEnabled = false,
+            keywords = listOf("firebase", "firestore", "auth", "android", "crashlytics"),
+            sampleTools = listOf("firestore_get_documents", "auth_get_users"),
+            sourceRepository = "https://github.com/firebase/firebase-tools",
+            selfHostedOnly = true, icon = "🔥",
+        ),
         McpCatalogEntry(
             id = "host_filesystem",
             name = "Filesystem MCP",

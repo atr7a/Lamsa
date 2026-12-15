@@ -488,11 +488,13 @@ private fun CompatibleServerFields(
     val apiEngine = remember { com.lamsa.agent.model.UnifiedMultiApiEngine() }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f)) {
-            CompatibleField(tempText, { tempText = it; saved = false }, "temperature (0.0 - 2.0)", secret = false)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr("Temperature (0.0 - 2.0)", "درجة الإبداع (Temperature)"), fontSize = 11.sp, color = c.textSub)
+            CompatibleField(tempText, { tempText = it; saved = false }, "0.2", secret = false)
         }
-        Box(Modifier.weight(1f)) {
-            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "max_tokens (4096)", secret = false)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr("Max Tokens", "الحد الأقصى للتوكنز (Max Tokens)"), fontSize = 11.sp, color = c.textSub)
+            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "4096", secret = false)
         }
     }
 

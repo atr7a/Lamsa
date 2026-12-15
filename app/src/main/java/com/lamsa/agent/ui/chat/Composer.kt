@@ -180,18 +180,20 @@ private fun ModeSelector() {
     ) {
         ModeChip(
             selected = mode == AgentMode.PLAN,
+            icon = PuIcons.Route,
             label = tr("PLAN", "\uc9c0\uc2dc"),
             contentDescription = tr("Plan mode: read-only research and planning", "\uacc4\ud68d"),
             onClick = { AppGraph.agentMode.value = AgentMode.PLAN },
-            selectedColor = c.primary,
+            selectedColor = c.accent,
             unselectedColor = c.bg,
         )
         ModeChip(
             selected = mode == AgentMode.BUILD,
+            icon = PuIcons.Bolt,
             label = tr("BUILD", "\uc2e4\ud589"),
             contentDescription = tr("Build mode: executes with tools", "\uc2e4\ud589"),
             onClick = { AppGraph.agentMode.value = AgentMode.BUILD },
-            selectedColor = c.text,
+            selectedColor = c.primary,
             unselectedColor = c.bg,
         )
     }
@@ -200,6 +202,7 @@ private fun ModeSelector() {
 @Composable
 private fun ModeChip(
     selected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     contentDescription: String,
     onClick: () -> Unit,
@@ -207,20 +210,30 @@ private fun ModeChip(
     unselectedColor: Color,
 ) {
     val c = pu
-    Box(
+    val chipShape = RoundedCornerShape(14.dp)
+    Row(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) selectedColor else unselectedColor)
+            .clip(chipShape)
+            .background(if (selected) selectedColor.copy(alpha = 0.22f) else unselectedColor)
+            .border(1.dp, if (selected) selectedColor else c.lineSoft, chipShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
-            .padding(horizontal = 10.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) selectedColor else c.textSub,
+            modifier = Modifier.size(13.dp),
+        )
         Text(
             label,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             lineHeight = 14.sp,
             fontFamily = PlexSans,
-            color = if (selected) c.surface else c.textSub,
+            color = if (selected) c.text else c.textSub,
         )
     }
 }

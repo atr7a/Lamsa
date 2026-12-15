@@ -435,13 +435,13 @@ internal object ArabicStrings {
             "أدخل عبارة مرور النسخة. تُعاد المهارات إلى الخزنة وتُطبَّق مفاتيح المزودين.",
         // Native Google connection (AuthorizationClient) + private appDataFolder backup.
         "Google authorization did not complete. Make sure Google Play services is up to date and try again" to
-            "لم تتم تفويض Google. تأكد من تحديث خدمات Google Play ثم أعد المحاولة",
+            "لم يتم تفويض Google. تأكد من تحديث خدمات Google Play ثم أعد المحاولة",
         "Could not verify the Google account. Try connecting again" to "تعذّر التحقق من حساب Google. أعد المحاولة",
         "Google needs reauthorization. Connect it again under Connectors" to "يحتاج Google إلى إعادة تفويض. أعد الاتصال من Connectors",
         "Connecting…" to "جارٍ الاتصال…",
         "Lamsa asks Google for these permissions, and only these: read your mail to search and read it, create drafts and send only after you confirm, a private hidden backup space on your Drive that other apps and your normal Drive view cannot see, and read-only access to Drive files when you ask about them." to
             "يطلب لمسة من Google هذه الأذونات فقط: قراءة بريدك للبحث والقراءة، إنشاء مسودات والإرسال بعد تأكيدك، مساحة نسخ خاصّة مخفية في Drive لا تراها التطبيقات الأخرى، وقراءة ملفات Drive للقراءة فقط عندما تسأل عنها.",
-        "Advanced: use your own OAuth client (Desktop app) ›" to "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطر مكتب) ›",
+        "Advanced: use your own OAuth client (Desktop app) ›" to "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطح مكتب) ›",
         "Skills, conversation index and PIN-sealed keys into Lamsa's private hidden Drive space." to
             "المهارات وفهرس المحادثات والمفاتيح المختومة إلى مساحة لمسة الخاصّة المخفية في Drive.",
         "A backup exists" to "يوجد نسخة احتياطية",
@@ -458,6 +458,39 @@ internal object ArabicStrings {
             "هذه النسخة من إصدار لمسة آخر؛ لا يمكن تطبيقها بأمان.",
         "The backup contains unsafe skill names; it was not applied." to
             "النسخة تحتوي أسماء مهارات غير آمنة؛ لم يتم تطبيقها.",
+// UI polish & missing screen translations
+        "Connections" to "الموصلات",
+        "Connect Google" to "ربط حساب Google",
+        "Add your own" to "إضافة خادمك المخصّص",
+        "Built into Lamsa" to "مدمجة داخل لمسة",
+        "Built-in" to "مدمجة",
+        "Open-source MCP catalogue" to "كتالوج MCP مفتوح المصدر",
+        "Hosted endpoint · connection is tested on add" to "خادم مستضاف · يُختبر الاتصال عند الإضافة",
+        "Hosted endpoint · sign-in or credentials may be required" to "خادم مستضاف · قد يتطلب تسجيل دخول أو مفتاح API",
+        "Open-source project · requires a hosted HTTP endpoint" to "مشروع مفتوح المصدر · يتطلب استضافة عبر HTTP",
+        "Developer & Git" to "المطورون وGit",
+        "Data & DB" to "البيانات والقواعد",
+        "Productivity" to "الإنتاجية",
+        "Docs & Search" to "الوثائق والبحث",
+        "Web & Scraping" to "الويب",
+        "Portable API Key Vault (AES-256-GCM)" to "خزنة مفاتيح API المحمولة (AES-256-GCM)",
+        "Seal Vault" to "ختم الخزنة",
+        "PIN or Passphrase (min 4 chars)" to "رمز PIN أو عبارة مرور (4 أحرف على الأقل)",
+        "Choose best saved provider" to "اختيار أفضل مزوّد محفوظ تلقائياً",
+        "Ask with the photo" to "اسأل عن الصورة…",
+        "Video" to "فيديو",
+        "Album" to "معرض الصور",
+        "Camera" to "كاميرا",
+        "Project" to "مشروع",
+        "Ideas for this screen" to "أفكار لهذه الشاشة",
+        "Normal" to "عادي",
+        "Slow" to "بطيء",
+        "Install from link" to "تثبيت من الرابط",
+        "Search anthropics/skills, pdf, kotlin…" to "ابحث في anthropics/skills أو pdf أو kotlin…",
+        "Asks before sending messages or mail, calling, posting, or changing alarms and wallpaper. A call, alarm or timer you asked for yourself, or a text you dictated word for word, goes ahead without asking. Off: still confirms in tasks that read SMS or outside content." to
+            "يسأل قبل إرسال الرسائل أو البريد، أو الاتصال، أو النشر، أو تغيير المنبه والخلفية. عند الإيقاف: يستمر في التأكيد عند قراءة SMS أو المحتوى الخارجي.",
+        "The AI judges from the screen whether a step pays, sends or deletes, and asks you then. Off: keyword checks only." to
+            "يقيّم الذكاء الاصطناعي من الشاشة ما إذا كانت الخطوة تتضمن دفعاً أو إرسالاً أو حذفاً ويسألك حينها. عند الإيقاف: يعتمد على فحص الكلمات المفتاحية فقط.",
     )
     fun translate(english: String): String? = values[english]
 }

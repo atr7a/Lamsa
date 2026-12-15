@@ -1080,7 +1080,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        for (src in filtered) {
+                        val installedSlugs = installedSkills.map { it.slug }.toSet()
+                        for (src in filtered.filterNot { it.slug in installedSlugs }) {
                             Column(
                                 Modifier
                                     .fillMaxWidth()

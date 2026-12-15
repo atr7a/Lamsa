@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -74,9 +75,11 @@ import com.lamsa.agent.connectors.GoogleOAuth
 import com.lamsa.agent.connectors.verificationLabel
 import com.lamsa.agent.mcp.McpException
 import com.lamsa.agent.mcp.MassiveMcpCatalog
+import com.lamsa.agent.mcp.McpCatalogCategory
 import com.lamsa.agent.mcp.McpTransportKind
 import com.lamsa.agent.mcp.McpPreset
 import com.lamsa.agent.mcp.McpServer
+import com.lamsa.agent.ui.theme.BrandIconBadge
 import com.lamsa.agent.ui.theme.ButtonKind
 import com.lamsa.agent.ui.theme.IconBtn
 import com.lamsa.agent.ui.theme.PlexSans
@@ -269,6 +272,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             Card {
                 AccountRow(
                     letter = "G",
+                    brandKey = "google",
                     title = "Google",
                     sub = google?.takeIf { it.connected }?.let { tr("Connected", "연결됨") + (it.email?.let { e -> " · $e" } ?: "") } ?: tr("Read mail and drafts · search Drive", "메일 읽기·초안 · 드라이브 검색"),
                     button = if (google?.connected == true) tr("Manage", "관리") else tr("Connect", "연결"),
@@ -280,6 +284,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     val presetUrl = preset.url
                     AccountRow(
                         letter = preset.title.take(1),
+                        brandKey = preset.key,
                         title = preset.title,
                         sub = when {
                             presetUrl == null -> tr("Coming soon", "준비 중")
@@ -314,6 +319,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 nativeTools.forEachIndexed { i, entry ->
                     AccountRow(
                         letter = entry.icon,
+                        brandKey = entry.id,
                         title = entry.name,
                         sub = entry.description,
                         button = tr("Built-in", "مدمجة"),
@@ -324,7 +330,31 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            val mcpCatalog = MassiveMcpCatalog.entries.filter { it.transport != McpTransportKind.LOCAL_KOTLIN }
+            var selectedMcpFilter by remember { mutableStateOf<McpCatalogCategory?>(null) }
+            val mcpCatalogAll = MassiveMcpCatalog.entries
+                .filter { it.transport != McpTransportKind.LOCAL_KOTLIN }
+                .sortedWith(compareBy<com.lamsa.agent.mcp.McpCatalogEntry> { it.selfHostedOnly }.thenBy {
+                    when (it.category) {
+                        McpCatalogCategory.DEVELOPER -> 0
+                        McpCatalogCategory.DATA_SCIENCE -> 1
+                        McpCatalogCategory.PRODUCTIVITY -> 2
+                        McpCatalogCategory.DOCS_RESEARCH -> 3
+                        else -> 4
+                    }
+                })
+            val mcpCatalog = if (selectedMcpFilter == null) {
+                mcpCatalogAll
+            } else {
+                mcpCatalogAll.filter { it.category == selectedMcpFilter }
+            }
+            val filterOptions = listOf(
+                null to tr("All", "الكل"),
+                McpCatalogCategory.DEVELOPER to tr("Developer & Git", "المطورون وGit"),
+                McpCatalogCategory.DATA_SCIENCE to tr("Data & DB", "البيانات والقواعد"),
+                McpCatalogCategory.PRODUCTIVITY to tr("Productivity", "الإنتاجية"),
+                McpCatalogCategory.DOCS_RESEARCH to tr("Docs & Search", "الوثائق والبحث"),
+                McpCatalogCategory.WEB_BROWSER to tr("Web & Scraping", "الويب"),
+            )
             SectionLabel(tr("Open-source MCP catalogue", "كتالوج MCP مفتوح المصدر"), top = 8)
             Text(
                 tr(
@@ -336,12 +366,39 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 lineHeight = 18.sp,
                 color = c.textSub,
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                filterOptions.forEach { (cat, label) ->
+                    val active = selectedMcpFilter == cat
+                    val chipShape = RoundedCornerShape(14.dp)
+                    Box(
+                        Modifier
+                            .clip(chipShape)
+                            .background(if (active) c.accent.copy(alpha = 0.22f) else c.surface)
+                            .border(1.dp, if (active) c.accent else c.lineSoft, chipShape)
+                            .clickable(role = Role.Button) { selectedMcpFilter = cat }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) c.accentText else c.textSub,
+                        )
+                    }
+                }
+            }
             Card {
                 mcpCatalog.forEachIndexed { i, entry ->
                     val connected = entry.endpointUrl?.let { address -> servers.firstOrNull { it.url == address } }
                     val actionKey = "catalog:" + entry.id
                     AccountRow(
                         letter = entry.icon,
+                        brandKey = entry.id,
                         title = entry.name,
                         sub = when {
                             entry.selfHostedOnly -> tr(
@@ -379,6 +436,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     custom.forEachIndexed { i, s ->
                         AccountRow(
                             letter = s.name.take(1).uppercase(),
+                            brandKey = s.id + "_" + s.name,
                             title = s.name,
                             sub = listOfNotNull(if (s.enabled) status[s.id] else tr("Off", "꺼짐"), s.url.removePrefix("https://")).joinToString(" · "),
                             button = tr("Manage", "관리"),
@@ -587,6 +645,7 @@ private fun AccountRow(
     enabled: Boolean = true,
     loading: Boolean = false,
     dim: Boolean = false,
+    brandKey: String = "",
     onClick: () -> Unit,
 ) {
     val c = pu
@@ -596,9 +655,11 @@ private fun AccountRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
-            Text(letter, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (dim) c.textSub else c.text)
-        }
+        BrandIconBadge(
+            brandKey = brandKey.ifBlank { title },
+            fallbackGlyph = letter,
+            dim = dim,
+        )
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
             Text(sub, fontSize = 12.5.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -765,7 +826,7 @@ private fun GoogleDialog(
                 )
                 if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
                 Text(
-                    tr("Advanced: use your own OAuth client (Desktop app) ›", "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطر مكتب) ›"),
+                    tr("Advanced: use your own OAuth client (Desktop app) ›", "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطح مكتب) ›"),
                     fontSize = 12.5.sp,
                     color = c.accentText,
                     modifier = Modifier.clickable { advanced = !advanced }.padding(vertical = 2.dp),

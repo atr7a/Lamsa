@@ -21,7 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,36 +37,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.R
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.i18n.Lang
-import com.lamsa.agent.skills.LoadedSkill
 import com.lamsa.agent.skills.GitHubSkillSourceRegistry
+import com.lamsa.agent.skills.LoadedSkill
 import com.lamsa.agent.skills.SkillInstaller
-import com.lamsa.agent.ui.theme.pu
+import com.lamsa.agent.ui.theme.IconBtn
+import com.lamsa.agent.ui.theme.LamsaNeonColors
+import com.lamsa.agent.ui.theme.PlexMono
+import com.lamsa.agent.ui.theme.PuIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import androidx.compose.ui.res.stringResource
-import com.lamsa.agent.R
 
 private data class SkillEntry(
-    val glyph: String,
+    val icon: ImageVector,
     val titleEn: String,
     val titleAr: String,
     val detailEn: String,
     val detailAr: String,
+    val toolsBadge: String,
     val prompt: String,
     val tint: Color,
 )
 
 @Composable
 fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Modifier = Modifier) {
-    val c = pu
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ar = Lang.arabic
@@ -81,10 +88,10 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     var showUrlDialog by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
     var statusBanner by remember { mutableStateOf<String?>(null) }
+    var previewSkill by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     fun refreshSkills() {
         customSkills = installer.listInstalled()
-        // Migrate skills installed by older app versions so slash commands see every on-disk SKILL.md.
         val vaultSlugs = GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).map { it.slug }.toSet()
         customSkills.filterNot { it.name in vaultSlugs }.forEach { skill ->
             runCatching {
@@ -102,7 +109,6 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
 
     fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
         val installed = installer.installMarkdown(rawMarkdown)
-        // Keep the legacy Skills screen and the live slash-command registry on the same installed skill.
         GitHubSkillSourceRegistry.createCustomSkill(
             slug = installed.skill.name,
             title = installed.skill.name,
@@ -113,7 +119,6 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
         )
         return installed
     }
-
 
     LaunchedEffect(Unit) {
         Lang.loadPersistedLocale(context)
@@ -139,90 +144,146 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     }
 
     val skills = listOf(
-        SkillEntry("⌘", "Software engineering", "هندسة البرمجيات", "Plan, build, debug and review projects", "تخطيط المشاريع وبناؤها وتصحيحها ومراجعتها", "Act as my software engineering assistant. Inspect the current project and its files before proposing or applying changes. Explain risks and verify every change.", Color(0xFF9B5CFF)),
-        SkillEntry("▤", "Files & workspace", "الملفات ومساحة العمل", "Search, organize, edit and package files", "البحث عن الملفات وتنظيمها وتحريرها وتجميعها", "Help me inspect and organize my project files. Show exact paths and preview changes before destructive operations.", Color(0xFFE5A33B)),
-        SkillEntry("◎", "Research & web", "البحث والويب", "Research sources and compare evidence", "البحث في المصادر ومقارنة الأدلة", "Research this topic using current, credible sources. Separate verified facts from inference and cite the evidence.", Color(0xFF38BDF8)),
-        SkillEntry("✎", "Writing & content", "الكتابة وصناعة المحتوى", "Draft, refine and structure original content", "كتابة المحتوى وصقله وتنظيمه", "Help me create original, well-structured content. Match the intended audience and avoid generic filler or fabricated claims.", Color(0xFFB58AFF)),
-        SkillEntry("▧", "Image understanding", "فهم الصور", "Read screenshots and extract visible details", "قراءة لقطات الشاشة واستخراج التفاصيل الظاهرة", "Analyze the image I provide. Describe only what is visible, distinguish uncertainty, and do not invent text or interface elements.", Color(0xFF45C78A)),
-        SkillEntry("▣", "Device operations", "التحكم بالجهاز", "Operate Android with screen-state verification", "تنفيذ مهام Android مع التحقق من حالة الشاشة", "Help me complete the requested Android task. Inspect the current screen, identify exact controls, act one step at a time, and verify each important result before continuing.", Color(0xFF55A6E8)),
+        SkillEntry(
+            icon = PuIcons.Terminal,
+            titleEn = "Software Engineering Agent",
+            titleAr = "وكيل هندسة البرمجيات",
+            detailEn = "Inspect codebase, plan surgical diffs, and verify changes",
+            detailAr = "فحص المشروع، تخطيط التعديلات الجراحية، والتحقق من الكود",
+            toolsBadge = "Patch · Grep · Git",
+            prompt = "Act as my software engineering assistant. Inspect the current project and its files before proposing or applying changes. Explain risks and verify every change.",
+            tint = Color(0xFFA855F7),
+        ),
+        SkillEntry(
+            icon = PuIcons.Folder,
+            titleEn = "Workspace & File Workbench",
+            titleAr = "إدارة الملفات ومساحة العمل",
+            detailEn = "Search, organize, compress ZIP, and detect SHA-256 duplicates",
+            detailAr = "البحث، التنظيم، ضغط ZIP، وكشف التكرارات بالبصمة",
+            toolsBadge = "Glob · ZIP · SHA-256",
+            prompt = "Help me inspect and organize my project files. Show exact paths and preview changes before destructive operations.",
+            tint = Color(0xFFF59E0B),
+        ),
+        SkillEntry(
+            icon = PuIcons.Search,
+            titleEn = "Deep Web & Docs Research",
+            titleAr = "البحث العميق والوثائق",
+            detailEn = "Cross-check live documentation and cite verified sources",
+            detailAr = "استخراج الوثائق الحية ومقارنة الأدلة مع ذكر المصادر",
+            toolsBadge = "WebFetch · Context7",
+            prompt = "Research this topic using current, credible sources. Separate verified facts from inference and cite the evidence.",
+            tint = Color(0xFF38BDF8),
+        ),
+        SkillEntry(
+            icon = PuIcons.Lines,
+            titleEn = "Technical Writing & Specs",
+            titleAr = "الكتابة التقنية وصناعة المحتوى",
+            detailEn = "Draft structured specs, PRs, and bilingual documentation",
+            detailAr = "صياغة المواصفات، تقارير الأخطاء، والمحتوى المنظم",
+            toolsBadge = "Markdown · DOCX · PDF",
+            prompt = "Help me create original, well-structured content. Match the intended audience and avoid generic filler or fabricated claims.",
+            tint = Color(0xFFC084FC),
+        ),
+        SkillEntry(
+            icon = PuIcons.Camera,
+            titleEn = "UI & Screenshot Inspector",
+            titleAr = "فاحص الصور ولقطات الشاشة",
+            detailEn = "Extract OCR text, UI bugs, and layout issues from screenshots",
+            detailAr = "قراءة لقطات الشاشة واستخراج الأخطاء والتفاصيل الظاهرة",
+            toolsBadge = "Vision · OCR · 0..1000",
+            prompt = "Analyze the image I provide. Describe only what is visible, distinguish uncertainty, and do not invent text or interface elements.",
+            tint = Color(0xFF34D399),
+        ),
+        SkillEntry(
+            icon = PuIcons.Phone,
+            titleEn = "Android Device Operator",
+            titleAr = "التحكم الذكي بالجهاز",
+            detailEn = "Execute Android actions with screen verification & risk guard",
+            detailAr = "تنفيذ مهام أندرويد خطوة بخطوة مع فحص الأمان",
+            toolsBadge = "Accessibility · Shizuku",
+            prompt = "Help me complete the requested Android task. Inspect the current screen, identify exact controls, act one step at a time, and verify each important result before continuing.",
+            tint = Color(0xFF60A5FA),
+        ),
     )
 
     Column(
         modifier
             .fillMaxSize()
-            .background(c.bg)
+            .background(LamsaNeonColors.ObsidianBg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(if (ar) "رجوع" else "Back", color = c.accent) }
+            IconBtn(PuIcons.Back, if (ar) "رجوع" else "Back", onBack, tint = LamsaNeonColors.TextPrimary)
             Spacer(Modifier.weight(1f))
-            // Instant in-app AR | EN UI language toggle (does not change phone system locale)
             Row(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(c.surface)
-                    .border(1.dp, c.line, RoundedCornerShape(999.dp))
+                    .background(LamsaNeonColors.GlassCard)
+                    .border(1.dp, LamsaNeonColors.GlassBorder, RoundedCornerShape(999.dp))
                     .clickable { Lang.setUiLanguage(context, !ar) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = if (ar) "AR | EN" else "EN | AR",
-                    color = c.accent,
+                    color = LamsaNeonColors.NeonLavender,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
         }
 
-        Text(if (ar) "مكتبة المهارات" else "Skills library", color = c.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text(
-            text = if (ar) "مسارات عمل جاهزة مع دعم استيراد مهارات SKILL.md محلياً أو عبر رابط مباشر." else "Ready workflows plus instant local/URL SKILL.md import.",
-            color = c.textSub,
+            if (ar) "مكتبة المهارات" else "Skills Library",
+            color = LamsaNeonColors.TextPrimary,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = if (ar) "مسارات عمل وكيل حقيقية مع دعم استيراد مهارات SKILL.md محلياً أو عبر رابط مباشر." else "Real agent workflows plus instant local/URL SKILL.md import.",
+            color = LamsaNeonColors.TextSecondary,
             fontSize = 13.sp,
-            lineHeight = 20.sp,
+            lineHeight = 19.sp,
         )
 
-        // Import from Device (SAF) & Download from HTTPS URL buttons
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val btnShape = RoundedCornerShape(14.dp)
             Box(
                 Modifier
                     .weight(1f)
                     .clip(btnShape)
-                    .background(c.accent.copy(alpha = 0.16f))
-                    .border(1.dp, c.accent.copy(alpha = 0.45f), btnShape)
+                    .background(LamsaNeonColors.NeonViolet.copy(alpha = 0.22f))
+                    .border(1.dp, LamsaNeonColors.NeonLavender.copy(alpha = 0.55f), btnShape)
                     .clickable { filePicker.launch(arrayOf("text/*", "application/octet-stream")) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (ar) "+ استيراد من جهازي" else "+ Import File", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (ar) "+ استيراد من جهازي" else "+ Import File", color = LamsaNeonColors.NeonLavender, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Box(
                 Modifier
                     .weight(1f)
                     .clip(btnShape)
-                    .background(c.surface)
-                    .border(1.dp, c.line, btnShape)
+                    .background(LamsaNeonColors.GlassCard)
+                    .border(1.dp, LamsaNeonColors.GlassBorder, btnShape)
                     .clickable { showUrlDialog = true }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (ar) "↓ تحميل من رابط" else "↓ From URL", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (ar) "↓ تحميل من رابط" else "↓ From URL", color = LamsaNeonColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
         statusBanner?.let { banner ->
-            Text(banner, color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(banner, color = LamsaNeonColors.NeonLavender, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
 
-        // Installed Custom SKILL.md cards
         if (customSkills.isNotEmpty()) {
             Text(
                 text = if (ar) "المهارات المثبّتة (${customSkills.size})" else "Installed Skills (${customSkills.size})",
-                color = c.accent,
+                color = LamsaNeonColors.NeonLavender,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -232,20 +293,31 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     Modifier
                         .fillMaxWidth()
                         .clip(shape)
-                        .background(c.surface)
-                        .border(1.dp, c.accent.copy(alpha = 0.4f), shape)
-                        .clickable { onChoose("Apply skill '${custom.name}':\n${custom.instructions}") }
+                        .background(LamsaNeonColors.GlassCard)
+                        .border(1.dp, LamsaNeonColors.NeonViolet.copy(alpha = 0.45f), shape)
+                        .clickable { previewSkill = custom.name to custom.instructions }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(LamsaNeonColors.NeonViolet.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(PuIcons.Sparkle, contentDescription = null, tint = LamsaNeonColors.NeonLavender, modifier = Modifier.size(20.dp))
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(custom.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(custom.name, color = LamsaNeonColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            custom.description.ifBlank { custom.sourcePath },
-                            color = c.textSub,
+                            custom.description.ifBlank { if (ar) "مهارة SKILL.md مخصّصة" else "Custom SKILL.md workflow" },
+                            color = LamsaNeonColors.TextSecondary,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     TextButton(
@@ -261,49 +333,106 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             }
         }
 
-        // Built-in Skills
+        Text(
+            text = if (ar) "وكلاء المهارات المدمجون" else "Built-in Agent Workflows",
+            color = LamsaNeonColors.TextSecondary,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+
         skills.forEach { skill ->
             val shape = RoundedCornerShape(18.dp)
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(c.surface)
-                    .border(1.dp, c.line, shape)
-                    .clickable { onChoose(skill.prompt) }
-                    .padding(16.dp),
+                    .background(LamsaNeonColors.GlassCard)
+                    .border(1.dp, LamsaNeonColors.GlassBorder, shape)
+                    .clickable { previewSkill = (if (ar) skill.titleAr else skill.titleEn) to skill.prompt }
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(skill.tint.copy(alpha = 0.14f)),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(skill.tint.copy(alpha = 0.16f))
+                        .border(1.dp, skill.tint.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(skill.glyph, color = skill.tint, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Icon(skill.icon, contentDescription = null, tint = skill.tint, modifier = Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (ar) skill.titleAr else skill.titleEn, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (ar) skill.detailAr else skill.detailEn, color = c.textSub, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(if (ar) skill.titleAr else skill.titleEn, color = LamsaNeonColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (ar) skill.detailAr else skill.detailEn, color = LamsaNeonColors.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(
+                        text = skill.toolsBadge,
+                        color = skill.tint,
+                        fontSize = 10.5.sp,
+                        fontFamily = PlexMono,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
-                Text("›", color = c.accent, fontSize = 24.sp)
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LamsaNeonColors.NeonViolet.copy(alpha = 0.22f))
+                        .clickable { onChoose(skill.prompt) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(if (ar) "تشغيل" else "Run", color = LamsaNeonColors.NeonLavender, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
     }
 
+    previewSkill?.let { (title, instructions) ->
+        AlertDialog(
+            onDismissRequest = { previewSkill = null },
+            containerColor = LamsaNeonColors.GlassCard,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(title, color = LamsaNeonColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(instructions, color = LamsaNeonColors.TextSecondary, fontSize = 12.5.sp, lineHeight = 19.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    previewSkill = null
+                    onChoose(instructions)
+                }) {
+                    Text(if (ar) "تفعيل في المحادثة" else "Activate in Chat", color = LamsaNeonColors.NeonLavender, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewSkill = null }) {
+                    Text(if (ar) "إغلاق" else "Close", color = LamsaNeonColors.TextSecondary)
+                }
+            },
+        )
+    }
+
     if (showUrlDialog) {
         AlertDialog(
             onDismissRequest = { showUrlDialog = false },
-            title = { Text(if (ar) "تحميل مهارة SKILL.md من رابط" else "Download SKILL.md from URL") },
+            containerColor = LamsaNeonColors.GlassCard,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(if (ar) "تحميل مهارة SKILL.md من رابط" else "Download SKILL.md from URL", color = LamsaNeonColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
-                    placeholder = { Text(stringResource(R.string.skill_url_placeholder)) },
+                    placeholder = { Text(stringResource(R.string.skill_url_placeholder), color = LamsaNeonColors.TextSecondary) },
                     singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = LamsaNeonColors.TextPrimary,
+                        unfocusedTextColor = LamsaNeonColors.TextPrimary,
+                        focusedBorderColor = LamsaNeonColors.NeonLavender,
+                        unfocusedBorderColor = LamsaNeonColors.GlassBorder,
+                    ),
                 )
             },
             confirmButton = {
@@ -326,12 +455,12 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                         }
                     },
                 ) {
-                    Text(if (ar) "تثبيت" else "Install")
+                    Text(if (ar) "تثبيت" else "Install", color = LamsaNeonColors.NeonLavender, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUrlDialog = false }) {
-                    Text(if (ar) "إلغاء" else "Cancel")
+                    Text(if (ar) "إلغاء" else "Cancel", color = LamsaNeonColors.TextSecondary)
                 }
             },
         )
