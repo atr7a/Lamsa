@@ -8,11 +8,11 @@ import androidx.compose.ui.graphics.Color
  */
 object LamsaColors {
     val BackgroundDark = Color(0xFF0E0D1A)
-    val BackgroundLight = Color(0xFFF8FBFF)
+    val BackgroundLight = Color(0xFFFFFFFF)
     val CardDark = Color(0xFF181629)
-    val CardLight = Color(0xFFFFFFFF)
+    val CardLight = Color(0xFFF4FAFF)
     val LineDark = Color(0xFF2A2745)
-    val LineLight = Color(0xFFDBEAFE)
+    val LineLight = Color(0xFFBAE6FD)
     val TextDark = Color(0xFFECEAF7)
     val TextLight = Color(0xFF0F172A)
     val TextSecondaryDark = Color(0xFFA19DBE)
@@ -37,14 +37,14 @@ object LamsaColors {
     val OnPrimaryLight = Color(0xFFFFFFFF)
 }
 
-/** The approved light palette — clean white & sky-blue. */
+/** The approved light palette — clean white & light sky-blue. */
 val LightPu = PuColors(
     dark = false,
     bg = LamsaColors.BackgroundLight,
     surface = LamsaColors.CardLight,
     line = LamsaColors.LineLight,
-    lineSoft = Color(0xFFEDF6FF),
-    inputBorder = Color(0xFFBAE6FD),
+    lineSoft = Color(0xFFE0F2FE),
+    inputBorder = Color(0xFF7DD3FC),
     text = LamsaColors.TextLight,
     textSub = LamsaColors.TextSecondaryLight,
     text2 = Color(0xFF1E3A5F),
@@ -69,8 +69,8 @@ val LightPu = PuColors(
     chip = Color(0xFFF0F9FF),
     segmentBg = Color(0xFFE0F2FE),
     segmentOn = Color(0xFFFFFFFF),
-    switchOff = Color(0xFFCBD5E1),
-    radioOff = Color(0xFF94A3B8),
+    switchOff = Color(0xFFBAE6FD),
+    radioOff = Color(0xFF7DD3FC),
     scrim = Color(0x520C4A6E),
     glow = Color(0xFF0EA5E9),
     agentDot = Color(0xFF0EA5E9),

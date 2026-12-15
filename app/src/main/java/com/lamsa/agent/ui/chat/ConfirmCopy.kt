@@ -31,7 +31,7 @@ fun confirmCopy(category: RiskCategory, summary: String): ConfirmCopy {
             question = tr("Move $total file${if (total == 1) "" else "s"} to the trash?", "파일 ${total}개를 휴지통으로 옮길까요?"),
             details = paths + listOfNotNull(if (extra > 0) tr("$extra more", "외 ${extra}개") else null),
             monoDetails = true,
-            note = tr("Moves them to the app's trash folder (.PhoneUseTrash). You can restore them later.", "앱 휴지통 폴더(.PhoneUseTrash)로 옮겨요. 나중에 되돌릴 수 있어요."),
+            note = tr("Moves them to the app's trash folder (.LamsaTrash). You can restore them later.", "앱 휴지통 폴더(.LamsaTrash)로 옮겨요. 나중에 되돌릴 수 있어요."),
             allowLabel = tr("Move to trash", "휴지통으로 옮기기"),
         )
     }
@@ -99,11 +99,34 @@ fun confirmCopy(category: RiskCategory, summary: String): ConfirmCopy {
         )
     }
     val details = listOf(summary.trim()).filter { it.isNotEmpty() }
+    val lower = summary.lowercase()
+    val isDownload = lower.contains("download") || lower.contains("fetch") || lower.contains("install") ||
+        lower.contains("pip ") || lower.contains("http://") || lower.contains("https://") ||
+        lower.contains("تحميل") || lower.contains("تنزيل")
+    val actionNote = when {
+        isDownload -> tr(
+            "Downloads or installs external content into Lamsa workspace only after your approval.",
+            "سيتم تنزيل أو تثبيت هذا المحتوى داخل مساحة عمل Lamsa فقط بعد موافقتك.",
+        )
+        category == RiskCategory.DELETE -> tr(
+            "This permanently removes or trashes the target item. Review the path above before allowing.",
+            "سيؤدي هذا الأمر إلى حذف العنصر المحدد؛ راجع المسار أعلاه قبل القبول.",
+        )
+        category == RiskCategory.SECURITY -> tr(
+            "Affects app settings, permissions, or account access. Nothing changes unless you allow.",
+            "يمسّ إعدادات التطبيق أو الصلاحيات أو الحساب؛ لن يتغير شيء دون موافقتك.",
+        )
+        category == RiskCategory.CHANGE -> tr(
+            "Modifies a device or app configuration. Confirm if you want Lamsa to apply it.",
+            "يعدّل إعداداً في الهاتف أو التطبيق؛ وافق إذا كنت تريد تطبيقه الآن.",
+        )
+        else -> null
+    }
     return when (category) {
-        RiskCategory.MONEY -> ConfirmCopy(tr("Confirm payment", "결제 확인"), tr("This leads to a payment. Continue?", "결제로 이어지는 동작이에요. 진행할까요?"), details, false, null, tr("Allow payment", "결제 허용"))
-        RiskCategory.SECURITY -> ConfirmCopy(tr("Confirm security action", "보안 확인"), tr("This affects your account or permissions. Continue?", "계정·권한에 관한 동작이에요. 진행할까요?"), details, false, null, tr("Allow", "허용"))
-        RiskCategory.DELETE -> ConfirmCopy(tr("Confirm delete", "삭제 확인"), tr("This deletes something. Continue?", "지우는 동작이에요. 진행할까요?"), details, false, null, tr("Allow delete", "삭제 허용"))
-        RiskCategory.SEND -> ConfirmCopy(tr("Confirm send", "전송 확인"), tr("Send it as is?", "이대로 보낼까요?"), details, false, null, tr("Send", "보내기"))
-        RiskCategory.CHANGE -> ConfirmCopy(tr("Confirm change", "변경 확인"), tr("This changes a phone setting. Go ahead?", "폰 설정을 바꿔요. 이대로 할까요?"), details, false, null, tr("Continue", "진행"))
+        RiskCategory.MONEY -> ConfirmCopy(tr("Confirm payment", "결제 확인"), tr("This leads to a payment. Continue?", "결제로 이어지는 동작이에요. 진행할까요?"), details, false, actionNote, tr("Allow payment", "결제 허용"))
+        RiskCategory.SECURITY -> ConfirmCopy(tr("Confirm security action", "보안 확인"), tr("This affects your account or permissions. Continue?", "계정·권한에 관한 동작이에요. 진행할까요?"), details, false, actionNote, tr("Allow", "허용"))
+        RiskCategory.DELETE -> ConfirmCopy(tr("Confirm delete", "삭제 확인"), tr("This deletes something. Continue?", "지우는 동작이에요. 진행할까요?"), details, false, actionNote, tr("Allow delete", "삭제 허용"))
+        RiskCategory.SEND -> ConfirmCopy(tr("Confirm send", "전송 확인"), tr("Send it as is?", "이대로 보낼까요?"), details, false, actionNote, tr("Send", "보내기"))
+        RiskCategory.CHANGE -> ConfirmCopy(tr("Confirm change", "변경 확인"), tr("This changes a phone setting. Go ahead?", "폰 설정을 바꿔요. 이대로 할까요?"), details, false, actionNote, tr("Continue", "진행"))
     }
 }
