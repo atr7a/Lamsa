@@ -11,10 +11,10 @@ class LamsaStitchThemeTest {
 
     @Test
     fun lightAndDarkPalettesMatchStitchSpecification() {
-        assertEquals(Color(0xFFF9F9FB), LamsaStitchPalette.LightBackground)
+        assertEquals(Color(0xFFF8FBFF), LamsaStitchPalette.LightBackground)
         assertEquals(Color(0xFFFFFFFF), LamsaStitchPalette.LightSurface)
-        assertEquals(Color(0xFF5C3BFE), LamsaStitchPalette.LightPrimary)
-        assertEquals(Color(0xFF1A1A1A), LamsaStitchPalette.LightText)
+        assertEquals(Color(0xFF0284C7), LamsaStitchPalette.LightPrimary)
+        assertEquals(Color(0xFF0F172A), LamsaStitchPalette.LightText)
 
         assertEquals(Color(0xFF121212), LamsaStitchPalette.DarkBackground)
         assertEquals(Color(0xFF1E1E1E), LamsaStitchPalette.DarkSurface)
