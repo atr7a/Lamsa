@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#182536"/><stop offset="1" stop-color="#080b12"/></linearGradient><radialGradient id="r"><stop stop-color="#a99bff" stop-opacity=".35"/><stop offset="1" stop-color="#a99bff" stop-opacity="0"/></radialGradient></defs><rect width="1200" height="630" fill="url(#g)"/><circle cx="1000" cy="60" r="430" fill="url(#r)"/><rect x="84" y="82" width="70" height="70" rx="20" fill="#a5f1d0"/><path d="M102 98h10v31c0 5 3 8 8 8 5 0 9-4 13-9V98h10v43h-10v-8c-4 6-9 9-16 9-10 0-15-6-15-16V98Z" fill="#0a1114"/><text x="84" y="260" fill="#a5f1d0" font-family="Arial,sans-serif" font-size="24" letter-spacing="7">OPEN-SOURCE · ANDROID · AI AGENT</text><text x="80" y="390" fill="#f4f6fb" font-family="Arial,sans-serif" font-size="108" font-weight="700">LAMSA</text><text x="86" y="460" fill="#aebccc" font-family="Arial,sans-serif" font-size="34">An open AI workspace for Android.</text><text x="86" y="555" fill="#8291a3" font-family="Arial,sans-serif" font-size="22">lamsa-agent.cv  ·  Developed by atr7a</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E0D1A"/>
+      <stop offset="100%" stop-color="#120F22"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="80%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#9A8CFF" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#6F61E8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0E0D1A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect x="84" y="84" width="76" height="76" rx="22" fill="#181629" stroke="#6F61E8" stroke-width="2.5"/>
+  <path d="M104 108h36M104 122h24M104 136h15" fill="none" stroke="#9A8CFF" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="140" cy="136" r="4" fill="#4FD1A5"/>
+  <text x="182" y="132" fill="#ECEAF7" font-family="Inter, Arial, sans-serif" font-size="34" font-weight="700">Lamsa</text>
+  <text x="84" y="242" fill="#4FD1A5" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="4">OPEN-SOURCE · ANDROID AI &amp; CODING AGENT</text>
+  <text x="82" y="346" fill="#ECEAF7" font-family="Inter, Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2">LAMSA</text>
+  <text x="86" y="418" fill="#A19DBE" font-family="Inter, Arial, sans-serif" font-size="32">Plan &amp; Build · 45+ MCP Connectors · Arabic &amp; English</text>
+  <rect x="86" y="472" width="235" height="44" rx="22" fill="#231F3B" stroke="#2A2745"/>
+  <text x="110" y="501" fill="#9A8CFF" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">lamsa-agent.cv</text>
+  <text x="348" y="501" fill="#A19DBE" font-family="Inter, Arial, sans-serif" font-size="20">github.com/atr7a/Lamsa · MIT License</text>
+</svg>

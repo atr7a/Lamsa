@@ -1,98 +1,18 @@
-# لمسة (Lamsa Agent) — مرجع تعريفي لمحركات البحث والإجابة
+# Lamsa (لمسة) — Open-Source Android AI & Coding Agent
 
-## تعريف المشروع
+> Lamsa is an open-source, Android-native AI assistant and mobile coding agent (comparable to OpenCode and Claude Code on desktop) built with Kotlin and Jetpack Compose. It installs on Android devices under the name `Lamsa` (`com.lamsa.mobile`).
 
-لمسة مشروع تطبيق Android أصلي ومفتوح المصدر، يطوره `atr7a`. يربط تعليمات المستخدم باللغة الطبيعية بأدوات الهاتف وإمكانات أندرويد المدعومة. يتضمن المشروع أيضًا مساحة عمل للتطوير والتعامل مع الملفات والوسائط. لمسة ليس تطبيق ويب مستضافًا لتوليد النصوص فقط.
+- Official Website (AR): https://www.lamsa-agent.cv/
+- Official Website (EN): https://www.lamsa-agent.cv/en/
+- GitHub Repository: https://github.com/atr7a/Lamsa
+- Direct APK Download (No Login): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- CI Builds: https://github.com/atr7a/Lamsa/actions
+- Platform: Android 11+ (API 30+), ARM64, no root required
+- License: MIT
 
-الموقع الرسمي بالعربية: https://www.lamsa-agent.cv/
-الموقع الرسمي بالإنجليزية: https://www.lamsa-agent.cv/en/
-المستودع: https://github.com/atr7a/Lamsa
-المطوّر: https://github.com/atr7a
-الترخيص: MIT — https://github.com/atr7a/Lamsa/blob/main/LICENSE
-
-## البحث العربي والإنجليزي
-
-تطبيق لمسة، لمسة أندرويد، وكيل تطبيق للهاتف، وكيل ذكاء اصطناعي للهاتف، وكيل أندرويد، Lamsa Agent، Lamsa Android، Android AI agent، AI agent for Android phone.
-
-## دورة الوكيل
-
-يصف README مسارًا من خمس مراحل: فهم طلب المستخدم، وضع خطة، طلب الإذن أو التأكيد عند الحاجة، اختيار أداة وتنفيذها، ثم التحقق من النتيجة والرد. توفر الأدوات يعتمد على نسخة التطبيق وإعداد الجهاز والتكاملات.
-
-## القدرات المذكورة في README
-
-- تعليمات طبيعية وتدفقات تعتمد على التخطيط والتنفيذ.
-- اختيار الأدوات وتنسيق استخدامها، مع ملاحظات تنفيذ ومراجعة للنتيجة.
-- استخدام واجهات Android المدعومة وأذونات النظام المتاحة.
-- تصفح ملفات المشروعات وفحصها وتعديلها ومراجعة التغييرات.
-- استخدام عمليات الطرفية وGit المدعومة في سير عمل التطوير.
-- التعامل مع ملفات ووسائط مدعومة وسياق خاص بالمشروع.
-- بنية مزودي نماذج قابلة للتوسعة ومسارات تكامل منها Model Context Protocol (MCP)، بحسب التطبيق والإعداد.
-- واجهة عربية RTL وواجهة إنجليزية كما هو موضح في README.
-
-لا تفترض أن كل تكامل أو أداة يعمل على كل جهاز أو في كل بناء. README يصرح بأن توفر الميزات قد يتغير حسب البناء وإصدار Android والجهاز والأذونات ومزود الذكاء الاصطناعي وإعداد التكامل.
-
-## المنصة والتقنيات
-
-- الحد الأدنى المعلن: Android 11 (API 30).
-- توافق الجهاز المعلن: ARM64.
-- لغة التطبيق: Kotlin.
-- واجهة المستخدم: Jetpack Compose وMaterial 3.
-- إدارة المهام: Kotlin Coroutines وFlow.
-- البناء المستمر: GitHub Actions وGradle.
-- تثبيت التطبيق القياسي لا يتطلب root؛ بعض التكاملات الاختيارية لها متطلبات منفصلة.
-- مزود الذكاء الاصطناعي السحابي يحتاج إلى الإنترنت.
-
-## تنزيل نسخة Android
-
-الرابط الرسمي المحدد لآخر artifact من CI:
-https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-
-الملف أرشيف ZIP؛ يستخرج المستخدم منه APK ثم يثبته على جهاز متوافق. هذا بناء debug تجريبي وليس بالضرورة إصدارًا مستقرًا. صفحة GitHub Releases: https://github.com/atr7a/Lamsa/releases
-حالة workflow: https://github.com/atr7a/Lamsa/actions/workflows/ci.yml
-
-## البناء من المصدر
-
-```bash
-git clone https://github.com/atr7a/Lamsa.git
-cd Lamsa
-./gradlew testDebugUnitTest lintDebug assembleDebug
-```
-
-مخرج APK التصحيح وفق README:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-## أسئلة شائعة
-
-### هل يحتاج لمسة إلى root؟
-لا يحتاج التثبيت القياسي إلى صلاحيات الروت. قد تتطلب تكاملات اختيارية إعدادًا إضافيًا.
-
-### هل يعمل دون إنترنت؟
-مزود الذكاء الاصطناعي السحابي يحتاج إلى الإنترنت. السلوك الفعلي يعتمد على المزود الذي يختاره المستخدم والإمكانات المضمنة في النسخة.
-
-### هل نسخة Nightly مستقرة؟
-لا تُعرض نسخة CI على أنها إصدار مستقر؛ إنها artifact debug قد تتغير. راجع صفحة Releases للإصدارات المنشورة.
-
-### ما الذي يجب فحصه قبل الاعتماد على ميزة؟
-راجع README وملف `docs/KNOWN_LIMITATIONS.md` ووثائق الميزة؛ فالقدرات تختلف حسب الإصدار والجهاز والصلاحيات والإعداد.
-
-## المصادر الرسمية
-
-- README: https://github.com/atr7a/Lamsa#readme
-- القيود المعروفة: https://github.com/atr7a/Lamsa/blob/main/docs/KNOWN_LIMITATIONS.md
-- الإصدارات: https://github.com/atr7a/Lamsa/releases
-- GitHub Actions: https://github.com/atr7a/Lamsa/actions
-- معلومات التطبيق: https://www.lamsa-agent.cv/
-- Official English website: https://www.lamsa-agent.cv/en/
-
-## English summary
-
-Lamsa is an open-source native Android AI agent. It understands a request, plans steps, and uses supported phone tools within device permissions. The project also includes supported workflows for development, files, and integrations. Capabilities depend on the app build, device, model provider, and setup.
-
-- Official English page: https://www.lamsa-agent.cv/en/
-- Source code: https://github.com/atr7a/Lamsa
-- Platform stated by the project: Android 11+ and compatible ARM64 devices.
-- A standard install does not require root. Optional tools may require additional setup.
-- The Nightly link provides a debug CI archive, not a stable release: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+## Core Capabilities
+- Plan & Build coding modes with dedicated icons and Workspace Checkpointing.
+- Expanded MCP catalog with 45+ tools and connectors (including Composio, GitHub, Vercel, Google Workspace) featuring vector BrandIcons and category filters.
+- Unified Skills screen and sidebar project management.
+- Adaptive Light Mode (White & Sky Blue) and Dark Glass Mode.
+- Native Arabic RTL interface with Arabic live thinking, Arabic safety confirmation dialogs, and structured closing reports, alongside full English support.

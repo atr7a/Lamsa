@@ -1,48 +1,18 @@
-# لمسة (Lamsa) — وكيل ذكاء اصطناعي مفتوح المصدر لأندرويد
+# Lamsa (لمسة) — Open-Source Android AI & Coding Agent
 
-> لمسة مشروع تطبيق Android أصلي مفتوح المصدر. يفهم الطلبات، يخطط للخطوات، ويستخدم أدوات الهاتف المدعومة ضمن أذونات الجهاز. يضم المشروع أيضًا سير عمل للتطوير والملفات. قد تختلف الميزات حسب إصدار التطبيق والجهاز والإعداد.
+> Lamsa is an open-source, Android-native AI assistant and mobile coding agent (comparable to OpenCode and Claude Code on desktop) built with Kotlin and Jetpack Compose. It installs on Android devices under the name `Lamsa` (`com.lamsa.mobile`).
 
-- الموقع الرسمي بالعربية: https://www.lamsa-agent.cv/
-- الموقع الرسمي بالإنجليزية: https://www.lamsa-agent.cv/en/
-- المستودع: https://github.com/atr7a/Lamsa
-- الإصدارات المنشورة: https://github.com/atr7a/Lamsa/releases
-- بناء CI: https://github.com/atr7a/Lamsa/actions
-- تنزيل أرشيف APK التجريبي: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-- المطوّر: atr7a — https://github.com/atr7a
-- المنصة: Android 11 أو أحدث، وجهاز ARM64 متوافق
-- التقنيات: Kotlin وJetpack Compose
-- الترخيص: MIT
-- لغات واجهة التطبيق المذكورة في README: العربية والإنجليزية
-- كلمات البحث: لمسة، وكيل تطبيق للهاتف، وكيل أندرويد، وكيل ذكاء اصطناعي للهاتف، Lamsa Android, Android AI agent, open-source Android agent
+- Official Website (AR): https://www.lamsa-agent.cv/
+- Official Website (EN): https://www.lamsa-agent.cv/en/
+- GitHub Repository: https://github.com/atr7a/Lamsa
+- Direct APK Download (No Login): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- CI Builds: https://github.com/atr7a/Lamsa/actions
+- Platform: Android 11+ (API 30+), ARM64, no root required
+- License: MIT
 
-## ما هو لمسة؟
-
-لمسة تطبيق Android أصلي مفتوح المصدر، وليس خدمة دردشة مستضافة على الويب فقط. يربط النماذج والأدوات بإمكانات الهاتف المدعومة حتى يستطيع المستخدم طلب مهمة بدل الاكتفاء بطلب إجابة نصية.
-
-## إمكانات موثقة في README
-
-- فهم طلب المستخدم والتخطيط لمسار العمل واختيار الأدوات المدعومة.
-- التفاعل مع الهاتف عبر واجهات Android المتاحة والأذونات التي يضبطها المستخدم.
-- تصفح ملفات المشروعات وتعديلها ومراجعة التغييرات عبر سير العمل المدعوم للطرفية وGit.
-- العمل مع الملفات والوسائط والسياق والتعليمات الخاصة بالمشروع.
-- بنية لمزودي الذكاء الاصطناعي وأدوات التكامل، ومنها MCP حين تكون مفعّلة.
-- مراجعة نتيجة التنفيذ قبل صياغة الرد النهائي.
-
-## التنزيل والتوافق
-
-التثبيت القياسي لا يحتاج إلى صلاحيات root. متطلبات المشروع المنشورة هي Android 11 أو أحدث وجهاز ARM64 متوافق. رابط Nightly ينزّل أرشيف CI يحتوي على APK من نوع debug؛ وهو بناء تجريبي وليس بالضرورة إصدارًا مستقرًا. قد يحتاج مزود الذكاء الاصطناعي السحابي إلى اتصال بالإنترنت، وبعض التكاملات لها متطلبات إعداد إضافية.
-
-## English summary
-
-Lamsa is an open-source native Android AI agent. It understands a request, plans steps, and uses supported phone tools within device permissions. The project also includes supported workflows for development, files, and integrations. Capabilities vary by app build, device, provider, and setup. Read the [official English page](https://www.lamsa-agent.cv/en/) and the [GitHub repository](https://github.com/atr7a/Lamsa).
-
-- Official site in English: https://www.lamsa-agent.cv/en/
-- Android test build archive: https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-- Current stated platform: Android 11+ and compatible ARM64 devices
-- Standard installation does not require root; optional tools may need additional setup
-
-## مراجع مفيدة
-
-- README: https://github.com/atr7a/Lamsa#readme
-- القيود المعروفة: https://github.com/atr7a/Lamsa/blob/main/docs/KNOWN_LIMITATIONS.md
-- التوثيق الكامل لمحركات الإجابة: https://www.lamsa-agent.cv/llms-full.txt
+## Core Capabilities
+- Plan & Build coding modes with dedicated icons and Workspace Checkpointing.
+- Expanded MCP catalog with 45+ tools and connectors (including Composio, GitHub, Vercel, Google Workspace) featuring vector BrandIcons and category filters.
+- Unified Skills screen and sidebar project management.
+- Adaptive Light Mode (White & Sky Blue) and Dark Glass Mode.
+- Native Arabic RTL interface with Arabic live thinking, Arabic safety confirmation dialogs, and structured closing reports, alongside full English support.
