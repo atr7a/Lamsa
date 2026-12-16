@@ -1,18 +1,9 @@
-# Lamsa (لمسة) — Open-Source Android AI & Coding Agent
+# Lamsa
 
-> Lamsa is an open-source, Android-native AI assistant and mobile coding agent (comparable to OpenCode and Claude Code on desktop) built with Kotlin and Jetpack Compose. It installs on Android devices under the name `Lamsa` (`com.lamsa.mobile`).
+> Lamsa is an open source AI agent app for Android. You describe a task in Arabic or English; it plans the steps, edits files in your projects, uses tools over MCP, and works inside other apps with the permissions you grant. It asks before sensitive actions.
 
-- Official Website (AR): https://www.lamsa-agent.cv/
-- Official Website (EN): https://www.lamsa-agent.cv/en/
-- GitHub Repository: https://github.com/atr7a/Lamsa
-- Direct APK Download (No Login): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-- CI Builds: https://github.com/atr7a/Lamsa/actions
-- Platform: Android 11+ (API 30+), ARM64, no root required
+- Website: https://www.lamsa-agent.cv/
+- Source code: https://github.com/atr7a/Lamsa
+- Latest build (APK in a zip): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- Requirements: Android 11 or newer, ARM64
 - License: MIT
-
-## Core Capabilities
-- Plan & Build coding modes with dedicated icons and Workspace Checkpointing.
-- Expanded MCP catalog with 45+ tools and connectors (including Composio, GitHub, Vercel, Google Workspace) featuring vector BrandIcons and category filters.
-- Unified Skills screen and sidebar project management.
-- Adaptive Light Mode (White & Sky Blue) and Dark Glass Mode.
-- Native Arabic RTL interface with Arabic live thinking, Arabic safety confirmation dialogs, and structured closing reports, alongside full English support.
