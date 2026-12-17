@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0E0D1A">
-  <title>Lamsa — Open-Source AI &amp; Coding Agent for Android</title>
+  <title>Lamsa Agent — Open-Source AI &amp; Mobile Coding Agent for Android</title>
   <meta name="description" content="Lamsa is an open-source Android AI and coding agent featuring Plan &amp; Build modes, 45+ MCP connectors including Composio, Workspace Checkpointing, and native Arabic/English support.">
   <meta name="keywords" content="Lamsa, Lamsa Agent, Android AI agent, Android coding agent, mobile coding agent, MCP Android, Composio, atr7a/Lamsa">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="author" content="atr7a — Lamsa Open-Source Project">
   <link rel="canonical" href="https://www.lamsa-agent.cv/en/">
   <link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/">
@@ -28,20 +29,130 @@
   <meta name="twitter:description" content="Native Kotlin &amp; Compose AI coding agent for Android with 45+ MCP connectors, Plan/Build modes, and Workspace Checkpointing.">
   <meta name="twitter:image" content="https://www.lamsa-agent.cv/social-card.png">
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {"@type":"WebSite","@id":"https://www.lamsa-agent.cv/#website","url":"https://www.lamsa-agent.cv/","name":"Lamsa","inLanguage":["en","ar"],"publisher":{"@id":"https://www.lamsa-agent.cv/#project"}},
-      {"@type":"WebPage","@id":"https://www.lamsa-agent.cv/en/#webpage","url":"https://www.lamsa-agent.cv/en/","name":"Lamsa — Open-Source AI & Coding Agent for Android","inLanguage":"en","isPartOf":{"@id":"https://www.lamsa-agent.cv/#website"},"about":{"@id":"https://www.lamsa-agent.cv/#app"}},
-      {"@type":"Organization","@id":"https://www.lamsa-agent.cv/#project","name":"Lamsa Open-Source Project","url":"https://github.com/atr7a/Lamsa","sameAs":["https://github.com/atr7a/Lamsa"]},
-      {"@type":"SoftwareApplication","@id":"https://www.lamsa-agent.cv/#app","name":"Lamsa","alternateName":["Lamsa Agent","لمسة"],"applicationCategory":"DeveloperApplication, UtilitiesApplication","operatingSystem":"Android 11+","softwareVersion":"main-nightly","description":"Open-source Android AI and coding agent featuring Plan & Build modes, 45+ MCP connectors including Composio, Workspace Checkpointing, and native Arabic/English support.","url":"https://www.lamsa-agent.cv/en/","downloadUrl":"https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip","codeRepository":"https://github.com/atr7a/Lamsa","license":"https://github.com/atr7a/Lamsa/blob/main/LICENSE","inLanguage":["en","ar"]},
-      {"@type":"FAQPage","@id":"https://www.lamsa-agent.cv/en/#faq","inLanguage":"en","mainEntity":[
-        {"@type":"Question","name":"What is Lamsa and what name does it install under?","acceptedAnswer":{"@type":"Answer","text":"Lamsa is an open-source Android AI and coding agent that combines mobile device automation with software engineering workflows. It always installs on Android as Lamsa."}},
-        {"@type":"Question","name":"Does Lamsa support MCP and Composio?","acceptedAnswer":{"@type":"Answer","text":"Yes. Lamsa includes an expanded 45+ MCP connector catalog including Composio, GitHub, Vercel, and Google Workspace with real vector BrandIcons."}},
-        {"@type":"Question","name":"Does Lamsa require root?","acceptedAnswer":{"@type":"Answer","text":"No. Standard installation runs on Android 11+ (ARM64) without root."}}
-      ]}
-    ]
-  }
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://www.lamsa-agent.cv/#website",
+      "url": "https://www.lamsa-agent.cv/",
+      "name": "Lamsa Agent",
+      "inLanguage": [
+        "en",
+        "ar"
+      ],
+      "publisher": {
+        "@id": "https://www.lamsa-agent.cv/#project"
+      }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://www.lamsa-agent.cv/en/#webpage",
+      "url": "https://www.lamsa-agent.cv/en/",
+      "name": "Lamsa Agent — Open-Source AI & Mobile Coding Agent for Android",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://www.lamsa-agent.cv/#website"
+      },
+      "about": {
+        "@id": "https://www.lamsa-agent.cv/#app"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://www.lamsa-agent.cv/#project",
+      "name": "Lamsa Open-Source Project (atr7a)",
+      "url": "https://github.com/atr7a/Lamsa",
+      "sameAs": [
+        "https://github.com/atr7a/Lamsa",
+        "https://www.lamsa-agent.cv/",
+        "https://www.lamsa-agent.cv/en/"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://www.lamsa-agent.cv/#app",
+      "name": "Lamsa Agent",
+      "alternateName": [
+        "Lamsa",
+        "وكيل لمسة",
+        "لمسة"
+      ],
+      "applicationCategory": "DeveloperApplication, UtilitiesApplication",
+      "operatingSystem": "Android 11+ (ARM64)",
+      "softwareVersion": "main-nightly",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@id": "https://www.lamsa-agent.cv/#project"
+      },
+      "description": "Lamsa Agent is an open-source Android AI and mobile coding agent featuring Plan & Build modes, 45+ MCP & Composio connectors, Shizuku automation, Workspace Checkpointing, and native Arabic/English support.",
+      "featureList": [
+        "Plan (read-only) and Build (execution) agent modes",
+        "45+ MCP & Composio connectors (GitHub, Vercel, Google Workspace, Notion, Telegram)",
+        "Workspace Checkpointing and rollback protection",
+        "Optional Shizuku and Accessibility device automation without root",
+        "Live Arabic & English reasoning with safety confirmation prompts",
+        "Light Mode and Dark Glass Mode UI"
+      ],
+      "url": "https://www.lamsa-agent.cv/en/",
+      "screenshot": [
+        "https://www.lamsa-agent.cv/assets/screen-home.webp",
+        "https://www.lamsa-agent.cv/assets/screen-task.webp",
+        "https://www.lamsa-agent.cv/assets/screen-device-control.webp"
+      ],
+      "downloadUrl": "https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip",
+      "codeRepository": "https://github.com/atr7a/Lamsa",
+      "license": "https://github.com/atr7a/Lamsa/blob/main/LICENSE",
+      "inLanguage": [
+        "en",
+        "ar"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://www.lamsa-agent.cv/en/#faq",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Lamsa Agent and what name does it install under?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Lamsa Agent is an open-source Android AI and mobile coding agent that combines device automation with software engineering workflows. It always installs on Android as Lamsa."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What tasks can Lamsa perform and how is it different from chat apps?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Unlike chat-only AI apps, Lamsa executes real multi-step workflows: organizing local files, editing code and pushing to GitHub, tracking Vercel deploys, connecting to 45+ MCP & Composio tools, and running optional Shizuku diagnostics — with Plan/Build separation and Workspace Checkpointing."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I get started and which AI providers are supported?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Install the latest APK on Android 11+ (ARM64), open Settings → Providers, and add an API key from OpenRouter (free & paid models such as DeepSeek, Nemotron, or Qwen), Google Gemini, OpenAI, or Anthropic. Optionally connect MCP/Composio or enable Shizuku and start in Plan mode."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it require root access?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Standard installation works on Android 11+ (ARM64) without root, with optional Shizuku support for advanced system actions."
+          }
+        }
+      ]
+    }
+  ]
+}
   </script>
   <script src="/assets/site-v2.js" defer></script>
 </head>
@@ -415,20 +526,24 @@
       <div class="container faq-layout">
         <div class="faq-heading">
           <h2>FAQ</h2>
-          <p>Quick answers about installation, coding workflows, and privacy.</p>
+          <p>Quick answers about Lamsa Agent, getting started, and safety.</p>
         </div>
         <div class="faq-list">
           <details open>
-            <summary>What is Lamsa and what name does it install under?</summary>
-            <div class="faq-answer"><p>Lamsa is an open-source Android AI and coding agent. It installs on Android under the name <strong>Lamsa</strong>.</p></div>
+            <summary>What is Lamsa Agent and what name does it install under?</summary>
+            <div class="faq-answer"><p><strong>Lamsa Agent</strong> is an open-source Android AI and mobile coding agent combining device automation with software engineering workflows. It installs on Android under the name <strong>Lamsa</strong>.</p></div>
           </details>
           <details>
-            <summary>Does Lamsa support MCP and Composio?</summary>
-            <div class="faq-answer"><p>Yes. Lamsa includes an expanded 45+ MCP connector catalog including Composio, GitHub, Vercel, and Google Workspace with real vector BrandIcons.</p></div>
+            <summary>What tasks can Lamsa perform and how is it different from chat apps?</summary>
+            <div class="faq-answer"><p>Unlike chat-only AI apps, Lamsa executes real multi-step workflows: organizing local files, editing code and pushing to GitHub, tracking Vercel deploys, connecting to 45+ MCP &amp; Composio tools, and running optional Shizuku diagnostics — with read-only <strong>Plan</strong> mode, execution <strong>Build</strong> mode, and <strong>Workspace Checkpointing</strong>.</p></div>
+          </details>
+          <details>
+            <summary>How do I get started and which AI providers are supported?</summary>
+            <div class="faq-answer"><p>Install the latest APK on Android 11+ (ARM64), open <strong>Settings → Providers</strong>, and add an API key from your preferred provider — such as <strong>OpenRouter</strong> (accessing free &amp; paid models like DeepSeek, Nemotron, and Qwen), <strong>Google Gemini</strong>, <strong>OpenAI</strong>, or <strong>Anthropic</strong>. Optionally connect MCP/Composio or enable Shizuku and start in <strong>Plan</strong> mode.</p></div>
           </details>
           <details>
             <summary>Does it require root access?</summary>
-            <div class="faq-answer"><p>No. Standard installation works on Android 11+ (ARM64) without root.</p></div>
+            <div class="faq-answer"><p>No. Standard installation works on Android 11+ (ARM64) without root, with optional Shizuku support for advanced system actions.</p></div>
           </details>
         </div>
       </div>
