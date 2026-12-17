@@ -2,6 +2,10 @@
 
 Thank you for your interest in improving Lamsa.
 
+## Instructions for all contributors and coding agents
+
+Before making changes, read [`AGENTS.md`](AGENTS.md). For any Android release or persisted-data change, also follow [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) and [`docs/ANDROID_SIGNING.md`](docs/ANDROID_SIGNING.md). These rules preserve the official signing identity, in-place update compatibility, and user data.
+
 ## Before you start
 
 - Read the project overview in [README.md](README.md).
