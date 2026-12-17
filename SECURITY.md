@@ -1,21 +1,33 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Security fixes are applied to the current public release line.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version | Supported |
+| --- | --- |
+| 0.2.x | Yes |
+| < 0.2 | No |
 
-## Reporting a Vulnerability
+Install updates from [the latest release](https://github.com/atr7a/Lamsa/releases/latest). Do not sideload an APK whose signer does not match the official release.
 
-Use this section to tell people how to report a vulnerability.
+## Reporting a vulnerability
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Do not open a public issue for a security report.
+
+Use [GitHub private vulnerability reporting](https://github.com/atr7a/Lamsa/security/advisories/new) for this repository.
+
+Include:
+
+- affected version and `versionCode`
+- steps to reproduce
+- impact (data exposure, unintended device action, key leakage, or similar)
+- whether the issue needs a specific provider, Shizuku, or a rooted device
+
+You will receive an acknowledgement when the report is triaged. Accepted issues are fixed in a release before public disclosure. Declined reports get a short reason.
+
+## Scope
+
+In scope: the Android app, its permission gates, local key storage, connector authentication, and the official release pipeline.
+
+Out of scope: vulnerabilities in third-party model providers, Composio, or Shizuku itself, and issues that require the user to grant a permission and then use it as designed.
