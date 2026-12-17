@@ -22,6 +22,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
+      OFFICIAL_CERT_SHA256: bc1b95c147c21578e3c16f4b049af1cd2786cfd30fa410a5a62c84123ecfa1f0
     steps:
       - name: Download the release files
         run: |
@@ -42,11 +43,13 @@ jobs:
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           latest_cert="$(sed -n 's/.*certificate SHA-256 digest: //p' latest-certs.txt \
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]] || [ "$cert" != "$latest_cert" ]; then
-            echo "::error::Release APK signing certificate does not match the currently published latest APK."
+          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]] ||
+             [ "$cert" != "$latest_cert" ] ||
+             [ "$cert" != "$OFFICIAL_CERT_SHA256" ]; then
+            echo "::error::Release APK signing certificate does not match the pinned official identity and currently published latest APK."
             exit 1
           fi
-          echo "Verified release and latest APK use the same signing certificate."
+          echo "Verified release and latest APK use the pinned official signing certificate."
 
       - name: Checksum file matches the APK
         run: sha256sum --check --strict Lamsa.apk.sha256

@@ -36,13 +36,49 @@ permissions:
   contents: write
 
 jobs:
+  release_guard:
+    name: Prevent duplicate automatic releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.guard.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Skip a queued main push already included in the latest release
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_SHA: ${{ github.event.after || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != push ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          git fetch --force origin "refs/tags/$latest_tag:refs/tags/$latest_tag"
+          latest_release_commit="$(git rev-parse "refs/tags/$latest_tag^{commit}")"
+          if git merge-base --is-ancestor "$EVENT_SHA" "$latest_release_commit"; then
+            echo "This queued push ($EVENT_SHA) is already included in $latest_tag; skipping duplicate release."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Signed Release
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: release_guard
+    if: needs.release_guard.outputs.should_release == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       CHECK_ONLY: ${{ inputs.check_only }}
+      OFFICIAL_CERT_SHA256: bc1b95c147c21578e3c16f4b049af1cd2786cfd30fa410a5a62c84123ecfa1f0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,6 +205,10 @@ jobs:
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if ! [[ "$previous_cert" =~ ^[0-9a-f]{64}$ ]]; then
             echo "::error::Could not extract the current latest APK certificate fingerprint."
+            exit 1
+          fi
+          if [ "$previous_cert" != "$OFFICIAL_CERT_SHA256" ]; then
+            echo "::error::The current official APK certificate does not match the pinned Lamsa signing identity; refusing to publish."
             exit 1
           fi
           echo "EXPECTED_CERT=$previous_cert" >> "$GITHUB_ENV"
