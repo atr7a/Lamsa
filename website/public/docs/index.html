@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lamsa Agent Docs — توثيق وكيل لمسة</title>
+<meta name="description" content="Technical documentation for Lamsa Agent: Getting Started, AI Providers, Architecture, Plan vs Build, MCP & Composio, Shizuku permissions, Known Limitations, and Building from Source.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://www.lamsa-agent.cv/docs/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" href="/assets/brand/lamsa-logo.webp">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#090714">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+(function(){try{var t=localStorage.getItem('lamsa-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#090714':'#F8F7FF');}catch(e){}})();
+</script>
+<link rel="stylesheet" href="/assets/site-v2.css">
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true"></div>
+<header class="site-header">
+  <div class="container nav-inner">
+    <a class="brand" href="/"><img src="/assets/brand/lamsa-logo.webp" alt="Lamsa Agent" width="36" height="36"><span>Lamsa <span class="accent">Docs</span></span></a>
+    <nav class="nav-links">
+      <a href="/" data-ar="الرئيسية" data-en="Home">الرئيسية</a>
+      <a href="/en/" data-ar="English Site" data-en="English Site">English Site</a>
+      <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="lang-btn" type="button" data-doc-lang>EN</button>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <a class="btn btn-primary btn-sm nav-desktop-cta" href="https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip" data-ar="تحميل APK" data-en="Get APK">تحميل APK</a>
+    </div>
+  </div>
+</header>
+<div class="container docs-layout">
+  <aside class="docs-sidebar">
+    <input class="docs-search" type="search" data-docs-search placeholder="Search docs... / ابحث في التوثيق">
+    <nav class="docs-nav">
+      <a href="#getting-started" data-ar="البدء السريع" data-en="Getting Started">البدء السريع</a>
+      <a href="#providers" data-ar="مزوّدو الذكاء الاصطناعي" data-en="AI Providers">مزوّدو الذكاء الاصطناعي</a>
+      <a href="#architecture" data-ar="المعمارية وحلقة العمل" data-en="Architecture">المعمارية وحلقة العمل</a>
+      <a href="#plan-build" data-ar="Plan مقابل Build" data-en="Plan vs Build">Plan مقابل Build</a>
+      <a href="#mcp" data-ar="MCP و Composio" data-en="MCP & Composio">MCP و Composio</a>
+      <a href="#shizuku" data-ar="Shizuku والصلاحيات" data-en="Shizuku & Permissions">Shizuku والصلاحيات</a>
+      <a href="#limitations" data-ar="القيود المعروفة" data-en="Known Limitations">القيود المعروفة</a>
+      <a href="#build" data-ar="البناء من المصدر" data-en="Building from Source">البناء من المصدر</a>
+    </nav>
+  </aside>
+  <main class="docs-content">
+    <section id="getting-started" class="doc-section">
+      <h2 data-ar="البدء السريع" data-en="Getting Started">البدء السريع</h2>
+      <p data-ar="لمسة (Lamsa) هو تطبيق أندرويد مفتوح المصدر (com.lamsa.mobile) يتيح لك تشغيل وكيل ذكاء اصطناعي مباشرة على هاتفك دون الحاجة إلى حاسوب أو روت." data-en="Lamsa (com.lamsa.mobile) is an open-source Android AI agent that runs directly on your phone without requiring a PC or root access.">لمسة (Lamsa) هو تطبيق أندرويد مفتوح المصدر (com.lamsa.mobile) يتيح لك تشغيل وكيل ذكاء اصطناعي مباشرة على هاتفك دون الحاجة إلى حاسوب أو روت.</p>
+      <ul>
+        <li data-ar="1. حمّل أحدث نسخة Debug APK من GitHub Actions عبر رابط التحميل الرسمي." data-en="1. Download the latest Debug APK from GitHub Actions via the official link.">1. حمّل أحدث نسخة Debug APK من GitHub Actions عبر رابط التحميل الرسمي.</li>
+        <li data-ar="2. ثبّت التطبيق باسم Lamsa على هاتفك." data-en="2. Install the app on your Android device (app name: Lamsa).">2. ثبّت التطبيق باسم Lamsa على هاتفك.</li>
+        <li data-ar="3. افتح الإعدادات وأدخل مفتاح API لمزوّد الذكاء الاصطناعي الذي تختاره." data-en="3. Open Settings and enter an API key for your preferred AI provider.">3. افتح الإعدادات وأدخل مفتاح API لمزوّد الذكاء الاصطناعي الذي تختاره.</li>
+      </ul>
+    </section>
+    <section id="providers" class="doc-section">
+      <h2 data-ar="مزوّدو الذكاء الاصطناعي" data-en="AI Providers">مزوّدو الذكاء الاصطناعي</h2>
+      <p data-ar="يدعم لمسة العمل بمفتاحك الخاص (BYOK) عبر مزوّدين مختلفين، من أبرزهم:" data-en="Lamsa supports Bring-Your-Own-Key (BYOK) configuration across multiple providers, including:">يدعم لمسة العمل بمفتاحك الخاص (BYOK) عبر مزوّدين مختلفين، من أبرزهم:</p>
+      <ul>
+        <li><strong>OpenRouter</strong> — access many models (free &amp; paid tiers) with one key.</li>
+        <li><strong>Google Gemini</strong> — multimodal fast models via Google AI Studio.</li>
+        <li><strong>OpenAI</strong> — GPT &amp; reasoning models.</li>
+        <li><strong>Anthropic</strong> — Claude models.</li>
+      </ul>
+    </section>
+    <section id="architecture" class="doc-section">
+      <h2 data-ar="المعمارية وحلقة العمل" data-en="Architecture & Agent Loop">المعمارية وحلقة العمل</h2>
+      <p data-ar="يعتمد الوكيل حلقة تشغيل منظّمة من أربع مراحل:" data-en="The agent operates through a four-stage reasoning and execution loop:">يعتمد الوكيل حلقة تشغيل منظّمة من أربع مراحل:</p>
+      <pre class="code">UNDERSTAND  →  PLAN  →  EXECUTE  →  VERIFY
+(intent/UI)   (safe)   (MCP/app)   (real check)</pre>
+      <p style="margin-top:0.75rem" data-ar="راجع أيضًا ملف docs/media/architecture.svg في المستودع الرسمي." data-en="See also docs/media/architecture.svg in the main repository.">راجع أيضًا ملف docs/media/architecture.svg في المستودع الرسمي.</p>
+    </section>
+    <section id="plan-build" class="doc-section">
+      <h2 data-ar="وضع Plan مقابل Build" data-en="Plan vs Build">وضع Plan مقابل Build</h2>
+      <ul>
+        <li><strong>Plan Mode:</strong> read-only analysis and step drafting without modifying files or triggering external writes.</li>
+        <li><strong>Build Mode:</strong> executes actions across connected tools, workspace files, and permitted device flows.</li>
+      </ul>
+      <div class="callout" data-ar="تلتزم الواجهة بسياسة zero-placebo: لا يتم عرض أي حالة نجاح أو استعادة دون تحقّق فعلي." data-en="Zero-placebo policy: completion or restored states are never displayed without real verification.">تلتزم الواجهة بسياسة zero-placebo: لا يتم عرض أي حالة نجاح أو استعادة دون تحقّق فعلي.</div>
+    </section>
+    <section id="mcp" class="doc-section">
+      <h2 data-ar="موصلات MCP و Composio" data-en="MCP & Composio Integrations">موصلات MCP و Composio</h2>
+      <p data-ar="يدعم لمسة الاتصال بخوادم MCP وموصلات Composio للتفاعل مع GitHub وTelegram وGoogle Drive وأدوات الإنتاجية الأخرى." data-en="Lamsa connects to MCP servers and Composio toolkits to interact with GitHub, Telegram, Google Drive, and external APIs.">يدعم لمسة الاتصال بخوادم MCP وموصلات Composio للتفاعل مع GitHub وTelegram وGoogle Drive وأدوات الإنتاجية الأخرى.</p>
+      <p data-ar="ملاحظة تقنية: وضع MCP stdio يتطلب جسر loopback ولا يزال اختباره الفعلي على الجهاز ضمن DEVICE_TEST_REQUIRED." data-en="Note: MCP stdio relies on the loopback bridge path; on-device process behavior remains marked DEVICE_TEST_REQUIRED.">ملاحظة تقنية: وضع MCP stdio يتطلب جسر loopback ولا يزال اختباره الفعلي على الجهاز ضمن DEVICE_TEST_REQUIRED.</p>
+    </section>
+    <section id="shizuku" class="doc-section">
+      <h2 data-ar="Shizuku والصلاحيات" data-en="Shizuku & Permissions">Shizuku والصلاحيات</h2>
+      <p data-ar="التكامل مع Shizuku اختياري بالكامل. لا يطلب التطبيق روت، وكل صلاحية متقدمة تتطلب موافقة صريحة منك داخل النظام." data-en="Shizuku integration is completely optional. No root is required, and elevated permissions require explicit user approval.">التكامل مع Shizuku اختياري بالكامل. لا يطلب التطبيق روت، وكل صلاحية متقدمة تتطلب موافقة صريحة منك داخل النظام.</p>
+    </section>
+    <section id="limitations" class="doc-section">
+      <h2 data-ar="القيود المعروفة (من docs/KNOWN_LIMITATIONS.md)" data-en="Known Limitations (from docs/KNOWN_LIMITATIONS.md)">القيود المعروفة (من docs/KNOWN_LIMITATIONS.md)</h2>
+      <p data-ar="نوثّق بصراحة ما تم إثباته في اختبارات CI وما لا يزال يحتاج اختباراً على جهاز أندرويد حقيقي:" data-en="We honestly document what is verified on CI versus what still needs physical device verification:">نوثّق بصراحة ما تم إثباته في اختبارات CI وما لا يزال يحتاج اختباراً على جهاز أندرويد حقيقي:</p>
+      <ul>
+        <li><strong>On-device runtime behavior:</strong> actions requiring hardware or a signed build (<code>analyze_documents</code> on real device files, VPN tunnel edge cases, W^X/PTY terminal runtime, connected instrumentation tests) stay marked <code>DEVICE_TEST_REQUIRED</code>.</li>
+        <li><strong>Live Assistant stages 9–12:</strong> not started; no claim of live voice/screen-share/session resumption is made yet.</li>
+        <li><strong>Google Drive backup/restore:</strong> full destructive reinstall verification has not run yet, so “Restored” is never shown without proof.</li>
+        <li><strong>Debug APK size:</strong> ~97.8 MB debug (under 115 MB limit), dominated by bundled runtime archives (ffmpeg 35.6 MB, python 14.3 MB uncompressed). Release/R8 size is not yet measured in open CI.</li>
+      </ul>
+    </section>
+    <section id="build" class="doc-section">
+      <h2 data-ar="البناء من المصدر" data-en="Building from Source">البناء من المصدر</h2>
+      <pre class="code">git clone https://github.com/atr7a/Lamsa.git
+cd Lamsa
+./gradlew assembleDebug</pre>
+      <p style="margin-top:0.75rem"><a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700">GitHub Actions CI →</a></p>
+    </section>
+  </main>
+</div>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-inner">
+      <a class="brand" href="/"><img src="/assets/brand/lamsa-logo.webp" alt="Lamsa Agent" width="32" height="32"><span>Lamsa <span class="accent">Agent</span></span></a>
+      <div class="footer-links">
+        <a href="/">AR</a>
+        <a href="/en/">EN</a>
+        <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <div class="social-icons" aria-label="Social and support links">
+  <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg></a>
+  <a href="https://instagram.com/atr7a" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+  <a href="https://tiktok.com/@atr7a" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 1 1-2.88-2.89c.29 0 .56.04.82.12V9.4a6.34 6.34 0 1 0 5.51 6.27V8.76a8.26 8.26 0 0 0 4.77 1.52V6.83c-.34 0-.67-.05-1-.14z"/></svg></a>
+  <a href="https://facebook.com/atr7a" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg></a>
+  <a href="https://t.me/atr7a" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a>
+  <a href="https://wa.me/213554990936" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.07c-.24.68-1.41 1.3-1.94 1.38-.5.07-1.12.1-1.8-.11-.42-.13-.95-.31-1.64-.6-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.17-1.56-1.17-2.97s.74-2.1 1.01-2.39c.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.12.59.17.29.74 1.22 1.6 1.98 1.1.98 2.02 1.28 2.31 1.43.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.37z"/></svg></a>
+  <a href="mailto:arkano.cloud@gmail.com" aria-label="Email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+</div>
+    </div>
+  </div>
+</footer>
+<script src="/assets/site-v2.js" defer></script>
+</body>
+</html>

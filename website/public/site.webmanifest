@@ -1,0 +1,22 @@
+{
+  "name": "Lamsa Agent — وكيل لمسة",
+  "short_name": "Lamsa",
+  "description": "Open-source AI agent for Android that understands your screen and operates your phone with your permission.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090714",
+  "theme_color": "#7829E8",
+  "icons": [
+    {
+      "src": "/assets/brand/lamsa-logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
