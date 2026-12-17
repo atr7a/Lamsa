@@ -177,29 +177,119 @@
     display: block;
     flex-shrink: 0;
   }
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .docs-sidebar,
+  .docs-content,
+  .doc-section {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .doc-section {
+    overflow: hidden;
+  }
+  .doc-section .code {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
   @media (max-width: 860px) {
+    .docs-hero {
+      padding: 1.5rem 0 .85rem;
+    }
+    .docs-hero p {
+      font-size: .92rem;
+      line-height: 1.65;
+    }
     .docs-layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      padding: .75rem 0 2.75rem;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
     }
     .docs-sidebar {
       position: static;
+      width: 100%;
+      padding: .85rem;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .docs-search {
+      box-sizing: border-box;
+      width: 100%;
+      margin-bottom: .65rem;
+      font-size: .9rem;
     }
     .docs-nav {
       flex-direction: row;
       flex-wrap: nowrap;
       overflow-x: auto;
-      padding-bottom: .2rem;
+      -webkit-overflow-scrolling: touch;
+      gap: .4rem;
+      width: 100%;
+      max-width: 100%;
+      padding-bottom: .25rem;
       scrollbar-width: none;
     }
     .docs-nav::-webkit-scrollbar { display: none; }
     .docs-nav a {
+      flex: 0 0 auto;
       white-space: nowrap;
       border: 1px solid var(--border);
       background: var(--surface-2);
+      padding: .45rem .72rem;
+      font-size: .82rem;
     }
     .doc-section {
-      padding: 1.15rem 1.1rem;
+      width: 100%;
+      padding: 1.1rem 1rem;
       border-radius: 18px;
+    }
+    .doc-section p,
+    .doc-section ul {
+      font-size: .9rem;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+    .doc-section .code {
+      font-size: .78rem;
+      padding: .85rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      white-space: pre;
+    }
+    .callout {
+      font-size: .86rem;
+      padding: .75rem .9rem;
+    }
+  }
+  @media (max-width: 480px) {
+    .container {
+      width: calc(100% - 1.5rem) !important;
+      max-width: calc(100% - 1.5rem) !important;
+      margin-inline: auto;
+    }
+    .header .nav {
+      gap: .5rem;
+    }
+    .brand {
+      gap: .45rem;
+      font-size: .95rem;
+    }
+    .brand-ar-pill {
+      display: none !important;
+    }
+    .nav-actions {
+      gap: .35rem;
+    }
+    .ctrl-btn {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 .45rem;
     }
   }
 </style>

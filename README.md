@@ -17,9 +17,18 @@
   <img src="website/public/assets/showcase/hero-v3.webp" alt="Lamsa Agent Showcase Banner" width="100%" />
 </p>
 
-| Today &amp; Quick Actions | Live Task Execution | Control &amp; Permissions |
-| :---: | :---: | :---: |
-| <img src="website/public/assets/showcase/screen-home-v3.webp" width="260" alt="Today &amp; Quick Actions"/> | <img src="website/public/assets/showcase/screen-task-v3.webp" width="260" alt="Live Task Execution"/> | <img src="website/public/assets/showcase/screen-device-control-v3.webp" width="260" alt="Control &amp; Permissions"/> |
+<table>
+  <tr>
+    <th align="center" width="33%">Today &amp; Quick Actions</th>
+    <th align="center" width="33%">Live Task Execution</th>
+    <th align="center" width="33%">Control &amp; Permissions</th>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="website/public/assets/showcase/screen-home-v3.webp" width="240" alt="Today &amp; Quick Actions" /></td>
+    <td align="center" width="33%"><img src="website/public/assets/showcase/screen-task-v3.webp" width="240" alt="Live Task Execution" /></td>
+    <td align="center" width="33%"><img src="website/public/assets/showcase/screen-device-control-v3.webp" width="240" alt="Control &amp; Permissions" /></td>
+  </tr>
+</table>
 
 ## Architecture
 
