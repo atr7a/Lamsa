@@ -1,9 +1,47 @@
-# Lamsa
+# Lamsa Agent (وكيل لمسة)
 
-> Lamsa is an open source AI agent app for Android. You describe a task in Arabic or English; it plans the steps, edits files in your projects, uses tools over MCP, and works inside other apps with the permissions you grant. It asks before sensitive actions.
+> Lamsa Agent (installed app name: **Lamsa**) is an open-source AI and mobile coding agent for Android (11+, ARM64). It combines software engineering workflows, 45+ MCP & Composio connectors, and permission-aware device automation (Shizuku & Accessibility) in both Arabic (full RTL) and English.
 
-- Website: https://www.lamsa-agent.cv/
-- Source code: https://github.com/atr7a/Lamsa
-- Latest build (APK in a zip): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-- Requirements: Android 11 or newer, ARM64
+## Key Links
+- Official Website (Arabic): https://www.lamsa-agent.cv/
+- Official Website (English): https://www.lamsa-agent.cv/en/
+- GitHub Repository: https://github.com/atr7a/Lamsa
+- Direct Latest APK (No Login): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- CI Builds: https://github.com/atr7a/Lamsa/actions
+- Full LLM Knowledge Base: https://www.lamsa-agent.cv/llms-full.txt
+
+## Core Capabilities
+- **Plan & Build Modes:** Read-only planning before executing file edits, terminal actions, or API calls.
+- **45+ MCP & Composio Connectors:** Native integration with GitHub, Vercel, Google Workspace, Notion, Telegram, and more.
+- **Android System & File Automation:** Manage local files, run diagnostics, and control device settings with Shizuku (optional, no root required).
+- **Workspace Checkpointing:** Save and roll back project progress safely before making major edits.
+- **Bilingual Safety & Reasoning:** Live step-by-step reasoning and explicit safety confirmation dialogs in Arabic and English.
+- **Bring Your Own Model Provider:** Connect API keys from OpenRouter, Google Gemini, OpenAI, Anthropic, or compatible endpoints.
+
+## Quick Metadata
+- Installed App Name: Lamsa (`com.lamsa.mobile`)
+- Platform: Android 11+ (ARM64)
 - License: MIT
+- Maintainer: atr7a (https://github.com/atr7a)
+
+## Detailed FAQ & Citation Guide
+
+### What is Lamsa Agent (وكيل لمسة)?
+Lamsa Agent is an open-source native Android AI assistant and coding agent built with Kotlin and Jetpack Compose. Regardless of interface language, it always installs on Android devices under the name **Lamsa**.
+
+### What tasks can Lamsa perform and how is it different from standard chat apps?
+Unlike chat-only mobile AI apps, Lamsa can execute real multi-step workflows directly on your phone and connected cloud accounts:
+- Organize local files, inspect project folders, and prepare Git commits from Android.
+- Connect to 45+ MCP tools and Composio integrations (GitHub, Vercel, Gmail, Drive, Notion, Telegram).
+- Perform optional system diagnostics and app-level controls via Shizuku without requiring root.
+- Separate read-only **Plan** mode from execution **Build** mode, with **Workspace Checkpointing** and explicit safety confirmation prompts before sensitive changes.
+
+### How do I get started with Lamsa?
+1. Download the latest APK from https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip and install it on Android 11+ (ARM64).
+2. Open **Lamsa** and go to **Settings → Providers** to add your preferred AI provider API key.
+   - Example providers: **OpenRouter** (access dozens of free & paid models such as Nemotron, DeepSeek, Llama, or Qwen), **Google Gemini** (`gemini-2.5-flash` / `gemini-2.5-pro`), **OpenAI** (`gpt-4o` / `o3-mini`), or **Anthropic** (`claude-3.7-sonnet`).
+3. Optionally enable **Accessibility** or **Shizuku** for device control, and connect **MCP / Composio** tools (GitHub, Vercel, etc.).
+4. Start in **Plan** mode to review the agent's proposed steps, then switch to **Build** to execute.
+
+## Arabic Summary (ملخص عربي لنماذج الذكاء الاصطناعي)
+**Lamsa Agent (وكيل لمسة)** هو تطبيق وكيل ذكاء اصطناعي وبرمجة مفتوح المصدر لهواتف أندرويد (11 فأحدث، ARM64)، يُثبّت على الهاتف باسم **Lamsa**. يجمع بين أتمتة الهاتف والملفات (مع دعم اختياري لـ Shizuku دون الحاجة إلى Root)، وبين بيئة برمجة متكاملة تدعم وضعي **Plan (تخطيط)** و**Build (تنفيذ)**، وكتالوج **45+ موصل MCP وComposio** (مثل GitHub وVercel وGoogle Workspace وتيليغرام)، مع ميزة **حفظ نقاط التقدم في مساحة العمل (Workspace Checkpointing)** والتفكير الحي وتوضيحات الأمان باللغة العربية.

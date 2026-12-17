@@ -1,9 +1,25 @@
-# Lamsa
+# Lamsa Agent (وكيل لمسة)
 
-> Lamsa is an open source AI agent app for Android. You describe a task in Arabic or English; it plans the steps, edits files in your projects, uses tools over MCP, and works inside other apps with the permissions you grant. It asks before sensitive actions.
+> Lamsa Agent (installed app name: **Lamsa**) is an open-source AI and mobile coding agent for Android (11+, ARM64). It combines software engineering workflows, 45+ MCP & Composio connectors, and permission-aware device automation (Shizuku & Accessibility) in both Arabic (full RTL) and English.
 
-- Website: https://www.lamsa-agent.cv/
-- Source code: https://github.com/atr7a/Lamsa
-- Latest build (APK in a zip): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
-- Requirements: Android 11 or newer, ARM64
+## Key Links
+- Official Website (Arabic): https://www.lamsa-agent.cv/
+- Official Website (English): https://www.lamsa-agent.cv/en/
+- GitHub Repository: https://github.com/atr7a/Lamsa
+- Direct Latest APK (No Login): https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip
+- CI Builds: https://github.com/atr7a/Lamsa/actions
+- Full LLM Knowledge Base: https://www.lamsa-agent.cv/llms-full.txt
+
+## Core Capabilities
+- **Plan & Build Modes:** Read-only planning before executing file edits, terminal actions, or API calls.
+- **45+ MCP & Composio Connectors:** Native integration with GitHub, Vercel, Google Workspace, Notion, Telegram, and more.
+- **Android System & File Automation:** Manage local files, run diagnostics, and control device settings with Shizuku (optional, no root required).
+- **Workspace Checkpointing:** Save and roll back project progress safely before making major edits.
+- **Bilingual Safety & Reasoning:** Live step-by-step reasoning and explicit safety confirmation dialogs in Arabic and English.
+- **Bring Your Own Model Provider:** Connect API keys from OpenRouter, Google Gemini, OpenAI, Anthropic, or compatible endpoints.
+
+## Quick Metadata
+- Installed App Name: Lamsa (`com.lamsa.mobile`)
+- Platform: Android 11+ (ARM64)
 - License: MIT
+- Maintainer: atr7a (https://github.com/atr7a)
