@@ -87,7 +87,7 @@ jobs:
 
           next_code="$((current_code + 1))"
           sed -i -E "s/^([[:space:]]*versionCode = )[0-9]+$/\\1$next_code/" app/build.gradle.kts
-          sed -i -E "s/^([[:space:]]*versionName = ")[^"]+(".*)$/\\1$next_version\\2/" app/build.gradle.kts
+          sed -i -E 's/^([[:space:]]*versionName = ")[^"]+(".*)$/\1'"$next_version"'\2/' app/build.gradle.kts
           echo "AUTO_RELEASE=true" >> "$GITHUB_ENV"
           echo "Prepared automatic release v$next_version (versionCode $next_code)."
 
