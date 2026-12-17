@@ -31,8 +31,8 @@ jobs:
       - name: Hard-coded strings gate (stage 9)
         run: bash scripts/check_strings.sh
 
-      # Main-branch APKs must always use the same private signing key.
-      # Never generate a replacement key silently for a production build.
+      # Main builds use the owner's permanent key when configured.
+      # Missing secrets must not block safe validation builds.
       - name: Configure persistent Android signing key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -42,12 +42,10 @@ jobs:
           LAMSA_KEY_PASSWORD: ${{ secrets.LAMSA_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in LAMSA_KEYSTORE_BASE64 LAMSA_KEYSTORE_PASSWORD LAMSA_KEY_ALIAS LAMSA_KEY_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing GitHub Actions secret: $name. Configure the permanent signing key before building main."
-              exit 1
-            fi
-          done
+          if [ -z "${LAMSA_KEYSTORE_BASE64:-}" ] || [ -z "${LAMSA_KEYSTORE_PASSWORD:-}" ] || [ -z "${LAMSA_KEY_ALIAS:-}" ] || [ -z "${LAMSA_KEY_PASSWORD:-}" ]; then
+            echo "::notice::Permanent signing key is not configured. Building a temporary validation APK only; no stable release will be published."
+            exit 0
+          fi
 
           KEYSTORE="$RUNNER_TEMP/lamsa-signing.jks"
           printf '%s' "$LAMSA_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
@@ -61,14 +59,20 @@ jobs:
             echo "RELEASE_KEY_PASSWORD=$LAMSA_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      # Temporary signing is allowed only for non-main validation builds.
+      # Temporary signing is only for validation; it is never published as a stable release.
       - name: Ensure temporary debug.keystore exists
         if: env.RELEASE_STORE_FILE == ''
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lamsa Temporary CI,O=Lamsa,C=US"
 
-      - name: Run Unit Tests, Lint, and Build Debug + Release APKs
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
+      - name: Run tests, lint, and build APKs
+        run: |
+          set -euo pipefail
+          if [ -n "${RELEASE_STORE_FILE:-}" ]; then
+            ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
+          else
+            ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+          fi
 
       - name: APK size gate (fail over 115 MiB)
         run: |
@@ -83,7 +87,7 @@ jobs:
             fi
           done
 
-      - name: Upload Lamsa Debug APK
+      - name: Upload Lamsa validation APK
         uses: actions/upload-artifact@v4
         with:
           name: lamsa-debug-apk
@@ -91,7 +95,8 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Upload Lamsa Release APK
+      - name: Upload stable-signed Lamsa Release APK
+        if: env.RELEASE_STORE_FILE != ''
         uses: actions/upload-artifact@v4
         with:
           name: lamsa-release-apk
@@ -100,7 +105,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish stable-signed APK to latest release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.RELEASE_STORE_FILE != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
