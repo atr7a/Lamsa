@@ -28,28 +28,22 @@ jobs:
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern Lamsa.apk --pattern Lamsa.apk.sha256
-          gh release download latest --repo "$GITHUB_REPOSITORY" \
-            --pattern lamsa-agent.apk
 
       - name: Verify release signing identity
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          if ! "$tools/apksigner" verify --print-certs Lamsa.apk > certs.txt 2>&1 ||
-             ! "$tools/apksigner" verify --print-certs lamsa-agent.apk > latest-certs.txt 2>&1; then
-            echo "::error::apksigner could not verify the Release APK or current latest APK."
+          if ! "$tools/apksigner" verify --print-certs Lamsa.apk > certs.txt 2>&1; then
+            echo "::error::apksigner could not verify the Release APK."
             exit 1
           fi
           cert="$(sed -n 's/.*certificate SHA-256 digest: //p' certs.txt \
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          latest_cert="$(sed -n 's/.*certificate SHA-256 digest: //p' latest-certs.txt \
-            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]] ||
-             [ "$cert" != "$latest_cert" ] ||
              [ "$cert" != "$OFFICIAL_CERT_SHA256" ]; then
-            echo "::error::Release APK signing certificate does not match the pinned official identity and currently published latest APK."
+            echo "::error::Release APK signing certificate does not match the pinned official identity."
             exit 1
           fi
-          echo "Verified release and latest APK use the pinned official signing certificate."
+          echo "Verified release APK uses the pinned official signing certificate."
 
       - name: Checksum file matches the APK
         run: sha256sum --check --strict Lamsa.apk.sha256

@@ -72,10 +72,11 @@ offline copy.
 
 The CI workflow builds a separate Debug APK with a temporary debug key. The manual Release workflow
 uses the four `LAMSA_*` Actions secrets documented in `docs/ANDROID_SIGNING.md`, fails closed if any
-key validation fails, verifies the APK's identity, and only then publishes the versioned release and
-refreshes the `latest` APK. It checks the current `latest` APK's certificate as the continuity
-anchor, so it stops rather than silently switching signing identities; no fifth secret/variable is
-required.
+key validation fails, verifies the APK against the pinned official signing-certificate fingerprint,
+and only then publishes the versioned GitHub Release with the two official assets:
+`Lamsa.apk` and `Lamsa.apk.sha256`. GitHub's `--latest` release designation keeps the permanent
+`releases/latest/download/Lamsa.apk` URL pointed at the newest official release; no legacy
+`latest` tag or duplicate APK filename is needed.
 
 Owner steps (Cloud Shell → GitHub, secrets never appear in chat or logs):
 

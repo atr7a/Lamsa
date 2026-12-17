@@ -350,7 +350,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/build.gradle.kts
-          git commit -m "chore(release): v$TAG"
+          git commit -m "chore(release): $TAG"
           git tag -a "$TAG" -m "Lamsa $TAG"
           git push origin HEAD:main
           git push origin "$TAG"
@@ -368,8 +368,4 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_TARGET" \
             --title "Lamsa $TAG" --generate-notes --latest \
             Lamsa.apk Lamsa.apk.sha256
-          cp Lamsa.apk lamsa-agent.apk
-          sha256sum lamsa-agent.apk > lamsa-agent.apk.sha256
-          gh release upload latest lamsa-agent.apk lamsa-agent.apk.sha256 \
-            --repo "$GITHUB_REPOSITORY" --clobber
           echo "Published verified release $TAG." >> "$GITHUB_STEP_SUMMARY"
