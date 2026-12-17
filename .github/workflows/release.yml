@@ -154,12 +154,12 @@ jobs:
             exit 1
           fi
           if ! gh release download latest --repo "$GITHUB_REPOSITORY" \
-            --pattern lamsa-agent.apk --dir "$previous_dir" >/dev/null; then
+            --pattern Lamsa.apk --dir "$previous_dir" >/dev/null; then
             echo "::error::Could not download the current latest APK for update-identity verification."
             exit 1
           fi
 
-          apk="$previous_dir/lamsa-agent.apk"
+          apk="$previous_dir/Lamsa.apk"
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           if ! "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/previous-certs.txt" 2>&1; then
             echo "::error::The existing latest APK is not verifiably signed; refusing to publish an update."
