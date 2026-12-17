@@ -49,7 +49,10 @@ android {
     }
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            // Use the permanent production key whenever it is configured.
+            // Temporary debug signing is only a fallback for local/PR validation.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debugConfig")
         }
         release {
             isMinifyEnabled = true
