@@ -149,7 +149,7 @@ jobs:
           set -euo pipefail
           previous_dir="$RUNNER_TEMP/previous-release"
           mkdir -p "$previous_dir"
-          if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if ! gh release view --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::The existing latest release could not be verified; refusing to publish an update."
             exit 1
           fi
