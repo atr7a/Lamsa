@@ -65,7 +65,7 @@ jobs:
             exit 1
           fi
 
-          latest_tag="$(gh release view latest --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           if ! [[ "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             echo "::error::Latest published release tag is not vX.Y.Z; refusing automatic versioning."
             exit 1
@@ -153,7 +153,7 @@ jobs:
             echo "::error::The existing latest release could not be verified; refusing to publish an update."
             exit 1
           fi
-          if ! gh release download latest --repo "$GITHUB_REPOSITORY" \
+          if ! gh release download --repo "$GITHUB_REPOSITORY" \
             --pattern Lamsa.apk --dir "$previous_dir" >/dev/null; then
             echo "::error::Could not download the current latest APK for update-identity verification."
             exit 1
