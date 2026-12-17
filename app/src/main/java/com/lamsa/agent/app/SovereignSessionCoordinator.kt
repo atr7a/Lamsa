@@ -111,7 +111,7 @@ class SovereignSessionCoordinator(
     @Volatile
     private var expectedRunId: Long? = null
 
-    fun registerAbortHook(hook: (() -> Unit)?, runId: Long? = null) {
+    fun registerAbortHook(runId: Long? = null, hook: (() -> Unit)?) {
         abortHook = hook
         abortHookRunId = runId
     }

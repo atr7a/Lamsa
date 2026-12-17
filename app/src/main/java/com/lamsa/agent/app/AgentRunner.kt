@@ -313,10 +313,10 @@ class AgentRunner(
             val o = OverlaySession(onStop = { stop() }, onSteer = { steer(it) })
             overlay = o
             session = o
-            sessionCoordinator.registerAbortHook({
+            sessionCoordinator.registerAbortHook(runId) {
                 runCatching { http.dispatcher.runningCalls().forEach { it.cancel() } }
                 runCatching { http.dispatcher.queuedCalls().forEach { it.cancel() } }
-            }, runId)
+            }
             // Lazy: the job is published before it can run, so stop() can never miss it.
             scope.launch(start = CoroutineStart.LAZY) {
                 run(conversationId, text, source, o, files, routine, suggested, turnKind, runId)
