@@ -383,5 +383,3 @@ private fun TraceActionPill(
         )
     }
 }
-
-@Composable
