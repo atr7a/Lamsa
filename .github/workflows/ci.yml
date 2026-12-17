@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -67,3 +67,12 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Rename and publish direct APK to latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk lamsa-agent.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Lamsa Agent Latest" --notes "Automated build from main" --latest
+          gh release upload latest lamsa-agent.apk --clobber
