@@ -45,6 +45,9 @@ jobs:
       CHECK_ONLY: ${{ inputs.check_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # For queued main-branch runs, build the newest main state; tag runs still check out their exact tag.
+          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.ref }}
 
       # On successful code changes to main, prepare the next patch release automatically.
       # The version bump is committed and tagged only after all build/signature checks pass.
