@@ -8,6 +8,8 @@ object SecretRedactor {
     private val PATTERNS: List<Pair<Regex, String>> = listOf(
         // PEM private keys
         Regex("""-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----""") to "[REDACTED_PRIVATE_KEY]",
+        // JSON and key-value credentials, including api_key and Authorization fields.
+        Regex("""(?i)(["']?(?:authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|token|client[_-]?secret|secret|password|passphrase|private[_-]?key)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^,\s}]+)""") to "$1[REDACTED]",
         // Provider API keys
         Regex("""\bsk-ant-[A-Za-z0-9_\-]{12,}""") to "sk-ant-[REDACTED]",
         Regex("""\bsk-proj-[A-Za-z0-9_\-]{12,}""") to "sk-proj-[REDACTED]",

@@ -21,7 +21,7 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) 
 
 data class UiNode(
     val windowId: Int,
-    val path: List<Int>, // 윈도 루트에서의 자식 인덱스 경로 (재조회용)
+    val path: List<Int>,
     val className: String?,
     val text: String?,
     val contentDescription: String?,

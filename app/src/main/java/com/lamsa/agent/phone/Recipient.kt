@@ -26,11 +26,11 @@ sealed interface Recipient {
 class RecipientResolver(private val contacts: ContactsSource?) {
     fun resolve(to: String): Recipient {
         val asked = to.replace(Regex("\\s+"), " ").trim()
-        if (asked.isEmpty()) return Recipient.Unclear("받는 사람(to)이 비었어요")
+        if (asked.isEmpty()) return Recipient.Unclear("Recipient (to) is empty.")
         SmsTool.normalizeNumber(asked)?.let { return Recipient.Found(it) }
         // Digits and signs only, but not a number (too short or long, or a * or # code): never dialled.
-        if (asked.none(Char::isLetter)) return Recipient.Unclear("전화번호가 올바르지 않아요 ($asked)")
-        val source = contacts ?: return Recipient.Unclear("to는 전화번호여야 해요 ($asked). 이름이면 연락처에서 번호를 먼저 찾으세요.")
+        if (asked.none(Char::isLetter)) return Recipient.Unclear("Invalid phone number ($asked).")
+        val source = contacts ?: return Recipient.Unclear("to must be a phone number ($asked). If it is a name, look up the number in contacts first.")
         val found = try {
             if (!source.hasPermission()) return Recipient.NeedsContacts
             source.search(asked, ContactsTool.MAX)
@@ -42,8 +42,8 @@ class RecipientResolver(private val contacts: ContactsSource?) {
             .filter { it.phones.isNotEmpty() }
         if (reachable.isEmpty()) {
             return Recipient.Unclear(
-                if (found.isEmpty()) "연락처에서 '$asked'을(를) 찾지 못했어요. 사용자에게 전화번호를 물어보세요."
-                else "연락처 '$asked'에 전화번호가 없어요. 사용자에게 전화번호를 물어보세요.",
+                if (found.isEmpty()) "Could not find '$asked' in contacts. Ask the user for the phone number."
+                else "No phone number is saved for '$asked'. Ask the user for the phone number.",
             )
         }
         val exact = reachable.filter { key(it.name) == key(asked) }
@@ -54,7 +54,7 @@ class RecipientResolver(private val contacts: ContactsSource?) {
         }
         val list = pool.joinToString("; ") { "${it.name}: ${it.phones.joinToString(", ")}" }
         return Recipient.Unclear(
-            "'$asked'에 해당하는 번호가 여러 개예요 ($list). 추측하지 말고 ask_user로 어느 쪽인지 물어본 뒤, 고른 전화번호를 to에 넣어 다시 호출하세요.",
+            "There are multiple numbers for '$asked' ($list). Do not guess; ask the user which one to use, then call again with the selected number in to.",
         )
     }
 

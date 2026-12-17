@@ -121,7 +121,7 @@ data class PhotoQuery(
 
 /** The phone's photos (MediaStore); Android's is [AndroidPhotoSource]. Calls block (IO). */
 interface PhotoSource {
-    /** What the [권한 허용] card asks for to read photos (differs by Android version). */
+
     val readPermissions: List<String>
 
     fun canRead(): Boolean
@@ -268,8 +268,8 @@ class PhotosTool(
             return PhoneReply.Ok(
                 tr(
                     "An album preview card is showing. The album is not made yet. When the user taps [Make album] on the card, call photos_album(confirmed=true) with the same name.",
-                    "앨범 미리보기 카드를 띄웠어요. 아직 만들지 않았어요. 사용자가 카드에서 [앨범 만들기]를 누르면 " +
-                        "같은 이름으로 photos_album(confirmed=true)를 부르세요.",
+                    "Show the album preview card; nothing has been created yet. If the user taps [Make album], " +
+                        "call photos_album(confirmed=true) with the same name.",
                 ),
                 PhotosCard(clean, wanted),
             )
@@ -292,16 +292,16 @@ class PhotosTool(
         if (!source.canRead()) return readPermission()
         // Name the photo as the user sees it: its number on the latest photo card that has it.
         val card = priorCards().filterIsInstance<PhotosCard>().lastOrNull { uri in it.uris }
-        val which = card?.let { tr("photo ${it.uris.indexOf(uri) + 1} on the '${albumLabel(it.title) ?: "Photos"}' card", tr("photo ${it.uris.indexOf(uri) + 1} on the '${albumLabel(it.title) ?: "Photos"}' card", "'${albumLabel(it.title) ?: "사진"}' 카드의 사진 ${it.uris.indexOf(uri) + 1}번")) } ?: tr("a photo not on a card", "카드에 없는 사진")
-        if (!confirm(tr("Change home screen wallpaper: $which", "홈 화면 배경화면 바꾸기: $which"))) return PhoneReply.Cancelled
+        val which = card?.let { tr("photo ${it.uris.indexOf(uri) + 1} on the '${albumLabel(it.title) ?: "Photos"}' card") } ?: tr("a photo not on a card")
+        if (!confirm(tr("Change home screen wallpaper: $which"))) return PhoneReply.Cancelled
         return if (source.setWallpaper(uri)) PhoneReply.Ok("OK: home screen wallpaper changed.") else PhoneReply.Failed("Could not change the wallpaper")
     }
 
     private fun readPermission() = PhoneReply.PermissionNeeded(LABEL, source.readPermissions)
 
     companion object {
-        val LABEL get() = tr("Photos", "사진")
-        val LOCATION_LABEL get() = tr("Photo locations", "사진 위치")
+        val LABEL get() = tr("Photos")
+        val LOCATION_LABEL get() = tr("Photo locations")
         val LOCATION_PERMISSIONS = listOf("android.permission.ACCESS_MEDIA_LOCATION")
         const val MAX_LOOK = 24
         const val THUMB_EDGE = 384

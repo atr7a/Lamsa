@@ -3,6 +3,7 @@ package com.lamsa.agent.model
 import com.lamsa.agent.app.CompatibleEndpoints
 import com.lamsa.agent.app.LiveToolBadgeEvent
 import com.lamsa.agent.app.SovereignSessionCoordinator
+import com.lamsa.agent.app.TraceBeat
 import com.lamsa.agent.app.ToolBadgeStatus
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -231,8 +232,10 @@ class ThinkingAndMultiApiTest {
         assertTrue(state.isActive)
         assertEquals(1_500L, state.elapsedMs(now))
         assertEquals("Plan step 1", state.thinkingText)
-        assertEquals(1, state.toolBadges.size)
-        assertEquals(ToolBadgeStatus.SUCCEEDED, state.toolBadges.first().status)
+        val call = state.traceBeats.filterIsInstance<TraceBeat.Call>().single()
+        assertEquals("get_weather", call.tool)
+        assertEquals(120L, call.ms)
+        assertTrue(call.ok)
 
         coord.abortImmediately()
         assertTrue(aborted)

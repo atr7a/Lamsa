@@ -28,7 +28,7 @@ object ReadAloud {
 
     private val _speaking = MutableStateFlow(false)
 
-    /** True while a reply is being read; the chat's menu offers "읽기 멈추기" then. */
+
     val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
 
     /** Reads [text] (Markdown marks dropped) in [language] (a BCP-47 tag; null = the device language). */

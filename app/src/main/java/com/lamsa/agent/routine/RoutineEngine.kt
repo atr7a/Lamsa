@@ -21,7 +21,7 @@ sealed interface RoutineEvent {
     /** [routineId]'s minutes-before point of an event with a location. */
     data class EventSoon(val routineId: Long, val title: String, val location: String, val startsAt: Long) : RoutineEvent
 
-    /** "지금 실행", "한 번 해보기" or the "잠금 해제 후 실행" notification: no trigger, condition or cooldown check. */
+
     data object Manual : RoutineEvent
 }
 

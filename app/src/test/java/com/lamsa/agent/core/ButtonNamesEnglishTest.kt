@@ -15,18 +15,17 @@ import org.junit.Before
 import org.junit.Test
 
 class ButtonNamesEnglishTest {
-    private val HANGUL = Regex("[가-힣]")
-    private var saved = true
+    private val HANGUL = Regex("[\\uAC00-\\uD7AF]")
+    private var savedArabic = false
 
-    @Before fun english() { saved = Lang.korean; Lang.korean = false }
-    @After fun restore() { Lang.korean = saved }
+    @Before fun english() { savedArabic = Lang.arabic; Lang.arabic = false }
+    @After fun restore() { Lang.arabic = savedArabic }
 
     @Test fun descriptionsNameNoKoreanButton() {
         val specs = PhoneToolSpecs.all + RoutineModule.SPECS
         for (n in listOf("calendar_add", "photos_album", "make_routine")) {
             val d = specs.first { it.name == n }.description
-            // make_routine carries Korean user-phrase examples, which are not button names.
-            assertFalse(n + ": " + d, d.contains("[그대로 저장]") || d.contains("[앨범 만들기]") || d.contains("[루틴 저장]"))
+            assertFalse(n + ": " + d, HANGUL.containsMatchIn(d))
         }
     }
 

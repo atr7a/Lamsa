@@ -141,7 +141,7 @@ internal object ArabicStrings {
         "Make album" to "إنشاء ألبوم",
         "(no title)" to "(بلا عنوان)",
         "ChatGPT subscription" to "اشتراك ChatGPT",
-        "Already running" to "قيد التشغيل بالفعل",
+        "Already running" to "يعمل بالفعل",
         "Stopped" to "تم الإيقاف",
         "Done" to "تم",
         "Web search" to "بحث الويب",

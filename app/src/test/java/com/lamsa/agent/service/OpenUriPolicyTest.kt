@@ -9,7 +9,7 @@ class OpenUriPolicyTest {
     private val own = "com.lamsa.agent"
 
     @Test fun ordinaryLinksAndIntentsPass() {
-        assertNull(OpenUriPolicy.refusal("https://map.naver.com/p/search/카페", own))
+        assertNull(OpenUriPolicy.refusal("https://map.naver.com/p/search/cafe", own))
         assertNull(OpenUriPolicy.refusal("android.settings.WIFI_SETTINGS", own))
         assertNull(OpenUriPolicy.refusal("intent://scan/#Intent;scheme=zxing;package=com.google.zxing.client.android;end", own))
         assertNull(OpenUriPolicy.refusal("content://media/external/images/media/1", own))

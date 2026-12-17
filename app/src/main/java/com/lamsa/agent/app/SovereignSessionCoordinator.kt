@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.Locale
 
 enum class ToolBadgeStatus {
     RUNNING,
@@ -19,9 +20,51 @@ data class LiveToolBadgeEvent(
     val source: String,
     val status: ToolBadgeStatus,
     val detail: String = "",
+    val args: String = "",
     val durationMs: Long = 0L,
     val timestampMs: Long = System.currentTimeMillis(),
 )
+
+sealed class TraceBeat {
+    data class Note(val text: String) : TraceBeat()
+    data class Call(val id: String, val tool: String, val args: String, val ms: Long, val ok: Boolean) : TraceBeat()
+}
+
+object TraceBeatReducer {
+    private val noteSeparators = Regex("[\\p{P}\\p{S}\\s]+")
+    private val displayWhitespace = Regex("\\s+")
+
+    fun normalizeNote(text: String): String =
+        text.lowercase(Locale.ROOT).replace(noteSeparators, " ").trim()
+
+    fun appendNoteDelta(beats: List<TraceBeat>, delta: String): List<TraceBeat> {
+        if (delta.isEmpty()) return beats
+        val cleanDelta = delta.replace(displayWhitespace, " ")
+        if (cleanDelta.isBlank()) return beats
+        val lastNoteIndex = beats.indexOfLast { it is TraceBeat.Note }
+        val lastNote = beats.getOrNull(lastNoteIndex) as? TraceBeat.Note
+        if (lastNote != null && lastNoteIndex == beats.lastIndex) {
+            val combined = (lastNote.text + cleanDelta).replace(displayWhitespace, " ").trim()
+            val previousNote = beats.subList(0, lastNoteIndex)
+                .asReversed()
+                .firstNotNullOfOrNull { it as? TraceBeat.Note }
+            if (previousNote != null && normalizeNote(combined) == normalizeNote(previousNote.text)) return beats
+            return beats.toMutableList().apply { this[lastNoteIndex] = TraceBeat.Note(combined) }
+        }
+        val incoming = TraceBeat.Note(cleanDelta.trim())
+        if (lastNote != null && normalizeNote(lastNote.text) == normalizeNote(cleanDelta.trim())) return beats
+        return beats + incoming
+    }
+
+    fun upsertCall(beats: List<TraceBeat>, call: TraceBeat.Call): List<TraceBeat> {
+        val existingIndex = beats.indexOfFirst { it is TraceBeat.Call && it.id == call.id }
+        return if (existingIndex < 0) {
+            beats + call
+        } else {
+            beats.toMutableList().apply { this[existingIndex] = call }
+        }
+    }
+}
 
 /** Structured slash command entity displayed as a colored pill inside the composer and chat stream. */
 data class ParsedSlashCommand(
@@ -34,13 +77,14 @@ data class ParsedSlashCommand(
 )
 
 data class SovereignSessionState(
+    val runId: Long? = null,
     val isActive: Boolean = false,
     val thinkingText: String = "",
     val answerPreview: String = "",
     val phaseLabel: String = "",
     val startedAtMs: Long = 0L,
     val finishedAtMs: Long? = null,
-    val toolBadges: List<LiveToolBadgeEvent> = emptyList(),
+    val traceBeats: List<TraceBeat> = emptyList(),
     val activeSlashCommand: ParsedSlashCommand? = null,
 ) {
     fun elapsedMs(nowMs: Long = System.currentTimeMillis()): Long {
@@ -62,57 +106,76 @@ class SovereignSessionCoordinator(
 
     @Volatile
     private var abortHook: (() -> Unit)? = null
+    @Volatile
+    private var abortHookRunId: Long? = null
+    @Volatile
+    private var expectedRunId: Long? = null
 
-    fun registerAbortHook(hook: (() -> Unit)?) {
+    fun registerAbortHook(hook: (() -> Unit)?, runId: Long? = null) {
         abortHook = hook
+        abortHookRunId = runId
     }
 
-    fun startRun(slashCommand: ParsedSlashCommand? = null, initialPhase: String = "") {
+    fun reserveRun(runId: Long) {
+        expectedRunId = runId
+        _state.value = SovereignSessionState(runId = runId)
+    }
+
+    fun startRun(slashCommand: ParsedSlashCommand? = null, initialPhase: String = "", runId: Long? = null) {
+        if (runId != null && expectedRunId != runId) return
         _state.value = SovereignSessionState(
+            runId = runId,
             isActive = true,
             thinkingText = "",
             answerPreview = "",
             phaseLabel = initialPhase,
             startedAtMs = clock(),
             finishedAtMs = null,
-            toolBadges = emptyList(),
             activeSlashCommand = slashCommand,
         )
     }
 
-    fun setPhase(label: String) {
-        _state.update { s -> if (!s.isActive) s else s.copy(phaseLabel = label) }
+    fun setPhase(label: String, runId: Long? = null) {
+        _state.update { s -> if (!s.isActive || (runId != null && s.runId != runId)) s else s.copy(phaseLabel = label) }
     }
 
-    fun appendThinking(delta: String) {
+    fun appendThinking(delta: String, runId: Long? = null) {
         if (delta.isEmpty()) return
         _state.update { s ->
+            if (runId != null && s.runId != runId) return@update s
             s.copy(
                 isActive = true,
                 startedAtMs = if (s.startedAtMs == 0L) clock() else s.startedAtMs,
                 thinkingText = s.thinkingText + delta,
+                traceBeats = TraceBeatReducer.appendNoteDelta(s.traceBeats, delta),
             )
         }
     }
 
-    fun appendAnswer(delta: String) {
+    fun appendAnswer(delta: String, runId: Long? = null) {
         if (delta.isEmpty()) return
-        _state.update { s -> s.copy(answerPreview = s.answerPreview + delta) }
-    }
-
-    fun resetAnswerTurn() {
-        _state.update { s -> s.copy(answerPreview = "") }
-    }
-
-    fun recordToolBadge(event: LiveToolBadgeEvent) {
         _state.update { s ->
-            val idx = s.toolBadges.indexOfFirst { it.id == event.id }
-            val updated = if (idx >= 0) {
-                s.toolBadges.toMutableList().apply { this[idx] = event }
-            } else {
-                s.toolBadges + event
-            }
-            s.copy(toolBadges = updated.takeLast(24))
+            if (runId != null && s.runId != runId) s else s.copy(answerPreview = s.answerPreview + delta)
+        }
+    }
+
+    fun resetAnswerTurn(runId: Long? = null) {
+        _state.update { s ->
+            if (runId != null && s.runId != runId) s else s.copy(answerPreview = "")
+        }
+    }
+
+    fun recordToolBadge(event: LiveToolBadgeEvent, runId: Long? = null) {
+        _state.update { s ->
+            if (runId != null && s.runId != runId) return@update s
+            val call = TraceBeat.Call(
+                id = event.id,
+                tool = event.toolName,
+                args = event.args,
+                ms = if (event.status == ToolBadgeStatus.RUNNING) 0L else event.durationMs.coerceAtLeast(1L),
+                ok = event.status == ToolBadgeStatus.SUCCEEDED,
+            )
+            s.copy(traceBeats = TraceBeatReducer.upsertCall(s.traceBeats, call))
         }
     }
 
@@ -120,21 +183,29 @@ class SovereignSessionCoordinator(
         _state.update { it.copy(activeSlashCommand = command) }
     }
 
-    fun finishRun() {
+    fun finishRun(runId: Long? = null) {
+        if (runId != null && expectedRunId != runId) return
         val now = clock()
         _state.update { s ->
+            if (runId != null && s.runId != null && s.runId != runId) return@update s
             if (!s.isActive) s else s.copy(isActive = false, phaseLabel = "", finishedAtMs = now)
         }
-        abortHook = null
+        if (runId == null || abortHookRunId == runId) {
+            abortHook = null
+            abortHookRunId = null
+        }
+        if (runId == null || expectedRunId == runId) expectedRunId = null
     }
 
-    fun abortImmediately() {
-        abortHook?.invoke()
-        finishRun()
+    fun abortImmediately(runId: Long? = null) {
+        if (runId == null || abortHookRunId == null || abortHookRunId == runId) abortHook?.invoke()
+        finishRun(runId)
     }
 
     fun clear() {
         abortHook = null
+        abortHookRunId = null
+        expectedRunId = null
         _state.value = SovereignSessionState()
     }
 }

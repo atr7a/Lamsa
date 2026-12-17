@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The conversation the sheet's "이어서" chip offers: the most recently updated one, or null when there is none. */
+
 fun recentConversation(conversations: List<Conversation>): Conversation? = conversations.maxByOrNull { it.updatedAt }
 
 /** Where a sheet message goes: the chip's conversation when the chip is selected, otherwise a new one (null). */
@@ -42,7 +42,7 @@ class AssistSender(
     private val blocker: () -> String? = { null },
     private val settleMs: Long = SETTLE_MS,
     private val wait: suspend (Long) -> Unit = { delay(it) },
-    /** A tapped "이 화면으로 할 일" row: its text came from the model, never as the user's authorization to send. */
+
     private val sendSuggested: (conversationId: Long?, text: String) -> Boolean = send,
 ) {
     /** [suggested]: [text] is a suggestion the user tapped, not words they wrote (see [sendSuggested]). */
@@ -61,7 +61,7 @@ class AssistSender(
 
     companion object {
         const val SETTLE_MS = 300L
-        val NO_SERVICE: String get() = tr("Please turn on the accessibility service", "접근성 서비스를 켜주세요")
-        val BUSY: String get() = tr("Already running. Send again when it's done", "이미 실행 중이에요. 끝난 뒤 다시 보내 주세요")
+        val NO_SERVICE: String get() = tr("Please turn on the accessibility service", "فعّل خدمة تسهيل الاستخدام")
+        val BUSY: String get() = tr("Already running. Send again when it's done", "يعمل بالفعل. أعد الإرسال بعد انتهائه")
     }
 }

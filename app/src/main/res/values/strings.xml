@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lamsa</string>
+    <string name="accessibility_service_label">Lamsa screen control</string>
     <string name="accessibility_service_description">Lamsa reads the screen and operates apps for you when you authorize it.</string>
     <!-- Home-screen widgets: picker label, description and preview text. -->
     <string name="widget_ask_label">Ask bar</string>

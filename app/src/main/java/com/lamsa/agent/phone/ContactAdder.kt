@@ -19,14 +19,14 @@ class ContactAdder(private val writer: ContactWriter, private val existing: Cont
     suspend fun add(name: String, phone: String, email: String?, confirm: suspend (number: String, summary: String) -> Boolean): PhoneReply {
         val who = name.replace(Regex("\\s+"), " ").trim()
         if (who.isEmpty()) return PhoneReply.Failed("name required")
-        if (who.length > MAX_NAME) return PhoneReply.Failed("이름이 너무 길어요 (최대 ${MAX_NAME}자)")
-        val number = SmsTool.normalizeNumber(phone) ?: return PhoneReply.Failed("phone은 전화번호여야 해요 ($phone)")
+        if (who.length > MAX_NAME) return PhoneReply.Failed("Name is too long (maximum $MAX_NAME characters).")
+        val number = SmsTool.normalizeNumber(phone) ?: return PhoneReply.Failed("phone must be a valid phone number ($phone)")
         val mail = email?.trim()?.takeIf { it.isNotEmpty() }
         if (mail != null && ('@' !in mail || mail.length > MAX_EMAIL || mail.any { it.isWhitespace() })) {
-            return PhoneReply.Failed("email은 이메일 주소여야 해요 ($mail)")
+            return PhoneReply.Failed("email must be a valid email address ($mail)")
         }
         if (!writer.canWrite()) return PhoneReply.PermissionNeeded(LABEL, PERMISSIONS)
-        if (alreadySaved(who, number)) return PhoneReply.Ok("이미 저장됨: '$who' 연락처에 $number 번호가 이미 있어요. 새로 저장하지 않았어요.")
+        if (alreadySaved(who, number)) return PhoneReply.Ok("Already saved: '$who' already has the number $number. Nothing was added.")
         if (!confirm(number, confirmSummary(who, number, mail))) return PhoneReply.Cancelled
         val saved = try {
             writer.insert(who, number, mail)
@@ -36,8 +36,8 @@ class ContactAdder(private val writer: ContactWriter, private val existing: Cont
         } catch (e: Exception) {
             false
         }
-        if (!saved) return PhoneReply.Failed("연락처를 저장하지 못했어요")
-        return PhoneReply.Ok("OK: '$who' ($number) 연락처를 저장했어요.")
+        if (!saved) return PhoneReply.Failed("Could not save the contact.")
+        return PhoneReply.Ok("OK: Saved '$who' ($number) to contacts.")
     }
 
     /** Whether a contact found by [name] already has [number]. Not readable (no READ_CONTACTS) counts as no. */
@@ -52,7 +52,7 @@ class ContactAdder(private val writer: ContactWriter, private val existing: Cont
     }
 
     companion object {
-        val LABEL get() = tr("Save contacts", "연락처 저장")
+        val LABEL get() = tr("Save contacts")
         val PERMISSIONS = listOf("android.permission.WRITE_CONTACTS")
         const val MAX_NAME = 60
         private const val MAX_EMAIL = 254
@@ -60,9 +60,9 @@ class ContactAdder(private val writer: ContactWriter, private val existing: Cont
         /**
          * Starts the CHANGE summary of a contact save; ConfirmCopy shows the name and the number from it. It begins
          */
-        val CONFIRM_PREFIX get() = "\uE004" + tr("Save contact → ", "연락처 저장 → ")
+        val CONFIRM_PREFIX get() = "\uE004" + tr("Save contact → ")
 
-        /** "연락처 저장 → 민수", then the number that will be saved on the next line and the email, if any, on the one after. */
+
         fun confirmSummary(name: String, number: String, email: String? = null) =
             "$CONFIRM_PREFIX$name\n$number" + if (email == null) "" else "\n$email"
 

@@ -155,7 +155,7 @@ fun Composer(
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                     }
-                    if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "지시 보내기"), onSend, tint = c.text, iconSize = 20.dp)
+                    if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "إرسال التوجيه"), onSend, tint = c.text, iconSize = 20.dp)
                     if (running) StopCircle(onStop) else SendCircle(onSend, enabled = hasText || hasAttachments)
                 }
             }
@@ -182,7 +182,7 @@ private fun ModeSelector() {
             selected = mode == AgentMode.PLAN,
             icon = PuIcons.Route,
             label = tr("PLAN", "\uc9c0\uc2dc"),
-            contentDescription = tr("Plan mode: read-only research and planning", "\uacc4\ud68d"),
+            contentDescription = tr("Plan mode: read-only research and planning", "وضع التخطيط: بحث وتخطيط للقراءة فقط"),
             onClick = { AppGraph.agentMode.value = AgentMode.PLAN },
             selectedColor = c.accent,
             unselectedColor = c.bg,
@@ -191,7 +191,7 @@ private fun ModeSelector() {
             selected = mode == AgentMode.BUILD,
             icon = PuIcons.Bolt,
             label = tr("BUILD", "\uc2e4\ud589"),
-            contentDescription = tr("Build mode: executes with tools", "\uc2e4\ud589"),
+            contentDescription = tr("Build mode: executes with tools", "وضع التنفيذ: ينفذ المهام باستخدام الأدوات"),
             onClick = { AppGraph.agentMode.value = AgentMode.BUILD },
             selectedColor = c.primary,
             unselectedColor = c.bg,
@@ -238,7 +238,7 @@ private fun ModeChip(
     }
 }
 
-/** 44dp circle: + on the soft fill (화면, 사진, 파일 첨부), or a filled × while the sheet is open (ChatPhoto). */
+
 @Composable
 private fun AttachButton(open: Boolean, onClick: () -> Unit) {
     val c = pu
@@ -248,7 +248,7 @@ private fun AttachButton(open: Boolean, onClick: () -> Unit) {
             .clip(CircleShape)
             .background(if (open) c.primary else c.bg)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (open) tr("Close attachments", "첨부 닫기") else tr("Attach screen, photo or file", "화면, 사진, 파일 첨부") },
+            .semantics { contentDescription = if (open) tr("Close attachments", "إغلاق المرفقات") else tr("Attach screen, photo or file", "إرفاق الشاشة أو صورة أو ملف") },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

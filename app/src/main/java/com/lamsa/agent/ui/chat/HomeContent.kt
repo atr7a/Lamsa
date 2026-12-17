@@ -60,12 +60,12 @@ data class QuickAction(
 )
 
 val QUICK_ACTIONS get() = listOf(
-    QuickAction(tr("Find nearby", "근처 찾기"), tr("Find a pharmacy that's open nearby", "근처에 문 연 약국 찾아줘"), { PuIcons.Pin }, accent = true, short = tr("Nearby", "근처")),
-    QuickAction(tr("When to go?", "언제 나가?"), tr("I'm meeting at Gangnam Station at 7. When should I leave?", "7시에 강남역 약속인데 언제 나가야 돼?"), { PuIcons.Route }, short = tr("Directions", "길찾기")),
-    QuickAction(tr("Find photos", "사진 찾기"), tr("Sort today's photos into folders by date", "오늘 찍은 사진 날짜별 폴더로 정리해줘"), { PuIcons.Photo }, short = tr("Photos", "사진")),
-    QuickAction(tr("Sum up alerts", "알림 요약"), tr("Summarize my unread notifications", "안 읽은 알림 요약해줘"), { PuIcons.Lines }, short = tr("Alerts", "알림")),
-    QuickAction(tr("Add event", "일정 넣기"), tr("Add a dentist appointment tomorrow at 3 PM", "내일 오후 3시 치과 일정 넣어줘"), { PuIcons.Calendar }, short = tr("Events", "일정")),
-    QuickAction(tr("Tidy files", "파일 정리"), tr("Tidy up my Downloads folder", "다운로드 폴더 정리해줘"), { PuIcons.Folder }, short = tr("Files", "파일")),
+    QuickAction(tr("Find nearby", "ابحث عن مكان قريب"), tr("Find a pharmacy that's open nearby", "ابحث عن صيدلية مفتوحة بالقرب مني"), { PuIcons.Pin }, accent = true, short = tr("Nearby", "بالقرب")),
+    QuickAction(tr("When to go?", "متى أخرج؟"), tr("I'm meeting at Gangnam Station at 7. When should I leave?", "لدي موعد الساعة السابعة في محطة جانغنام. متى ينبغي أن أخرج؟"), { PuIcons.Route }, short = tr("Directions", "الاتجاهات")),
+    QuickAction(tr("Find photos", "ابحث عن صور"), tr("Sort today's photos into folders by date", "رتّب صور اليوم في مجلدات حسب التاريخ"), { PuIcons.Photo }, short = tr("Photos", "الصور")),
+    QuickAction(tr("Sum up alerts", "لخّص التنبيهات"), tr("Summarize my unread notifications", "لخّص إشعاراتي غير المقروءة"), { PuIcons.Lines }, short = tr("Alerts", "التنبيهات")),
+    QuickAction(tr("Add event", "أضف موعداً"), tr("Add a dentist appointment tomorrow at 3 PM", "أضف موعداً لدى طبيب الأسنان غداً الساعة الثالثة مساءً"), { PuIcons.Calendar }, short = tr("Events", "المواعيد")),
+    QuickAction(tr("Tidy files", "رتّب الملفات"), tr("Tidy up my Downloads folder", "رتّب مجلد التنزيلات"), { PuIcons.Folder }, short = tr("Files", "الملفات")),
 )
 
 /** From this width the home takes board UnfoldedHome's layout (the unfolded two-pane chat column). */
@@ -83,7 +83,7 @@ fun HomeContent(
     /** TodaySummary's tiles; empty draws none. */
     tiles: List<TodayTile> = emptyList(),
     tileActions: TodayTileActions = TodayTileActions(),
-    /** The nudge log ("알아서 챙기기"); the pending, unexpired ones show as cards above the tiles. */
+
     nudgeLog: List<SentNudge> = emptyList(),
     onNudgeAction: (SentNudge, NudgeAction) -> Unit = { _, _ -> },
     onNudgeClose: (SentNudge) -> Unit = {},
@@ -107,7 +107,7 @@ fun HomeContent(
         ) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(homeDateLine(now, zone), style = MonoStyle, fontSize = 12.5.sp, color = c.textSub)
-                Text(tr("Today", "오늘 챙길 것"), fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, color = c.text)
+                Text(tr("Today", "اليوم"), fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, color = c.text)
             }
 
             val nudges = remember(nudgeLog, now) { NudgeLog.active(nudgeLog, now) }
@@ -123,7 +123,7 @@ fun HomeContent(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Try it now", "바로 해보기"), Modifier.padding(horizontal = 4.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+                    Text(tr("Try it now", "جرّب الآن"), Modifier.padding(horizontal = 4.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
                     for (row in QUICK_ACTIONS.chunked(3)) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (qa in row) QuickTile(qa, Modifier.weight(1f).fillMaxHeight()) { onQuickAction(qa) }
@@ -145,8 +145,8 @@ fun HomeContent(
                     ) {
                         Text(
                             buildAnnotatedString {
-                                withStyle(androidx.compose.ui.text.SpanStyle(color = c.textSub)) { append(tr("Continue · ", "이어서 · ")) }
-                                append(latest.title.ifBlank { tr("New chat", "새 대화") })
+                                withStyle(androidx.compose.ui.text.SpanStyle(color = c.textSub)) { append(tr("Continue · ", "متابعة · ")) }
+                                append(latest.title.ifBlank { tr("New chat", "محادثة جديدة") })
                             },
                             Modifier.weight(1f),
                             fontSize = 14.sp,
@@ -173,7 +173,7 @@ private fun QuickTile(qa: QuickAction, modifier: Modifier, label: String = qa.la
             .clip(shape)
             .background(c.surface)
             .border(1.dp, c.line, shape)
-            .clickable(role = Role.Button, onClickLabel = tr("Put an example in the input", "입력창에 예시 넣기"), onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = tr("Put an example in the input", "إدراج مثال في حقل الكتابة"), onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

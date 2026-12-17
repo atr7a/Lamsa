@@ -7,17 +7,17 @@ import org.junit.Before
 import org.junit.Test
 
 class EnglishTextTest {
-    private var saved = true
+    private var savedArabic = false
 
     @Before
     fun english() {
-        saved = Lang.korean
-        Lang.korean = false
+        savedArabic = Lang.arabic
+        Lang.arabic = false
     }
 
     @After
     fun restore() {
-        Lang.korean = saved
+        Lang.arabic = savedArabic
     }
 
     @Test

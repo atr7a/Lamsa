@@ -108,9 +108,11 @@ import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import com.lamsa.agent.service.PhoneUseAccessibilityService
 
 /** Who the app talks to the model as. */
 data class AccountInfo(
@@ -143,7 +145,7 @@ data class AccountInfo(
 val THEME_OPTIONS get() = listOf(ThemeMode.SYSTEM to tr("Follow system", "حسب النظام"), ThemeMode.LIGHT to tr("Light", "فاتح"), ThemeMode.DARK to tr("Dark", "داكن"))
 
 /** Language choices: Arabic, English, or the system locale (the default). */
-val LANGUAGE_OPTIONS get() = listOf("ar" to tr("العربية", "العربية"), "en" to "English", "system" to tr("System language", "لغة النظام"))
+val LANGUAGE_OPTIONS get() = listOf("ar" to tr("Arabic", "العربية"), "en" to "English", "system" to tr("System language", "لغة النظام"))
 
 /** The language choice key matching the current [Lang] state. */
 val currentLanguageKey: String
@@ -203,6 +205,11 @@ fun SettingsScreen(
     LaunchedEffect(resumeTick) {
         permissions = Permissions.check(context)
         mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
+    }
+    LaunchedEffect(context) {
+        PhoneUseAccessibilityService.connected.collect {
+            permissions = Permissions.check(context)
+        }
     }
     var themeDialog by remember { mutableStateOf(false) }
     var langDialog by remember { mutableStateOf(false) }
@@ -279,12 +286,13 @@ fun SettingsScreen(
     val appearanceScroll = rememberScrollState()
     val privacyScroll = rememberScrollState()
     val advancedScroll = rememberScrollState()
+    val hubScroll = rememberScrollState()
     if (page != null) BackHandler { page = null }
     val modelsSummary = when (account.mode) {
         AuthMode.CHATGPT -> if (account.chatGptSignedIn) tr("Signed in") else tr("Not signed in")
         else -> if (account.hasApiKey) tr("Key saved") else tr("No key yet")
     }
-    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered") else tr("Off · ${memory.count} things remembered")
+    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered", "تم حفظ ${memory.count} عنصر") else tr("Off · ${memory.count} things remembered", "متوقفة · ${memory.count} عنصر")
     val phoneSummary = label(AUTONOMY_LEVEL_LABELS, autonomyLevel)
     val notifySummary = summaryLabel(summaryMinute)
     val appearanceSummary = THEME_OPTIONS.first { it.first == theme }.second + " · " + LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second
@@ -323,12 +331,13 @@ fun SettingsScreen(
                     SettingsPage.MEMORY to memorySummary,
                     SettingsPage.PHONE to phoneSummary,
                     SettingsPage.NOTIFY to notifySummary,
-                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers") },
+                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google وNotion وخوادم MCP") },
                     SettingsPage.APPEARANCE to appearanceSummary,
                     SettingsPage.PRIVACY to privacySummary,
                     SettingsPage.ADVANCED to advancedSummary,
                 ),
                 onOpen = { page = it },
+                scrollState = hubScroll,
             )
             SettingsPage.MODELS ->             Column(
                 Modifier
@@ -1537,20 +1546,21 @@ private fun PermissionRow(
     onOpenAppInfo: (() -> Unit)? = null,
 ) {
     val c = pu
+    val fullyAvailable = p.granted && !p.needsAttention
     RowDivider(first)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (p.granted) PuIcons.Check else PuIcons.Alert,
-                contentDescription = if (p.granted) tr("Allowed", "مسموح") else tr("Needed", "مطلوب"),
-                tint = if (p.granted) c.success else c.accentText,
+                if (fullyAvailable) PuIcons.Check else PuIcons.Alert,
+                contentDescription = if (fullyAvailable) tr("Allowed", "مسموح") else tr("Needs attention", "يتطلب الانتباه"),
+                tint = if (fullyAvailable) c.success else c.accentText,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.title, fontSize = 15.sp, color = c.text)
                 Text(
-                    if (p.granted) tr("Allowed · ${p.purpose}", "مسموح · ${p.purpose}") else p.purpose,
+                    if (fullyAvailable) tr("Allowed · ${p.purpose}", "مسموح · ${p.purpose}") else p.purpose,
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
                     color = c.textSub,
@@ -1561,14 +1571,14 @@ private fun PermissionRow(
                 tr("Open", "فتح"),
                 onOpen,
                 Modifier.testTag("permission_open_${p.key.name.lowercase()}"),
-                kind = if (p.granted) ButtonKind.OUTLINE else ButtonKind.PRIMARY,
+                kind = if (fullyAvailable) ButtonKind.OUTLINE else ButtonKind.PRIMARY,
                 height = 36.dp,
                 radius = 12.dp,
                 fontSize = 13,
             )
         }
         val hint = p.hint
-        if (hint != null && (!p.granted || p.key == PermissionKey.ASSISTANT)) {
+        if (hint != null && (!fullyAvailable || p.key == PermissionKey.ASSISTANT)) {
             Text(
                 hint,
                 Modifier
@@ -1805,7 +1815,11 @@ internal enum class SettingsPage(val titleEn: String) {
 
 /** The Settings main page: a search field and section cards, no switches or fields (U2). */
 @Composable
-private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsHub(
+    summaries: Map<SettingsPage, String>,
+    onOpen: (SettingsPage) -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState,
+) {
     val c = pu
     var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
@@ -1842,7 +1856,7 @@ private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsP
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         ) {
             val q = query.trim().lowercase()

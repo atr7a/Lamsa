@@ -92,10 +92,10 @@ fun TodayTilesWide(tiles: List<TodayTile>, actions: TodayTileActions) {
 @Composable
 private fun ParcelTile(t: TodayTile.Parcels, onClick: () -> Unit, modifier: Modifier) {
     val c = pu
-    Tile(modifier, onClick, tr("Ask where my parcel is", "택배 어디쯤 왔는지 묻기")) {
+    Tile(modifier, onClick, tr("Ask where my parcel is", "اسأل عن موقع طردي")) {
         Row(Modifier.fillMaxWidth()) {
-            Text(tr("Parcels", "택배"), Modifier.weight(1f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
-            Text(tr("${t.count}", "${t.count}개"), style = MonoStyle, fontSize = 12.5.sp, color = c.textSub)
+            Text(tr("Parcels", "الطرود"), Modifier.weight(1f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+            Text(tr("${t.count}", "${t.count}"), style = MonoStyle, fontSize = 12.5.sp, color = c.textSub)
         }
         Text(t.line, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val current = BAR_STAGES.indexOf(t.stage).takeIf { it >= 0 } ?: if (t.stage == ParcelStage.PICKUP_READY) BAR_STAGES.lastIndex else -1
@@ -120,23 +120,23 @@ private fun AlarmTile(t: TodayTile.Alarm, modifier: Modifier) {
     Tile(modifier) {
         Text(t.label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
         BigNumber(t.time)
-        Text(tr("Alarm", "알람"), fontSize = 12.5.sp, color = c.textSub)
+        Text(tr("Alarm", "المنبّه"), fontSize = 12.5.sp, color = c.textSub)
     }
 }
 
 @Composable
 private fun NotificationTile(t: TodayTile.Notifications, wide: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = pu
-    Tile(modifier, onClick, tr("Open notification summary", "알림 요약 열기")) {
+    Tile(modifier, onClick, tr("Open notification summary", "فتح ملخص الإشعارات")) {
         if (wide && t.reply > 0) {
             // Board UnfoldedHome: the replies alone, in the accent colour.
-            Text(tr("Needs reply", "답장 필요"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+            Text(tr("Needs reply", "تحتاج إلى رد"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
             BigNumber("${t.reply}", accent = true)
         } else {
-            Text(tr("Unread alerts", "안 읽은 알림"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+            Text(tr("Unread alerts", "إشعارات غير مقروءة"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
             BigNumber("${t.unread}")
             Text(
-                if (t.reply > 0) tr("${t.reply} need${if (t.reply == 1) "s" else ""} reply →", "답장 필요 ${t.reply}개 →") else tr("View grouped →", "묶어서 보기 →"),
+                if (t.reply > 0) tr("${t.reply} need${if (t.reply == 1) "s" else ""} reply →", "${t.reply} بحاجة إلى رد →") else tr("View grouped →", "عرض المجموعة →"),
                 fontSize = 12.5.sp,
                 fontWeight = if (t.reply > 0) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (t.reply > 0) c.accentText else c.textSub,
@@ -149,13 +149,13 @@ private fun NotificationTile(t: TodayTile.Notifications, wide: Boolean, onClick:
 private fun EventsTile(t: TodayTile.Events, onEvent: (TodayTile.Events.Item) -> Unit, modifier: Modifier) {
     val c = pu
     Tile(modifier, gap = 0) {
-        Text(tr("Upcoming", "남은 일정"), Modifier.padding(bottom = 8.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+        Text(tr("Upcoming", "المواعيد القادمة"), Modifier.padding(bottom = 8.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
         for (item in t.items) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = tr("View event", "일정 보기")) { onEvent(item) }
+                    .clickable(role = Role.Button, onClickLabel = tr("View event", "عرض الموعد")) { onEvent(item) }
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -174,7 +174,7 @@ private fun SpendingTile(t: TodayTile.Spending, modifier: Modifier) {
         Text(Money.format(t.total, t.currency), style = MonoStyle, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp, color = c.text)
         t.diff?.let { diff ->
             Text(
-                tr("${TodaySummary.signed(diff, t.currency)} vs last month", "지난달보다 ${TodaySummary.signed(diff, t.currency)}"),
+                tr("${TodaySummary.signed(diff, t.currency)} vs last month", "${TodaySummary.signed(diff, t.currency)} مقارنةً بالشهر الماضي"),
                 fontSize = 12.5.sp,
                 fontWeight = if (diff > 0) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (diff > 0) c.accentText else c.textSub,
@@ -182,10 +182,10 @@ private fun SpendingTile(t: TodayTile.Spending, modifier: Modifier) {
         }
         t.since?.let { since ->
             val d = java.time.Instant.ofEpochMilli(since).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            Text(tr("Since %d/%d".format(d.monthValue, d.dayOfMonth), "%d월 %d일부터".format(d.monthValue, d.dayOfMonth)), fontSize = 12.sp, color = c.textSub)
+            Text(tr("Since %d/%d".format(d.monthValue, d.dayOfMonth), "منذ %d/%d".format(d.dayOfMonth, d.monthValue)), fontSize = 12.sp, color = c.textSub)
         }
-        if (t.refunds > 0) Text(tr("Refunds ${Money.format(t.refunds, t.currency)}", "환불 ${Money.format(t.refunds, t.currency)}"), fontSize = 12.sp, color = c.textSub)
-        if (t.pending > 0) Text(tr("Sorting ${t.pending}", "${t.pending}개 정리 중"), fontSize = 12.sp, color = c.textSub)
+        if (t.refunds > 0) Text(tr("Refunds ${Money.format(t.refunds, t.currency)}", "المبالغ المستردة: ${Money.format(t.refunds, t.currency)}"), fontSize = 12.sp, color = c.textSub)
+        if (t.pending > 0) Text(tr("Sorting ${t.pending}", "قيد الترتيب: ${t.pending}"), fontSize = 12.sp, color = c.textSub)
     }
 }
 

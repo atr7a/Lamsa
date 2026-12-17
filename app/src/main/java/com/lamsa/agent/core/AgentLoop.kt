@@ -5,6 +5,7 @@ import com.lamsa.agent.chat.HistoryBuilder
 import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.policy.UntrustedDataEnvelope
+import com.lamsa.agent.security.SecretRedactor
 import com.lamsa.agent.cards.CardSpec
 import com.lamsa.agent.chat.ForgottenMemory
 import com.lamsa.agent.chat.MemoryRef
@@ -168,6 +169,8 @@ class AgentLoop(
     private val taskLedger: TaskLedger? = null,
     /** Persists [taskLedger] periodically (every [LEDGER_CHECKPOINT_EVERY] steps); null = run stays in memory only. */
     private val ledgerStore: TaskLedgerStore? = null,
+    /** False for conversational turns that must not offer or execute tools. */
+    private val toolsEnabled: Boolean = true,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -175,7 +178,11 @@ class AgentLoop(
      * The tools offered to the main model: delegate whenever there is a helper. It stays listed after the helper
      * fails (it then answers with an error), so the tool list, and with it the prompt cache, never changes mid-run.
      */
-    private val tools = executor.specs.filter { it.name != "delegate" || helper != null }
+    private val tools = if (toolsEnabled) {
+        executor.specs.filter { it.name != "delegate" || helper != null }
+    } else {
+        emptyList()
+    }
 
     /**
      * Runs one user [message] on top of the earlier conversation [history]. With [observeFirst] the current
@@ -208,11 +215,11 @@ class AgentLoop(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ServiceUnavailableException) {
-            AgentEvent.Failed(tr("Accessibility service was turned off", "접근성 서비스가 꺼졌어요"))
+            AgentEvent.Failed(tr("Accessibility service was turned off"))
         } catch (e: Fail) {
             AgentEvent.Failed(e.message, e.code)
         } catch (e: Exception) {
-            AgentEvent.Failed(tr("Error: ${e.message}", "오류: ${e.message}"))
+            AgentEvent.Failed(tr("Error: ${e.message}"))
         } finally {
             steering.close()
         }
@@ -266,7 +273,7 @@ class AgentLoop(
             emit(AgentEvent.DeviceUse)
             deviceUsed = true
             val observed = executor.observe()
-            current = observed.screen ?: throw Fail(tr("Error: couldn't read the screen", "오류: 화면을 읽지 못했어요"))
+            current = observed.screen ?: throw Fail(tr("Error: couldn't read the screen"))
             journal.revisit(0, "start", observed.screen)
             addOutput(InputItem.UserText(UntrustedDataEnvelope.wrapScreenOutput(observed.output, observed.screen.text)), observed.screen)
             observed.screenshot?.let { addImage(input, it) }
@@ -333,7 +340,7 @@ class AgentLoop(
         val doomLoop = DoomLoopDetector(maxConsecutiveRepeats = 2)
         while (true) {
             addSteering(input)
-            if (step >= maxSteps) throw Fail(tr("Step limit exceeded", "단계 한도 초과"))
+            if (step >= maxSteps) throw Fail(tr("Step limit exceeded"))
             step++
             emit(AgentEvent.Thinking)
             trimToBudget()
@@ -420,7 +427,7 @@ class AgentLoop(
                         return
                     }
                     throw Fail(
-                        tr("Error: the model's reply was empty. Please try again", "오류: 모델 답이 비어 있어요. 다시 시도해 주세요"),
+                        tr("Error: the model's reply was empty. Please try again"),
                         EMPTY_REPLY_CODE,
                     )
                 }
@@ -439,6 +446,9 @@ class AgentLoop(
             }
             // The model answered with tool calls: the nudge budget starts over for a later empty turn.
             emptyRetries = 0
+            if (!toolsEnabled) {
+                throw Fail(tr("This chat reply requested a tool; please retry as a work request", "طلب رد المحادثة أداة تنفيذية؛ أعد المحاولة كطلب عمل"))
+            }
             // The model's own reasoning goes back in, so the next step remembers its plan and what it tried.
             input += turn.reasoning
             if (turn.text != null) {
@@ -484,7 +494,7 @@ class AgentLoop(
                 if (call.name in WORK_TOOLS) worked = true
                 // finish is reported once, by the Finished event below; a card shows itself.
                 val description = describe(call, current)
-                val tipDescription = if (Lang.korean) description else describe(call, current, korean = true)
+                val tipDescription = description
                 if (call.name !in QUIET_TOOLS) emit(AgentEvent.Acting(description))
 
                 val screenBefore = current
@@ -516,6 +526,7 @@ class AgentLoop(
                             source = badgeSource,
                             status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
                             detail = description,
+                            args = call.argumentsJson,
                             timestampMs = toolStartMs,
                         ),
                     ),
@@ -545,13 +556,16 @@ class AgentLoop(
                             source = badgeSource,
                             status = badgeStatus,
                             detail = result.output.lineSequence().firstOrNull().orEmpty().take(120),
+                            args = call.argumentsJson,
                             durationMs = toolDurationMs,
                         ),
                     ),
                 )
                 // Debug builds only: arguments and outputs carry typed text, messages and screen contents.
                 if (BuildConfig.DEBUG) {
-                    TRACE.info("step=$step call=${call.name} args=${call.argumentsJson.take(300)} -> ${result.output.take(1500).replace('\n', '|')}")
+                    val safeArgs = SecretRedactor.redact(call.argumentsJson).take(300)
+                    val safeOutput = SecretRedactor.redact(result.output).take(1500).replace('\n', '|')
+                    TRACE.info("step=$step call=${call.name} args=$safeArgs -> $safeOutput")
                 }
                 // The user wrote while the run was finishing: it goes on with the new instruction instead.
                 val overridden = result.finishedSummary != null && !steering.closeIfEmpty()
@@ -628,7 +642,7 @@ class AgentLoop(
         val doneWhen = (args["done_when"] as? JsonPrimitive)?.content
         val steps = ((args["max_steps"] as? JsonPrimitive)?.content?.toIntOrNull() ?: Helper.DEFAULT_STEPS)
             .coerceIn(1, Helper.MAX_STEPS)
-        emit(AgentEvent.Acting(tr("Quick helper: ${task.take(60)}", "빠른 도우미: ${task.take(60)}")))
+        emit(AgentEvent.Acting(tr("Quick helper: ${task.take(60)}")))
         return helper.run(
             task, doneWhen, steps,
             onAction = { c, screen -> emit(AgentEvent.Acting("⚡ " + describe(c, screen))) },
@@ -778,7 +792,7 @@ class AgentLoop(
     } catch (e: ModelException) {
         val status = e.status
         when {
-            status == 401 || status == 403 -> throw Fail(e.message ?: tr("Authentication failed", "인증에 실패했어요"))
+            status == 401 || status == 403 -> throw Fail(e.message ?: tr("Authentication failed"))
             ModelRetry.contextOverflow(e) -> throw Overflow(e)
             else -> throw Fail(ModelRetry.message(e), e.code)
         }
@@ -844,13 +858,13 @@ class AgentLoop(
                 if (head != null) "Open link: $head" else "Open link"
             }
             // A batch may type; keep only that it was one.
-            "batch" -> VERBS["batch"]?.second
+            "batch" -> VERBS["batch"]?.first
             else -> description
         }
     }
 
-    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?, korean: Boolean = Lang.korean): String {
-        val verb = VERBS[call.name]?.let { if (korean) it.second else it.first } ?: call.name
+    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?): String {
+        val verb = VERBS[call.name]?.first ?: call.name
         val args = try {
             Json.parseToJsonElement(call.argumentsJson) as? JsonObject
         } catch (e: Exception) {
@@ -911,7 +925,7 @@ class AgentLoop(
         val WORK_TOOLS = TIP_ACTIONS - setOf("open_app", "open_uri") + "delegate"
 
         /** Fields whose input must never be kept, even as a label. */
-        val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|인증|비밀번호|보안|코드")
+        val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|رمز|كلمة\\s*المرور|أمان")
 
         /** Never tipped: this app and the system UI. */
         val NO_TIP_PACKAGES = setOf(BuildConfig.APPLICATION_ID, "com.android.systemui")

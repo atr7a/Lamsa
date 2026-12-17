@@ -10,7 +10,7 @@ import java.time.ZoneId
 
 /** What [UnderstandRun] needs from the app; a fake in tests. */
 interface UnderstandDeps {
-    /** Settings "알림 내용 분석". */
+
     suspend fun enabled(): Boolean
 
     /** The light model and its id, or null when nothing is set up or automatic requests are paused. */

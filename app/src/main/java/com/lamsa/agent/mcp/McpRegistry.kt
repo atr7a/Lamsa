@@ -52,7 +52,7 @@ class McpRegistry(
                 async {
                     try {
                         withTimeoutOrNull(timeoutMs) { toolsOf(server) } ?: run {
-                            onError(server, McpException(tr("Timed out", "시간 초과")))
+                            onError(server, McpException(tr("Timed out")))
                             emptyList()
                         }
                     } catch (e: CancellationException) {
@@ -223,12 +223,12 @@ object McpRisk {
     /** Names that only read; an unannotated tool named like this is not asked about. */
     private val readNames = setOf("get", "list", "search", "fetch", "read", "find", "query", "lookup", "describe", "view", "show", "retrieve", "count")
 
-    private val moneyText = Regex("""(?i)\b(pay|pays|payment|payments|purchase|purchases|checkout|refund|charges? (?:a|the) card)\b|결제|송금|구매|이체""")
+    private val moneyText = Regex("""(?i)\b(pay|pays|payment|payments|purchase|purchases|checkout|refund|charges? (?:a|the) card)\b|دفع|تحويل|شراء|استرداد""")
     private val securityText = Regex(
-        """(?i)\b(permissions?|grants? access|api[ _-]?keys?|access tokens?|passwords?|credentials?|admin rights|share[sd]? with)\b|권한|비밀번호|관리자""",
+        """(?i)\b(permissions?|grants? access|api[ _-]?keys?|access tokens?|passwords?|credentials?|admin rights|share[sd]? with)\b|صلاحيات|كلمة\s*المرور|مسؤول""",
     )
-    private val deleteText = Regex("""(?i)\b(delete|deletes|deleting|remove|removes|trash|trashes|erase|erases|permanently|purge|purges|overwrites?|replaces? (?:the |all )?(?:content|contents))\b|삭제|지우|휴지통|덮어""")
-    private val sendText = Regex("""(?i)\b(send|sends|sending|publish|publishes|reply|replies)\b|보내|전송|발송|게시|답장""")
+    private val deleteText = Regex("""(?i)\b(delete|deletes|deleting|remove|removes|trash|trashes|erase|erases|permanently|purge|purges|overwrites?|replaces? (?:the |all )?(?:content|contents))\b|حذف|مسح|إزالة|استبدال""")
+    private val sendText = Regex("""(?i)\b(send|sends|sending|publish|publishes|reply|replies)\b|إرسال|نشر|رد""")
 
     /**
      * [readOnly]/[destructive] are the tool's MCP annotations. `destructiveHint: true` always asks (as DELETE unless a
@@ -261,5 +261,5 @@ object McpRisk {
 
     /** "notion-create-pages" -> [notion, create, pages]; "createPayment" -> [create, payment]. */
     private fun tokens(name: String): List<String> =
-        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().split(Regex("[^a-z0-9가-힣]+")).filter { it.isNotEmpty() }
+        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().split(Regex("[^a-z0-9\\u0600-\\u06FF]+")).filter { it.isNotEmpty() }
 }

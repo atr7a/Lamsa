@@ -24,7 +24,7 @@ sealed interface MessagingReply {
      * (PermissionCard.settings).
      */
     data class PermissionNeeded(val label: String, val permissions: List<String>, val settings: String? = null) : MessagingReply {
-        override val text get() = "권한 필요: $label"
+        override val text get() = "Permission required: $label"
     }
 
     data class Failed(val reason: String) : MessagingReply {
@@ -39,7 +39,7 @@ sealed interface MessagingReply {
 
 /** The notification history and the listener's reach; Android's is [AndroidNotificationSource]. */
 interface NotificationSource {
-    /** True while the user has given Lamsa notification access (Settings › 알림 읽기). */
+
     fun accessEnabled(): Boolean
 
     /** Kept notifications of the last [hours], newest first. */
@@ -51,7 +51,7 @@ interface NotificationSource {
     /** What the analysis understood of [keys]; a key not analysed yet is missing. */
     suspend fun facts(keys: Collection<String>): Map<String, NoticeFact> = emptyMap()
 
-    /** Settings "알림 내용 분석". */
+
     suspend fun analysisOn(): Boolean = true
 }
 
@@ -64,7 +64,7 @@ class NotificationTool(private val source: NotificationSource, private val now: 
         if (!source.accessEnabled()) return ACCESS_NEEDED
         val h = hours.coerceIn(1, MAX_HOURS)
         val list = source.recent(h)
-        if (list.isEmpty()) return MessagingReply.Ok("최근 ${h}시간 동안 받은 알림이 없어요.")
+        if (list.isEmpty()) return MessagingReply.Ok("No notifications received in the last $h hours.")
         val clock = now()
         val facts = source.facts(list.map { it.key })
         val groups = DigestGroups.group(list, facts, source.analysisOn())
@@ -101,15 +101,15 @@ class NotificationTool(private val source: NotificationSource, private val now: 
         if (!source.accessEnabled()) return ACCESS_NEEDED
         val known = source.recent(MAX_HOURS).associateBy { it.key }
         val targets = keys.distinct().mapNotNull { known[it] }
-        if (targets.isEmpty()) return MessagingReply.Failed("그 알림을 찾지 못했어요. notifications_recent의 key를 쓰세요.")
+        if (targets.isEmpty()) return MessagingReply.Failed("Could not find that notification. Use a key from notifications_recent.")
         // App and time only: a notification's own title is third-party text and must not word the DELETE card.
         val clock = now()
         val shown = targets.take(MAX_SHOWN).joinToString(", ") { "${it.appLabel.take(MAX_SHOWN_CHARS)} ${clockText(it.postedAt, clock)}" }
         val extra = targets.size - MAX_SHOWN
-        val more = if (extra > 0) tr(" (+$extra more)", " (외 ${extra}개)") else ""
-        if (!confirm(tr("Clear ${targets.size} notifications: $shown$more", "알림 ${targets.size}개 지우기: $shown$more"))) return MessagingReply.Cancelled
+        val more = if (extra > 0) tr(" (+$extra more)") else ""
+        if (!confirm(tr("Clear ${targets.size} notifications: $shown$more"))) return MessagingReply.Cancelled
         source.dismiss(targets.map { it.key })
-        return MessagingReply.Ok("OK: 알림 ${targets.size}개를 지웠어요.")
+        return MessagingReply.Ok("OK: Cleared ${targets.size} notifications.")
     }
 
     private fun item(n: StoredNotification, f: NoticeFact?, clock: ZonedDateTime, withText: Boolean): JsonObject = buildJsonObject {
@@ -141,7 +141,7 @@ class NotificationTool(private val source: NotificationSource, private val now: 
     }
 
     companion object {
-        val ACCESS_NEEDED get() = MessagingReply.PermissionNeeded(tr("Read notifications", "알림 읽기"), emptyList(), PermissionCard.SETTINGS_NOTIFICATION_LISTENER)
+        val ACCESS_NEEDED get() = MessagingReply.PermissionNeeded(tr("Read notifications"), emptyList(), PermissionCard.SETTINGS_NOTIFICATION_LISTENER)
         const val MAX_HOURS = 7 * 24
         /** Items per group the tool returns; the digest screen shows the same number. */
         const val MAX_PER_GROUP = 30

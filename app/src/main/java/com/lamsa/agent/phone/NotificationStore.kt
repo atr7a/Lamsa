@@ -50,7 +50,7 @@ object NotificationSql {
     /** Args: cutoff (epoch ms). */
     const val PRUNE = "DELETE FROM notifications WHERE posted_at < ?"
 
-    /** The full wipe (settings "모든 대화와 기억 삭제"). */
+
     const val CLEAR = "DELETE FROM notifications"
 
     /** Args: removed at (epoch ms), then [count] keys. The first removal counts; a re-post (UPSERT) clears it. */

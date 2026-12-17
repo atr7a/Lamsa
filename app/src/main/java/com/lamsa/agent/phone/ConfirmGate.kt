@@ -26,7 +26,7 @@ enum class ConfirmKind { EVENT, ALBUM }
  * model showed with show_card in this run never confirms itself.
  */
 object ConfirmGate {
-    private val ALBUM_SOME = Regex("""사진 \d+(?:, \d+)*번으로 앨범 만들어줘|Make an album from photos \d+(?:, \d+)*""")
+    private val ALBUM_SOME = Regex("""Make an album from photos \d+(?:, \d+)*""")
 
     /** Null when allowed, else the reason given back to the model. */
     /**
@@ -39,21 +39,21 @@ object ConfirmGate {
             is RunTrigger.CardButton -> isOwnButton(kind, trigger.prompt)
             RunTrigger.Other -> false
         }
-        val what = if (kind == ConfirmKind.EVENT) "[${tr("Save as is", "그대로 저장")}]" else "[${tr("Make album", "앨범 만들기")}]"
+        val what = if (kind == ConfirmKind.EVENT) "[${tr("Save as is")}]" else "[${tr("Make album")}]"
         return when {
             !byUser -> tr(
                 "Only the user can confirm: they tap $what on the card or say so themselves. Call again without confirmed, show the card and wait.",
-                "사용자가 카드의 $what 버튼을 누르거나 직접 말해야 저장해요. confirmed 없이 불러 카드를 보여주고 기다리세요.",
+                "The user must tap the card's $what button or say it directly before saving. Call without confirmed to show the card and wait.",
             )
-            tainted -> "이 작업 중에 다른 곳(웹·화면·사진 등)의 글을 읽어서 확인 없이 저장할 수 없어요. confirmed 없이 다시 불러 카드를 보여주세요."
+            tainted -> "This task read content from another source (web, screen, or photo), so it cannot save without confirmation. Call again without confirmed to show the card."
             historyTainted && trigger !is RunTrigger.CardButton ->
-                "이 대화에서 앞서 알림·문자·웹 같은 다른 곳의 글을 읽어서 확인 없이 저장할 수 없어요. confirmed 없이 불러 카드를 보여주세요."
+                "This conversation read content from another source such as a notification, message, or web page, so it cannot save without confirmation. Call without confirmed to show the card."
             else -> null
         }
     }
 
     private fun isOwnButton(kind: ConfirmKind, prompt: String): Boolean = when (kind) {
         ConfirmKind.EVENT -> prompt in CardActions.saveEventTexts
-        ConfirmKind.ALBUM -> prompt == CardActions.ALBUM_ALL_KO || prompt == CardActions.ALBUM_ALL_EN || ALBUM_SOME.matches(prompt)
+        ConfirmKind.ALBUM -> prompt == CardActions.ALBUM_ALL_EN || ALBUM_SOME.matches(prompt)
     }
 }

@@ -222,7 +222,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
                 }
                 val index = intent.getIntExtra("index", -1)
                 val mode = intent.getStringExtra("mode")
-                // text64: UTF-8 in base64, so a script's quotes and Korean survive the device shell.
+                // text64: UTF-8 in base64, so quotes and non-ASCII text survive the device shell.
                 val text = intent.getStringExtra("text64")?.let { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8) }
                     ?: intent.getStringExtra("text")
                 val pending = goAsync()
@@ -324,12 +324,12 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         val o = overlay ?: return
         when (mode) {
             "show" -> {
-                o.state.update { it.copy(phase = AgentPhase.ACTING, lines = text?.split('|') ?: listOf("디버그 오버레이")) }
+                o.state.update { it.copy(phase = AgentPhase.ACTING, lines = text?.split('|') ?: listOf("Debug overlay")) }
                 o.show()
             }
             "think" -> {
                 o.show()
-                o.state.update { it.copy(phase = AgentPhase.THINKING, lines = listOf("생각 중…")) }
+                o.state.update { it.copy(phase = AgentPhase.THINKING, lines = listOf("Thinking…")) }
             }
             "hide" -> o.hide()
             // The overlay as a run shows it: touches blocked, so DEBUG_TAP tests the pass-through.
@@ -348,7 +348,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
                 val prevResult = o.onCardResult
                 val prevClosed = o.onClosed
                 try {
-                    val ok = OverlayUserGate(o).confirm(RiskCategory.MONEY, text ?: "디버그 확인")
+                    val ok = OverlayUserGate(o).confirm(RiskCategory.MONEY, text ?: "Debug confirmation")
                     Log.d(TAG, "DEBUG_OVERLAY: confirm result=$ok")
                 } finally {
                     o.onCardResult = prevResult

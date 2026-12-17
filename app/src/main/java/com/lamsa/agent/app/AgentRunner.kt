@@ -157,6 +157,8 @@ class AgentRunner(
     )
     private val mainHandler = Handler(Looper.getMainLooper())
     private val runSlot = RunSlot()
+    private val runGeneration = RunGeneration()
+    @Volatile private var activeRunId = 0L
     val running: StateFlow<Boolean> = runSlot.running
 
     private val _activeConversation = MutableStateFlow<Long?>(null)
@@ -179,7 +181,7 @@ class AgentRunner(
 
     private val _liveSearches = MutableStateFlow(0)
 
-    /** Web searches the current run has made so far ("웹 n곳 확인"); reset with [streamingText]. */
+
     val liveSearches: StateFlow<Int> = _liveSearches.asStateFlow()
 
     /** Real-time thinking trace, MCP/tool badges, live timer, and instant stream cancellation state. */
@@ -200,7 +202,7 @@ class AgentRunner(
     /** The message of the current run, or of the last run once it ended (the home-screen task widget's title). */
     val currentTask: StateFlow<String> = _currentTask.asStateFlow()
 
-    /** Settings "방해하지 않는 시간", kept current; result notifications inside it arrive silently. */
+
     @Volatile private var quietHours = QuietHours()
 
     private fun quietNow(): Boolean = quietHours.contains(java.time.LocalTime.now().let { it.hour * 60 + it.minute })
@@ -292,32 +294,37 @@ class AgentRunner(
         quiet: Boolean = source == Source.ROUTINE,
     ): Boolean {
         if (source == Source.ASSIST && PhoneUseAccessibilityService.instance?.overlay == null) {
-            if (!quiet) toast(if (running.value) tr("Already running", "이미 실행 중이에요") else NO_SERVICE)
+            if (!quiet) toast(if (running.value) tr("Already running", "يعمل بالفعل") else NO_SERVICE)
             return false
         }
         val files = source.allowed(attachments)
+        val turnKind = if (source == Source.APP) TurnRouter.route(text, files.isNotEmpty()) else TurnKind.WORK
+        var runId = 0L
         var overlay: OverlaySession? = null
         // Atomic: the slot is taken and the job published together, and an older run's completion frees the slot
         // only for its own job, so it can never free (or reset) this run while it is starting.
         val launched = runSlot.claim {
             finishing = false
             runSource = source
+            runId = runGeneration.begin()
+            activeRunId = runId
+            sessionCoordinator.reserveRun(runId)
             _currentTask.value = text.trim()
             val o = OverlaySession(onStop = { stop() }, onSteer = { steer(it) })
             overlay = o
             session = o
-            val parsedSlash = slashRegistry.parse(text)
-            sessionCoordinator.startRun(parsedSlash, tr("Preparing…", "جارٍ التحضير…"))
-            sessionCoordinator.registerAbortHook {
+            sessionCoordinator.registerAbortHook({
                 runCatching { http.dispatcher.runningCalls().forEach { it.cancel() } }
                 runCatching { http.dispatcher.queuedCalls().forEach { it.cancel() } }
-            }
+            }, runId)
             // Lazy: the job is published before it can run, so stop() can never miss it.
-            scope.launch(start = CoroutineStart.LAZY) { run(conversationId, text, source, o, files, routine, suggested) }
+            scope.launch(start = CoroutineStart.LAZY) {
+                run(conversationId, text, source, o, files, routine, suggested, turnKind, runId)
+            }
                 .also { job = it }
         }
         if (launched == null) {
-            if (!quiet) toast(tr("Already running", "이미 실행 중이에요"))
+            if (!quiet) toast(tr("Already running", "يعمل بالفعل"))
             return false
         }
         // A new run silences a reply still being read aloud (not a refused one, e.g. a routine firing while busy).
@@ -326,12 +333,16 @@ class AgentRunner(
         // The run's end, or a job cancelled before its body ever ran: reset state, release the overlay, free the slot.
         launched.invokeOnCompletion {
             runSlot.release(launched) {
-                started.releaseNow()
-                sessionCoordinator.finishRun()
-                rawStream = ""
-                _streamingText.value = ""
-                _liveSteps.value = emptyList()
-                _liveSearches.value = 0
+                if (activeRunId == runId) {
+                    runGeneration.invalidate(runId)
+                    activeRunId = 0L
+                    started.releaseNow()
+                    sessionCoordinator.finishRun(runId)
+                    rawStream = ""
+                    _streamingText.value = ""
+                    _liveSteps.value = emptyList()
+                    _liveSearches.value = 0
+                }
             }
         }
         launched.start()
@@ -339,13 +350,15 @@ class AgentRunner(
     }
 
     fun stop() {
-        sessionCoordinator.abortImmediately()
+        runGeneration.invalidate(activeRunId)
+        sessionCoordinator.abortImmediately(activeRunId)
         job?.cancel()
     }
 
     /** Stops the run and waits until it has ended: its reply, memories and tips are written (or dropped) by then. */
     suspend fun stopAndWait() {
-        sessionCoordinator.abortImmediately()
+        runGeneration.invalidate(activeRunId)
+        sessionCoordinator.abortImmediately(activeRunId)
         job?.cancelAndJoin()
     }
 
@@ -353,8 +366,8 @@ class AgentRunner(
         if (finishing || job?.isActive != true) return false
         val queue = steering ?: return false
         if (!queue.post(text)) return false
-        steps?.let { publishStep(it, tr("Me: $text", "나: $text")) }
-        session?.addLine(tr("Me: $text", "나: $text"))
+        steps?.let { publishStep(it, tr("Me: $text", "توجيه مني: $text")) }
+        session?.addLine(tr("Me: $text", "توجيه مني: $text"))
         return true
     }
 
@@ -366,6 +379,8 @@ class AgentRunner(
         attachments: List<Attachment> = emptyList(),
         routine: RoutineRun? = null,
         suggested: Boolean = false,
+        turnKind: TurnKind,
+        runId: Long,
     ) {
         // The run's state lives in [RunState] and its body in [runBody]: the end below stays in a small method.
         // A Stop used to abort the process here (ART: 'divide by zero' with a pending JobCancellationException)
@@ -377,11 +392,18 @@ class AgentRunner(
         st.checkpointSession = checkpointSession
         checkpointManager.activateSession(checkpointSession)
         try {
-            runBody(st, conversationId, text, source, overlay, attachments, routine, suggested)
+            runBody(st, conversationId, text, source, overlay, attachments, routine, suggested, turnKind, runId)
         } finally {
             checkpointManager.clearActiveSession(checkpointSession)
             st.watcher?.cancel()
-            val capturedThinking = sessionCoordinator.state.value.thinkingText.trim().takeIf { it.isNotBlank() }
+            val sessionState = sessionCoordinator.state.value
+            val capturedThinking = if (
+                !st.cancelled && runGeneration.isCurrent(runId) && sessionState.runId == runId
+            ) {
+                sessionState.thinkingText.trim().takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
             val cpId = checkpointSession.checkpointId.takeIf { checkpointSession.touchedCount() > 0 }
             val cpSummary = if (cpId != null) checkpointSession.summaryText() else null
             val runJob = currentCoroutineContext().job
@@ -410,6 +432,8 @@ class AgentRunner(
         attachments: List<Attachment>,
         routine: RoutineRun?,
         suggested: Boolean,
+        turnKind: TurnKind,
+        runId: Long,
     ) {
         st.runJob = currentCoroutineContext()[Job]
         // Read once: getters in this very large method trip a D8 register bug (VerifyError on device).
@@ -419,7 +443,7 @@ class AgentRunner(
         suspend fun engage(): Boolean {
             if (overlay.active) return true
             val id = st.conversation ?: return false
-            if (!overlay.engage(id, tr("Start: $text", "시작: $text"))) return false
+            if (!overlay.engage(id, tr("Start: $text", "البدء: $text"))) return false
             // A routine never turns the screen on by itself (it may fire at 3 a.m.); it only keeps a lit one on.
             awake.hold(wakeUp = source != Source.ROUTINE)
             st.watcher = scope.launch {
@@ -472,7 +496,7 @@ class AgentRunner(
             } else {
                 text
             }
-            val modelPromptText = appendMentionRouting(basePromptText, text)
+            val modelPromptText = if (turnKind == TurnKind.WORK) appendMentionRouting(basePromptText, text) else basePromptText
             val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
 
             val prep = coroutineScope {
@@ -487,6 +511,7 @@ class AgentRunner(
                     }
                 }
                 val skillsJob = async(Dispatchers.IO) {
+                    if (turnKind == TurnKind.CHAT) return@async emptyList()
                     try {
                         com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
                     } catch (e: Exception) {
@@ -495,6 +520,7 @@ class AgentRunner(
                     }
                 }
                 val connJob = async(Dispatchers.IO) {
+                    if (turnKind == TurnKind.CHAT) return@async null
                     try {
                         connectors?.forRun()
                     } catch (e: CancellationException) {
@@ -557,7 +583,8 @@ class AgentRunner(
                 Log.w(TAG, "model profile unreadable: ${e.javaClass.simpleName}")
                 null
             }
-            var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first(), skills)
+            val webSearch = turnKind == TurnKind.WORK && settings.webSearch.first()
+            var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, webSearch, skills)
             modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
             if (activeWorkspace != null) {
                 com.lamsa.agent.workspace.WorkspaceRegistry.promptBlock(activeWorkspace)?.let { instructions += "\n\n$it" }
@@ -570,9 +597,11 @@ class AgentRunner(
             val options = ModelOptions(
                 if (source == Source.ROUTINE) settings.routineModel.first() else settings.model.first(),
                 settings.fastMode.first(),
-                modelProfile?.effort?.takeIf { it.isNotBlank() }
-                    ?: settings.reasoningEffort.first().name.lowercase(),
-                webSearch = settings.webSearch.first(),
+                if (turnKind == TurnKind.CHAT) "minimal" else {
+                    modelProfile?.effort?.takeIf { it.isNotBlank() }
+                        ?: settings.reasoningEffort.first().name.lowercase()
+                },
+                webSearch = webSearch,
                 promptCacheKey = "lamsa-conversation-$id",
                 verbosity = personalization.length.verbosity,
                 temperature = modelProfile?.temperature ?: settings.inferenceTemperature.first(),
@@ -704,90 +733,121 @@ class AgentRunner(
                 } else {
                     null
                 },
+                toolsEnabled = turnKind == TurnKind.WORK,
             )
             steps = st.runSteps
             steering = queue
             // Captured before the run: a mode switch mid-run must not change how its end is treated.
             val startMode = AppGraph.agentMode.value
-            sessionCoordinator.setPhase(tr("Connecting…", "جارٍ الاتصال…"))
+            var traceStarted = false
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
-                when (event) {
-                    AgentEvent.Thinking -> {
-                        st.modelCalls.incrementAndGet()
-                        st.earlierSearches += st.turnSearches.size
-                        st.turnSearches.clear()
-                        rawStream = ""
-                        _streamingText.value = ""
-                        sessionCoordinator.setPhase(tr("Thinking live…", "يفكر الآن…"))
+                if (event == AgentEvent.DeviceUse) {
+                    if (!runGeneration.dispatch(runId) { st.deviceUsed = true }) return@collect
+                    if (!runGeneration.isCurrent(runId) || !engage()) {
+                        if (runGeneration.isCurrent(runId)) throw NoServiceException()
+                        return@collect
                     }
-                    is AgentEvent.ThinkingDelta -> {
-                        sessionCoordinator.appendThinking(event.text)
-                    }
-                    is AgentEvent.ToolBadge -> {
-                        sessionCoordinator.recordToolBadge(event.badge)
-                        if (event.badge.status == ToolBadgeStatus.RUNNING) {
-                            sessionCoordinator.setPhase(tr("Running ${event.badge.toolName}…", "تشغيل ${event.badge.toolName}…"))
+                    if (!runGeneration.dispatch(runId) {
+                            overlay.update(event)
+                            flagThirdPartyEarly(st.runExecutor, st.conversation, st.flaggedThirdParty)
                         }
-                    }
-                    AgentEvent.TextReset -> {
-                        st.turnSearches.clear()
-                        _liveSearches.value = st.searchCount()
-                        rawStream = ""
-                        _streamingText.value = ""
-                        sessionCoordinator.resetAnswerTurn()
-                    }
-                    is AgentEvent.TextDelta -> {
-                        rawStream += event.text
-                        _streamingText.value = WebSearch.stripMarks(rawStream)
-                        sessionCoordinator.setPhase(tr("Writing reply…", "يكتب الرد…"))
-                        sessionCoordinator.appendAnswer(event.text)
-                    }
-                    // Handled before the loop touches the device, so touches are blocked in time.
-                    AgentEvent.DeviceUse -> {
-                        st.deviceUsed = true
-                        if (!engage()) throw NoServiceException()
-                    }
-                    is AgentEvent.Acting -> publishStep(st.runSteps, event.description)
-                    // This text was also streamed as deltas; it is kept once, as a step.
-                    is AgentEvent.Log -> publishStep(st.runSteps, event.text)
-                    is AgentEvent.Card -> st.runCards += event.card
-                    is AgentEvent.Remembered -> st.remembered += event.memory
-                    is AgentEvent.Forgot -> st.forgotten += event.memory
-                    is AgentEvent.DeviceTaskDone -> st.learned = event
-                    is AgentEvent.Searching -> {
-                        st.turnSearches += event.id ?: "#${st.turnSearches.size}"
-                        _liveSearches.value = st.searchCount()
-                    }
-                    is AgentEvent.Sources -> synchronized(st.sources) {
-                        for (s in event.sources) st.sources.putIfAbsent(s.url, SourceLink(s.title, s.url))
-                    }
-                    is AgentEvent.Usage ->
-                        Log.i(TAG, "step=${event.step} in=${event.inputTokens} cached=${event.cachedTokens} out=${event.outputTokens} ms=${event.millis}")
-                    is AgentEvent.Finished -> {
-                        finishing = true
-                        st.reply = WebSearch.stripMarks(event.summary)
-                        st.outcome = RunOutcome.FINISHED
-                        st.stayInApp = event.stayInApp
-                        // PLAN produced the plan; it is persisted now so BUILD reuses the same Task ID and
-                        // continues from it instead of recreating the task (directive §3, §6.2).
-                        if (startMode == AgentMode.PLAN) {
-                            PlanPersistence.persistPlan(
-                                goal = taskLedger.goal,
-                                taskLedger = taskLedger,
-                                ledgerStore = ledgerStore,
-                                availableTools = st.runExecutor?.specs?.map { it.name }.orEmpty(),
-                            )
+                    ) return@collect
+                } else {
+                    var persistPlan = false
+                    val accepted = runGeneration.dispatch(runId) {
+                        when (event) {
+                            AgentEvent.Thinking -> {
+                                st.modelCalls.incrementAndGet()
+                                st.earlierSearches += st.turnSearches.size
+                                st.turnSearches.clear()
+                                rawStream = ""
+                                _streamingText.value = ""
+                            }
+                            is AgentEvent.ThinkingDelta -> {
+                                if (turnKind == TurnKind.WORK) {
+                                    if (!traceStarted) {
+                                        sessionCoordinator.startRun(parsedSlash, tr("Preparing…", "جارٍ التحضير…"), runId)
+                                        traceStarted = true
+                                    }
+                                    sessionCoordinator.setPhase(tr("Thinking live…", "جارٍ التفكير…"), runId)
+                                    sessionCoordinator.appendThinking(event.text, runId)
+                                }
+                            }
+                            is AgentEvent.ToolBadge -> {
+                                if (turnKind == TurnKind.WORK) {
+                                    if (!traceStarted) {
+                                        sessionCoordinator.startRun(parsedSlash, tr("Preparing…", "جارٍ التحضير…"), runId)
+                                        traceStarted = true
+                                    }
+                                    sessionCoordinator.recordToolBadge(event.badge, runId)
+                                    if (event.badge.status == ToolBadgeStatus.RUNNING) {
+                                        sessionCoordinator.setPhase(
+                                            tr("Running ${event.badge.toolName}…", "جارٍ تشغيل ${event.badge.toolName}…"),
+                                            runId,
+                                        )
+                                    }
+                                }
+                            }
+                            AgentEvent.TextReset -> {
+                                st.turnSearches.clear()
+                                _liveSearches.value = st.searchCount()
+                                rawStream = ""
+                                _streamingText.value = ""
+                                sessionCoordinator.resetAnswerTurn(runId)
+                            }
+                            is AgentEvent.TextDelta -> {
+                                rawStream += event.text
+                                _streamingText.value = WebSearch.stripMarks(rawStream)
+                                if (traceStarted) {
+                                    sessionCoordinator.setPhase(tr("Writing reply…", "جارٍ كتابة الرد…"), runId)
+                                    sessionCoordinator.appendAnswer(event.text, runId)
+                                }
+                            }
+                            AgentEvent.DeviceUse -> Unit
+                            is AgentEvent.Acting -> publishStep(st.runSteps, event.description)
+                            // This text was also streamed as deltas; it is kept once, as a step.
+                            is AgentEvent.Log -> publishStep(st.runSteps, event.text)
+                            is AgentEvent.Card -> st.runCards += event.card
+                            is AgentEvent.Remembered -> st.remembered += event.memory
+                            is AgentEvent.Forgot -> st.forgotten += event.memory
+                            is AgentEvent.DeviceTaskDone -> st.learned = event
+                            is AgentEvent.Searching -> {
+                                st.turnSearches += event.id ?: "#${st.turnSearches.size}"
+                                _liveSearches.value = st.searchCount()
+                            }
+                            is AgentEvent.Sources -> synchronized(st.sources) {
+                                for (s in event.sources) st.sources.putIfAbsent(s.url, SourceLink(s.title, s.url))
+                            }
+                            is AgentEvent.Usage ->
+                                Log.i(TAG, "step=${event.step} in=${event.inputTokens} cached=${event.cachedTokens} out=${event.outputTokens} ms=${event.millis}")
+                            is AgentEvent.Finished -> {
+                                finishing = true
+                                st.reply = WebSearch.stripMarks(event.summary)
+                                st.outcome = RunOutcome.FINISHED
+                                st.stayInApp = event.stayInApp
+                                persistPlan = startMode == AgentMode.PLAN
+                            }
+                            is AgentEvent.Failed -> {
+                                finishing = true
+                                st.reply = event.message
+                                st.failureCode = event.code
+                            }
+                            AgentEvent.Cancelled -> Unit
                         }
+                        overlay.update(event)
+                        flagThirdPartyEarly(st.runExecutor, st.conversation, st.flaggedThirdParty)
                     }
-                    is AgentEvent.Failed -> {
-                        finishing = true
-                        st.reply = event.message
-                        st.failureCode = event.code
+                    if (!accepted) return@collect
+                    if (persistPlan) {
+                        if (!runGeneration.isCurrent(runId)) return@collect
+                        PlanPersistence.persistPlan(
+                            goal = taskLedger.goal,
+                            taskLedger = taskLedger,
+                            ledgerStore = ledgerStore,
+                            availableTools = st.runExecutor?.specs?.map { it.name }.orEmpty(),
+                        )
                     }
-                    AgentEvent.Cancelled -> Unit
                 }
-                overlay.update(event)
-                flagThirdPartyEarly(st.runExecutor, st.conversation, st.flaggedThirdParty)
             }
         } catch (e: NoServiceException) {
             finishing = true
@@ -1090,7 +1150,7 @@ class AgentRunner(
         mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
-    private fun routineTitle(routine: RoutineRun?): String? = routine?.let { tr("Routine · ${it.title}", "루틴 · ${it.title}") }
+    private fun routineTitle(routine: RoutineRun?): String? = routine?.let { tr("Routine · ${it.title}", "مهمة مجدولة · ${it.title}") }
 
     /** make_routine: place names from memories or a geocode; Play services decides whether places work at all. */
     private fun routineAccess(): RoutineAccess {
@@ -1116,7 +1176,7 @@ class AgentRunner(
             if (visible) {
                 null
             } else {
-                val line = steps.lastOrNull()?.text ?: if (typing) tr("Writing the answer…", "답을 쓰는 중…") else tr("Thinking…", "생각하는 중…")
+                val line = steps.lastOrNull()?.text ?: if (typing) tr("Writing the answer…", "يكتب الرد…") else tr("Thinking…", "يفكر…")
                 ProgressLine(line, steps.size)
             }
         }.collectLatest { line ->
@@ -1180,14 +1240,14 @@ class AgentRunner(
         const val RESULT_LINGER_MS = 2000L
         const val TITLE_CHARS = 30
         const val TIPS_PER_APP = 3
-        val SERVICE_LOST: String get() = tr("Accessibility service was turned off", "접근성 서비스가 꺼졌어요")
-        val NO_SERVICE: String get() = tr("Please turn on the accessibility service", "접근성 서비스를 켜주세요")
-        val NOT_SIGNED_IN: String get() = tr("Sign in or add an API key in Settings", "설정에서 로그인하거나 API 키를 넣어 주세요")
+        val SERVICE_LOST: String get() = tr("Accessibility service was turned off", "تم إيقاف خدمة تسهيل الاستخدام")
+        val NO_SERVICE: String get() = tr("Please turn on the accessibility service", "فعّل خدمة تسهيل الاستخدام")
+        val NOT_SIGNED_IN: String get() = tr("Sign in or add an API key in Settings", "سجّل الدخول أو أضف مفتاح API من الإعدادات")
         val OFFLINE: String get() = tr(
 "No internet connection. Check Wi-Fi or mobile data and try again",
-"인터넷에 연결되어 있지 않아요. Wi-Fi나 데이터를 확인하고 다시 시도해 주세요",
+"لا يوجد اتصال بالإنترنت. تحقّق من Wi-Fi أو بيانات الهاتف ثم أعد المحاولة",
         )
-        val CANCELLED: String get() = tr("Stopped", "중단됨")
-        val ERROR: String get() = tr("Something went wrong", "오류가 발생했어요")
+        val CANCELLED: String get() = tr("Stopped")
+        val ERROR: String get() = tr("Something went wrong")
     }
 }

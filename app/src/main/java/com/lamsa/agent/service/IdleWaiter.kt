@@ -47,7 +47,7 @@ data class SettlePolicy(
         return if (now - lastEvent >= quietMs) Settled.QUIET else null
     }
 
-    /** This policy scaled for Settings "조작 속도" (0.7, 1 or 1.4): caps by [scale], settle gaps only when slower. */
+
     fun scaled(scale: Double): SettlePolicy {
         if (scale == 1.0) return this
         fun ms(v: Long, s: Double) = Math.round(v * s)
@@ -59,7 +59,7 @@ data class SettlePolicy(
     }
 }
 
-/** Settings "조작 속도", kept in step with the setting by AppGraph; read on every settle. */
+
 object SettleSpeed {
     @Volatile
     var scale: Double = 1.0
