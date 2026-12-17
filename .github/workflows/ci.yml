@@ -34,6 +34,7 @@ jobs:
       # Main builds use the owner's permanent key when configured.
       # Missing secrets must not block safe validation builds.
       - name: Configure persistent Android signing key
+        id: signing
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           LAMSA_KEYSTORE_BASE64: ${{ secrets.LAMSA_KEYSTORE_BASE64 }}
@@ -43,6 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${LAMSA_KEYSTORE_BASE64:-}" ] || [ -z "${LAMSA_KEYSTORE_PASSWORD:-}" ] || [ -z "${LAMSA_KEY_ALIAS:-}" ] || [ -z "${LAMSA_KEY_PASSWORD:-}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Permanent signing key is not configured. Building a temporary validation APK only; no stable release will be published."
             exit 0
           fi
@@ -58,10 +60,11 @@ jobs:
             echo "RELEASE_KEY_ALIAS=$LAMSA_KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$LAMSA_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       # Temporary signing is only for validation; it is never published as a stable release.
       - name: Ensure temporary debug.keystore exists
-        if: env.RELEASE_STORE_FILE == ''
+        if: steps.signing.outputs.configured != 'true'
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lamsa Temporary CI,O=Lamsa,C=US"
 
@@ -96,7 +99,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload stable-signed Lamsa Release APK
-        if: env.RELEASE_STORE_FILE != ''
+        if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: lamsa-release-apk
