@@ -36,6 +36,14 @@ android {
     val releaseKeyProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
     val hasAnyReleaseKey = releaseKeyProperties.any { !releaseKeys.getProperty(it).isNullOrBlank() }
     val hasCompleteReleaseKey = releaseKeyProperties.all { !releaseKeys.getProperty(it).isNullOrBlank() }
+    val releaseTaskRequested = gradle.startParameter.taskNames.any {
+        it.contains("release", ignoreCase = true)
+    }
+    if (releaseTaskRequested && !hasCompleteReleaseKey) {
+        throw GradleException(
+            "Release signing requires storeFile, storePassword, keyAlias, and keyPassword; no unsigned Release APK may be produced."
+        )
+    }
     if (hasAnyReleaseKey && !hasCompleteReleaseKey) {
         throw GradleException("Release signing requires storeFile, storePassword, keyAlias, and keyPassword.")
     }

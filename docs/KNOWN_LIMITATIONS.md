@@ -28,9 +28,10 @@ Each item: what is not proven, the precise reason, and the next action.
    parameterized Arabic formatting would need a pattern-based catalogue — planned, not done.
 
 7. **APK size**: 97.8MB debug is under the 115MB hard limit but above the 55MB preference; the two
-   runtime archives (ffmpeg 35.6MB, python 14.3MB uncompressed) dominate. The Release workflow now
-   measures and gates the signed/R8 APK after validating the external release key; a successful
-   `v0.2.1` Release run is still required to confirm its size and signature end to end.
+   runtime archives (ffmpeg 35.6MB, python 14.3MB uncompressed) dominate. The Release workflow
+   now gates signed/R8 APKs under the 115MB limit after validating the external release key.
+   `v0.2.1` is 62,350,008 bytes (59.5 MiB) and passed the signed-release, signature, package, and
+   version checks end to end.
 
 8. **`testServer` retained** alongside `verifyServer` for compatibility; it reports discovery only
    and is no longer used by the UI.

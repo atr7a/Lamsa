@@ -184,6 +184,13 @@ jobs:
           set -euo pipefail
           apk=app/build/outputs/apk/release/app-release.apk
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          max_size=120586240
+          size="$(stat -c%s "$apk")"
+          if [ "$size" -gt "$max_size" ]; then
+            echo "::error::Release APK is $size bytes, over the 115 MiB limit."
+            exit 1
+          fi
+          echo "Release APK size: $size bytes (limit: $max_size bytes)."
           if ! "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-certs.txt" 2>&1; then
             echo "::error::apksigner rejected the Release APK."
             exit 1
