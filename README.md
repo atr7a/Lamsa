@@ -11,17 +11,15 @@
   </p>
 </div>
 
----
-
 ## Preview
 
-<div align="center">
-  <img src="website/public/social-card.png" alt="Lamsa Agent Showcase" width="100%" />
-</div>
+<p align="center">
+  <img src="website/public/assets/showcase/hero-v3.webp" alt="Lamsa Agent Showcase Banner" width="100%" />
+</p>
 
-| Today & Quick Actions | Live Task Execution | Device Control & Permissions |
+| Today &amp; Quick Actions | Live Task Execution | Control &amp; Permissions |
 | :---: | :---: | :---: |
-| <img src="website/public/assets/screen-home.webp" width="260" alt="Today"/> | <img src="website/public/assets/screen-task.webp" width="260" alt="Task"/> | <img src="website/public/assets/screen-device-control.webp" width="260" alt="Control"/> |
+| <img src="website/public/assets/showcase/screen-home-v3.webp" width="260" alt="Today &amp; Quick Actions"/> | <img src="website/public/assets/showcase/screen-task-v3.webp" width="260" alt="Live Task Execution"/> | <img src="website/public/assets/showcase/screen-device-control-v3.webp" width="260" alt="Control &amp; Permissions"/> |
 
 ## Architecture
 
