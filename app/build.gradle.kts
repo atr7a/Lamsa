@@ -33,6 +33,12 @@ android {
             "keyPassword" to "RELEASE_KEY_PASSWORD",
         ).forEach { (key, env) -> System.getenv(env)?.takeIf { it.isNotEmpty() }?.let { setProperty(key, it) } }
     }
+    val releaseKeyProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    val hasAnyReleaseKey = releaseKeyProperties.any { !releaseKeys.getProperty(it).isNullOrBlank() }
+    val hasCompleteReleaseKey = releaseKeyProperties.all { !releaseKeys.getProperty(it).isNullOrBlank() }
+    if (hasAnyReleaseKey && !hasCompleteReleaseKey) {
+        throw GradleException("Release signing requires storeFile, storePassword, keyAlias, and keyPassword.")
+    }
     signingConfigs {
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
@@ -40,7 +46,7 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        if (releaseKeys.isNotEmpty()) create("release") {
+        if (hasCompleteReleaseKey) create("release") {
             storeFile = file(releaseKeys.getProperty("storeFile"))
             storePassword = releaseKeys.getProperty("storePassword")
             keyAlias = releaseKeys.getProperty("keyAlias")
@@ -49,10 +55,7 @@ android {
     }
     buildTypes {
         debug {
-            // Use the permanent production key whenever it is configured.
-            // Temporary debug signing is only a fallback for local/PR validation.
-            signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
         release {
             isMinifyEnabled = true

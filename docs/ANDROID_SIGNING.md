@@ -8,12 +8,15 @@ The currently installed historical APK may have been signed with a temporary Git
 
 ## One-time key creation
 
+Only create a key before the first production release. If an APK has already been distributed, reuse its original signing key; generating a replacement breaks Android's in-place update signature check.
+
 Create one upload/signing keystore on a trusted device with Java keytool:
 
 ```bash
 keytool -genkeypair -v \
   -keystore lamsa-signing.jks \
   -alias lamsa-upload \
+  -storetype JKS \
   -keyalg RSA -keysize 4096 -validity 10000
 ```
 
@@ -38,7 +41,9 @@ Create these four secrets:
 | `LAMSA_KEY_ALIAS` | `lamsa-upload` (or the alias actually created) |
 | `LAMSA_KEY_PASSWORD` | Password for that key |
 
-The CI workflow decodes the keystore into the ephemeral runner's temporary directory, validates the alias, and uses the same key for both Debug and Release APKs on `main`. It fails closed on `main` if any required secret is missing. Non-main and pull-request builds may use temporary keys for validation only; they must not be distributed as production updates.
+The CI workflow builds Debug APKs with a separate temporary debug key and never consumes release secrets or publishes a production APK. The manually triggered Release workflow requires all four secrets, validates the keystore, alias, store password, private-key password, and approved certificate, then runs tests, lint, builds and verifies the Release APK before publishing it. A missing or invalid secret blocks the Release; it never falls back to Debug signing.
+
+The Release workflow also requires the repository variable `LAMSA_RELEASE_CERT_SHA256`, set to the independently verified SHA-256 certificate fingerprint of the permanent keystore. Before publishing, it compares the key and resulting APK against that fingerprint and checks that the current `latest` APK uses the same certificate and that `versionCode` increases.
 
 ## Local builds and other coding agents
 
@@ -64,7 +69,8 @@ Do not put passwords in prompts, source files, logs, or commits. A coding agent 
 
 1. Keep `applicationId` equal to `com.lamsa.mobile`.
 2. Increment `versionCode` for every distributed update.
-3. Build and distribute the signed Release APK from `main`.
-4. Verify the APK certificate SHA-256 before publishing.
-5. Keep at least two encrypted backups of the keystore and retain its passwords.
-6. Never publish a PR/temporary-debug APK as an update for production users.
+3. Keep `versionName` unique for each GitHub Release tag.
+4. On `main`, run **Lamsa release** with `check_only` disabled. The workflow tests, lints, builds, verifies, uploads the artifact, publishes the versioned release, then refreshes the `latest` APK.
+5. Install the new APK over the previous one only when the installed app uses the same signing certificate; the workflow checks the latest published APK, but cannot inspect a user's device.
+6. Keep at least two encrypted backups of the keystore and retain its passwords.
+7. Never publish a PR/temporary-debug APK as an update for production users.

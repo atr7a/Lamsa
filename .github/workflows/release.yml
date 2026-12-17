@@ -1,12 +1,10 @@
 name: Lamsa release
 
-# Builds, tests and signs the release APK from main and creates a draft release for the version in
-# app/build.gradle.kts, with that version's CHANGELOG section as its notes. The maintainer reads the draft and
-# publishes it, which starts "Release check". Only people with write access can start this workflow, and pull
-# requests never see these secrets.
+# Builds, verifies, and publishes the signed release APK from main. Only people with write access can start
+# this workflow, and pull requests never receive these secrets.
 #
-# Secrets: RELEASE_KEYSTORE_BASE64 (the .jks file, base64), RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS,
-# RELEASE_KEY_PASSWORD. See "Releasing" in CONTRIBUTING.md.
+# Secrets: LAMSA_KEYSTORE_BASE64 (the .jks file, base64), LAMSA_KEYSTORE_PASSWORD, LAMSA_KEY_ALIAS,
+# LAMSA_KEY_PASSWORD. See docs/ANDROID_SIGNING.md.
 
 on:
   workflow_dispatch:
@@ -29,33 +27,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ github.token }}
       # Set this repository variable only after independently verifying the Lamsa release certificate.
       EXPECTED_CERT: ${{ vars.LAMSA_RELEASE_CERT_SHA256 }}
       CHECK_ONLY: ${{ inputs.check_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Version, tag and notes
+      - name: Version and tag preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(sed -n 's/^ *versionName = "\(.*\)"/\\1/p' app/build.gradle.kts)"
-          tag="v$version"
-          test -n "$version"
+          version="$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
+          version_code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts)"
+          application_id="$(sed -n 's/^[[:space:]]*applicationId = "\(.*\)"/\1/p' app/build.gradle.kts)"
+          tag="v${version}"
+          if [ -z "$version" ] || [ -z "$version_code" ] || [ -z "$application_id" ]; then
+            echo "::error::Could not read applicationId, versionCode, and versionName from app/build.gradle.kts."
+            exit 1
+          fi
+          if ! [[ "$version_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::versionCode must be a positive integer."
+            exit 1
+          fi
+          if [ "$application_id" != "com.lamsa.mobile" ]; then
+            echo "::error::Unexpected applicationId '$application_id'; release must remain com.lamsa.mobile."
+            exit 1
+          fi
           if [ "$CHECK_ONLY" != true ] && gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::A release $tag already exists. Raise versionName and versionCode first."
             exit 1
           fi
-          # The CHANGELOG section of this version, without its heading.
-          awk -v v="$version" '
-            index($0, "## [" v "]") == 1 { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          if [ "$CHECK_ONLY" != true ] && ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "::error::CHANGELOG.md has no section \"## [$version]\". Rename [Unreleased] to it first."
-            exit 1
-          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "APPLICATION_ID=$application_id" >> "$GITHUB_ENV"
           echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -76,22 +80,108 @@ jobs:
           fi
           echo "EXPECTED_CERT=$cert" >> "$GITHUB_ENV"
 
-      - name: Unpack the signing key
+      - name: Verify the previous release identity and version
         env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::The RELEASE_KEYSTORE_BASE64 secret is not set."
+          set -euo pipefail
+          previous_dir="$RUNNER_TEMP/previous-release"
+          mkdir -p "$previous_dir"
+          if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::The existing latest release could not be verified; refusing to publish an update."
             exit 1
           fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          if ! gh release download latest --repo "$GITHUB_REPOSITORY" \
+            --pattern lamsa-agent.apk --dir "$previous_dir" >/dev/null; then
+            echo "::error::Could not download the current latest APK for update-identity verification."
+            exit 1
+          fi
+
+          apk="$previous_dir/lamsa-agent.apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          if ! "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/previous-certs.txt" 2>&1; then
+            echo "::error::The existing latest APK is not verifiably signed; refusing to publish an update."
+            exit 1
+          fi
+          previous_cert="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/previous-certs.txt" \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$previous_cert" != "$EXPECTED_CERT" ]; then
+            echo "::error::The current latest APK uses a different signing certificate. Do not publish an in-place update with this key."
+            exit 1
+          fi
+
+          previous_line="$("$tools/aapt2" dump badging "$apk" \
+            | awk -F"'" '/^package:/{print $2, $4, $6; exit}')"
+          read -r previous_package previous_code previous_version < <(printf '%s\n' "$previous_line")
+          if [ "$previous_package" != "$APPLICATION_ID" ] ||
+             ! [[ "$previous_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::The current latest APK has an unexpected package or invalid versionCode."
+            exit 1
+          fi
+          if [ "$VERSION_CODE" -lt "$previous_code" ]; then
+            echo "::error::versionCode cannot be lower than the current latest release ($previous_code)."
+            exit 1
+          fi
+          if [ "$VERSION_CODE" = "$previous_code" ] && [ "$VERSION" != "$previous_version" ]; then
+            echo "::error::A new versionName requires a greater versionCode than the current latest release ($previous_code)."
+            exit 1
+          fi
+          if [ "$VERSION_CODE" = "$previous_code" ]; then
+            echo "::notice::Validating the already-published versionCode; the workflow will still run all checks."
+          else
+            echo "Verified versionCode increase from $previous_code ($previous_version) to $VERSION_CODE."
+          fi
+
+      - name: Unpack the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LAMSA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LAMSA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LAMSA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LAMSA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] ||
+             [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Set all four LAMSA_* Android signing secrets in repository Actions settings."
+            exit 1
+          fi
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"; then
+            echo "::error::Keystore Base64 decoding failed. Re-encode the original keystore as one Base64 line."
+            exit 1
+          fi
+          if [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+            echo "::error::Decoded keystore is empty. Check LAMSA_KEYSTORE_BASE64."
+            exit 1
+          fi
+
+          if ! keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
+            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
+            > "$RUNNER_TEMP/keystore-info.txt" 2>/dev/null; then
+            echo "::error::Keystore or alias validation failed. Check the Base64 data, keystore password, and alias."
+            exit 1
+          fi
+
+          keystore_cert="$(sed -n 's/^[[:space:]]*SHA256: //p' "$RUNNER_TEMP/keystore-info.txt" \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$keystore_cert" != "$EXPECTED_CERT" ]; then
+            echo "::error::The configured keystore certificate does not match LAMSA_RELEASE_CERT_SHA256; refusing to build."
+            exit 1
+          fi
+
+          if ! keytool -certreq -rfc -alias "$KEY_ALIAS" \
+            -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" -file "$RUNNER_TEMP/signing-validation.csr" \
+            >/dev/null 2>&1; then
+            echo "::error::Private-key validation failed. Check LAMSA_KEY_PASSWORD for the configured alias."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/signing-validation.csr" "$RUNNER_TEMP/keystore-info.txt"
           echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Unit tests and signed release build
         env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.LAMSA_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.LAMSA_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.LAMSA_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest lintRelease assembleRelease --console=plain
 
       - name: Remove the signing key
@@ -100,22 +190,55 @@ jobs:
 
       - name: Check the signature and version
         run: |
+          set -euo pipefail
           apk=app/build/outputs/apk/release/app-release.apk
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" 2>&1
-          cat "$RUNNER_TEMP/certs.txt"
-          cert="$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' "$RUNNER_TEMP/certs.txt" | grep -oE '[0-9a-f]{64}' || true)"
-          echo "certificate: $cert"
-          test "$cert" = "$EXPECTED_CERT"
-          built="$("$tools/aapt2" dump badging "$apk" | sed -n "s/^package: .* versionName='\\([^']*\\)'.*/\\1/p")"
-          test "$built" = "$VERSION"
+          if ! "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-certs.txt" 2>&1; then
+            echo "::error::apksigner rejected the Release APK."
+            exit 1
+          fi
+          cert="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-certs.txt" \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$cert" != "$EXPECTED_CERT" ]; then
+            echo "::error::Release APK certificate does not match the approved signing certificate."
+            exit 1
+          fi
+
+          package_line="$("$tools/aapt2" dump badging "$apk" \
+            | awk -F"'" '/^package:/{print $2, $4, $6; exit}')"
+          read -r built_package built_version_code built_version < <(printf '%s\n' "$package_line")
+          if [ "$built_package" != "$APPLICATION_ID" ]; then
+            echo "::error::Release APK package '$built_package' does not match '$APPLICATION_ID'."
+            exit 1
+          fi
+          if [ "$built_version" != "$VERSION" ] || [ "$built_version_code" != "$VERSION_CODE" ]; then
+            echo "::error::Release APK version does not match app/build.gradle.kts."
+            exit 1
+          fi
+
           cp "$apk" Lamsa.apk
           sha256sum Lamsa.apk > Lamsa.apk.sha256
 
-      - name: Draft the release
+      - name: Upload signed Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lamsa-release-${{ env.TAG }}
+          path: |
+            Lamsa.apk
+            Lamsa.apk.sha256
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish verified GitHub Release
         if: inputs.check_only != true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
-            --title "Lamsa $TAG" --notes-file "$RUNNER_TEMP/notes.md" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Lamsa $TAG" --generate-notes --latest \
             Lamsa.apk Lamsa.apk.sha256
-          echo "Draft $TAG created. Read it on the Releases page, then publish it." >> "$GITHUB_STEP_SUMMARY"
+          cp Lamsa.apk lamsa-agent.apk
+          sha256sum lamsa-agent.apk > lamsa-agent.apk.sha256
+          gh release upload latest lamsa-agent.apk lamsa-agent.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Published verified release $TAG." >> "$GITHUB_STEP_SUMMARY"

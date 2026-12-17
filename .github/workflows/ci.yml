@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -31,88 +31,29 @@ jobs:
       - name: Hard-coded strings gate (stage 9)
         run: bash scripts/check_strings.sh
 
-      # Main builds use the owner's permanent key when configured.
-      # Missing secrets must not block safe validation builds.
-      - name: Configure persistent Android signing key
-        id: signing
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          LAMSA_KEYSTORE_BASE64: ${{ secrets.LAMSA_KEYSTORE_BASE64 }}
-          LAMSA_KEYSTORE_PASSWORD: ${{ secrets.LAMSA_KEYSTORE_PASSWORD }}
-          LAMSA_KEY_ALIAS: ${{ secrets.LAMSA_KEY_ALIAS }}
-          LAMSA_KEY_PASSWORD: ${{ secrets.LAMSA_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -z "${LAMSA_KEYSTORE_BASE64:-}" ] || [ -z "${LAMSA_KEYSTORE_PASSWORD:-}" ] || [ -z "${LAMSA_KEY_ALIAS:-}" ] || [ -z "${LAMSA_KEY_PASSWORD:-}" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Permanent signing key is not configured. Building a temporary validation APK only; no stable release will be published."
-            exit 0
-          fi
-
-          KEYSTORE="$RUNNER_TEMP/lamsa-signing.jks"
-          printf '%s' "$LAMSA_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
-          keytool -list -keystore "$KEYSTORE" -storepass "$LAMSA_KEYSTORE_PASSWORD" -alias "$LAMSA_KEY_ALIAS" >/dev/null
-
-          {
-            echo "RELEASE_STORE_FILE=$KEYSTORE"
-            echo "RELEASE_STORE_PASSWORD=$LAMSA_KEYSTORE_PASSWORD"
-            echo "RELEASE_KEY_ALIAS=$LAMSA_KEY_ALIAS"
-            echo "RELEASE_KEY_PASSWORD=$LAMSA_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-          echo "configured=true" >> "$GITHUB_OUTPUT"
-
-      # Temporary signing is only for validation; it is never published as a stable release.
+      # This key is only for test/debug builds; release builds use the persistent key in release.yml.
       - name: Ensure temporary debug.keystore exists
-        if: steps.signing.outputs.configured != 'true'
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lamsa Temporary CI,O=Lamsa,C=US"
 
-      - name: Run tests, lint, and build APKs
-        run: |
-          set -euo pipefail
-          if [ -n "${RELEASE_STORE_FILE:-}" ]; then
-            ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
-          else
-            ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
-          fi
+      - name: Run tests, lint, and build Debug APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 
-      - name: APK size gate (fail over 115 MiB)
+      - name: Debug APK size gate (fail over 115 MiB)
         run: |
           MAX=120586240
-          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/*.apk; do
-            [ -f "$APK" ] || continue
-            SIZE=$(stat -c%s "$APK")
-            echo "$(basename "$APK"): $SIZE bytes (limit $MAX)"
-            if [ "$SIZE" -gt "$MAX" ]; then
-              echo "::error::$(basename "$APK") is $SIZE bytes, over the 115 MiB budget ($MAX)"
-              exit 1
-            fi
-          done
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SIZE=$(stat -c%s "$APK")
+          echo "$(basename "$APK"): $SIZE bytes (limit $MAX)"
+          if [ "$SIZE" -gt "$MAX" ]; then
+            echo "::error::$(basename "$APK") is $SIZE bytes, over the 115 MiB budget ($MAX)"
+            exit 1
+          fi
 
-      - name: Upload Lamsa validation APK
+      - name: Upload Lamsa Debug validation APK
         uses: actions/upload-artifact@v4
         with:
-          name: lamsa-debug-apk
+          name: lamsa-debug-validation-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
-
-      - name: Upload stable-signed Lamsa Release APK
-        if: steps.signing.outputs.configured == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: lamsa-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Publish stable-signed APK to latest release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.RELEASE_STORE_FILE != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cp app/build/outputs/apk/release/app-release.apk lamsa-agent.apk
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Lamsa Agent Latest" --notes "Automated stable-signed build from main" --latest
-          gh release upload latest lamsa-agent.apk --clobber

@@ -6,7 +6,7 @@
   <p>
     <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-7829E8?style=flat-square" alt="Website"/></a>
     <a href="https://www.lamsa-agent.cv/docs/"><img src="https://img.shields.io/badge/Docs-lamsa--agent.cv%2Fdocs-A855F7?style=flat-square" alt="Docs"/></a>
-    <a href="https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-apk.zip"><img src="https://img.shields.io/badge/Download-Debug%20APK-140E26?style=flat-square" alt="Download APK"/></a>
+    <a href="https://nightly.link/atr7a/Lamsa/workflows/ci/main/lamsa-debug-validation-apk.zip"><img src="https://img.shields.io/badge/Download-Debug%20APK-140E26?style=flat-square" alt="Download APK"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7C3AED?style=flat-square" alt="MIT License"/></a>
   </p>
 </div>

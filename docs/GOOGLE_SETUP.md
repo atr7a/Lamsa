@@ -70,31 +70,30 @@ The keystore `~/.lamsa/lamsa-release.jks` (alias `lamsa`) is the app's permanent
 its password is lost, no future update can be signed with the same app identity** — keep at least one
 offline copy.
 
-The release workflow (`.github/workflows/release.yml`) already enforces the full security contract:
-secrets-only signing, a hard failure when `RELEASE_KEYSTORE_BASE64` is missing (no ephemeral-key
-fallback), binary-safe `base64 --decode`, no secret values echoed, and an `apksigner` check that the
-built APK's certificate SHA-256 equals the independently verified `LAMSA_RELEASE_CERT_SHA256`
-repository variable.
+The CI workflow builds a separate Debug APK with a temporary debug key. The manual Release workflow
+uses the four `LAMSA_*` Actions secrets documented in `docs/ANDROID_SIGNING.md`, fails closed if any
+key validation fails, verifies the APK's identity, and only then publishes the versioned release and
+refreshes the `latest` APK. It also checks the old `latest` APK's signing certificate before
+publishing, so it will stop rather than silently switch signing identities.
 
 Owner steps (Cloud Shell → GitHub, secrets never appear in chat or logs):
 
     # 1. Base64-encode the keystore binary-safely (writes a file; do not cat it to the terminal)
     base64 -w 0 "$HOME/.lamsa/lamsa-release.jks" > "$HOME/.lamsa/keystore.b64"
     wc -c "$HOME/.lamsa/keystore.b64"   # size sanity check only
-    # 2. Copy the file's contents into the GitHub secret  RELEASE_KEYSTORE_BASE64
+    # 2. Copy the file's contents into the GitHub secret  LAMSA_KEYSTORE_BASE64
     #    (github.com/atr7a/Lamsa -> Settings -> Secrets and variables -> Actions -> New repository secret;
     #     paste from an editor, not from terminal scrollback)
-    # 3. Set RELEASE_STORE_PASSWORD and RELEASE_KEY_PASSWORD from the value in $HOME/.lamsa/keystore.pass
+    # 3. Set LAMSA_KEYSTORE_PASSWORD and LAMSA_KEY_PASSWORD from the value in $HOME/.lamsa/keystore.pass
     #    (open the file only when needed; never paste it into chat, code, or CI logs)
-    # 4. Set RELEASE_KEY_ALIAS=lamsa
+    # 4. Set LAMSA_KEY_ALIAS to the alias actually created in the keystore
     # 5. Set the repository *variable* LAMSA_RELEASE_CERT_SHA256 to the certificate's SHA-256
     #    (verify it yourself with: keytool -list -v -keystore ~/.lamsa/lamsa-release.jks)
 
-Secret names used by the workflow are `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`,
-`RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` — the same contract as the brief's `LAMSA_*` names,
-already wired, tested and documented in CONTRIBUTING.md; renaming would only churn the documented
-setup. Verify the signature after the first release run: `apksigner verify --print-certs Lamsa.apk`
-must match the SHA-1 above.
+The four `LAMSA_*` names are the only Actions secrets needed for signing. Set
+`LAMSA_RELEASE_CERT_SHA256` separately as a repository **variable** to the key's SHA-256 fingerprint.
+The Google Android OAuth client's SHA-1 above is a separate fingerprint and must also correspond to
+the release signing certificate.
 
 ## What is verified vs. what needs a device
 

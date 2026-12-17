@@ -1,8 +1,7 @@
 name: Lamsa release check
 
-# Checks the files of a published release: the checksum file matches the APK, the APK is signed with the project's
-# key, and its version matches the tag. The APK is built and signed on the maintainer's machine, so this workflow
-# checks what was uploaded; it does not build it.
+# Re-checks the files of a published release: checksum, signing certificate, package, and version.
+# The Release workflow builds and verifies the APK before publishing it.
 
 on:
   release:
@@ -55,7 +54,14 @@ jobs:
 
       - name: Version matches the tag
         run: |
-          version="$("$BUILD_TOOLS/aapt2" dump badging Lamsa.apk \
-            | sed -n "s/^package: .* versionName='\\([^']*\\)'.*/\\1/p")"
-          echo "versionName: $version, tag: $TAG"
-          test "v$version" = "$TAG"
+          package_line="$("$BUILD_TOOLS/aapt2" dump badging Lamsa.apk \
+            | awk -F"'" '/^package:/{print $2, $4, $6; exit}')"
+          read -r package version_code version_name < <(printf '%s\n' "$package_line")
+          if [ "$package" != "com.lamsa.mobile" ]; then
+            echo "::error::Release APK package must be com.lamsa.mobile."
+            exit 1
+          fi
+          if ! [[ "$version_code" =~ ^[1-9][0-9]*$ ]] || [ "v$version_name" != "$TAG" ]; then
+            echo "::error::Release APK versionCode/versionName does not match the release."
+            exit 1
+          fi
