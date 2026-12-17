@@ -10,7 +10,7 @@ abstract: >-
   app-state backup and clean-install restore are not yet wired end-to-end
   in English and Arabic (RTL).
 type: software
-version: "0.1.0"
+version: "0.2.1"
 license: MIT
 keywords:
   - Lamsa
