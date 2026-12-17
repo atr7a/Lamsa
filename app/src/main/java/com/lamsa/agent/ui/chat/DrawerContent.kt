@@ -125,7 +125,7 @@ fun DrawerContent(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(R.drawable.lamsa_mark), contentDescription = "Lamsa", modifier = Modifier.size(34.dp))
+            Image(painterResource(R.drawable.lamsa_logo), contentDescription = "Lamsa", modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, c.accentBorder.copy(alpha = 0.65f), RoundedCornerShape(10.dp)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.brand_full_name), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)

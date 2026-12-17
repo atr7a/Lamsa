@@ -21,7 +21,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -171,23 +176,12 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent)
         com.lamsa.agent.entry.AppShortcuts.push(this)
         com.lamsa.agent.entry.QuickButtonService.ensureStarted(this)
-        // The theme is read off the main thread (AppGraph); hold the first frame until it is known, so the
-        // screen never flashes the other theme. The window background (values/values-night) shows meanwhile.
-        val content = findViewById<View>(android.R.id.content)
-        content.viewTreeObserver.addOnPreDrawListener(
-            object : ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    if (AppGraph.themeMode.value == null || AppGraph.fontSize.value == null) return false
-                    content.viewTreeObserver.removeOnPreDrawListener(this)
-                    return true
-                }
-            },
-        )
         setContent {
             val loaded by AppGraph.themeMode.collectAsState()
-            val theme = loaded ?: return@setContent
-            val dark = isDark(theme)
             val fontSizeLoaded by AppGraph.fontSize.collectAsState()
+            var splashDone by remember { mutableStateOf(false) }
+            val theme = loaded
+            val dark = if (theme != null) isDark(theme) else isSystemInDarkTheme()
             val fontSize = fontSizeLoaded ?: com.lamsa.agent.app.FontSize.DEFAULT
             DisposableEffect(dark) {
                 val style = if (dark) {
@@ -198,15 +192,28 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose { }
             }
-            PhoneUseTheme(dark, fontSize.scale) {
-                // The whole UI follows the in-app language (Arabic is right-to-left); screens that show code,
-                // terminals or artifacts force Ltr locally and keep doing so.
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides if (Lang.arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (theme != null) {
+                    PhoneUseTheme(dark, fontSize.scale) {
+                        // The whole UI follows the in-app language (Arabic is right-to-left); screens that show code,
+                        // terminals or artifacts force Ltr locally and keep doing so.
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides if (Lang.arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                        ) {
+                            // Card state by card, above every layout: a card keeps its selection when it moves between
+                            // the chat, the unfolded result pane and flex mode.
+                            AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = !splashDone || theme == null,
+                    exit = fadeOut(tween(420)) + scaleOut(targetScale = 1.04f, animationSpec = tween(420)),
                 ) {
-                    // Card state by card, above every layout: a card keeps its selection when it moves between
-                    // the chat, the unfolded result pane and flex mode.
-                    AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
+                    LamsaSplashScreen(
+                        dark = dark,
+                        onAnimationComplete = { splashDone = true },
+                    )
                 }
             }
         }

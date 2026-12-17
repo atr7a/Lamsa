@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_bg">#0B0816</color>
-    <color name="widget_preview_bg">#FF1A152E</color>
-    <color name="widget_preview_text">#FFF8F7FF</color>
-    <color name="widget_preview_accent">#FF8B5CF6</color>
+    <color name="window_bg">#080513</color>
+    <color name="widget_preview_bg">#FF140E26</color>
+    <color name="widget_preview_text">#FFF7F2FF</color>
+    <color name="widget_preview_accent">#FFA855F7</color>
     <color name="widget_preview_dot">#FFC084FC</color>
-    <color name="widget_preview_sub">#FFB8B0D3</color>
-    <color name="widget_preview_fill">#FF120E24</color>
-    <color name="widget_preview_fill2">#FF231D3D</color>
+    <color name="widget_preview_sub">#FFB6A9D6</color>
+    <color name="widget_preview_fill">#FF0F0A22</color>
+    <color name="widget_preview_fill2">#FF1A1231</color>
     <color name="widget_preview_on_ink">#FFFFFFFF</color>
-    <color name="widget_preview_danger">#FFFF6B8B</color>
+    <color name="widget_preview_danger">#FFFF7A90</color>
 </resources>
