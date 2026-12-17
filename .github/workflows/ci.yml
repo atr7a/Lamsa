@@ -31,11 +31,41 @@ jobs:
       - name: Hard-coded strings gate (stage 9)
         run: bash scripts/check_strings.sh
 
-      - name: Ensure debug.keystore exists
+      # Main-branch APKs must always use the same private signing key.
+      # Never generate a replacement key silently for a production build.
+      - name: Configure persistent Android signing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          LAMSA_KEYSTORE_BASE64: ${{ secrets.LAMSA_KEYSTORE_BASE64 }}
+          LAMSA_KEYSTORE_PASSWORD: ${{ secrets.LAMSA_KEYSTORE_PASSWORD }}
+          LAMSA_KEY_ALIAS: ${{ secrets.LAMSA_KEY_ALIAS }}
+          LAMSA_KEY_PASSWORD: ${{ secrets.LAMSA_KEY_PASSWORD }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          set -euo pipefail
+          for name in LAMSA_KEYSTORE_BASE64 LAMSA_KEYSTORE_PASSWORD LAMSA_KEY_ALIAS LAMSA_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name. Configure the permanent signing key before building main."
+              exit 1
+            fi
+          done
+
+          KEYSTORE="$RUNNER_TEMP/lamsa-signing.jks"
+          printf '%s' "$LAMSA_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$LAMSA_KEYSTORE_PASSWORD" -alias "$LAMSA_KEY_ALIAS" >/dev/null
+
+          {
+            echo "RELEASE_STORE_FILE=$KEYSTORE"
+            echo "RELEASE_STORE_PASSWORD=$LAMSA_KEYSTORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$LAMSA_KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$LAMSA_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # Temporary signing is allowed only for non-main validation builds.
+      - name: Ensure temporary debug.keystore exists
+        if: env.RELEASE_STORE_FILE == ''
+        run: |
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lamsa Temporary CI,O=Lamsa,C=US"
 
       - name: Run Unit Tests, Lint, and Build Debug + Release APKs
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
@@ -43,7 +73,8 @@ jobs:
       - name: APK size gate (fail over 115 MiB)
         run: |
           MAX=120586240
-          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/*.apk; do
+            [ -f "$APK" ] || continue
             SIZE=$(stat -c%s "$APK")
             echo "$(basename "$APK"): $SIZE bytes (limit $MAX)"
             if [ "$SIZE" -gt "$MAX" ]; then
@@ -60,19 +91,20 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Upload Lamsa Release APK (unsigned)
+      - name: Upload Lamsa Release APK
         uses: actions/upload-artifact@v4
         with:
           name: lamsa-release-apk
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          path: app/build/outputs/apk/release/*.apk
           retention-days: 30
           if-no-files-found: error
 
-      - name: Rename and publish direct APK to latest release
-        if: github.ref == 'refs/heads/main'
+      - name: Publish stable-signed APK to latest release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk lamsa-agent.apk
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Lamsa Agent Latest" --notes "Automated build from main" --latest
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release.apk lamsa-agent.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Lamsa Agent Latest" --notes "Automated stable-signed build from main" --latest
           gh release upload latest lamsa-agent.apk --clobber
