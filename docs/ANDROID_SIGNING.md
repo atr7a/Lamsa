@@ -43,7 +43,7 @@ Create these four secrets:
 
 The CI workflow builds Debug APKs with a separate temporary debug key and never consumes release secrets or publishes a production APK. The manually triggered Release workflow requires all four secrets, validates the keystore, alias, store password, private-key password, and approved certificate, then runs tests, lint, builds and verifies the Release APK before publishing it. A missing or invalid secret blocks the Release; it never falls back to Debug signing.
 
-The Release workflow also requires the repository variable `LAMSA_RELEASE_CERT_SHA256`, set to the independently verified SHA-256 certificate fingerprint of the permanent keystore. Before publishing, it compares the key and resulting APK against that fingerprint and checks that the current `latest` APK uses the same certificate and that `versionCode` increases.
+Before publishing, the Release workflow compares the key and resulting APK against the SHA-256 certificate of the current `latest` APK, and checks that the package remains the same and `versionCode` increases whenever `versionName` changes. It fails closed if the old APK, key, or signature cannot be verified; it never replaces the signing key.
 
 ## Local builds and other coding agents
 

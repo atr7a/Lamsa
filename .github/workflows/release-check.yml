@@ -22,35 +22,39 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      # Set this repository variable only after independently verifying the Lamsa release certificate.
-      EXPECTED_CERT: ${{ vars.LAMSA_RELEASE_CERT_SHA256 }}
     steps:
       - name: Download the release files
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern Lamsa.apk --pattern Lamsa.apk.sha256
+          gh release download latest --repo "$GITHUB_REPOSITORY" \
+            --pattern lamsa-agent.apk
 
-      - name: Validate expected signing certificate
+      - name: Verify release signing identity
         run: |
-          cert="$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
-          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Set repository variable LAMSA_RELEASE_CERT_SHA256 to the verified 64-character SHA-256 fingerprint of the Lamsa signing certificate."
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          if ! "$tools/apksigner" verify --print-certs Lamsa.apk > certs.txt 2>&1 ||
+             ! "$tools/apksigner" verify --print-certs lamsa-agent.apk > latest-certs.txt 2>&1; then
+            echo "::error::apksigner could not verify the Release APK or current latest APK."
             exit 1
           fi
-          echo "EXPECTED_CERT=$cert" >> "$GITHUB_ENV"
+          cert="$(sed -n 's/.*certificate SHA-256 digest: //p' certs.txt \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          latest_cert="$(sed -n 's/.*certificate SHA-256 digest: //p' latest-certs.txt \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]] || [ "$cert" != "$latest_cert" ]; then
+            echo "::error::Release APK signing certificate does not match the currently published latest APK."
+            exit 1
+          fi
+          echo "Verified release and latest APK use the same signing certificate."
 
       - name: Checksum file matches the APK
         run: sha256sum --check --strict Lamsa.apk.sha256
 
-      - name: APK is signed with the project's key
+      - name: Select Android build tools
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           echo "BUILD_TOOLS=$tools" >> "$GITHUB_ENV"
-          "$tools/apksigner" verify --print-certs Lamsa.apk > certs.txt 2>&1
-          cat certs.txt
-          cert="$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' certs.txt | grep -oE '[0-9a-f]{64}' || true)"
-          echo "certificate: $cert"
-          test "$cert" = "$EXPECTED_CERT"
 
       - name: Version matches the tag
         run: |

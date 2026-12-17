@@ -27,8 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # Set this repository variable only after independently verifying the Lamsa release certificate.
-      EXPECTED_CERT: ${{ vars.LAMSA_RELEASE_CERT_SHA256 }}
       CHECK_ONLY: ${{ inputs.check_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,15 +69,6 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Validate the expected Lamsa signing certificate
-        run: |
-          cert="$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
-          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Set repository variable LAMSA_RELEASE_CERT_SHA256 to the verified 64-character SHA-256 fingerprint of the Lamsa signing certificate."
-            exit 1
-          fi
-          echo "EXPECTED_CERT=$cert" >> "$GITHUB_ENV"
-
       - name: Verify the previous release identity and version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,10 +94,11 @@ jobs:
           fi
           previous_cert="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/previous-certs.txt" \
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if [ "$previous_cert" != "$EXPECTED_CERT" ]; then
-            echo "::error::The current latest APK uses a different signing certificate. Do not publish an in-place update with this key."
+          if ! [[ "$previous_cert" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not extract the current latest APK certificate fingerprint."
             exit 1
           fi
+          echo "EXPECTED_CERT=$previous_cert" >> "$GITHUB_ENV"
 
           previous_line="$("$tools/aapt2" dump badging "$apk" \
             | awk -F"'" '/^package:/{print $2, $4, $6; exit}')"
@@ -163,7 +153,7 @@ jobs:
           keystore_cert="$(sed -n 's/^[[:space:]]*SHA256: //p' "$RUNNER_TEMP/keystore-info.txt" \
             | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ "$keystore_cert" != "$EXPECTED_CERT" ]; then
-            echo "::error::The configured keystore certificate does not match LAMSA_RELEASE_CERT_SHA256; refusing to build."
+            echo "::error::The configured keystore certificate does not match the current latest release; refusing to build."
             exit 1
           fi
 

@@ -73,8 +73,9 @@ offline copy.
 The CI workflow builds a separate Debug APK with a temporary debug key. The manual Release workflow
 uses the four `LAMSA_*` Actions secrets documented in `docs/ANDROID_SIGNING.md`, fails closed if any
 key validation fails, verifies the APK's identity, and only then publishes the versioned release and
-refreshes the `latest` APK. It also checks the old `latest` APK's signing certificate before
-publishing, so it will stop rather than silently switch signing identities.
+refreshes the `latest` APK. It checks the current `latest` APK's certificate as the continuity
+anchor, so it stops rather than silently switching signing identities; no fifth secret/variable is
+required.
 
 Owner steps (Cloud Shell → GitHub, secrets never appear in chat or logs):
 
@@ -87,13 +88,12 @@ Owner steps (Cloud Shell → GitHub, secrets never appear in chat or logs):
     # 3. Set LAMSA_KEYSTORE_PASSWORD and LAMSA_KEY_PASSWORD from the value in $HOME/.lamsa/keystore.pass
     #    (open the file only when needed; never paste it into chat, code, or CI logs)
     # 4. Set LAMSA_KEY_ALIAS to the alias actually created in the keystore
-    # 5. Set the repository *variable* LAMSA_RELEASE_CERT_SHA256 to the certificate's SHA-256
-    #    (verify it yourself with: keytool -list -v -keystore ~/.lamsa/lamsa-release.jks)
+    # 5. Verify the SHA-256 fingerprint locally and preserve this exact keystore for all updates:
+    #    keytool -list -v -keystore ~/.lamsa/lamsa-release.jks
 
-The four `LAMSA_*` names are the only Actions secrets needed for signing. Set
-`LAMSA_RELEASE_CERT_SHA256` separately as a repository **variable** to the key's SHA-256 fingerprint.
-The Google Android OAuth client's SHA-1 above is a separate fingerprint and must also correspond to
-the release signing certificate.
+The four `LAMSA_*` names are the only Actions secrets needed for signing. The Google Android OAuth
+client's SHA-1 above is a separate fingerprint and must also correspond to the Release signing
+certificate.
 
 ## What is verified vs. what needs a device
 
