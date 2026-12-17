@@ -68,6 +68,7 @@ object PuIcons {
     val Card by lazy { stroke("card", 1.9f, rect(2.5f, 5f, 19f, 14f, 2.5f), "M2.5 10h19M6.5 15h4") }
     val Shield by lazy { stroke("shield", 1.9f, "M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z") }
     val Copy by lazy { stroke("copy", 2f, rect(9f, 9f, 11f, 11f, 2f), "M5 15V6a2 2 0 0 1 2-2h8") }
+    val Share by lazy { stroke("share", 2f, circle(18f, 5f, 2.5f), circle(6f, 12f, 2.5f), circle(18f, 19f, 2.5f), "M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6") }
     val Phone by lazy {
         stroke("phone", 2.1f, "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z")
     }

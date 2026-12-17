@@ -3,6 +3,7 @@ package com.lamsa.agent.ui.chat
 import com.lamsa.agent.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
@@ -304,7 +305,10 @@ private fun AssistantMessage(
         for (f in m.extras.forgotten) {
             ForgottenLine(f, restored = memoryTexts?.contains(f.text) ?: false, onRestore = { onRestoreMemory(f) })
         }
-        if (m.text.isNotBlank()) AnswerText(m.text)
+        if (m.text.isNotBlank()) {
+            AnswerText(m.text)
+            AnswerActions(messageId = m.id, markdown = m.text)
+        }
         // Stage-3 remainder: files the agent generated are interactive references — one chip per
         // path the answer mentions; tapping opens the real metadata card (name/type/size/preview/
         // open/share/copy-path). A chip whose file cannot be read answers honestly, no placebo card.
@@ -346,6 +350,78 @@ private fun AssistantMessage(
         // A results card lists the sources itself (board Search); otherwise they go under the answer.
         if (m.sources.isNotEmpty() && m.cards.none { it is ResultsCard }) SourcesLine(m.sources, onCardAction)
         m.extras.notice?.takeIf { it.isNotBlank() }?.let { NoticeLine(it) }
+    }
+}
+
+internal fun answerPlainText(markdown: String): String =
+    NotifyText.plain(markdown).ifBlank { markdown }
+
+@Composable
+private fun AnswerActions(messageId: Long, markdown: String) {
+    val context = LocalContext.current
+    var copied by rememberSaveable(messageId) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_600)
+            copied = false
+        }
+    }
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnswerAction(
+            label = if (copied) tr("Copied", "تم النسخ") else tr("Copy answer", "نسخ الإجابة"),
+            icon = if (copied) PuIcons.Check else PuIcons.Copy,
+            emphasized = true,
+            testTag = "copy_answer_button",
+        ) {
+            copyToClipboard(context, answerPlainText(markdown))
+            copied = true
+        }
+        AnswerAction(
+            label = tr("Share", "مشاركة"),
+            icon = PuIcons.Share,
+            testTag = "share_answer_button",
+        ) {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, answerPlainText(markdown))
+            }
+            context.startActivity(
+                Intent.createChooser(send, tr("Share answer", "مشاركة الإجابة"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnswerAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    emphasized: Boolean = false,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    val c = pu
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .heightIn(min = 38.dp)
+            .clip(shape)
+            .background(if (emphasized) c.accentSoft else c.surface)
+            .border(1.dp, if (emphasized) c.accentBorder else c.line, shape)
+            .testTag(testTag)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = if (emphasized) c.accentText else c.textSub, modifier = Modifier.size(15.dp))
+        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (emphasized) c.accentText else c.text)
     }
 }
 
