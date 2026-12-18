@@ -77,7 +77,6 @@ enum class StitchDrawerDestination(
     val labelAr: String,
 ) {
     PROJECTS("projects", "Projects", "المشاريع"),
-    MCP_HUB("mcp_hub", "MCP Hub", "مركز MCP"),
     SETTINGS("settings", "Settings", "الإعدادات"),
 }
 
@@ -673,7 +672,6 @@ fun StitchNavigationDrawerContent(
                             label = if (arabic) dest.labelAr else dest.labelEn,
                             glyph = when (dest) {
                                 StitchDrawerDestination.PROJECTS -> StitchIconGlyph.FOLDER
-                                StitchDrawerDestination.MCP_HUB -> StitchIconGlyph.HUB
                                 StitchDrawerDestination.SETTINGS -> StitchIconGlyph.SLIDERS
                             },
                             selected = dest == selectedDestination,
