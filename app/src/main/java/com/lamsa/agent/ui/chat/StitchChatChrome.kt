@@ -335,33 +335,44 @@ private fun rememberLamsaDeviceStatus(context: Context): LamsaDeviceStatus {
     var charging by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
     var batteryHealth by remember { mutableStateOf<String?>(null) }
-    var powerSave by remember {
-        mutableStateOf((context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true)
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
     }
+    var powerSave by remember { mutableStateOf(powerManager?.isPowerSaveMode == true) }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, powerManager) {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                if (intent?.action != Intent.ACTION_BATTERY_CHANGED) return
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-                batteryPercent = if (level >= 0 && scale > 0) (level * 100 / scale) else null
-                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-                charging = status == BatteryManager.BATTERY_STATUS_CHARGING
-                full = status == BatteryManager.BATTERY_STATUS_FULL
-                val health = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
-                batteryHealth = when (health) {
-                    BatteryManager.BATTERY_HEALTH_GOOD -> "GOOD"
-                    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "OVERHEAT"
-                    BatteryManager.BATTERY_HEALTH_COLD -> "COLD"
-                    BatteryManager.BATTERY_HEALTH_DEAD -> "DEAD"
-                    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "OVER_VOLTAGE"
-                    BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "FAILURE"
-                    else -> null
+                when (intent?.action) {
+                    Intent.ACTION_BATTERY_CHANGED -> {
+                        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                        batteryPercent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+                        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                        charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                        full = status == BatteryManager.BATTERY_STATUS_FULL
+                        val health = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
+                        batteryHealth = when (health) {
+                            BatteryManager.BATTERY_HEALTH_GOOD -> "GOOD"
+                            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "OVERHEAT"
+                            BatteryManager.BATTERY_HEALTH_COLD -> "COLD"
+                            BatteryManager.BATTERY_HEALTH_DEAD -> "DEAD"
+                            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "OVER_VOLTAGE"
+                            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "FAILURE"
+                            else -> null
+                        }
+                    }
+                    android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                        powerSave = powerManager?.isPowerSaveMode == true
+                    }
                 }
             }
         }
-        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        context.registerReceiver(receiver, filter)
         onDispose { context.unregisterReceiver(receiver) }
     }
 
