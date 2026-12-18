@@ -16,7 +16,8 @@ import kotlinx.coroutines.CancellationException
 object ConfirmPolicy {
     val SWITCHABLE: Set<RiskCategory> = setOf(RiskCategory.SEND, RiskCategory.CHANGE)
 
-    /** Whether [category] asks the user, given whether confirmations are required ([confirmSend]). */\n    fun asks(category: RiskCategory, confirmSend: Boolean): Boolean = confirmSend || category !in SWITCHABLE
+    /** Whether [category] asks the user, given whether confirmations are required ([confirmSend]). */
+    fun asks(category: RiskCategory, confirmSend: Boolean): Boolean = confirmSend || category !in SWITCHABLE
 }
 
 /** One planned step evaluated by [HybridApprovalPolicy]. */
