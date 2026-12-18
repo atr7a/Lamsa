@@ -331,7 +331,7 @@ fun StitchPocketOsScreen(
                             selectedDrawerDest = dest
                             scope.launch { drawerState.close() }
                             when (dest) {
-                                StitchDrawerDestination.SETTINGS, StitchDrawerDestination.MCP_HUB -> showSettingsDialog = true
+                                StitchDrawerDestination.SETTINGS -> showSettingsDialog = true
                                 StitchDrawerDestination.PROJECTS -> folderPicker.launch(null)
                             }
                         },
