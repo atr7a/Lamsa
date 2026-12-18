@@ -274,7 +274,8 @@ class Connectors(
         override fun handles(name: String): Boolean = name in byName || (google != null && name in google.names)
 
         override suspend fun call(name: String, args: JsonObject, gate: UserGate): ToolResult {
-            byName[name]?.let { return callMcp(it, args, gate) }\n            return google?.call(name, args, gate) ?: fail("unknown tool $name")
+            byName[name]?.let { return callMcp(it, args, gate) }
+            return google?.call(name, args, gate) ?: fail("unknown tool $name")
         }
 
         private suspend fun callMcp(tool: ExposedTool, args: JsonObject, gate: UserGate): ToolResult {
