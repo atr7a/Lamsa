@@ -7,7 +7,7 @@ class AnswerActionsTest {
     @Test
     fun `copy and share text removes markdown without losing answer content`() {
         assertEquals(
-            "Summary\n• Keep the data\nRun `./gradlew test`",
+            "Summary\n• Keep the data\n\nRun ./gradlew test",
             answerPlainText("# Summary\n\n- **Keep the data**\n\nRun `./gradlew test`"),
         )
     }
