@@ -90,6 +90,7 @@ private data class StitchChatItem(
     val traceSummary: String = "",
     val diffArtifact: FileDiffArtifact? = null,
     val rewound: Boolean = false,
+    val traceEvents: List<LoopTraceEvent> = emptyList(),
 )
 
 @Composable
@@ -260,6 +261,7 @@ fun StitchPocketOsScreen(
                         text = result.finalMessage,
                         traceSummary = toolSteps,
                         diffArtifact = newArtifact,
+                        traceEvents = result.trace,
                     )
                 }
                 messages.add(replyItem)
@@ -432,6 +434,21 @@ fun StitchPocketOsScreen(
                                 }
                                 Text(text = item.text, color = colors.onSurface, style = MaterialTheme.typography.bodyLarge)
                             }
+                        }
+
+                        if (!item.fromUser && item.traceEvents.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            StitchLiveExecutionCard(
+                                events = item.traceEvents,
+                                isRunning = false,
+                                stopReason = when {
+                                    item.traceEvents.any { it.phase == "cancelled" } -> LoopStopReason.CANCELLED
+                                    item.traceEvents.any { it.phase == "doom_loop" || it.phase == "blocked" } -> LoopStopReason.DOOM_LOOP_HALTED
+                                    else -> LoopStopReason.COMPLETED
+                                },
+                                arabic = isArabic,
+                                onStop = {},
+                            )
                         }
 
                         val artifact = item.diffArtifact
