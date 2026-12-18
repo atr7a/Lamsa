@@ -24,3 +24,14 @@ Read this file before editing the repository. For a release, also read [docs/int
 ## Report
 
 After a meaningful change, separate: code done, tests, signed APK, GitHub publication, and in-place update result. State unresolved risks. Do not describe a step as done unless it was actually run.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues in `atr7a/Lamsa` are the canonical planning tracker. Wayfinder maps use a parent issue with child decision tickets and native blocking dependencies. See [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md).
+
+### Domain docs
+
+Document Lamsa as a single bounded context unless evidence justifies splitting it. Use the root `GLOSSARY.md` for canonical domain vocabulary and `docs/adr/` for durable architecture decisions. See [`docs/agents/domain.md`](docs/agents/domain.md).
+
