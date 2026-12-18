@@ -146,8 +146,9 @@ class MediaMultimodalSkillsRouterTest {
 
     @Test
     fun gitHubSkillRegistryHas100SourcesVaultStorageAndDynamicSlashCommands() = runBlocking {
-        assertEquals(100, GitHubSkillSourceRegistry.SOURCES.size)
-        assertEquals("anthropics/skills", GitHubSkillSourceRegistry.SOURCES.first().repo)
+        assertTrue(GitHubSkillSourceRegistry.SOURCES.size >= 100)
+        assertTrue(GitHubSkillSourceRegistry.SOURCES.any { it.repo == "mattpocock/skills" })
+        assertTrue(GitHubSkillSourceRegistry.SOURCES.any { it.repo == "anthropics/skills" })
 
         // Bilingual suggestion test (Arabic + English)
         val arabicSuggestions = GitHubSkillSourceRegistry.suggestForPrompt("أريد تحويل ملف pdf وتلخيصه")

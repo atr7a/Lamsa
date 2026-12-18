@@ -825,6 +825,11 @@ private fun AppRoot(
                     scope.launch { drawerState.close() }
                 },
                 modifier = modifier,
+                isOpen = drawerState.isOpen,
+                onQuickPrompt = { text ->
+                    if (!vm.send(text)) Toast.makeText(context, tr("You can do that when the current task finishes"), Toast.LENGTH_SHORT).show()
+                    scope.launch { drawerState.close() }
+                },
                 onRoutines = {
                     screen = Screen.ROUTINES
                     scope.launch { drawerState.close() }

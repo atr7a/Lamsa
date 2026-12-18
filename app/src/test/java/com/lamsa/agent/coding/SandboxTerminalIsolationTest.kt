@@ -51,6 +51,18 @@ class SandboxTerminalIsolationTest {
     }
 
     @Test
+    fun `sandbox terminal drains output beyond capture limit and preserves exit status`() {
+        val dir = tmp.newFolder("terminal-output-cap")
+        val terminal = SandboxTerminal(permissionMode = { PermissionMode.ALLOW_ALWAYS })
+
+        val result = terminal.execute(dir, "yes x | head -c 200000", maxOutputBytes = 1024)
+
+        assertEquals(0, result.exitCode)
+        assertTrue(result.stdout.toByteArray(Charsets.UTF_8).size <= 1024)
+        assertTrue(result.stdout.isNotEmpty())
+    }
+
+    @Test
     fun `sandbox terminal enforces timeout and real cancellation`() {
         val dir = tmp.newFolder("terminal-stop")
         val terminal = SandboxTerminal(permissionMode = { PermissionMode.ALLOW_ALWAYS })

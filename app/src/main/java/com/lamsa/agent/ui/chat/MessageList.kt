@@ -257,7 +257,7 @@ fun UserBubble(text: String) {
             if (remainder.isNotBlank()) {
                 // The same linkified renderer as the assistant's answers: bare http(s) URLs and local
                 // file references are tappable in the user's own messages too (long-press still copies).
-                MarkdownText(remainder, color = pu.text)
+                MarkdownText(ToolCallLeakSanitizer.stripLeakedCalls(remainder), color = pu.text)
             }
         }
     }
@@ -303,7 +303,9 @@ private fun AssistantMessage(
         for (f in m.extras.forgotten) {
             ForgottenLine(f, restored = memoryTexts?.contains(f.text) ?: false, onRestore = { onRestoreMemory(f) })
         }
-        val assistantText = com.lamsa.agent.policy.UntrustedDataEnvelope.sanitizeAssistantOutput(m.text)
+        val assistantText = ToolCallLeakSanitizer.stripLeakedCalls(
+            com.lamsa.agent.policy.UntrustedDataEnvelope.sanitizeAssistantOutput(m.text),
+        )
         if (assistantText.isNotBlank()) {
             AnswerText(assistantText)
             AnswerActions(messageId = m.id, markdown = assistantText)
@@ -406,21 +408,18 @@ private fun AnswerAction(
     onClick: () -> Unit,
 ) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
-    Row(
+    val shape = RoundedCornerShape(10.dp)
+    Box(
         Modifier
-            .heightIn(min = 38.dp)
+            .size(36.dp)
             .clip(shape)
             .background(if (emphasized) c.accentSoft else c.surface)
             .border(1.dp, if (emphasized) c.accentBorder else c.line, shape)
             .testTag(testTag)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (emphasized) c.accentText else c.textSub, modifier = Modifier.size(15.dp))
-        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (emphasized) c.accentText else c.text)
+        Icon(icon, contentDescription = label, tint = if (emphasized) c.accentText else c.textSub, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -681,7 +680,7 @@ private fun StepsPanel(steps: List<StepLog>) {
     val headerColor = when {
         steps.any { it.state == StepState.FAILED } -> pu.danger
         steps.any { it.state == StepState.RUNNING } -> pu.accent
-        steps.any { it.state == StepState.CANCELLED } -> pu.textSub
+        steps.any { it.state == StepState.CANCELLED || it.state == StepState.DECLINED } -> pu.textSub
         else -> pu.success
     }
     Column(
@@ -700,7 +699,14 @@ private fun StepsPanel(steps: List<StepLog>) {
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(PuIcons.Check, null, tint = headerColor, modifier = Modifier.size(16.dp))
+            val headerIcon = when {
+                steps.any { it.state == StepState.FAILED } -> PuIcons.Close
+                steps.any { it.state == StepState.WARNING || it.state == StepState.DECLINED } -> PuIcons.Alert
+                steps.any { it.state == StepState.RUNNING || it.state == StepState.PENDING } -> PuIcons.Step
+                steps.any { it.state == StepState.CANCELLED } -> PuIcons.Close
+                else -> PuIcons.Check
+            }
+            Icon(headerIcon, null, tint = headerColor, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (open) tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "${steps.size} خطوات") else tr("${steps.size} step${if (steps.size == 1) "" else "s"} · ${steps.last().text}", "${steps.size} خطوات · ${steps.last().text}"),
@@ -717,7 +723,7 @@ private fun StepsPanel(steps: List<StepLog>) {
             StepLines(
                 steps = steps,
                 onCopySteps = {
-                    copyToClipboard(context, steps.joinToString("\n") { "• ${it.text} · ${it.state.name}" })
+                    copyToClipboard(context, steps.joinToString("\n") { "• ${it.text} · ${stepStateLabel(it.state)}" })
                 },
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
             )
@@ -762,16 +768,30 @@ private fun StepLines(
                             StepState.WARNING -> pu.money
                             StepState.FAILED -> pu.danger
                             StepState.CANCELLED -> pu.textSub
+                            StepState.DECLINED -> pu.textSub
                             StepState.PENDING -> pu.textSub
                         }
                         Icon(PuIcons.Step, null, tint = stateColor, modifier = Modifier.padding(top = 3.dp).size(14.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text(s.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+                        Column {
+                            Text(s.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+                            Text(stepStateLabel(s.state), fontSize = 11.sp, color = stateColor)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun stepStateLabel(state: StepState): String = when (state) {
+    StepState.PENDING -> tr("Pending", "بالانتظار")
+    StepState.RUNNING -> tr("Running", "قيد التنفيذ")
+    StepState.SUCCESS -> tr("Succeeded", "نجح")
+    StepState.WARNING -> tr("Warning", "تنبيه")
+    StepState.FAILED -> tr("Failed", "فشل")
+    StepState.CANCELLED -> tr("Cancelled", "أُلغي")
+    StepState.DECLINED -> tr("Declined", "رُفض")
 }
 
 /** The in-progress answer: live thinking trace + MCP badges + steps + streamed text. */
@@ -788,7 +808,7 @@ private fun LiveAnswer(
             LiveThinkingTraceCard(session = sessionState, onStop = onStop, steps = steps)
         }
         if (searches > 0) SearchLine(searches)
-        if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming), Modifier.fillMaxWidth(), color = pu.text2)
+        if (streaming.isNotBlank()) MarkdownText(ToolCallLeakSanitizer.stripLeakedCalls(Markdown.withoutOpenLink(streaming)), Modifier.fillMaxWidth(), color = pu.text2)
         if (streaming.isBlank() && !sessionState.isActive) ThinkingDots(tr("Thinking", "يكتب…"))
     }
 }

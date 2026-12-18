@@ -63,19 +63,22 @@ enum class ExecutionKind {
 }
 
 object ToolExecutionStatusClassifier {
-    fun classify(toolName: String, output: String): ToolBadgeStatus = when {
-        output.contains("DECLINED", ignoreCase = true) ||
-            output.contains("rejected by user", ignoreCase = true) -> ToolBadgeStatus.DECLINED
-        output.contains("cancelled", ignoreCase = true) ||
-            output.contains("canceled", ignoreCase = true) -> ToolBadgeStatus.CANCELLED
-        output.startsWith("BLOCKED:", ignoreCase = true) -> ToolBadgeStatus.BLOCKED
-        output.startsWith("ERROR:", ignoreCase = true) -> ToolBadgeStatus.FAILED
-        toolName == "terminal_run" && (
-            output.contains("timed out", ignoreCase = true) ||
-                Regex("""(?i)(?:exit(?:ed)?(?:\s+with)?(?:\s+code)?\s*[=: ]?)\s*([1-9]\d*)""")
-                    .containsMatchIn(output)
-            ) -> ToolBadgeStatus.FAILED
-        else -> ToolBadgeStatus.SUCCEEDED
+    private val terminalHeader = Regex("""^exit=(-?\d+)(?:\s+timedOut=(true|false))?(?:\s+cancelled=(true|false))?\s+\(\d+ms\)$""")
+
+    fun classify(toolName: String, output: String): ToolBadgeStatus {
+        val firstLine = output.lineSequence().firstOrNull().orEmpty().trim()
+        if (firstLine.equals("DECLINED by user", ignoreCase = true) ||
+            firstLine.equals("rejected by user", ignoreCase = true)) return ToolBadgeStatus.DECLINED
+        if (firstLine.startsWith("BLOCKED:", ignoreCase = true)) return ToolBadgeStatus.BLOCKED
+        if (firstLine.startsWith("ERROR:", ignoreCase = true)) return ToolBadgeStatus.FAILED
+        if (toolName == "terminal_run") {
+            val header = terminalHeader.matchEntire(firstLine) ?: return ToolBadgeStatus.FAILED
+            val code = header.groupValues[1].toIntOrNull() ?: return ToolBadgeStatus.FAILED
+            if (header.groupValues[3].equals("true", ignoreCase = true)) return ToolBadgeStatus.CANCELLED
+            if (header.groupValues[2].equals("true", ignoreCase = true)) return ToolBadgeStatus.FAILED
+            return if (code == 0) ToolBadgeStatus.SUCCEEDED else ToolBadgeStatus.FAILED
+        }
+        return ToolBadgeStatus.SUCCEEDED
     }
 }
 
@@ -88,12 +91,12 @@ sealed class TraceBeat {
         val ms: Long,
         val ok: Boolean,
         val detailRef: ExecutionDetail? = null,
+        val timestampMs: Long = System.currentTimeMillis(),
         val status: ToolBadgeStatus = when {
             ms == 0L && !ok -> ToolBadgeStatus.RUNNING
             ok -> ToolBadgeStatus.SUCCEEDED
             else -> ToolBadgeStatus.FAILED
         },
-        val timestampMs: Long = 0L,
     ) : TraceBeat()
 }
 

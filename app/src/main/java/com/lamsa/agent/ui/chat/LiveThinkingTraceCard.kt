@@ -94,11 +94,19 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1fs", elapsedSec)
     val shape = RoundedCornerShape(16.dp)
-    val activeCount = session.activeCallCount
+    val liveRunningBeats = session.traceBeats.count {
+        it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING
+    }
+    val liveRunningSteps = steps.count { it.state == StepState.RUNNING }
+    val activeCount = maxOf(session.activeCallCount, liveRunningBeats, liveRunningSteps)
     val headerLabel = when {
-        session.isActive -> tr(
+        session.isActive && activeCount > 0 -> tr(
             "Working · $activeCount active · $timerText",
             "جارٍ العمل · $activeCount نشط · $timerText",
+        )
+        session.isActive -> tr(
+            "Working · $timerText",
+            "جارٍ العمل · $timerText",
         )
         session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${elapsedSec.toLong()}s", "أُوقف · ${elapsedSec.toLong()}ث")
         session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${elapsedSec.toLong()}s", "فشل · ${elapsedSec.toLong()}ث")
@@ -106,9 +114,9 @@ fun LiveThinkingTraceCard(
     }
 
     val fullCopyText = remember(headerLabel, session.traceBeats, steps) {
-        session.traceBeats.joinToString("\n") { beat ->
+        session.traceBeats.mapNotNull { beat ->
             when (beat) {
-                is TraceBeat.Note -> ""
+                is TraceBeat.Note -> null
                 is TraceBeat.Call -> {
                     val result = when {
                         beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING -> tr("Running", "قيد التنفيذ")
@@ -121,7 +129,7 @@ fun LiveThinkingTraceCard(
                     "${formatEventTime(beat.timestampMs)} · ${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
                 }
             }
-        }.ifEmpty {
+        }.joinToString("\n").ifEmpty {
             buildString {
                 if (steps.isNotEmpty()) steps.forEach { appendLine("• ${it.text}") }
                 if (isEmpty()) append(headerLabel)
