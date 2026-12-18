@@ -2,7 +2,18 @@ package com.lamsa.agent.ui.chat
 
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,13 +110,49 @@ fun DrawerContent(
     onCustomizeChat: (Long, Long?, Long?) -> Unit = { _, _, _ -> },
     onAssignChatProject: (Long, String?) -> Unit = { _, _ -> },
     projectsRefreshKey: Int = 0,
+    isOpen: Boolean = true,
+    onQuickPrompt: ((String) -> Unit)? = null,
 ) {
     val c = pu
+    val context = LocalContext.current
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<Conversation?>(null) }
     var manageChatTarget by remember { mutableStateOf<Conversation?>(null) }
     val now = remember(conversations) { System.currentTimeMillis() }
     val zone = remember { ZoneId.systemDefault() }
-    val groups = remember(conversations, now) { groupConversations(conversations, now, zone) }
+    val filteredConversations = remember(conversations, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) conversations else conversations.filter { it.title.lowercase().contains(q) }
+    }
+    val groups = remember(filteredConversations, now) { groupConversations(filteredConversations, now, zone) }
+    var storageText by remember { mutableStateOf("—") }
+    var batteryText by remember { mutableStateOf("—") }
+    LaunchedEffect(isOpen) {
+        if (!isOpen) return@LaunchedEffect
+        val (freeLabel, batLabel) = withContext(Dispatchers.IO) {
+            val s = runCatching {
+                val stat = StatFs(Environment.getDataDirectory().path)
+                val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024.0 * 1024.0 * 1024.0)
+                String.format(java.util.Locale.US, "%.1f GB", freeGb)
+            }.getOrDefault("—")
+            val b = runCatching {
+                val bm = context.getSystemService(android.content.Context.BATTERY_SERVICE) as? BatteryManager
+                val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                if (pct in 0..100) {
+                    "$pct%"
+                } else {
+                    val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = sticky?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = sticky?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    if (level >= 0 && scale > 0) "${(level * 100) / scale}%" else "—"
+                }
+            }.getOrDefault("—")
+            s to b
+        }
+        storageText = freeLabel
+        batteryText = batLabel
+    }
     var projectsTick by remember { mutableStateOf(0) }
     val projects = remember(projectsTick, projectsRefreshKey) {
         runCatching { AppGraph.projectRegistry.projects() }.getOrDefault(emptyList())
@@ -131,34 +178,118 @@ fun DrawerContent(
                 Text(stringResource(R.string.brand_full_name), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
                 Text(stringResource(R.string.drawer_workspace_caption), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, color = c.accent)
             }
-            val pill = RoundedCornerShape(20.dp)
-            Row(
+            Box(
                 Modifier
-                    .height(40.dp)
-                    .clip(pill)
+                    .size(38.dp)
+                    .clip(CircleShape)
                     .background(c.surface)
-                    .border(1.dp, c.line, pill)
-                    .clickable(role = Role.Button, onClick = onNewChat)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .border(1.dp, c.line, CircleShape)
+                    .clickable(role = Role.Button) {
+                        searchExpanded = !searchExpanded
+                        if (!searchExpanded) searchQuery = ""
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(PuIcons.Plus, null, tint = c.text, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(tr("New chat", "محادثة جديدة"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Icon(PuIcons.Search, tr("Search chats", "بحث في المحادثات"), tint = c.text, modifier = Modifier.size(18.dp))
             }
         }
 
+        if (searchExpanded) {
+            val searchShape = RoundedCornerShape(12.dp)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clip(searchShape)
+                    .background(c.surface)
+                    .border(1.dp, c.line, searchShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(PuIcons.Search, null, tint = c.textSub, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 13.5.sp, color = c.text),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (searchQuery.isEmpty()) Text(tr("Search chats", "بحث في المحادثات"), fontSize = 13.5.sp, color = c.textSub)
+                        inner()
+                    },
+                )
+            }
+        }
+
+        val newChatPill = RoundedCornerShape(14.dp)
         Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(48.dp)
-                .clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.12f))
-                .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onSkills).padding(horizontal = 14.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .height(44.dp)
+                .clip(newChatPill)
+                .background(c.accent)
+                .clickable(role = Role.Button, onClick = onNewChat)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Text("✦", color = c.accent, fontSize = 19.sp)
-            Spacer(Modifier.width(10.dp))
-            Text(tr("Skills library", "مكتبة المهارات"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Text("›", color = c.accent, fontSize = 20.sp)
+            Icon(PuIcons.Plus, null, tint = Color.White, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("New chat", "محادثة جديدة"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
+
+        // Top 2x2 quick grid: Storage · Battery · Projects · Skills (Q40–Q45)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrawerQuickTile(
+                    icon = "💾",
+                    title = tr("Storage", "التخزين"),
+                    value = storageText,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val prompt = tr(
+                            "Inspect phone storage usage by category (images, videos, files, apps) and show what can be safely cleaned.",
+                            "افحص استهلاك التخزين في الهاتف حسب الفئات (صور، فيديو، ملفات، تطبيقات) واعرض ما يمكن تنظيفه بأمان.",
+                        )
+                        if (onQuickPrompt != null) onQuickPrompt(prompt) else {
+                            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    },
+                )
+                DrawerQuickTile(
+                    icon = "🔋",
+                    title = tr("Battery", "البطارية"),
+                    value = batteryText,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val prompt = tr(
+                            "Check battery status and background apps consuming power, and suggest battery-saving steps.",
+                            "افحص حالة البطارية والتطبيقات التي تستهلك الطاقة في الخلفية واقترح خطوات لتوفير البطارية.",
+                        )
+                        if (onQuickPrompt != null) onQuickPrompt(prompt) else {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    },
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrawerQuickTile(
+                    icon = "📁",
+                    title = tr("Projects", "المشاريع"),
+                    value = "${projects.size}",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onWorkspace?.invoke() ?: onNewProject() },
+                )
+                DrawerQuickTile(
+                    icon = "✦",
+                    title = tr("Skills", "المهارات"),
+                    value = tr("Library", "المكتبة"),
+                    modifier = Modifier.weight(1f),
+                    onClick = onSkills,
+                )
+            }
         }
 
         if (onWorkspace != null) {
@@ -871,4 +1002,31 @@ fun DeleteDialog(title: String, body: String, confirm: String, onConfirm: () -> 
             TextButton(onClick = onDismiss) { Text(tr("Cancel", "إلغاء"), color = c.text, fontSize = 15.sp) }
         },
     )
+}
+
+@Composable
+private fun DrawerQuickTile(
+    icon: String,
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = pu
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(icon, fontSize = 14.sp)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(value, fontSize = 12.sp, style = MonoStyle, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }

@@ -571,6 +571,25 @@ object MassiveMcpCatalog {
 
     fun autoEnabledEntries(): List<McpCatalogEntry> = entries.filter { it.autoEnabled }
 
+    /**
+     * Built-in native Kotlin modules. These run locally on-device with no remote MCP handshake
+     * required and are the only entries with `autoEnabled = true` and `verifiedLive = true`.
+     */
+    fun builtInLocalEntries(): List<McpCatalogEntry> =
+        entries.filter { it.transport == McpTransportKind.LOCAL_KOTLIN }
+
+    /**
+     * Honest remote Streamable HTTP MCP catalog entries. All start with `autoEnabled = false` and
+     * `verifiedLive = false` and are never offered to the model until a live `tools/list` probe
+     * succeeds in ConnectorsScreen.
+     */
+    fun connectableRemoteEntries(): List<McpCatalogEntry> =
+        entries.filter {
+            it.canConnectFromApp &&
+                !it.selfHostedOnly &&
+                it.transport == McpTransportKind.REMOTE_STREAMABLE_HTTP
+        }
+
     fun byCategory(category: McpCatalogCategory): List<McpCatalogEntry> =
         entries.filter { it.category == category }
 

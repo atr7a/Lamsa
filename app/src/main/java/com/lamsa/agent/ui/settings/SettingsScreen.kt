@@ -248,15 +248,9 @@ fun SettingsScreen(
     val extendedCaps by settings.enabledExtendedCapabilities.collectAsState(emptySet())
     val shizukuEnabled by settings.toolEnabled(ToolCapability.SHIZUKU_POWER).collectAsState(false)
     val shizukuExecutor = remember { com.lamsa.agent.control.RikkaShizukuExecutor() }
-    var shizukuStatus by remember { mutableStateOf("") }
+    var shizukuConnected by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(resumeTick, shizukuEnabled) {
-        shizukuStatus = withContext(Dispatchers.IO) {
-            if (shizukuExecutor.isAvailable()) {
-                tr("Ready and authorized", "جاهز ومُفوّض")
-            } else {
-                shizukuExecutor.unavailableReason()
-            }
-        }
+        shizukuConnected = withContext(Dispatchers.IO) { shizukuExecutor.isAvailable() }
     }
     var skillsDialog by remember { mutableStateOf(false) }
 
@@ -292,26 +286,6 @@ fun SettingsScreen(
     val advancedScroll = rememberScrollState()
     val hubScroll = rememberScrollState()
     if (page != null) BackHandler { page = null }
-    val modelsSummary = when (account.mode) {
-        AuthMode.CHATGPT -> if (account.chatGptSignedIn) tr("Signed in") else tr("Not signed in")
-        else -> if (account.hasApiKey) tr("Key saved") else tr("No key yet")
-    }
-    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered", "تم حفظ ${memory.count} عنصر") else tr("Off · ${memory.count} things remembered", "متوقفة · ${memory.count} عنصر")
-    val phoneSummary = label(AUTONOMY_LEVEL_LABELS, autonomyLevel)
-    val notifySummary = summaryLabel(summaryMinute)
-    val appearanceSummary = THEME_OPTIONS.first { it.first == theme }.second + " · " + LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second
-    val privacySummary = label(SCREEN_LABELS, screenContent)
-    val advancedSummary = buildList {
-        add(label(AUTONOMY_LEVEL_LABELS, autonomyLevel))
-        add(
-            if (permissionMode != PermissionMode.ASK_ALWAYS) {
-                tr("Fast auto-run", "تشغيل سريع")
-            } else {
-                tr("Confirm edits", "تأكيد التعديلات")
-            },
-        )
-        if (shizukuEnabled) add(tr("Shizuku on", "Shizuku نشط"))
-    }.joinToString(" · ")
 
     Column(
         modifier
@@ -329,17 +303,7 @@ fun SettingsScreen(
         }
 
         when (page) {
-            null ->             SettingsHub(
-                summaries = mapOf(
-                    SettingsPage.MODELS to modelsSummary,
-                    SettingsPage.MEMORY to memorySummary,
-                    SettingsPage.PHONE to phoneSummary,
-                    SettingsPage.NOTIFY to notifySummary,
-                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google وNotion وخوادم MCP") },
-                    SettingsPage.APPEARANCE to appearanceSummary,
-                    SettingsPage.PRIVACY to privacySummary,
-                    SettingsPage.ADVANCED to advancedSummary,
-                ),
+            null -> SettingsHub(
                 onOpen = { page = it },
                 scrollState = hubScroll,
             )
@@ -604,7 +568,6 @@ fun SettingsScreen(
                     Text(tr("Version", "الإصدار"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
                     Text(BuildConfig.VERSION_NAME, style = MonoStyle, fontSize = 13.5.sp, color = c.textSub)
                 }
-                SubRow(tr("Open-source licenses", "تراخيص المصادر المفتوحة"), tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"), onClick = { licensesOpen = true })
                 LinkRow(
                     tr("Official Website"),
                     "lamsa-agent.cv",
@@ -799,14 +762,21 @@ fun SettingsScreen(
             }
             }
 
+            Section(tr("Legal", "قانوني"))
+            Group {
+                SubRow(
+                    tr("Open-source licenses", "تراخيص المصادر المفتوحة"),
+                    tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"),
+                    onClick = { licensesOpen = true },
+                    first = true,
+                )
+            }
+
             Section(tr("Shizuku power layer", "طبقة قوة Shizuku"))
             Group {
                 SwitchRow(
                     tr("Shizuku power tools", "أدوات Shizuku المتقدمة"),
-                    tr(
-                        "Direct device tap/swipe and safe shell commands through Shizuku without root.",
-                        "أوامر نظام مباشرة وتنفيذ سريع للنقرات والسحب عبر Shizuku بدون روت.",
-                    ),
+                    "",
                     shizukuEnabled,
                     first = true,
                 ) { enabled ->
@@ -815,11 +785,7 @@ fun SettingsScreen(
                         if (enabled) {
                             withContext(Dispatchers.IO) {
                                 shizukuExecutor.requestPermissionIfNeeded()
-                                shizukuStatus = if (shizukuExecutor.isAvailable()) {
-                                    tr("Ready and authorized", "جاهز ومُفوّض")
-                                } else {
-                                    shizukuExecutor.unavailableReason()
-                                }
+                                shizukuConnected = shizukuExecutor.isAvailable()
                             }
                         }
                     }
@@ -836,10 +802,14 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(tr("Shizuku service status", "حالة خدمة Shizuku"), fontSize = 14.5.sp, color = c.text)
                         Text(
-                            shizukuStatus.ifBlank { tr("Checking Shizuku…", "جارٍ فحص Shizuku…") },
+                            when (shizukuConnected) {
+                                true -> tr("Connected", "متصل")
+                                false -> tr("Disconnected", "غير متصل")
+                                null -> tr("Checking Shizuku…", "جارٍ الفحص…")
+                            },
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
-                            color = if (shizukuStatus == tr("Ready and authorized", "جاهز ومُفوّض")) c.success else c.textSub,
+                            color = if (shizukuConnected == true) c.success else c.textSub,
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -850,11 +820,7 @@ fun SettingsScreen(
                                 val msg = withContext(Dispatchers.IO) {
                                     val backend = com.lamsa.agent.control.ShizukuBackend(shizukuExecutor) { shizukuEnabled }
                                     val result = backend.recover()
-                                    shizukuStatus = if (shizukuExecutor.isAvailable()) {
-                                        tr("Ready and authorized", "جاهز ومُفوّض")
-                                    } else {
-                                        shizukuExecutor.unavailableReason()
-                                    }
+                                    shizukuConnected = shizukuExecutor.isAvailable()
                                     result
                                 }
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -1529,7 +1495,9 @@ private fun SwitchRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, color = c.text)
-            Text(sub, fontSize = 12.5.sp, color = c.textSub)
+            if (sub.isNotBlank()) {
+                Text(sub, fontSize = 12.5.sp, color = c.textSub)
+            }
         }
         PuSwitch(checked, onChange, title, enabled = enabled)
     }
@@ -1813,67 +1781,28 @@ internal enum class SettingsPage(val titleEn: String) {
     ADVANCED("Advanced"),
 }
 
-/** The Settings main page: a search field and section cards, no switches or fields (U2). */
+/** The Settings main page: compact section cards without a search bar or summary lines (Q62, Q63). */
 @Composable
 private fun SettingsHub(
-    summaries: Map<SettingsPage, String>,
     onOpen: (SettingsPage) -> Unit,
     scrollState: androidx.compose.foundation.ScrollState,
 ) {
-    val c = pu
-    var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
-        Triple(tr("Intelligence"), listOf(SettingsPage.MODELS, SettingsPage.MEMORY), "models memory provider key"),
-        Triple(tr("Device"), listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS), "phone notifications routines connectors tools media skills"),
-        Triple(tr("App"), listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED), "appearance language privacy data advanced export power capabilities"),
+        tr("Intelligence") to listOf(SettingsPage.MODELS, SettingsPage.MEMORY),
+        tr("Device") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS),
+        tr("App") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED),
     )
-    Column(Modifier.fillMaxSize()) {
-        val field = RoundedCornerShape(14.dp)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                .clip(field)
-                .background(c.surface)
-                .border(1.dp, c.line, field)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(PuIcons.Search, null, tint = c.textSub, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.5.sp, color = c.text),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) Text(tr("Search settings"), fontSize = 14.5.sp, color = c.textSub)
-                    inner()
-                },
-            )
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(scrollState)
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-        ) {
-            val q = query.trim().lowercase()
-            for ((groupTitle, groupPages, keywords) in groups) {
-                val visible = groupPages.filter { p ->
-                    q.isEmpty() ||
-                        p.titleEn.lowercase().contains(q) ||
-                        tr(p.titleEn).contains(q) ||
-                        (summaries[p] ?: "").lowercase().contains(q) ||
-                        keywords.contains(q)
-                }
-                if (visible.isEmpty()) continue
-                Section(groupTitle)
-                Group {
-                    visible.forEachIndexed { i, p ->
-                        HubCard(p, summaries[p] ?: "", first = i == 0, onClick = { onOpen(p) })
-                    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+    ) {
+        for ((groupTitle, groupPages) in groups) {
+            Section(groupTitle)
+            Group {
+                groupPages.forEachIndexed { i, p ->
+                    HubCard(p, first = i == 0, onClick = { onOpen(p) })
                 }
             }
         }
@@ -1881,7 +1810,7 @@ private fun SettingsHub(
 }
 
 @Composable
-private fun HubCard(page: SettingsPage, summary: String, first: Boolean, onClick: () -> Unit) {
+private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
     val c = pu
     val icon = when (page) {
         SettingsPage.MODELS -> PuIcons.Card
@@ -1911,7 +1840,6 @@ private fun HubCard(page: SettingsPage, summary: String, first: Boolean, onClick
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr(page.titleEn), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Text(summary, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(6.dp))
         Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(16.dp))
