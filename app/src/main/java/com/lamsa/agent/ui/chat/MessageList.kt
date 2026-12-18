@@ -804,8 +804,14 @@ private fun LiveAnswer(
     onStop: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (sessionState.isActive || sessionState.traceBeats.isNotEmpty()) {
-            LiveThinkingTraceCard(session = sessionState, onStop = onStop, steps = steps)
+            if (sessionState.isActive || sessionState.traceBeats.isNotEmpty()) {
+            val showRawToolOutput by AppGraph.settings.showRawToolOutput.collectAsState(initial = false)
+            LiveThinkingTraceCard(
+                session = sessionState,
+                onStop = onStop,
+                steps = steps,
+                showRawToolOutput = showRawToolOutput,
+            )
         }
         if (searches > 0) SearchLine(searches)
         if (streaming.isNotBlank()) MarkdownText(ToolCallLeakSanitizer.stripLeakedCalls(Markdown.withoutOpenLink(streaming)), Modifier.fillMaxWidth(), color = pu.text2)
