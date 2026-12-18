@@ -45,7 +45,13 @@ data class McpCallResult(val text: String, val isError: Boolean)
  * A failed MCP request. [status] is the HTTP code (null for network or protocol errors). [resourceMetadata] is the
  * RFC 9728 metadata URL from a 401's WWW-Authenticate header, when the server gave one. Messages never contain tokens.
  */
-class McpException(message: String, val status: Int? = null, val resourceMetadata: String? = null) : Exception(message)
+class McpException(
+    message: String,
+    val status: Int? = null,
+    val resourceMetadata: String? = null,
+    val isTimeout: Boolean = false,
+    val isNetworkError: Boolean = false,
+) : Exception(message)
 
 /**
  * MCP client over Streamable HTTP (protocol 2025-06-18): every message is a JSON-RPC 2.0 POST to [url] with
@@ -105,6 +111,23 @@ class McpClient(
             },
         )
         return McpCallResult(truncate(resultText(result)), (result["isError"] as? JsonPrimitive)?.booleanOrNull == true)
+    }
+
+    /**
+     * Executes `tools/call` through the unified [McpResultEnvelope] and [McpRetryPolicy]:
+     * - Read-only calls retry **at most once** on transient network failures.
+     * - Mutating / side-effect calls perform **0 silent retries**.
+     */
+    suspend fun callToolEnvelope(
+        name: String,
+        arguments: JsonObject,
+        readOnly: Boolean = false,
+        nowMs: () -> Long = System::currentTimeMillis,
+    ): McpResultEnvelope = McpRetryPolicy.executeWithEnvelope(
+        readOnly = readOnly,
+        nowMs = nowMs,
+    ) {
+        callTool(name, arguments)
     }
 
     /** Forgets the session; the next request initializes again. */
@@ -203,9 +226,9 @@ class McpClient(
         } catch (e: TooLargeException) {
             throw McpException(tr("The MCP server response is too large"))
         } catch (e: InterruptedIOException) {
-            throw McpException(tr("The MCP server didn't answer in time"))
+            throw McpException(tr("The MCP server didn't answer in time"), isTimeout = true, isNetworkError = true)
         } catch (e: IOException) {
-            throw McpException(tr("Couldn't connect to the MCP server"))
+            throw McpException(tr("Couldn't connect to the MCP server"), isNetworkError = true)
         }
     }
 
