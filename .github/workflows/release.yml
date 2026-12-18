@@ -7,24 +7,13 @@ name: Lamsa release
 # LAMSA_KEY_PASSWORD. See docs/ANDROID_SIGNING.md.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'app/**'
-      - 'gradle/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/libs.versions.toml'
-      - 'scripts/**'
-      - 'buildSrc/**'
+  # Releases are intentionally manual. Ordinary main pushes must never publish an APK.
   workflow_dispatch:
     inputs:
       check_only:
-        description: Only build, sign and check; create no release (to test the secrets)
+        description: Only build, sign and check; create no release
         type: boolean
-        default: false
+        default: true
 
 concurrency:
   group: release
