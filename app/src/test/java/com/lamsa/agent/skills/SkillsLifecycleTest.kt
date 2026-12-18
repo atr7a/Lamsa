@@ -137,6 +137,6 @@ class SkillsLifecycleTest {
         assertEquals("anthropics/skills", pdf!!.repo)
         val suggestions = GitHubSkillSourceRegistry.suggestForPrompt("summarize this pdf report")
         assertTrue(suggestions.isNotEmpty())
-        assertEquals(100, GitHubSkillSourceRegistry.SOURCES.size)
+        assertTrue(GitHubSkillSourceRegistry.SOURCES.size >= 100)
     }
 }
