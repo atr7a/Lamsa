@@ -42,6 +42,7 @@ import com.lamsa.agent.chat.HistoryBuilder
 import com.lamsa.agent.chat.ImageBudget
 import com.lamsa.agent.chat.MessageRole
 import com.lamsa.agent.chat.StepLog
+import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.files.AndroidExifReader
 import com.lamsa.agent.files.AttachmentStore
 import com.lamsa.agent.files.FileTools
@@ -781,9 +782,26 @@ class AgentRunner(
                                     }
                                     sessionCoordinator.recordToolBadge(event.badge, runId)
                                     if (event.badge.status == ToolBadgeStatus.RUNNING) {
+                                        publishStep(
+                                            st.runSteps,
+                                            event.badge.detail.ifBlank { event.badge.toolName },
+                                            StepState.RUNNING,
+                                        )
                                         sessionCoordinator.setPhase(
                                             tr("Running ${event.badge.toolName}…", "جارٍ تشغيل ${event.badge.toolName}…"),
                                             runId,
+                                        )
+                                    } else {
+                                        updateStepState(
+                                            st.runSteps,
+                                            when (event.badge.status) {
+                                                ToolBadgeStatus.SUCCEEDED -> StepState.SUCCESS
+                                                ToolBadgeStatus.BLOCKED -> StepState.WARNING
+                                                ToolBadgeStatus.FAILED -> StepState.FAILED
+                                                ToolBadgeStatus.CANCELLED -> StepState.CANCELLED
+                                                ToolBadgeStatus.DECLINED -> StepState.CANCELLED
+                                                ToolBadgeStatus.RUNNING -> StepState.RUNNING
+                                            },
                                         )
                                     }
                                 }
@@ -892,10 +910,29 @@ class AgentRunner(
     }
 
     /** Adds a step line and publishes the list; the run thread and steer() both go through the list's lock. */
-    private fun publishStep(list: MutableList<StepLog>, line: String) {
+    private fun publishStep(
+        list: MutableList<StepLog>,
+        line: String,
+        state: StepState = StepState.RUNNING,
+    ) {
         synchronized(list) {
-            list += StepLog(line)
+            list += StepLog(
+                text = line,
+                state = state,
+                startedAtMs = if (state == StepState.RUNNING) System.currentTimeMillis() else null,
+            )
             _liveSteps.value = list.toList()
+        }
+    }
+
+    private fun updateStepState(list: MutableList<StepLog>, state: StepState) {
+        synchronized(list) {
+            val index = list.indexOfLast { it.state == StepState.RUNNING }
+            if (index >= 0) {
+                val step = list[index]
+                list[index] = step.copy(state = state, endedAtMs = System.currentTimeMillis())
+                _liveSteps.value = list.toList()
+            }
         }
     }
 

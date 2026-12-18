@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import com.lamsa.agent.chat.MessageRole
 import com.lamsa.agent.chat.StepLog
+import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.notify.NotifyText
 import com.lamsa.agent.ui.cards.ResultCard
 import com.lamsa.agent.ui.fold.PaneCard
@@ -677,6 +678,12 @@ private fun StepsPanel(steps: List<StepLog>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val shape = RoundedCornerShape(14.dp)
+    val headerColor = when {
+        steps.any { it.state == StepState.FAILED } -> pu.danger
+        steps.any { it.state == StepState.RUNNING } -> pu.accent
+        steps.any { it.state == StepState.CANCELLED } -> pu.textSub
+        else -> pu.success
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -693,7 +700,7 @@ private fun StepsPanel(steps: List<StepLog>) {
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(PuIcons.Check, null, tint = pu.success, modifier = Modifier.size(16.dp))
+            Icon(PuIcons.Check, null, tint = headerColor, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (open) tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "${steps.size} خطوات") else tr("${steps.size} step${if (steps.size == 1) "" else "s"} · ${steps.last().text}", "${steps.size} خطوات · ${steps.last().text}"),
@@ -710,7 +717,7 @@ private fun StepsPanel(steps: List<StepLog>) {
             StepLines(
                 steps = steps,
                 onCopySteps = {
-                    copyToClipboard(context, steps.joinToString("\n") { "• ${it.text}" })
+                    copyToClipboard(context, steps.joinToString("\n") { "• ${it.text} · ${it.state.name}" })
                 },
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
             )
@@ -749,7 +756,15 @@ private fun StepLines(
             Column(Modifier.fillMaxWidth()) {
                 for (s in steps) {
                     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Icon(PuIcons.Step, null, tint = pu.textSub, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+                        val stateColor = when (s.state) {
+                            StepState.RUNNING -> pu.accent
+                            StepState.SUCCESS -> pu.success
+                            StepState.WARNING -> pu.money
+                            StepState.FAILED -> pu.danger
+                            StepState.CANCELLED -> pu.textSub
+                            StepState.PENDING -> pu.textSub
+                        }
+                        Icon(PuIcons.Step, null, tint = stateColor, modifier = Modifier.padding(top = 3.dp).size(14.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(s.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
                     }

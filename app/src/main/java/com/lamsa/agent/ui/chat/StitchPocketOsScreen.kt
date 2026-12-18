@@ -63,6 +63,8 @@ import com.lamsa.agent.app.StitchPreferencesStore
 import com.lamsa.agent.core.SovereignApprovalGate
 import com.lamsa.agent.core.SovereignExecutionMode
 import com.lamsa.agent.core.SovereignLoop
+import com.lamsa.agent.core.LoopStopReason
+import com.lamsa.agent.core.LoopTraceEvent
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.memory.PersistentChatMemoryStore
 import com.lamsa.agent.models.LamsaLiveLlmPlanner
@@ -76,6 +78,7 @@ import com.lamsa.agent.workspace.SafGitSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import java.io.File
 import androidx.compose.ui.res.stringResource
 import com.lamsa.agent.R
@@ -122,6 +125,9 @@ fun StitchPocketOsScreen(
     var selectedDrawerDest by remember { mutableStateOf<StitchDrawerDestination?>(StitchDrawerDestination.PROJECTS) }
     var inputText by remember { mutableStateOf("") }
     var isRunning by remember { mutableStateOf(false) }
+    var cancelRequested by remember { mutableStateOf(false) }
+    var stopReason by remember { mutableStateOf<LoopStopReason?>(null) }
+    val liveTraceEvents = remember { mutableStateListOf<LoopTraceEvent>() }
     var activeDiffDialog by remember { mutableStateOf<FileDiffArtifact?>(null) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
@@ -178,6 +184,9 @@ fun StitchPocketOsScreen(
         messages.add(StitchChatItem("u-${System.currentTimeMillis()}", fromUser = true, text = text))
         inputText = ""
         isRunning = true
+        cancelRequested = false
+        stopReason = null
+        liveTraceEvents.clear()
 
         scope.launch {
             try {
@@ -212,7 +221,15 @@ fun StitchPocketOsScreen(
                     )
 
                     val expandedGoal = toolExecutor.expandSlashSkillPrompt(text)
-                    val result = loop.run(goal = expandedGoal, mode = executionMode)
+                    val result = loop.run(
+                        goal = expandedGoal,
+                        mode = executionMode,
+                        onTraceEvent = { event ->
+                            scope.launch(Dispatchers.Main) { liveTraceEvents.add(event) }
+                        },
+                        isCancelled = { cancelRequested },
+                    )
+                    stopReason = result.stopReason
 
                     val newArtifact = if (toolExecutor.diffArtifacts.size > priorArtifactsCount) {
                         toolExecutor.diffArtifacts.last()
@@ -221,7 +238,18 @@ fun StitchPocketOsScreen(
                     }
                     val toolSteps = result.trace
                         .filter { it.phase == "tool" || it.phase == "doom_loop" }
-                        .joinToString("\n") { "• [${it.phase}] ${it.detail}" }
+                        .joinToString("\n") {
+                            "• ${humanLoopDetail(it.phase, it.detail, isArabic)}"
+                        }
+                        .let { trace ->
+                            val status = when (result.stopReason) {
+                                LoopStopReason.CANCELLED -> if (isArabic) "أُوقفت" else "Cancelled"
+                                LoopStopReason.COMPLETED -> if (isArabic) "اكتملت" else "Completed"
+                                LoopStopReason.USER_DENIED -> if (isArabic) "تحتاج موافقة" else "Approval required"
+                                else -> if (isArabic) "فشلت" else "Failed"
+                            }
+                            if (trace.isBlank()) "• $status" else "$trace\n• $status"
+                        }
 
                     memoryStore.append(
                         PersistentChatMemoryStore.MemoryTurn("assistant", result.finalMessage, toolSteps),
@@ -236,6 +264,7 @@ fun StitchPocketOsScreen(
                 }
                 messages.add(replyItem)
             } catch (t: Throwable) {
+                stopReason = if (cancelRequested) LoopStopReason.CANCELLED else LoopStopReason.MAX_STEPS_REACHED
                 messages.add(
                     StitchChatItem(
                         id = "ex-${System.currentTimeMillis()}",
@@ -452,11 +481,15 @@ fun StitchPocketOsScreen(
 
                 if (isRunning) {
                     item(key = "thinking_indicator") {
-                        Text(
-                            text = if (isArabic) "جاري التفكير وتنفيذ الأدوات..." else "Thinking & executing tools...",
-                            color = colors.primary,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(vertical = 6.dp),
+                        StitchLiveExecutionCard(
+                            events = liveTraceEvents,
+                            isRunning = isRunning,
+                            stopReason = stopReason,
+                            arabic = isArabic,
+                            onStop = {
+                                cancelRequested = true
+                                toolExecutor.cancelActiveCommand()
+                            },
                         )
                     }
                 }
@@ -614,6 +647,177 @@ fun StitchPocketOsScreen(
             },
         )
     }
+}
+
+@Composable
+private fun StitchLiveExecutionCard(
+    events: List<LoopTraceEvent>,
+    isRunning: Boolean,
+    stopReason: LoopStopReason?,
+    arabic: Boolean,
+    onStop: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val startedAt = events.firstOrNull()?.timestampMs ?: now
+
+    LaunchedEffect(isRunning) {
+        if (isRunning) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1000)
+            }
+        } else {
+            now = System.currentTimeMillis()
+        }
+    }
+
+    LaunchedEffect(stopReason) {
+        if (stopReason == LoopStopReason.DOOM_LOOP_HALTED) expanded = true
+        if (stopReason == LoopStopReason.CANCELLED) expanded = false
+        if (stopReason == LoopStopReason.COMPLETED) expanded = false
+    }
+
+    val activeCount = events.count { event ->
+        event.phase == "tool_running" &&
+            events.none { it.step == event.step && it.phase == "tool" }
+    }
+    val statusText = when {
+        isRunning -> if (arabic) "قيد العمل · $activeCount نشط" else "Working · $activeCount active"
+        stopReason == LoopStopReason.CANCELLED -> if (arabic) "أُوقفت" else "Cancelled"
+        stopReason == LoopStopReason.COMPLETED -> if (arabic) "اكتملت" else "Completed"
+        stopReason == LoopStopReason.DOOM_LOOP_HALTED ||
+            stopReason == LoopStopReason.MAX_STEPS_REACHED -> if (arabic) "فشلت" else "Failed"
+        stopReason == LoopStopReason.USER_DENIED -> if (arabic) "تحتاج موافقة" else "Approval required"
+        else -> if (arabic) "قيد العمل" else "Working"
+    }
+    val elapsed = ((now - startedAt).coerceAtLeast(0L) / 1000.0)
+    val shape = RoundedCornerShape(18.dp)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .border(1.dp, colors.outline, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier.size(10.dp).clip(CircleShape).background(
+                    if (isRunning) colors.primary else if (stopReason == LoopStopReason.COMPLETED) Color(0xFF28D99A) else Color(0xFFFF5577)
+                ),
+            )
+            Text(
+                text = statusText,
+                modifier = Modifier.weight(1f),
+                color = colors.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+            )
+            Text(
+                text = String.format(java.util.Locale.US, "%.1fs", elapsed),
+                color = colors.onSurfaceVariant,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+            )
+            if (isRunning) {
+                TextButton(onClick = onStop) {
+                    Text(if (arabic) "إيقاف" else "Stop", color = Color(0xFFFF5577))
+                }
+            } else {
+                Text(if (expanded) "⌃" else "⌄", color = colors.onSurfaceVariant)
+            }
+        }
+
+        if (expanded) {
+            if (events.isEmpty()) {
+                Text(
+                    text = if (arabic) "لا توجد أحداث تنفيذ بعد" else "No execution events yet",
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            } else {
+                events.takeLast(24).forEach { event ->
+                    val stateColor = when (event.phase) {
+                        "blocked", "doom_loop" -> Color(0xFFFF5577)
+                        "approval" -> Color(0xFFF3B94F)
+                        "complete", "tool" -> if (event.detail.contains("success=true") || event.detail.contains("exit=0")) Color(0xFF28D99A) else colors.onSurfaceVariant
+                        "cancelled" -> colors.onSurfaceVariant
+                        else -> colors.primary
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(stateColor))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = humanLoopPhase(event.phase, arabic),
+                                color = colors.onSurface,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                            )
+                            if (event.detail.isNotBlank() && event.phase != "thought") {
+                                Text(
+                                    text = humanLoopDetail(event.phase, event.detail, arabic),
+                                    color = colors.onSurfaceVariant,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.5.sp,
+                                )
+                            }
+                        }
+                        Text(
+                            text = String.format(java.util.Locale.US, "+%.1fs", (event.timestampMs - startedAt).coerceAtLeast(0L) / 1000.0),
+                            color = colors.onSurfaceVariant,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun humanLoopDetail(phase: String, detail: String, arabic: Boolean): String {
+    if (phase == "tool_running" || phase == "tool") {
+        val name = detail.substringBefore(':').trim().substringAfterLast("__")
+        val readable = when (name) {
+            "run_command" -> if (arabic) "تشغيل أمر طرفية" else "Run terminal command"
+            "read_file" -> if (arabic) "قراءة ملف" else "Read file"
+            "edit_file" -> if (arabic) "تعديل ملف" else "Edit file"
+            "search_workspace" -> if (arabic) "البحث في المشروع" else "Search project"
+            "web_search" -> if (arabic) "البحث على الويب" else "Search the web"
+            "list_workspace_files" -> if (arabic) "عرض ملفات المشروع" else "List project files"
+            else -> if (arabic) "تنفيذ مهمة على الجهاز" else "Execute device task"
+        }
+        val suffix = detail.substringAfter(':', "").trim()
+        return if (suffix.isBlank()) readable else "$readable · $suffix"
+    }
+    return detail
+}
+
+private fun humanLoopPhase(phase: String, arabic: Boolean): String = when (phase) {
+    "thought" -> if (arabic) "ملخص التقدم" else "Progress summary"
+    "approval" -> if (arabic) "بانتظار الموافقة" else "Approval"
+    "checkpoint" -> if (arabic) "نقطة استعادة" else "Checkpoint"
+    "tool_running" -> if (arabic) "تنفيذ الأداة" else "Running tool"
+    "tool" -> if (arabic) "نتيجة الأداة" else "Tool result"
+    "blocked" -> if (arabic) "موقوف" else "Blocked"
+    "doom_loop" -> if (arabic) "تعذر التكرار" else "Repeated action halted"
+    "cancelled" -> if (arabic) "أُلغيت العملية" else "Operation cancelled"
+    "complete" -> if (arabic) "اكتملت الخطوة" else "Completed"
+    else -> if (arabic) "نشاط" else "Activity"
 }
 
 private fun executeOfficialPhoneIntent(context: Context, action: String, target: String, payload: String): String {

@@ -501,6 +501,15 @@ class MediaDownloadTool(
             "yt-dlp status unavailable: ${root.message ?: root.javaClass.simpleName}"
         }
 
+        /** Availability comes from loaded runtime classes, not from localized status text. */
+        fun ytDlpAvailable(): Boolean = try {
+            Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+            Class.forName("com.yausername.ffmpeg.FFmpeg")
+            true
+        } catch (_: Throwable) {
+            false
+        }
+
         fun checkOrUpdateYtDlp(context: Context): YtDlpUpdateOutcome = YtDlpRuntime.withUpdateLock {
             try {
                 YtDlpRuntime.ensureInitialized(context)

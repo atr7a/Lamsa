@@ -32,6 +32,12 @@ data class SovereignToolOutput(
     val success: Boolean,
     val output: String,
     val compacted: Boolean = false,
+    val stdout: String? = null,
+    val stderr: String? = null,
+    val exitCode: Int? = null,
+    val durationMs: Long = 0L,
+    val cancelled: Boolean = false,
+    val timedOut: Boolean = false,
 )
 
 sealed interface ModelTurnDecision {
@@ -58,6 +64,7 @@ enum class LoopStopReason {
     MAX_STEPS_REACHED,
     DOOM_LOOP_HALTED,
     USER_DENIED,
+    CANCELLED,
 }
 
 data class SovereignLoopResult(
@@ -111,6 +118,8 @@ class SovereignLoop(
     suspend fun run(
         goal: String,
         mode: SovereignExecutionMode = SovereignExecutionMode.FLOW,
+        onTraceEvent: ((LoopTraceEvent) -> Unit)? = null,
+        isCancelled: () -> Boolean = { false },
     ): SovereignLoopResult {
         doomLoopDetector.reset()
         val history = mutableListOf<SovereignToolOutput>()
@@ -118,16 +127,31 @@ class SovereignLoop(
         val checkpoints = mutableListOf<String>()
         val trace = mutableListOf<LoopTraceEvent>()
         var doomPivotCount = 0
+        fun emitTrace(step: Int, phase: String, detail: String) {
+            val event = LoopTraceEvent(step, phase, detail, clock())
+            trace.add(event)
+            onTraceEvent?.invoke(event)
+        }
 
         for (step in 1..maxSteps) {
+            if (isCancelled()) {
+                emitTrace(step, "cancelled", "Task cancelled by the user.")
+                return SovereignLoopResult(
+                    stopReason = LoopStopReason.CANCELLED,
+                    finalMessage = "The task was cancelled.",
+                    stepsExecuted = step,
+                    checkpointIds = checkpoints.toList(),
+                    trace = trace.toList(),
+                )
+            }
             val decision = planner.nextTurn(goal, history.toList(), hints.toList(), step)
 
             when (decision) {
                 is ModelTurnDecision.FinalAnswer -> {
                     if (decision.thought.isNotBlank()) {
-                        trace.add(LoopTraceEvent(step, "thought", decision.thought, clock()))
+                        emitTrace(step, "thought", decision.thought)
                     }
-                    trace.add(LoopTraceEvent(step, "complete", decision.message.take(160), clock()))
+                    emitTrace(step, "complete", decision.message.take(160))
                     return SovereignLoopResult(
                         stopReason = LoopStopReason.COMPLETED,
                         finalMessage = decision.message,
@@ -140,7 +164,7 @@ class SovereignLoop(
                 is ModelTurnDecision.InvokeTool -> {
                     val call = decision.call
                     if (decision.thought.isNotBlank()) {
-                        trace.add(LoopTraceEvent(step, "thought", decision.thought, clock()))
+                        emitTrace(step, "thought", decision.thought)
                     }
 
                     val normalizedArgs = normalizeArgs(call.arguments)
@@ -150,7 +174,7 @@ class SovereignLoop(
                         val hint = doomVerdict.pivotHint
                             ?: "Repeated identical call to ${call.toolName} blocked; choose another strategy."
                         hints.add(hint)
-                        trace.add(LoopTraceEvent(step, "doom_loop", hint, clock()))
+                        emitTrace(step, "doom_loop", hint)
                         if (doomPivotCount > maxDoomPivots) {
                             return SovereignLoopResult(
                                 stopReason = LoopStopReason.DOOM_LOOP_HALTED,
@@ -165,14 +189,7 @@ class SovereignLoop(
 
                     if (requiresApproval(call.riskLevel, mode)) {
                         val approved = approvalGate.requestApproval(call, mode)
-                        trace.add(
-                            LoopTraceEvent(
-                                step = step,
-                                phase = "approval",
-                                detail = "${call.toolName} (${call.riskLevel}) -> ${if (approved) "approved" else "denied"}",
-                                timestampMs = clock(),
-                            ),
-                        )
+                        emitTrace(step, "approval", "${call.toolName} (${call.riskLevel}) -> ${if (approved) "approved" else "denied"}")
                         if (!approved) {
                             return SovereignLoopResult(
                                 stopReason = LoopStopReason.USER_DENIED,
@@ -188,7 +205,7 @@ class SovereignLoop(
                         val cpId = checkpointHook.createCheckpoint("step-$step-${call.toolName}")
                         if (!cpId.isNullOrBlank()) {
                             checkpoints.add(cpId)
-                            trace.add(LoopTraceEvent(step, "checkpoint", cpId, clock()))
+                            emitTrace(step, "checkpoint", cpId)
                         }
                     }
 
@@ -200,17 +217,11 @@ class SovereignLoop(
                             output = gateVerdict.reason,
                         )
                         history.add(denied)
-                        trace.add(
-                            LoopTraceEvent(
-                                step = step,
-                                phase = "blocked",
-                                detail = "${call.toolName}: ${gateVerdict.reason}",
-                                timestampMs = clock(),
-                            ),
-                        )
+                        emitTrace(step, "blocked", "${call.toolName}: ${gateVerdict.reason}")
                         continue
                     }
 
+                    emitTrace(step, "tool_running", "${call.toolName}")
                     val rawResult = dispatcher.execute(call)
                     val compaction = DeepResearchOrchestrator.compactToolOutput(
                         raw = rawResult.output,
@@ -222,14 +233,15 @@ class SovereignLoop(
                         compacted = wasCompacted,
                     )
                     history.add(stored)
-                    trace.add(
-                        LoopTraceEvent(
-                            step = step,
-                            phase = "tool",
-                            detail = "${call.toolName}: success=${stored.success}, chars=${stored.output.length}",
-                            timestampMs = clock(),
-                        ),
-                    )
+                    val terminalResult = if (call.toolName == "run_command") {
+                        val exit = stored.exitCode?.let { " exit=$it" }.orEmpty()
+                        val duration = if (stored.durationMs > 0L) " duration=${stored.durationMs}ms" else ""
+                        val outcome = if (stored.cancelled) "cancelled" else if (stored.timedOut) "timed_out" else "success=${stored.success}"
+                        ": $outcome$exit$duration"
+                    } else {
+                        ": success=${stored.success}, chars=${stored.output.length}"
+                    }
+                    emitTrace(step, "tool", "${call.toolName}$terminalResult")
                 }
             }
         }

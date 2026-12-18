@@ -559,6 +559,7 @@ class AgentLoop(
                     "Lamsa"
                 }
                 val toolStartMs = System.currentTimeMillis()
+                val runningExecution = executionDetail(call.name, call.argumentsJson, "")
                 emit(
                     AgentEvent.ToolBadge(
                         com.lamsa.agent.app.LiveToolBadgeEvent(
@@ -569,6 +570,9 @@ class AgentLoop(
                             detail = description,
                             args = call.argumentsJson,
                             timestampMs = toolStartMs,
+                            detailRef = runningExecution,
+                            command = runningExecution.command,
+                            cwd = runningExecution.cwd,
                         ),
                     ),
                 )
@@ -584,11 +588,11 @@ class AgentLoop(
                     )
                     if (ledgerStore != null && step % LEDGER_CHECKPOINT_EVERY == 0) ledgerStore.save(taskLedger)
                 }
-                val badgeStatus = when {
-                    result.output.startsWith("BLOCKED:") -> com.lamsa.agent.app.ToolBadgeStatus.BLOCKED
-                    result.output.startsWith("ERROR:") -> com.lamsa.agent.app.ToolBadgeStatus.FAILED
-                    else -> com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED
-                }
+                val badgeStatus = com.lamsa.agent.app.ToolExecutionStatusClassifier.classify(
+                    call.name,
+                    result.output,
+                )
+                val execution = executionDetail(call.name, call.argumentsJson, result.output)
                 emit(
                     AgentEvent.ToolBadge(
                         com.lamsa.agent.app.LiveToolBadgeEvent(
@@ -599,6 +603,14 @@ class AgentLoop(
                             detail = result.output.lineSequence().firstOrNull().orEmpty().take(120),
                             args = call.argumentsJson,
                             durationMs = toolDurationMs,
+                            detailRef = execution,
+                            command = execution.command,
+                            cwd = execution.cwd,
+                            stdout = execution.stdout,
+                            stderr = execution.stderr,
+                            exitCode = execution.exitCode,
+                            cancelled = execution.cancelled,
+                            timedOut = execution.timedOut,
                         ),
                     ),
                 )
@@ -974,6 +986,52 @@ class AgentLoop(
         const val OMITTED_SCREENSHOT = "[earlier screenshot omitted]"
         const val PHOTO_MARK = HistoryBuilder.PHOTO_MARK
         val TARGET_KEYS = listOf("package", "name", "uri", "key", "text", "path", "to_dir", "from")
+        fun executionDetail(
+            toolName: String,
+            argumentsJson: String,
+            output: String,
+        ): com.lamsa.agent.app.ExecutionDetail {
+            val kind = when {
+                toolName.contains("terminal", ignoreCase = true) || toolName.startsWith("git_") ||
+                    toolName.startsWith("workspace_") || toolName == "shizuku_exec" ->
+                    com.lamsa.agent.app.ExecutionKind.TERMINAL
+                toolName.contains("search", ignoreCase = true) || toolName.startsWith("code_web_") ->
+                    com.lamsa.agent.app.ExecutionKind.SEARCH
+                toolName.contains("file", ignoreCase = true) || toolName.startsWith("list_dir") ||
+                    toolName.startsWith("workspace") || toolName.contains("path", ignoreCase = true) ->
+                    com.lamsa.agent.app.ExecutionKind.FILE
+                ToolExecutor.DEVICE_TOOLS.contains(toolName) -> com.lamsa.agent.app.ExecutionKind.DEVICE
+                else -> com.lamsa.agent.app.ExecutionKind.OTHER
+            }
+            val args = runCatching { org.json.JSONObject(argumentsJson) }.getOrNull()
+            val command = args?.optString("command").orEmpty().ifBlank {
+                args?.optString("cmd").orEmpty().ifBlank { null }
+            }
+            val cwd = args?.optString("cwd").orEmpty().ifBlank {
+                args?.optString("working_dir").orEmpty().ifBlank { null }
+            }
+            val path = args?.optString("path").orEmpty().ifBlank {
+                args?.optString("file").orEmpty().ifBlank { null }
+            }
+            val exitCode = Regex("""(?i)(?:exit(?:ed)?(?:\s+with)?(?:\s+code)?\s*[=: ]?)\s*(-?\d+)""")
+                .find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: Regex("""(?i)\[exit=(-?\d+)""").find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val timedOut = output.contains("timed out", ignoreCase = true)
+            val cancelled = output.contains("cancelled", ignoreCase = true) || output.contains("canceled", ignoreCase = true)
+            val stdout = Regex("""(?s)stdout:\s*(.*?)(?:\nstderr:|$)""").find(output)?.groupValues?.getOrNull(1)?.trim()
+            val stderr = Regex("""(?s)stderr:\s*(.*)$""").find(output)?.groupValues?.getOrNull(1)?.trim()
+            return com.lamsa.agent.app.ExecutionDetail(
+                kind = kind,
+                command = command,
+                cwd = cwd,
+                stdout = if (kind == com.lamsa.agent.app.ExecutionKind.TERMINAL) (stdout ?: output.take(64 * 1024)) else null,
+                stderr = if (kind == com.lamsa.agent.app.ExecutionKind.TERMINAL) stderr else null,
+                exitCode = exitCode,
+                path = path,
+                timedOut = timedOut,
+                cancelled = cancelled,
+            )
+        }
         /** English action labels used in the agent timeline. */
         /** Tool calls and results in logcat (tag PU_TRACE), for debugging runs; debug builds only. */
         private val TRACE: java.util.logging.Logger = java.util.logging.Logger.getLogger("PU_TRACE")

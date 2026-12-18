@@ -12,6 +12,7 @@ enum class ToolBadgeStatus {
     BLOCKED,
     FAILED,
     CANCELLED,
+    DECLINED,
 }
 
 enum class RunCompletionStatus {
@@ -30,7 +31,53 @@ data class LiveToolBadgeEvent(
     val args: String = "",
     val durationMs: Long = 0L,
     val timestampMs: Long = System.currentTimeMillis(),
+    val detailRef: ExecutionDetail? = null,
+    val command: String? = null,
+    val cwd: String? = null,
+    val stdout: String? = null,
+    val stderr: String? = null,
+    val exitCode: Int? = null,
+    val cancelled: Boolean = false,
+    val timedOut: Boolean = false,
 )
+
+data class ExecutionDetail(
+    val kind: ExecutionKind,
+    val command: String? = null,
+    val cwd: String? = null,
+    val stdout: String? = null,
+    val stderr: String? = null,
+    val exitCode: Int? = null,
+    val path: String? = null,
+    val timedOut: Boolean = false,
+    val cancelled: Boolean = false,
+)
+
+enum class ExecutionKind {
+    THINK,
+    TERMINAL,
+    FILE,
+    SEARCH,
+    DEVICE,
+    OTHER,
+}
+
+object ToolExecutionStatusClassifier {
+    fun classify(toolName: String, output: String): ToolBadgeStatus = when {
+        output.contains("DECLINED", ignoreCase = true) ||
+            output.contains("rejected by user", ignoreCase = true) -> ToolBadgeStatus.DECLINED
+        output.contains("cancelled", ignoreCase = true) ||
+            output.contains("canceled", ignoreCase = true) -> ToolBadgeStatus.CANCELLED
+        output.startsWith("BLOCKED:", ignoreCase = true) -> ToolBadgeStatus.BLOCKED
+        output.startsWith("ERROR:", ignoreCase = true) -> ToolBadgeStatus.FAILED
+        toolName == "terminal_run" && (
+            output.contains("timed out", ignoreCase = true) ||
+                Regex("""(?i)(?:exit(?:ed)?(?:\s+with)?(?:\s+code)?\s*[=: ]?)\s*([1-9]\d*)""")
+                    .containsMatchIn(output)
+            ) -> ToolBadgeStatus.FAILED
+        else -> ToolBadgeStatus.SUCCEEDED
+    }
+}
 
 sealed class TraceBeat {
     data class Note(val text: String) : TraceBeat()
@@ -40,6 +87,7 @@ sealed class TraceBeat {
         val args: String,
         val ms: Long,
         val ok: Boolean,
+        val detailRef: ExecutionDetail? = null,
         val status: ToolBadgeStatus = when {
             ms == 0L && !ok -> ToolBadgeStatus.RUNNING
             ok -> ToolBadgeStatus.SUCCEEDED
@@ -106,6 +154,9 @@ data class SovereignSessionState(
     val traceBeats: List<TraceBeat> = emptyList(),
     val activeSlashCommand: ParsedSlashCommand? = null,
 ) {
+    val activeCallCount: Int get() = traceBeats.count {
+        it is TraceBeat.Call && it.status == ToolBadgeStatus.RUNNING
+    }
     fun elapsedMs(nowMs: Long = System.currentTimeMillis()): Long {
         if (startedAtMs <= 0L) return 0L
         val end = finishedAtMs ?: nowMs
@@ -195,6 +246,7 @@ class SovereignSessionCoordinator(
                 ms = if (event.status == ToolBadgeStatus.RUNNING) 0L else event.durationMs.coerceAtLeast(1L),
                 ok = event.status == ToolBadgeStatus.SUCCEEDED,
                 status = event.status,
+                detailRef = event.detailRef,
             )
             s.copy(traceBeats = TraceBeatReducer.upsertCall(s.traceBeats, call))
         }

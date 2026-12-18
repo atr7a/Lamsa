@@ -5,6 +5,40 @@ import org.junit.Test
 
 class TraceBeatReducerTest {
     @Test
+    fun activeCountEqualsRunningCallsOnly() {
+        val state = SovereignSessionState(
+            traceBeats = listOf(
+                TraceBeat.Call("1", "workspace_list", "{}", 10, true, status = ToolBadgeStatus.SUCCEEDED),
+                TraceBeat.Call("2", "terminal_run", "{}", 0, false, status = ToolBadgeStatus.RUNNING),
+                TraceBeat.Call("3", "git_status", "{}", 4, false, status = ToolBadgeStatus.FAILED),
+            ),
+        )
+        assertEquals(1, state.activeCallCount)
+    }
+    @Test
+    fun terminalStatusUsesExitTimeoutDeclineAndCancelOutcomes() {
+        assertEquals(
+            ToolBadgeStatus.SUCCEEDED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=0 timedOut=false (5ms)\nstdout:\nok"),
+        )
+        assertEquals(
+            ToolBadgeStatus.FAILED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=2 timedOut=false (5ms)\nstderr:\nnot found"),
+        )
+        assertEquals(
+            ToolBadgeStatus.FAILED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "Timed out after 30s"),
+        )
+        assertEquals(
+            ToolBadgeStatus.DECLINED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "DECLINED by user"),
+        )
+        assertEquals(
+            ToolBadgeStatus.CANCELLED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "Process cancelled"),
+        )
+    }
+    @Test
     fun duplicateCallIdUpdatesTheExistingBeat() {
         val running = TraceBeat.Call("call-1", "workspace_list", "{}", ms = 0, ok = false)
         val succeeded = running.copy(ms = 25, ok = true, status = ToolBadgeStatus.SUCCEEDED)

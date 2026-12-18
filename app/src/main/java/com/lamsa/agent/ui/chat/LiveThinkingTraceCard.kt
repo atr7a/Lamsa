@@ -42,8 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.lamsa.agent.app.RunCompletionStatus
 import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.app.TraceBeat
+import com.lamsa.agent.app.ToolBadgeStatus
+import com.lamsa.agent.app.ExecutionKind
 import com.lamsa.agent.chat.StepLog
+import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.ui.theme.MonoStyle
 import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.delay
@@ -71,10 +75,15 @@ fun LiveThinkingTraceCard(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+    LaunchedEffect(session.completionStatus) {
+        if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
+        if (session.completionStatus == RunCompletionStatus.FAILED) expanded = true
+    }
+
     LaunchedEffect(session.isActive, session.startedAtMs) {
         while (session.isActive) {
             nowMs = System.currentTimeMillis()
-            delay(200L)
+            delay(1000L)
         }
         nowMs = System.currentTimeMillis()
     }
@@ -82,10 +91,11 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1fs", elapsedSec)
     val shape = RoundedCornerShape(16.dp)
+    val activeCount = session.activeCallCount
     val headerLabel = when {
         session.isActive -> tr(
-            "Working · ${session.traceBeats.count { it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING }} active · $timerText",
-            "جارٍ العمل · ${session.traceBeats.count { it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING }} نشط · $timerText",
+            "Working · $activeCount active · $timerText",
+            "جارٍ العمل · $activeCount نشط · $timerText",
         )
         session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${elapsedSec.toLong()}s", "أُوقف · ${elapsedSec.toLong()}ث")
         session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${elapsedSec.toLong()}s", "فشل · ${elapsedSec.toLong()}ث")
@@ -102,6 +112,7 @@ fun LiveThinkingTraceCard(
                         beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
                         beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
                         beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
+                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
                         else -> tr("Failed", "فشل")
                     }
                     "${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
@@ -214,6 +225,7 @@ fun LiveThinkingTraceCard(
                                                 beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
                                                 beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
                                                 beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
+                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
                                                 else -> tr("Failed", "فشل")
                                             }
                                             Text(
@@ -222,6 +234,67 @@ fun LiveThinkingTraceCard(
                                                 lineHeight = 17.sp,
                                                 color = c.textSub,
                                             )
+                                            beat.detailRef?.let { detail ->
+                                                val terminal = detail.kind == ExecutionKind.TERMINAL
+                                                if (terminal && (!detail.command.isNullOrBlank() || detail.exitCode != null)) {
+                                                    Column(
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .background(c.text.copy(alpha = 0.06f))
+                                                            .border(1.dp, c.lineSoft, RoundedCornerShape(10.dp))
+                                                            .padding(10.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        if (!detail.cwd.isNullOrBlank()) {
+                                                            Text(
+                                                                text = detail.cwd,
+                                                                style = MonoStyle,
+                                                                fontSize = 10.5.sp,
+                                                                color = c.textSub,
+                                                            )
+                                                        }
+                                                        if (!detail.command.isNullOrBlank()) {
+                                                            Text(
+                                                                text = "\u2066$ ${detail.command}\u2069",
+                                                                style = MonoStyle,
+                                                                fontSize = 11.sp,
+                                                                color = c.text,
+                                                            )
+                                                        }
+                                                        val streams = buildString {
+                                                            if (!detail.stdout.isNullOrBlank()) append(detail.stdout)
+                                                            if (!detail.stderr.isNullOrBlank()) {
+                                                                if (isNotEmpty()) append('\n')
+                                                                append(detail.stderr)
+                                                            }
+                                                        }.trim()
+                                                        if (streams.isNotBlank()) {
+                                                            Text(
+                                                                text = streams,
+                                                                style = MonoStyle,
+                                                                fontSize = 11.sp,
+                                                                lineHeight = 16.sp,
+                                                                color = c.text2,
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = if (detail.cancelled) {
+                                                                tr("Cancelled", "أُلغي")
+                                                            } else if (detail.timedOut) {
+                                                                tr("Timed out", "انتهت المهلة")
+                                                            } else if (detail.exitCode != null) {
+                                                                tr("Exit code ${detail.exitCode}", "رمز الخروج ${detail.exitCode}")
+                                                            } else {
+                                                                tr("Exit code unavailable", "رمز الخروج غير متاح")
+                                                            },
+                                                            style = MonoStyle,
+                                                            fontSize = 10.5.sp,
+                                                            color = if (detail.cancelled || detail.timedOut || (detail.exitCode ?: 0) != 0) c.danger else c.success,
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -231,7 +304,7 @@ fun LiveThinkingTraceCard(
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     steps.takeLast(12).forEach { step ->
                                         Text(
-                                            text = "• ${step.text}",
+                                            text = "• ${step.text} · ${step.state.name.lowercase()}",
                                             fontSize = 12.sp,
                                             lineHeight = 17.sp,
                                             color = c.textSub,
