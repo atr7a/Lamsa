@@ -15,8 +15,8 @@ android {
         applicationId = "com.lamsa.mobile"
         minSdk = 30
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.2.6"
+        versionCode = 17
+        versionName = "0.2.7"
 
         ndk {
             abiFilters += "arm64-v8a"
