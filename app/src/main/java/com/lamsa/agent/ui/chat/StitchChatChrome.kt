@@ -431,6 +431,11 @@ fun StitchNavigationDrawerContent(
             val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
             val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
             val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            val airplaneMode = Settings.Global.getInt(
+                context.contentResolver,
+                Settings.Global.AIRPLANE_MODE_ON,
+                0,
+            ) == 1
             networkAvailable = connected && validated
             networkLabel = when {
                 wifi && !validated -> if (arabic) "متصل بدون إنترنت" else "Connected without internet"
@@ -445,6 +450,7 @@ fun StitchNavigationDrawerContent(
                 }
                 cellular -> if (arabic) "بيانات الجوال" else "Mobile data"
                 connected -> if (arabic) "متصل" else "Connected"
+                airplaneMode -> if (arabic) "وضع الطيران مفعّل" else "Airplane mode enabled"
                 else -> if (arabic) "غير متصل" else "Disconnected"
             }
         }
@@ -625,11 +631,28 @@ fun StitchNavigationDrawerContent(
                                         )
                                     }
                                 }
-                                if (wifiNameNeedsPermission) {
-                                    TextButton(onClick = {
-                                        wifiPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                                    }) {
-                                        Text(if (arabic) "إظهار الاسم" else "Show name", color = colors.primary, fontSize = 11.sp)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    if (wifiNameNeedsPermission) {
+                                        TextButton(onClick = {
+                                            wifiPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                        }) {
+                                            Text(if (arabic) "إظهار الاسم" else "Show name", color = colors.primary, fontSize = 11.sp)
+                                        }
+                                    }
+                                    if (!networkAvailable) {
+                                        TextButton(onClick = {
+                                            val panelIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                                Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                                            } else {
+                                                Intent(Settings.ACTION_WIFI_SETTINGS)
+                                            }
+                                            runCatching { context.startActivity(panelIntent) }
+                                                .onFailure {
+                                                    context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                                                }
+                                        }) {
+                                            Text(if (arabic) "إعدادات الشبكة" else "Network settings", color = colors.primary, fontSize = 11.sp)
+                                        }
                                     }
                                 }
                             }
