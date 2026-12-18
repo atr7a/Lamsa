@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.RunCompletionStatus
 import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.app.TraceBeat
 import com.lamsa.agent.chat.StepLog
@@ -49,7 +50,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
- * Compact live thinking bar that expands on tap:
+ * Compact live execution bar that expands on tap:
  * - Starts compact (`expanded = false`) and opens on tap
  * - Real-time phase label + elapsed timer (`0.0s`) + active tool count
  * - Native text selection (`SelectionContainer`) plus one trace-copy action
@@ -62,7 +63,7 @@ fun LiveThinkingTraceCard(
     steps: List<StepLog> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    val hasContent = session.isActive || session.thinkingText.isNotBlank() || session.traceBeats.isNotEmpty() || steps.isNotEmpty()
+    val hasContent = session.isActive || session.traceBeats.isNotEmpty() || steps.isNotEmpty()
     if (!hasContent) return
 
     val c = pu
@@ -81,31 +82,34 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1fs", elapsedSec)
     val shape = RoundedCornerShape(16.dp)
-    val thinkingClean = session.thinkingText.trim()
-
-    val headerLabel = if (session.isActive) {
-        tr("Executing · ${session.traceBeats.count { it is TraceBeat.Call }} · $timerText", "تنفيذ · ${session.traceBeats.count { it is TraceBeat.Call }} · $timerText")
-    } else {
-        tr("Done · ${elapsedSec.toLong()}s", "تم · ${elapsedSec.toLong()}ث")
+    val headerLabel = when {
+        session.isActive -> tr(
+            "Working · ${session.traceBeats.count { it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING }} active · $timerText",
+            "جارٍ العمل · ${session.traceBeats.count { it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING }} نشط · $timerText",
+        )
+        session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${elapsedSec.toLong()}s", "أُوقف · ${elapsedSec.toLong()}ث")
+        session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${elapsedSec.toLong()}s", "فشل · ${elapsedSec.toLong()}ث")
+        else -> tr("Done · ${elapsedSec.toLong()}s", "تم · ${elapsedSec.toLong()}ث")
     }
 
-    val fullCopyText = remember(headerLabel, session.traceBeats, thinkingClean, steps) {
+    val fullCopyText = remember(headerLabel, session.traceBeats, steps) {
         session.traceBeats.joinToString("\n") { beat ->
             when (beat) {
-                is TraceBeat.Note -> beat.text
+                is TraceBeat.Note -> ""
                 is TraceBeat.Call -> {
                     val result = when {
-                        beat.ms == 0L && !beat.ok -> tr("Running", "قيد التنفيذ")
-                        beat.ok -> tr("Succeeded", "نجح")
+                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING -> tr("Running", "قيد التنفيذ")
+                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
+                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
+                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
                         else -> tr("Failed", "فشل")
                     }
-                    "${beat.tool}${if (beat.ms == 0L && !beat.ok) "" else " · ${beat.ms}ms"} · $result"
+                    "${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
                 }
             }
         }.ifEmpty {
             buildString {
                 if (steps.isNotEmpty()) steps.forEach { appendLine("• ${it.text}") }
-                if (thinkingClean.isNotEmpty()) appendLine(thinkingClean)
                 if (isEmpty()) append(headerLabel)
             }.trim()
         }
@@ -131,7 +135,12 @@ fun LiveThinkingTraceCard(
             if (session.isActive) {
                 AgentDot()
             } else {
-                Icon(PuIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
+                val (icon, tint) = when (session.completionStatus) {
+                    RunCompletionStatus.CANCELLED -> PuIcons.Close to c.textSub
+                    RunCompletionStatus.FAILED -> PuIcons.Alert to c.danger
+                    else -> PuIcons.Check to c.success
+                }
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
             }
             Text(
                 text = headerLabel,
@@ -198,20 +207,17 @@ fun LiveThinkingTraceCard(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 session.traceBeats.takeLast(24).forEach { beat ->
                                     when (beat) {
-                                        is TraceBeat.Note -> Text(
-                                            text = beat.text,
-                                            fontSize = 12.5.sp,
-                                            lineHeight = 19.sp,
-                                            color = c.text2,
-                                        )
+                                        is TraceBeat.Note -> Unit
                                         is TraceBeat.Call -> {
                                             val status = when {
-                                                beat.ms == 0L && !beat.ok -> tr("Running", "قيد التنفيذ")
-                                                beat.ok -> tr("Succeeded", "نجح")
+                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING -> tr("Running", "قيد التنفيذ")
+                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
+                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
+                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
                                                 else -> tr("Failed", "فشل")
                                             }
                                             Text(
-                                                text = "\u2066${beat.tool}\u2069${if (beat.ms == 0L && !beat.ok) "" else " · ${beat.ms}ms"} · $status",
+                                                text = "${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $status",
                                                 fontSize = 12.sp,
                                                 lineHeight = 17.sp,
                                                 color = c.textSub,
@@ -233,24 +239,11 @@ fun LiveThinkingTraceCard(
                                     }
                                 }
                             }
-                            if (thinkingClean.isNotEmpty()) {
-                                Text(
-                                    text = thinkingClean,
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 19.sp,
-                                    color = c.text2,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(c.surface.copy(alpha = 0.65f))
-                                        .padding(10.dp),
-                                )
-                            }
                         }
                         if (session.isActive && session.traceBeats.isEmpty()) {
                             Text(
                                 text = session.phaseLabel.ifBlank {
-                                    tr("Streaming reasoning and tool calls…", "جارٍ بث التفكير واستدعاء الأدوات…")
+                                    tr("Working on your request…", "جارٍ العمل على طلبك…")
                                 },
                                 fontSize = 12.5.sp,
                                 color = c.textSub,
@@ -263,99 +256,29 @@ fun LiveThinkingTraceCard(
     }
 }
 
-/** Post-reply compact bar holding the saved trace with one copy action. */
-@Composable
-fun SavedThinkingBar(
-    thinkingTrace: String,
-    steps: List<StepLog> = emptyList(),
-    modifier: Modifier = Modifier,
-) {
-    val clean = thinkingTrace.trim()
-    if (clean.isEmpty()) return
-    val c = pu
-    val context = LocalContext.current
-    var expanded by rememberSaveable(clean.hashCode()) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    val fullText = remember(clean, steps) {
-        buildString {
-            if (steps.isNotEmpty()) {
-                appendLine(tr("Steps:", "الخطوات:"))
-                steps.forEach { appendLine("• ${it.text}") }
-                appendLine()
-            }
-            appendLine(tr("Reasoning:", "التفكير:"))
-            appendLine(clean)
-        }.trim()
-    }
-
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.liveBg)
-            .border(1.dp, c.liveBorder, shape),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .testTag("saved_thinking_header")
-                .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(PuIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(15.dp))
-            Text(
-                text = tr("Thinking trace", "سجل التفكير"),
-                modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.liveText,
-            )
-            Icon(
-                if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                contentDescription = if (expanded) tr("Collapse thinking", "طي التفكير") else tr("Expand thinking", "فتح التفكير"),
-                tint = c.textSub,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TraceActionPill(
-                        label = tr("Copy trace", "نسخ سجل التنفيذ"),
-                        onClick = { copyToClipboard(context, fullText.ifEmpty { clean }) },
-                        modifier = Modifier.testTag("copy_saved_thinking_button"),
-                    )
-                    Spacer(Modifier.weight(1f))
-                }
-                SelectionContainer {
-                    Text(
-                        text = clean,
-                        fontSize = 12.5.sp,
-                        lineHeight = 19.sp,
-                        color = c.text2,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(c.surface.copy(alpha = 0.65f))
-                            .padding(10.dp),
-                    )
-                }
-            }
-        }
-    }
+internal fun toolActivityLabel(rawName: String): String {
+    val name = rawName.substringAfterLast("__").replace('-', '_').lowercase()
+    val labels = mapOf(
+        "workspace_create_project" to ("Create project" to "إنشاء مشروع"),
+        "workspace_projects" to ("List projects" to "عرض المشاريع"),
+        "workspace_list" to ("List project files" to "عرض ملفات المشروع"),
+        "workspace_read" to ("Read project file" to "قراءة ملف المشروع"),
+        "workspace_write" to ("Write project file" to "كتابة ملف المشروع"),
+        "workspace_search" to ("Search project files" to "البحث في ملفات المشروع"),
+        "terminal_run" to ("Run terminal command" to "تشغيل أمر طرفية"),
+        "terminal_session_open" to ("Open terminal session" to "فتح جلسة طرفية"),
+        "terminal_session_send" to ("Send terminal input" to "إرسال أمر للطرفية"),
+        "git_status" to ("Check Git status" to "فحص حالة Git"),
+        "git_diff" to ("Review code changes" to "مراجعة تغييرات الشيفرة"),
+        "git_commit" to ("Create Git commit" to "إنشاء حفظ في Git"),
+        "task_queue_update" to ("Update task list" to "تحديث قائمة المهام"),
+        "artifact_build_zip" to ("Build project archive" to "إنشاء أرشيف المشروع"),
+        "web_search" to ("Search the web" to "البحث على الويب"),
+        "search_files" to ("Find files" to "العثور على ملفات"),
+        "list_dir" to ("List folder contents" to "عرض محتويات المجلد"),
+    )
+    val label = labels[name] ?: ("Agent action" to "إجراء الوكيل")
+    return tr(label.first, label.second)
 }
 
 @Composable

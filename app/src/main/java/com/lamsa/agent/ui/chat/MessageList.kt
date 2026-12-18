@@ -288,9 +288,6 @@ private fun AssistantMessage(
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        m.extras.thinkingTrace?.takeIf { it.isNotBlank() }?.let { trace ->
-            SavedThinkingBar(thinkingTrace = trace, steps = m.steps)
-        }
         if (m.steps.isNotEmpty()) StepsPanel(m.steps)
         m.extras.checkpointId?.takeIf { it.isNotBlank() }?.let { cpId ->
             CheckpointUndoBar(
@@ -305,14 +302,15 @@ private fun AssistantMessage(
         for (f in m.extras.forgotten) {
             ForgottenLine(f, restored = memoryTexts?.contains(f.text) ?: false, onRestore = { onRestoreMemory(f) })
         }
-        if (m.text.isNotBlank()) {
-            AnswerText(m.text)
-            AnswerActions(messageId = m.id, markdown = m.text)
+        val assistantText = com.lamsa.agent.policy.UntrustedDataEnvelope.sanitizeAssistantOutput(m.text)
+        if (assistantText.isNotBlank()) {
+            AnswerText(assistantText)
+            AnswerActions(messageId = m.id, markdown = assistantText)
         }
         // Stage-3 remainder: files the agent generated are interactive references — one chip per
         // path the answer mentions; tapping opens the real metadata card (name/type/size/preview/
         // open/share/copy-path). A chip whose file cannot be read answers honestly, no placebo card.
-        val generatedPaths = remember(m.id, m.text) { Markdown.extractPaths(m.text) }
+        val generatedPaths = remember(m.id, assistantText) { Markdown.extractPaths(assistantText) }
         var infoMeta by remember(m.id) { mutableStateOf<ChatLinks.FileMeta?>(null) }
         if (generatedPaths.isNotEmpty()) {
             FileChipRow(generatedPaths) { path ->
@@ -770,21 +768,13 @@ private fun LiveAnswer(
     sessionState: com.lamsa.agent.app.SovereignSessionState = com.lamsa.agent.app.SovereignSessionState(),
     onStop: () -> Unit = {},
 ) {
-    var showDelayedTyping by remember { mutableStateOf(false) }
-    LaunchedEffect(streaming.isNotBlank(), sessionState.isActive) {
-        showDelayedTyping = false
-        if (streaming.isBlank() && !sessionState.isActive) {
-            delay(12_000)
-            showDelayedTyping = true
-        }
-    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (sessionState.isActive || sessionState.thinkingText.isNotBlank() || sessionState.traceBeats.isNotEmpty()) {
+        if (sessionState.isActive || sessionState.traceBeats.isNotEmpty()) {
             LiveThinkingTraceCard(session = sessionState, onStop = onStop, steps = steps)
         }
         if (searches > 0) SearchLine(searches)
         if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming), Modifier.fillMaxWidth(), color = pu.text2)
-        if (showDelayedTyping) ThinkingDots(tr("Thinking", "يكتب…"))
+        if (streaming.isBlank() && !sessionState.isActive) ThinkingDots(tr("Thinking", "يكتب…"))
     }
 }
 

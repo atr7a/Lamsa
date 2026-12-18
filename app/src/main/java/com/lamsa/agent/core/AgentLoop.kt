@@ -502,11 +502,52 @@ class AgentLoop(
                 toolNames += call.name
                 if (call.name == "delegate" && helper != null) {
                     input += call
+                    val helperStartedAt = System.currentTimeMillis()
+                    emit(
+                        AgentEvent.ToolBadge(
+                            com.lamsa.agent.app.LiveToolBadgeEvent(
+                                id = call.callId,
+                                toolName = call.name,
+                                source = "Lamsa",
+                                status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
+                                detail = description,
+                                timestampMs = helperStartedAt,
+                            ),
+                        ),
+                    )
                     if (!helper.available) {
+                        emit(
+                            AgentEvent.ToolBadge(
+                                com.lamsa.agent.app.LiveToolBadgeEvent(
+                                    id = call.callId,
+                                    toolName = call.name,
+                                    source = "Lamsa",
+                                    status = com.lamsa.agent.app.ToolBadgeStatus.FAILED,
+                                    detail = HELPER_DOWN,
+                                    durationMs = (System.currentTimeMillis() - helperStartedAt).coerceAtLeast(1L),
+                                ),
+                            ),
+                        )
                         addOutput(InputItem.FunctionOutput(call.callId, HELPER_DOWN), null)
                         continue
                     }
                     val r = runHelper(helper, call, step)
+                    emit(
+                        AgentEvent.ToolBadge(
+                            com.lamsa.agent.app.LiveToolBadgeEvent(
+                                id = call.callId,
+                                toolName = call.name,
+                                source = "Lamsa",
+                                status = if (r.ok) {
+                                    com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED
+                                } else {
+                                    com.lamsa.agent.app.ToolBadgeStatus.FAILED
+                                },
+                                detail = description,
+                                durationMs = (System.currentTimeMillis() - helperStartedAt).coerceAtLeast(1L),
+                            ),
+                        ),
+                    )
                     val safeOutput = UntrustedDataEnvelope.wrapScreenOutput(annotate(Helper.output(r), step, description, r.screen), r.screen?.text)
                     addOutput(InputItem.FunctionOutput(call.callId, safeOutput), r.screen)
                     r.screen?.let { current = it }
@@ -939,6 +980,21 @@ class AgentLoop(
 
         val VERBS: Map<String, Pair<String, String>> = mapOf(
             "update_plan" to ("Plan" to "Plan"),
+            "workspace_create_project" to ("Create project" to "Create project"),
+            "workspace_projects" to ("List projects" to "List projects"),
+            "workspace_list" to ("List project files" to "List project files"),
+            "workspace_read" to ("Read project file" to "Read project file"),
+            "workspace_write" to ("Write project file" to "Write project file"),
+            "workspace_search" to ("Search project files" to "Search project files"),
+            "terminal_run" to ("Run terminal command" to "Run terminal command"),
+            "terminal_session_open" to ("Open terminal session" to "Open terminal session"),
+            "terminal_session_send" to ("Send terminal input" to "Send terminal input"),
+            "git_status" to ("Check Git status" to "Check Git status"),
+            "git_diff" to ("Review code changes" to "Review code changes"),
+            "git_commit" to ("Create Git commit" to "Create Git commit"),
+            "task_queue_update" to ("Update task list" to "Update task list"),
+            "artifact_build_zip" to ("Build project archive" to "Build project archive"),
+            "delegate" to ("Run focused helper" to "Run focused helper"),
             "tap" to ("Tap" to "Tap"), "long_press" to ("Long press" to "Long press"), "type_text" to ("Type" to "Type"),
             "scroll" to ("Scroll" to "Scroll"), "swipe" to ("Swipe" to "Swipe"), "pinch" to ("Zoom" to "Zoom"),
             "rotate" to ("Rotate" to "Rotate"), "two_finger_swipe" to ("Two-finger swipe" to "Two-finger swipe"), "press_key" to ("Key" to "Key"),

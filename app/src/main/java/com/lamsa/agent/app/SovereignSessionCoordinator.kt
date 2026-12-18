@@ -11,6 +11,13 @@ enum class ToolBadgeStatus {
     SUCCEEDED,
     BLOCKED,
     FAILED,
+    CANCELLED,
+}
+
+enum class RunCompletionStatus {
+    SUCCEEDED,
+    FAILED,
+    CANCELLED,
 }
 
 /** Real-time badge emitted whenever a native tool or MCP server tool runs during a turn. */
@@ -27,7 +34,18 @@ data class LiveToolBadgeEvent(
 
 sealed class TraceBeat {
     data class Note(val text: String) : TraceBeat()
-    data class Call(val id: String, val tool: String, val args: String, val ms: Long, val ok: Boolean) : TraceBeat()
+    data class Call(
+        val id: String,
+        val tool: String,
+        val args: String,
+        val ms: Long,
+        val ok: Boolean,
+        val status: ToolBadgeStatus = when {
+            ms == 0L && !ok -> ToolBadgeStatus.RUNNING
+            ok -> ToolBadgeStatus.SUCCEEDED
+            else -> ToolBadgeStatus.FAILED
+        },
+    ) : TraceBeat()
 }
 
 object TraceBeatReducer {
@@ -84,6 +102,7 @@ data class SovereignSessionState(
     val phaseLabel: String = "",
     val startedAtMs: Long = 0L,
     val finishedAtMs: Long? = null,
+    val completionStatus: RunCompletionStatus? = null,
     val traceBeats: List<TraceBeat> = emptyList(),
     val activeSlashCommand: ParsedSlashCommand? = null,
 ) {
@@ -131,6 +150,7 @@ class SovereignSessionCoordinator(
             phaseLabel = initialPhase,
             startedAtMs = clock(),
             finishedAtMs = null,
+            completionStatus = null,
             activeSlashCommand = slashCommand,
         )
     }
@@ -174,6 +194,7 @@ class SovereignSessionCoordinator(
                 args = event.args,
                 ms = if (event.status == ToolBadgeStatus.RUNNING) 0L else event.durationMs.coerceAtLeast(1L),
                 ok = event.status == ToolBadgeStatus.SUCCEEDED,
+                status = event.status,
             )
             s.copy(traceBeats = TraceBeatReducer.upsertCall(s.traceBeats, call))
         }
@@ -183,12 +204,20 @@ class SovereignSessionCoordinator(
         _state.update { it.copy(activeSlashCommand = command) }
     }
 
-    fun finishRun(runId: Long? = null) {
+    fun finishRun(
+        runId: Long? = null,
+        completionStatus: RunCompletionStatus = RunCompletionStatus.SUCCEEDED,
+    ) {
         if (runId != null && expectedRunId != runId) return
         val now = clock()
         _state.update { s ->
             if (runId != null && s.runId != null && s.runId != runId) return@update s
-            if (!s.isActive) s else s.copy(isActive = false, phaseLabel = "", finishedAtMs = now)
+            s.copy(
+                isActive = false,
+                phaseLabel = "",
+                finishedAtMs = if (s.startedAtMs > 0L) now else s.finishedAtMs,
+                completionStatus = completionStatus,
+            )
         }
         if (runId == null || abortHookRunId == runId) {
             abortHook = null
@@ -199,7 +228,19 @@ class SovereignSessionCoordinator(
 
     fun abortImmediately(runId: Long? = null) {
         if (runId == null || abortHookRunId == null || abortHookRunId == runId) abortHook?.invoke()
-        finishRun(runId)
+        _state.update { state ->
+            if (runId != null && state.runId != runId) return@update state
+            state.copy(
+                traceBeats = state.traceBeats.map { beat ->
+                    if (beat is TraceBeat.Call && beat.status == ToolBadgeStatus.RUNNING) {
+                        beat.copy(status = ToolBadgeStatus.CANCELLED)
+                    } else {
+                        beat
+                    }
+                },
+            )
+        }
+        finishRun(runId, RunCompletionStatus.CANCELLED)
     }
 
     fun clear() {

@@ -184,7 +184,7 @@ fun ChatScreen(
         if (focusRequest > 0) runCatching { focus.requestFocus() }
     }
 
-    val showLive = live || (runningHere && sessionState.isActive)
+    val showLive = live || runningHere
     val home = current == null && messages.isEmpty() && !runningHere
     val listState = paneState.listState(current)
     // Newest content is item 0 of the reversed list. The list keeps its position by item key, so a new

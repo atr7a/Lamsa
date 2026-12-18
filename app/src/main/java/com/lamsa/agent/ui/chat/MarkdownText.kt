@@ -240,15 +240,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                     }
                 }
                 is MdBlock.Table -> TableBlock(block, color, onOpenUrl, onOpenPath)
-                is MdBlock.Code -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(c.sunken, RoundedCornerShape(12.dp))
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text(block.text, fontFamily = PlexMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
-                }
+                is MdBlock.Code -> CodeBlock(block)
                 is MdBlock.Quote -> Row(
                     Modifier
                         .fillMaxWidth()
@@ -266,6 +258,54 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                 }
                 MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
             }
+        }
+    }
+}
+
+@Composable
+private fun CodeBlock(block: MdBlock.Code) {
+    val c = pu
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().background(c.sunken, shape).border(1.dp, c.line, shape),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                block.language.ifBlank { tr("Code", "شيفرة") }.uppercase(),
+                fontFamily = PlexMono,
+                fontSize = 11.sp,
+                color = c.textSub,
+            )
+            androidx.compose.material3.TextButton(
+                onClick = { copyToClipboard(context, block.text) },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    com.lamsa.agent.ui.theme.PuIcons.Copy,
+                    contentDescription = tr("Copy code", "نسخ الشيفرة"),
+                    tint = c.accentText,
+                    modifier = Modifier.width(15.dp),
+                )
+                Text(
+                    tr("Copy", "نسخ"),
+                    Modifier.padding(start = 5.dp),
+                    fontSize = 12.sp,
+                    color = c.accentText,
+                )
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(block.text, fontFamily = PlexMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
         }
     }
 }

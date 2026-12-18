@@ -396,14 +396,7 @@ class AgentRunner(
         } finally {
             checkpointManager.clearActiveSession(checkpointSession)
             st.watcher?.cancel()
-            val sessionState = sessionCoordinator.state.value
-            val capturedThinking = if (
-                !st.cancelled && runGeneration.isCurrent(runId) && sessionState.runId == runId
-            ) {
-                sessionState.thinkingText.trim().takeIf { it.isNotBlank() }
-            } else {
-                null
-            }
+            val capturedThinking: String? = null
             val cpId = checkpointSession.checkpointId.takeIf { checkpointSession.touchedCount() > 0 }
             val cpSummary = if (cpId != null) checkpointSession.summaryText() else null
             val runJob = currentCoroutineContext().job
@@ -415,7 +408,7 @@ class AgentRunner(
                         st.usedMemories, st.remembered.toList(), st.forgotten.toList(), st.runSteps.toList(), st.runCards.toList(),
                         st.runExecutor?.thirdPartySeen == true, st.cancelled, source, st.learned, st.tipsOn, st.modelCalls.get(),
                         st.deviceUsed, st.stayInApp, st.outcome, st.runTitle, routine, st.serviceLost.get(), st.failureCode,
-                        capturedThinking, cpId, cpSummary,
+                        capturedThinking, cpId, cpSummary, runId,
                     ),
                     runJob,
                 )
@@ -497,7 +490,11 @@ class AgentRunner(
                 text
             }
             val modelPromptText = if (turnKind == TurnKind.WORK) appendMentionRouting(basePromptText, text) else basePromptText
-            val ledgerStore = com.lamsa.agent.core.SqliteTaskLedgerStore(context)
+            val ledgerStore = if (turnKind == TurnKind.WORK) {
+                com.lamsa.agent.core.SqliteTaskLedgerStore(context)
+            } else {
+                null
+            }
 
             val prep = coroutineScope {
                 val msgJob = async(Dispatchers.IO) {
@@ -531,7 +528,11 @@ class AgentRunner(
                     }
                 }
                 val ledgerJob = async(Dispatchers.IO) {
-                    ledgerStore.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
+                    if (turnKind == TurnKind.CHAT) {
+                        com.lamsa.agent.core.TaskLedger(text)
+                    } else {
+                        ledgerStore?.load(text) ?: com.lamsa.agent.core.TaskLedger(text)
+                    }
                 }
                 PreparedRunIO(
                     message = msgJob.await(),
@@ -551,7 +552,7 @@ class AgentRunner(
             val policy = RunMemoryPolicy.of(memoryOn, settings.autoRemember.first(), source)
             st.tipsOn = policy.appTips
             val activeWorkspace = try {
-                settings.activeWorkspaceId.first()?.let { workspaces?.get(it) }
+                if (turnKind == TurnKind.CHAT) null else settings.activeWorkspaceId.first()?.let { workspaces?.get(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -769,8 +770,7 @@ class AgentRunner(
                                         sessionCoordinator.startRun(parsedSlash, tr("Preparing…", "جارٍ التحضير…"), runId)
                                         traceStarted = true
                                     }
-                                    sessionCoordinator.setPhase(tr("Thinking live…", "جارٍ التفكير…"), runId)
-                                    sessionCoordinator.appendThinking(event.text, runId)
+                                    sessionCoordinator.setPhase(tr("Working on your request…", "جارٍ العمل على طلبك…"), runId)
                                 }
                             }
                             is AgentEvent.ToolBadge -> {
@@ -797,16 +797,20 @@ class AgentRunner(
                             }
                             is AgentEvent.TextDelta -> {
                                 rawStream += event.text
-                                _streamingText.value = WebSearch.stripMarks(rawStream)
+                                _streamingText.value = com.lamsa.agent.policy.UntrustedDataEnvelope
+                                    .sanitizeAssistantOutput(WebSearch.stripMarks(rawStream))
                                 if (traceStarted) {
                                     sessionCoordinator.setPhase(tr("Writing reply…", "جارٍ كتابة الرد…"), runId)
-                                    sessionCoordinator.appendAnswer(event.text, runId)
+                                    sessionCoordinator.appendAnswer(
+                                        com.lamsa.agent.policy.UntrustedDataEnvelope.sanitizeAssistantOutput(event.text),
+                                        runId,
+                                    )
                                 }
                             }
                             AgentEvent.DeviceUse -> Unit
                             is AgentEvent.Acting -> publishStep(st.runSteps, event.description)
                             // This text was also streamed as deltas; it is kept once, as a step.
-                            is AgentEvent.Log -> publishStep(st.runSteps, event.text)
+                            is AgentEvent.Log -> Unit
                             is AgentEvent.Card -> st.runCards += event.card
                             is AgentEvent.Remembered -> st.remembered += event.memory
                             is AgentEvent.Forgot -> st.forgotten += event.memory
@@ -822,7 +826,8 @@ class AgentRunner(
                                 Log.i(TAG, "step=${event.step} in=${event.inputTokens} cached=${event.cachedTokens} out=${event.outputTokens} ms=${event.millis}")
                             is AgentEvent.Finished -> {
                                 finishing = true
-                                st.reply = WebSearch.stripMarks(event.summary)
+                                st.reply = com.lamsa.agent.policy.UntrustedDataEnvelope
+                                    .sanitizeAssistantOutput(WebSearch.stripMarks(event.summary))
                                 st.outcome = RunOutcome.FINISHED
                                 st.stayInApp = event.stayInApp
                                 persistPlan = startMode == AgentMode.PLAN
@@ -982,6 +987,7 @@ class AgentRunner(
         val thinkingTrace: String? = null,
         val checkpointId: String? = null,
         val checkpointSummary: String? = null,
+        val runId: Long,
     )
 
     /** The end of a run: touches back, the reply stored, usage and tips recorded, and the user told. */
@@ -992,7 +998,7 @@ class AgentRunner(
         e.overlay.releaseTouches()
         endProgress(e.progress)
         val id = e.conversation
-        val answer = e.reply
+        val answer = e.reply?.let(com.lamsa.agent.policy.UntrustedDataEnvelope::sanitizeAssistantOutput)
         // Not on the "Stopped" reply of a Stop that came just after the failure.
         val usageLimit = !e.cancelled && e.failureCode == ModelException.PLAN_USAGE_LIMIT
         if (e.outcome == RunOutcome.FINISHED) liftPlanPause()
@@ -1009,11 +1015,18 @@ class AgentRunner(
                     id, MessageRole.ASSISTANT, answer, e.runSteps, withSources(e.runCards, cited), extras,
                     thirdParty = e.thirdPartySeen,
                 )
-                sessionCoordinator.finishRun()
             } catch (x: Exception) {
                 Log.e(TAG, "saving the reply failed", x)
             }
         }
+        sessionCoordinator.finishRun(
+            e.runId,
+            when (e.outcome) {
+                RunOutcome.FINISHED -> RunCompletionStatus.SUCCEEDED
+                RunOutcome.CANCELLED -> RunCompletionStatus.CANCELLED
+                RunOutcome.FAILED, RunOutcome.SERVICE_LOST -> RunCompletionStatus.FAILED
+            },
+        )
         // Also when no reply was stored (or storing it failed): the next run must start tainted.
         if (id != null && e.thirdPartySeen) {
             try {
