@@ -56,6 +56,7 @@ import com.lamsa.agent.model.ModelOptions
 import com.lamsa.agent.model.OpenAiResponsesClient
 import com.lamsa.agent.service.PhoneUseAccessibilityService
 import com.lamsa.agent.ui.MainActivity
+import com.lamsa.agent.ui.chat.toolActivityLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -788,7 +789,7 @@ class AgentRunner(
                                             StepState.RUNNING,
                                         )
                                         sessionCoordinator.setPhase(
-                                            tr("Running ${event.badge.toolName}…", "جارٍ تشغيل ${event.badge.toolName}…"),
+                                            tr("Running ${toolActivityLabel(event.badge.toolName)}…", "جارٍ تشغيل ${toolActivityLabel(event.badge.toolName)}…"),
                                             runId,
                                         )
                                     } else {
@@ -799,7 +800,7 @@ class AgentRunner(
                                                 ToolBadgeStatus.BLOCKED -> StepState.WARNING
                                                 ToolBadgeStatus.FAILED -> StepState.FAILED
                                                 ToolBadgeStatus.CANCELLED -> StepState.CANCELLED
-                                                ToolBadgeStatus.DECLINED -> StepState.CANCELLED
+                                                ToolBadgeStatus.DECLINED -> StepState.DECLINED
                                                 ToolBadgeStatus.RUNNING -> StepState.RUNNING
                                             },
                                         )
