@@ -29,8 +29,8 @@ class LamsaStitchThemeTest {
     }
 
     @Test
-    fun drawerExposesProjectsMcpHubAndSettings() {
+    fun drawerExposesProjectsAndSettings() {
         val ids = StitchDrawerDestination.entries.map { it.id }
-        assertEquals(listOf("projects", "mcp_hub", "settings"), ids)
+        assertEquals(listOf("projects", "settings"), ids)
     }
 }
