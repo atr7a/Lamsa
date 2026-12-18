@@ -10,6 +10,7 @@ import com.lamsa.agent.mcp.McpClient
 import com.lamsa.agent.mcp.McpException
 import com.lamsa.agent.mcp.McpOAuth
 import com.lamsa.agent.mcp.McpRegistry
+import com.lamsa.agent.mcp.McpResultStatus
 import com.lamsa.agent.mcp.McpServer
 import com.lamsa.agent.model.ToolSpec
 import kotlinx.coroutines.CancellationException
@@ -139,11 +140,11 @@ class Connectors(
     }
 
     /**
-     * WP-5: imports a pasted standard `mcp.json` ([McpConfigLoader] format). Remote entries are added as
+     * WP-5: imports a pasted standard `mcp.json` ([com.lamsa.agent.mcp.McpConfigLoader] format). Remote entries are added as
      * servers; local `stdio` entries start behind the on-device bridge; disabled entries are skipped.
      */
     suspend fun importMcpConfig(rawJson: String): McpImportSummary {
-        val configs = com.lamsa.agent.integrations.McpConfigLoader.parseMcpJson(rawJson)
+        val configs = com.lamsa.agent.mcp.McpConfigLoader.parseMcpJson(rawJson)
         if (configs.isEmpty()) throw McpException(tr("No mcpServers found in that JSON", "لا يوجد mcpServers في هذا JSON"))
         var added = 0
         var failed = 0
@@ -273,8 +274,7 @@ class Connectors(
         override fun handles(name: String): Boolean = name in byName || (google != null && name in google.names)
 
         override suspend fun call(name: String, args: JsonObject, gate: UserGate): ToolResult {
-            byName[name]?.let { return callMcp(it, args, gate) }
-            return google?.call(name, args, gate) ?: fail("unknown tool $name")
+            byName[name]?.let { return callMcp(it, args, gate) }\n            return google?.call(name, args, gate) ?: fail("unknown tool $name")
         }
 
         private suspend fun callMcp(tool: ExposedTool, args: JsonObject, gate: UserGate): ToolResult {
@@ -285,13 +285,17 @@ class Connectors(
                     return ToolResult("CANCELLED by user", null, null, null)
                 }
             }
-            return try {
-                val result = registry.client(tool.server).callTool(tool.tool.name, args)
-                ToolResult(if (result.isError) "ERROR: ${result.text}" else result.text.ifEmpty { "OK" }, null, null, null)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                fail(e.message ?: e.toString())
+            val envelope = registry.client(tool.server).callToolEnvelope(
+                name = tool.tool.name,
+                arguments = args,
+                readOnly = tool.tool.readOnly == true,
+            )
+            return when (envelope.status) {
+                McpResultStatus.SUCCESS -> ToolResult(envelope.text.ifEmpty { "OK" }, null, null, null)
+                McpResultStatus.CANCELLED -> ToolResult("CANCELLED by user", null, null, null)
+                McpResultStatus.TIMEOUT -> fail("timeout: ${envelope.errorMessage ?: "timed out"}")
+                McpResultStatus.PERMISSION_DENIED -> fail("permission_denied: ${envelope.errorMessage ?: "denied"}")
+                McpResultStatus.FAILED -> fail(envelope.errorMessage ?: "MCP error")
             }
         }
 

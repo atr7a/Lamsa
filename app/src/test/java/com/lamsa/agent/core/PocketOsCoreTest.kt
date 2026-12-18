@@ -61,7 +61,8 @@ class PocketOsCoreTest {
 
     @Test fun safGitSyncComputesDeterministicDeltas() {
         val root = temp.newFolder("sync")
-        val f1 = File(root, "a.kt").apply { writeText("v1") }\n        val f2 = File(root, "b.kt").apply { writeText("v1") }
+        val f1 = File(root, "a.kt").apply { writeText("v1") }
+        val f2 = File(root, "b.kt").apply { writeText("v1") }
         val mgr = PosixWorkspaceManager(root)
 
         val before = SafGitSync.computeManifest(mgr, root)
