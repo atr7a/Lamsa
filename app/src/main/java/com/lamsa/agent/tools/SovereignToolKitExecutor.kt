@@ -68,6 +68,7 @@ class SovereignToolKitExecutor(
     private val codingTools = CodingTools(workspaceRoot)
     private val _artifacts = mutableListOf<FileDiffArtifact>()
     val diffArtifacts: List<FileDiffArtifact> get() = _artifacts.toList()
+    @Volatile private var activeCommandProcess: Process? = null
 
     private val allowedCommandPrefixes = setOf(
         "ls", "pwd", "echo", "cat", "head", "tail", "wc", "find", "grep", "git", "stat",
@@ -465,17 +466,56 @@ class SovereignToolKitExecutor(
                 output = "Command '$bin' is not in the safe sandbox allowlist: ${allowedCommandPrefixes.sorted().joinToString(", ")}",
             )
         }
-        val proc = ProcessBuilder(parts)
-            .directory(workspaceRoot)
-            .redirectErrorStream(true)
-            .start()
-        val completed = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        val start = System.currentTimeMillis()
+        val proc = ProcessBuilder(parts).directory(workspaceRoot).redirectErrorStream(false).start()
+        activeCommandProcess = proc
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val stdoutFuture = pool.submit<String> { proc.inputStream.readNBytes(64 * 1024).toString(Charsets.UTF_8) }
+        val stderrFuture = pool.submit<String> { proc.errorStream.readNBytes(64 * 1024).toString(Charsets.UTF_8) }
+        val completed = proc.waitFor(timeoutSeconds.coerceIn(1L, 120L), TimeUnit.SECONDS)
         if (!completed) {
             proc.destroyForcibly()
-            return SovereignToolOutput("run_command", success = false, output = "Command timed out after ${timeoutSeconds}s.")
+            activeCommandProcess = null
+            pool.shutdownNow()
+            val duration = System.currentTimeMillis() - start
+            return SovereignToolOutput(
+                "run_command",
+                success = false,
+                output = "Command timed out after ${timeoutSeconds}s.",
+                stdout = "",
+                stderr = "",
+                exitCode = null,
+                durationMs = duration,
+                timedOut = true,
+            )
         }
-        val output = proc.inputStream.bufferedReader(Charsets.UTF_8).readText().trim()
-        return SovereignToolOutput("run_command", success = proc.exitValue() == 0, output = output.ifEmpty { "(exit ${proc.exitValue()})" })
+        val stdout = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+        val stderr = runCatching { stderrFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+        pool.shutdown()
+        val code = proc.exitValue()
+        val duration = System.currentTimeMillis() - start
+        activeCommandProcess = null
+        val output = buildString {
+            if (stdout.isNotBlank()) append(stdout.trimEnd())
+            if (stderr.isNotBlank()) {
+                if (isNotEmpty()) append('\n')
+                append(stderr.trimEnd())
+            }
+        }.trim().ifEmpty { "(exit $code)" }
+        return SovereignToolOutput(
+            "run_command",
+            success = code == 0,
+            output = output,
+            stdout = stdout,
+            stderr = stderr,
+            exitCode = code,
+            durationMs = duration,
+        )
+    }
+
+    fun cancelActiveCommand() {
+        activeCommandProcess?.destroyForcibly()
+        activeCommandProcess = null
     }
 
     fun rewindArtifact(checkpointId: String): Boolean = workspaceManager.rewindToCheckpoint(checkpointId)

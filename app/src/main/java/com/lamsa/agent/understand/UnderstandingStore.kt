@@ -193,7 +193,7 @@ class UnderstandingStore(private val sql: SqlPort, private val clock: () -> Long
         sql.exec("DELETE FROM parcels WHERE delivered_at IS NULL AND updated_at < ?", listOf(now - STALE_PARCEL_MS))
     }
 
-    /** Deletes everything understood (Settings "모든 데이터 지우기"). */
+
     fun clear() = sql.transaction {
         for (t in listOf("notification_facts", "money_events", "parcels", "understand_calls")) sql.exec("DELETE FROM $t")
     }

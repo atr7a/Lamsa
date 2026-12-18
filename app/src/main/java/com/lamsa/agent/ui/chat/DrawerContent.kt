@@ -80,7 +80,7 @@ fun DrawerContent(
     theme: ThemeMode = ThemeMode.SYSTEM,
     onSetTheme: (ThemeMode) -> Unit = {},
     modifier: Modifier = Modifier,
-    /** The board's "루틴 n" tool button; [routinesOn] is how many are switched on. */
+
     onRoutines: (() -> Unit)? = null,
     routinesOn: Int = 0,
     onWorkspace: (() -> Unit)? = null,
@@ -144,7 +144,7 @@ fun DrawerContent(
             ) {
                 Icon(PuIcons.Plus, null, tint = c.text, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(tr("New chat", "새 대화"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Text(tr("New chat", "محادثة جديدة"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
             }
         }
 
@@ -157,7 +157,7 @@ fun DrawerContent(
         ) {
             Text("✦", color = c.accent, fontSize = 19.sp)
             Spacer(Modifier.width(10.dp))
-            Text(tr("Skills library", "기술 라이브러리"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(tr("Skills library", "مكتبة المهارات"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
             Text("›", color = c.accent, fontSize = 20.sp)
         }
 
@@ -235,7 +235,7 @@ fun DrawerContent(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(tr("Routines", "루틴"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Text(tr("Routines", "الروتينات"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                 Text("$routinesOn", fontSize = 13.sp, color = c.textSub, style = com.lamsa.agent.ui.theme.MonoStyle)
             }
         }
@@ -344,18 +344,18 @@ fun DrawerContent(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Settings", "설정"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
+                    Text(tr("Settings", "الإعدادات"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
                     Text(accountLine, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.width(8.dp))
             val context = androidx.compose.ui.platform.LocalContext.current
             var languageOpen by remember { mutableStateOf(false) }
-            DrawerRoundButton(PuIcons.Language, tr("Language", "언어")) { languageOpen = true }
+            DrawerRoundButton(PuIcons.Language, tr("Language", "اللغة")) { languageOpen = true }
             Spacer(Modifier.width(8.dp))
             DrawerRoundButton(
                 if (theme == ThemeMode.DARK) PuIcons.Moon else PuIcons.Sun,
-                tr("Theme", "메모지"),
+                tr("Theme", "السمة"),
             ) {
                 val next = when (theme) {
                     ThemeMode.SYSTEM -> ThemeMode.DARK
@@ -366,9 +366,9 @@ fun DrawerContent(
                 android.widget.Toast.makeText(
                     context,
                     when (next) {
-                        ThemeMode.DARK -> tr("Dark mode", "어두운 모드")
-                        ThemeMode.LIGHT -> tr("Light mode", "반짝은 모드")
-                        ThemeMode.SYSTEM -> tr("Follow system", "시스템 따르기")
+                        ThemeMode.DARK -> tr("Dark mode", "الوضع الداكن")
+                        ThemeMode.LIGHT -> tr("Light mode", "الوضع الفاتح")
+                        ThemeMode.SYSTEM -> tr("Follow system", "اتّباع النظام")
                     },
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
@@ -378,18 +378,18 @@ fun DrawerContent(
                     onDismissRequest = { languageOpen = false },
                     containerColor = c.surface,
                     shape = RoundedCornerShape(22.dp),
-                    title = { Text(tr("Language", "언어"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+                    title = { Text(tr("Language", "اللغة"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
                     text = {
                         Column {
-                            LanguageOption(tr("Arabic", "아랍어"), Lang.arabic && !Lang.followSystem) {
+                            LanguageOption(tr("Arabic", "العربية"), Lang.arabic && !Lang.followSystem) {
                                 Lang.setUiLanguage(context, true)
                                 languageOpen = false
                             }
-                            LanguageOption(tr("English", "영어"), !Lang.arabic && !Lang.followSystem) {
+                            LanguageOption(tr("English", "الإنجليزية"), !Lang.arabic && !Lang.followSystem) {
                                 Lang.setUiLanguage(context, false)
                                 languageOpen = false
                             }
-                            LanguageOption(tr("Follow system", "시스템 따르기"), Lang.followSystem) {
+                            LanguageOption(tr("Follow system", "اتّباع النظام"), Lang.followSystem) {
                                 Lang.setFollowSystem(context)
                                 languageOpen = false
                             }
@@ -397,7 +397,7 @@ fun DrawerContent(
                     },
                     confirmButton = {},
                     dismissButton = {
-                        TextButton(onClick = { languageOpen = false }) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
+                        TextButton(onClick = { languageOpen = false }) { Text(tr("Cancel", "إلغاء"), color = c.text, fontSize = 15.sp) }
                     },
                 )
             }
@@ -868,7 +868,7 @@ fun DeleteDialog(title: String, body: String, confirm: String, onConfirm: () -> 
             TextButton(onClick = onConfirm) { Text(confirm, color = c.danger, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
+            TextButton(onClick = onDismiss) { Text(tr("Cancel", "إلغاء"), color = c.text, fontSize = 15.sp) }
         },
     )
 }

@@ -49,7 +49,7 @@ fun runNudgeAction(context: Context, id: String, action: NudgeAction, startPromp
         is CardAction.Prompt -> if (startPrompt(card.text)) {
             system.opened(id)
         } else {
-            Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("You can do that when the current task finishes"), Toast.LENGTH_SHORT).show()
         }
         else -> {
             runCardAction(context, card) { }
@@ -58,7 +58,7 @@ fun runNudgeAction(context: Context, id: String, action: NudgeAction, startPromp
     }
 }
 
-/** Board LockNudges' cards on the home screen, above the "오늘 챙길 것" tiles: the nudges not yet answered. */
+
 @Composable
 fun NudgeCards(nudges: List<SentNudge>, now: Long, onAction: (SentNudge, NudgeAction) -> Unit, onClose: (SentNudge) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +86,7 @@ private fun NudgeCard(sent: SentNudge, now: Long, onAction: (SentNudge, NudgeAct
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(n.kind.label, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (marked) c.accentText else c.textSub)
                 Text(sentAt(sent.sentAt, now), style = MonoStyle, fontSize = 12.sp, color = c.textSub)
-                IconBtn(PuIcons.Close, tr("Close", "닫기"), { onClose(sent) }, tint = c.textSub, iconSize = 16.dp)
+                IconBtn(PuIcons.Close, tr("Close"), { onClose(sent) }, tint = c.textSub, iconSize = 16.dp)
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(n.title, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = c.text)
@@ -118,6 +118,6 @@ private fun NudgeButton(label: String, primary: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** "지금" within a minute, else the clock time it was sent. */
+
 private fun sentAt(at: Long, now: Long): String =
-    if (now - at < 60_000L) tr("Now", "지금") else ProactiveEngine.hm(at, ZoneId.systemDefault())
+    if (now - at < 60_000L) tr("Now") else ProactiveEngine.hm(at, ZoneId.systemDefault())

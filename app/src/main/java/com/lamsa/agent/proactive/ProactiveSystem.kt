@@ -16,6 +16,7 @@ import com.lamsa.agent.R
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.cards.LatLng
 import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.memory.Memory
 import com.lamsa.agent.notify.Notifier
 import com.lamsa.agent.model.InputItem
@@ -115,7 +116,7 @@ class ProactiveSystem private constructor(private val app: Context) {
         scope.launch(Dispatchers.IO) { asks.forget(ids.toSet()) }
     }
 
-    /** Settings "삭제" of everything: the sent nudges and the typed asks (the files go off the main thread). */
+
     fun clear() {
         scope.launch { clearNow() }
     }
@@ -194,7 +195,7 @@ class ProactiveSystem private constructor(private val app: Context) {
         return ProactiveEngine.nextCheck(now, sources, settings, log.all())
     }
 
-    /** The nudge switches with the app-wide quiet hours (settings "방해하지 않는 시간"). */
+
     private suspend fun settings(): NudgeSettings {
         val q = try {
             AppGraph.settings.quietHours.first()
@@ -212,7 +213,7 @@ class ProactiveSystem private constructor(private val app: Context) {
         scope.launch { settle(id, NudgeOutcome.OPENED) }
     }
 
-    /** "나중에", the home card's close, or the notification swiped away. Written off the main thread. */
+
     fun ignored(id: String) {
         cancel(id)
         scope.launch { settle(id, NudgeOutcome.IGNORED) }
@@ -329,7 +330,7 @@ class ProactiveSystem private constructor(private val app: Context) {
         if (!location.hasPermission() || !location.isEnabled()) return null
         val here = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { location.current() } ?: return null
         // About a kilometre is plenty for the city and district, which is all that is used.
-        val area = BriefingText.area(AndroidPhone.geocoder(AppGraph.http).reverse(BriefingText.coarse(here.lat), BriefingText.coarse(here.lng), lang = "ko"))
+        val area = BriefingText.area(AndroidPhone.geocoder(AppGraph.http).reverse(BriefingText.coarse(here.lat), BriefingText.coarse(here.lng), lang = Lang.tag))
             ?: return null
         val backend = AppGraph.runner.automaticBackend() ?: return null
         val options = ModelOptions(settings.routineModel.first(), settings.fastMode.first(), "low", webSearch = true)

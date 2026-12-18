@@ -706,7 +706,7 @@ class AccessibilityDeviceController(
         const val MAX_EDGE = 1280
         const val MIN_GESTURE_MS = 1L
         const val MAX_GESTURE_MS = 10_000L
-        /** A swipe starting this close to an edge reads as 뒤로가기 / 알림창 / 홈 (Samsung's back strip can be wide). */
+
         const val EDGE_SIDE_DP = 40
         const val EDGE_TOP_DP = 48
         const val EDGE_BOTTOM_DP = 56

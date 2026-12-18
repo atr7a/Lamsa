@@ -426,7 +426,7 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
         rec.start()
         time.sleep(1.5)
     t0 = time.time()
-    # Base64, so Korean and quotes arrive exactly as written (the device shell mangles them otherwise).
+    # Base64, so Unicode text and quotes arrive exactly as written (the device shell mangles them otherwise).
     text64 = base64.b64encode(task["prompt"].encode("utf-8")).decode("ascii")
     shell(f"am broadcast -a com.lamsa.agent.DEBUG_RUN --es text64 {text64}")
     reply, confirms, stopped = None, 0, None

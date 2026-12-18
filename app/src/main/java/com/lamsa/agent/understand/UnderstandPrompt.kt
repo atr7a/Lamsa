@@ -176,11 +176,15 @@ object UnderstandPrompt {
 
     /** "4,500" -> 4500; "12.50" -> 1250 cents. Null when it is no plain amount. */
     private fun minor(amount: String, currency: String): Long? {
-        var s = amount.replace(",", "").replace(" ", "").replace("원", "")
+        var s = amount.replace(",", "").trim()
         var factor = BigDecimal.ONE
         when {
-            s.endsWith("만") -> { factor = BigDecimal(10_000); s = s.dropLast(1) }
-            s.endsWith("천") -> { factor = BigDecimal(1_000); s = s.dropLast(1) }
+            s.endsWith("million", ignoreCase = true) -> { factor = BigDecimal(1_000_000); s = s.dropLast("million".length).trim() }
+            s.endsWith("thousand", ignoreCase = true) -> { factor = BigDecimal(1_000); s = s.dropLast("thousand".length).trim() }
+            s.endsWith("m", ignoreCase = true) -> { factor = BigDecimal(1_000_000); s = s.dropLast(1).trim() }
+            s.endsWith("k", ignoreCase = true) -> { factor = BigDecimal(1_000); s = s.dropLast(1).trim() }
+            s.endsWith("مليون") -> { factor = BigDecimal(1_000_000); s = s.removeSuffix("مليون").trim() }
+            s.endsWith("ألف") -> { factor = BigDecimal(1_000); s = s.removeSuffix("ألف").trim() }
         }
         val value = s.toBigDecimalOrNull() ?: return null
         if (value.signum() <= 0) return null

@@ -17,7 +17,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
-/** What the home "오늘 챙길 것" tiles are read from (the Android side fills it; pure so the summary is testable). */
+
 data class TodaySources(
     val notifications: List<StoredNotification> = emptyList(),
     val parcels: List<ParcelRecord> = emptyList(),
@@ -36,10 +36,10 @@ data class TodaySources(
 
 /** One tile of boards Main and UnfoldedHome. Text is our parsed fields; event titles are shown, never sent anywhere. */
 sealed interface TodayTile {
-    /** Parcels that are today's news: the newest as "CJ대한통운 · 배송 출발" and its stage. */
+
     data class Parcels(val count: Int, val line: String, val stage: ParcelStage) : TodayTile
 
-    /** The next alarm within a day: "내일 아침" and "07:00". */
+
     data class Alarm(val label: String, val time: String) : TodayTile
 
     /** Today's notifications still in the shade, and the 1:1 messages among them that need a reply. */

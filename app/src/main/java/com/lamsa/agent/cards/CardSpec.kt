@@ -282,15 +282,15 @@ data class ParcelCard(
         return null
     }
 
-    /** The stage; cards saved before stage ids carry the Korean stage name instead. */
+    /** Older cards stored localized stage labels instead of wire values. */
     fun stage(): ParcelStage? = ParcelStage.of(status) ?: LEGACY[status]
 
     private companion object {
         val LEGACY = mapOf(
-            "접수" to ParcelStage.RECEIVED,
-            "이동 중" to ParcelStage.IN_TRANSIT,
-            "배송 출발" to ParcelStage.OUT_FOR_DELIVERY,
-            "도착" to ParcelStage.DELIVERED,
+            "\uC811\uC218" to ParcelStage.RECEIVED,
+            "\uC774\uB3D9 \uC911" to ParcelStage.IN_TRANSIT,
+            "\uBC30\uC1A1 \uCD9C\uBC1C" to ParcelStage.OUT_FOR_DELIVERY,
+            "\uB3C4\uCC29" to ParcelStage.DELIVERED,
         )
     }
 }

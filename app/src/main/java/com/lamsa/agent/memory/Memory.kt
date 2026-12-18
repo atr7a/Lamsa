@@ -19,7 +19,7 @@ enum class MemoryKind(val wire: String, val label: String) {
     }
 }
 
-/** GUESS memories show as "맞나요?" on the memory screen until the user confirms them. */
+
 enum class Confidence(val wire: String) {
     SURE("sure"),
     GUESS("guess"),

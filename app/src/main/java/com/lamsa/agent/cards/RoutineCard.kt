@@ -23,6 +23,6 @@ data class RoutineCard(
     /** The routine to save, or null for a stored card that no longer reads. */
     fun parsed(): Routine? = (RoutineJson.parse(routine, fromModel = true) as? RoutineParse.Ok)?.routine?.copy(cardKey = key)
 
-    /** Identifies what was saved from this card ("저장됨"). */
+
     val key: String get() = "card-" + Integer.toHexString(routine.toString().hashCode())
 }

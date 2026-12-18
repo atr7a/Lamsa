@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lamsa Agent Docs — توثيق وكيل لمسة</title>
-<meta name="description" content="Technical documentation for Lamsa Agent: Getting Started, AI Providers, Architecture, Plan vs Build, MCP & Composio, Shizuku permissions, Known Limitations, and Building from Source.">
+<meta name="description" content="Official Lamsa Agent documentation: Android setup, AI providers, accessibility permissions, workspaces, MCP connection status, known limitations, and building from source.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://www.lamsa-agent.cv/docs/">
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -329,7 +329,7 @@
     <div class="container">
       <span class="eyebrow" data-ar="التوثيق التقني" data-en="Technical Documentation">التوثيق التقني</span>
       <h1><span data-ar="توثيق" data-en="Documentation">توثيق</span> <span class="grad">Lamsa Agent</span></h1>
-      <p data-ar="دليل البدء السريع، مزوّدو الذكاء الاصطناعي، المعمارية، وضع Plan مقابل Build، موصلات MCP وComposio، وصلاحيات Shizuku لتطبيق com.lamsa.mobile." data-en="Quickstart guide, AI providers, architecture, Plan vs Build modes, MCP & Composio connectors, and Shizuku permissions for com.lamsa.mobile.">دليل البدء السريع، مزوّدو الذكاء الاصطناعي، المعمارية، وضع Plan مقابل Build، موصلات MCP وComposio، وصلاحيات Shizuku لتطبيق com.lamsa.mobile.</p>
+      <p data-ar="دليل البدء، مزوّدو الذكاء الاصطناعي، المعمارية، التخطيط والتنفيذ، صلاحيات أندرويد، وحالة خوادم MCP لتطبيق com.lamsa.mobile." data-en="Setup, AI providers, architecture, planning and execution, Android permissions, and MCP server status for com.lamsa.mobile.">دليل البدء، مزوّدو الذكاء الاصطناعي، المعمارية، التخطيط والتنفيذ، صلاحيات أندرويد، وحالة خوادم MCP لتطبيق com.lamsa.mobile.</p>
     </div>
   </section>
 
@@ -341,7 +341,7 @@
         <a href="#providers" data-ar="مزوّدو الذكاء الاصطناعي" data-en="AI Providers">مزوّدو الذكاء الاصطناعي</a>
         <a href="#architecture" data-ar="المعمارية وحلقة العمل" data-en="Architecture">المعمارية وحلقة العمل</a>
         <a href="#plan-build" data-ar="Plan مقابل Build" data-en="Plan vs Build">Plan مقابل Build</a>
-        <a href="#mcp" data-ar="MCP و Composio" data-en="MCP & Composio">MCP و Composio</a>
+        <a href="#mcp" data-ar="خوادم MCP" data-en="MCP servers">خوادم MCP</a>
         <a href="#shizuku" data-ar="Shizuku والصلاحيات" data-en="Shizuku & Permissions">Shizuku والصلاحيات</a>
         <a href="#limitations" data-ar="القيود المعروفة" data-en="Known Limitations">القيود المعروفة</a>
         <a href="#build" data-ar="البناء من المصدر" data-en="Building from Source">البناء من المصدر</a>
@@ -384,12 +384,13 @@
           <li><strong>Plan Mode:</strong> read-only analysis and step drafting without modifying files or triggering external writes.</li>
           <li><strong>Build Mode:</strong> executes actions across connected tools, workspace files, and permitted device flows.</li>
         </ul>
-        <div class="callout" data-ar="تلتزم الواجهة بسياسة zero-placebo: لا يتم عرض أي حالة نجاح أو استعادة دون تحقّق فعلي." data-en="Zero-placebo policy: completion or restored states are never displayed without real verification.">تلتزم الواجهة بسياسة zero-placebo: لا يتم عرض أي حالة نجاح أو استعادة دون تحقّق فعلي.</div>
+        <div class="callout" data-ar="تختلف الإمكانات حسب إصدار التطبيق والأداة المتاحة والصلاحيات الممنوحة؛ راجع حالة الاتصال الفعلية قبل الاعتماد على أي تكامل." data-en="Capabilities depend on the app version, available tools, and granted permissions; verify the live connection status before relying on an integration.">تختلف الإمكانات حسب إصدار التطبيق والأداة المتاحة والصلاحيات الممنوحة؛ راجع حالة الاتصال الفعلية قبل الاعتماد على أي تكامل.</div>
       </section>
 
       <section id="mcp" class="doc-section">
-        <h2 data-ar="موصلات MCP و Composio" data-en="MCP & Composio Integrations">موصلات MCP و Composio</h2>
-        <p data-ar="يدعم لمسة الاتصال بخوادم MCP وموصلات Composio للتفاعل مع GitHub وTelegram وGoogle Drive وأدوات الإنتاجية الأخرى." data-en="Lamsa connects to MCP servers and Composio toolkits to interact with GitHub, Telegram, Google Drive, and external APIs.">يدعم لمسة الاتصال بخوادم MCP وموصلات Composio للتفاعل مع GitHub وTelegram وGoogle Drive وأدوات الإنتاجية الأخرى.</p>
+        <h2 data-ar="خوادم MCP" data-en="MCP Servers">خوادم MCP</h2>
+        <p data-ar="يمكن للمستخدم تهيئة خادم MCP. لا يعني ظهور وصفة في الكتالوج أن الخدمة مثبتة أو متصلة؛ لا تُتاح أدوات الخادم إلا بعد نجاح التهيئة وجلب قائمة الأدوات." data-en="Users can configure MCP servers. A catalog recipe does not mean a service is installed or connected; server tools are available only after initialization and tool discovery succeed.">يمكن للمستخدم تهيئة خادم MCP. لا يعني ظهور وصفة في الكتالوج أن الخدمة مثبتة أو متصلة؛ لا تُتاح أدوات الخادم إلا بعد نجاح التهيئة وجلب قائمة الأدوات.</p>
+        <p data-ar="مصادقة Google المحلية منفصلة عن OAuth لخادم MCP بعيد. استخدم طريقة المصادقة التي يدعمها الخادم، ولا تشارك الرموز السرية في السجلات أو البلاغات." data-en="Native Google authorization is separate from OAuth for a remote MCP server. Use the server's supported authentication flow and never share credentials in logs or reports.">مصادقة Google المحلية منفصلة عن OAuth لخادم MCP بعيد. استخدم طريقة المصادقة التي يدعمها الخادم، ولا تشارك الرموز السرية في السجلات أو البلاغات.</p>
         <p data-ar="ملاحظة تقنية: وضع MCP stdio يتطلب جسر loopback ولا يزال اختباره الفعلي على الجهاز ضمن DEVICE_TEST_REQUIRED." data-en="Note: MCP stdio relies on the loopback bridge path; on-device process behavior remains marked DEVICE_TEST_REQUIRED.">ملاحظة تقنية: وضع MCP stdio يتطلب جسر loopback ولا يزال اختباره الفعلي على الجهاز ضمن DEVICE_TEST_REQUIRED.</p>
       </section>
 

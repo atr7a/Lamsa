@@ -20,7 +20,13 @@ enum class PermissionKey { ACCESSIBILITY, ALL_FILES, NOTIFICATIONS, NOTIFICATION
 enum class AccessibilityHealthState {
     CONNECTED_LIVE,
     ENABLED_DISCONNECTED,
-    RESTRICTED_OR_OFF,
+    RESTRICTED_OR_OFF;
+
+    val selectedInSystemSettings: Boolean
+        get() = this != RESTRICTED_OR_OFF
+
+    val needsAttention: Boolean
+        get() = this == ENABLED_DISCONNECTED
 }
 
 data class PermissionStatus(
@@ -31,6 +37,8 @@ data class PermissionStatus(
     val granted: Boolean,
     /** Extra guidance shown while not granted (or always, for the assistant row). */
     val hint: String?,
+    /** The system setting is enabled, but the service is not currently connected. */
+    val needsAttention: Boolean = false,
 )
 
 /** The permission checklist of the settings screen: what is granted, and where to grant it. */
@@ -65,14 +73,15 @@ object Permissions {
                     key = key,
                     title = tr("Accessibility service", "خدمة إمكانية الوصول"),
                     purpose = tr("Connected and active", "متصلة وتعمل بشكل طبيعي"),
-                    granted = true,
+                    granted = health.selectedInSystemSettings,
                     hint = null,
                 )
                 AccessibilityHealthState.ENABLED_DISCONNECTED -> PermissionStatus(
                     key = key,
                     title = tr("Accessibility service", "خدمة إمكانية الوصول"),
                     purpose = tr("Enabled in Android settings, but connection was interrupted — toggle off and back on", "مُفعّلة في الإعدادات لكن الاتصال انقطع — أطفئها ثم أعد تشغيلها"),
-                    granted = false,
+                    granted = health.selectedInSystemSettings,
+                    needsAttention = health.needsAttention,
                     hint = tr(
                         "Android stopped or unbound the accessibility service. Open Accessibility › toggle Lamsa off and back on, and exempt Lamsa from Battery optimization.",
                         "أوقف أندرويد ربط خدمة الوصول مؤقتاً. افتح إمكانية الوصول ثم أطفئ لمسة وأعد تشغيلها (واستثنِ التطبيق من تحسين البطارية).",
@@ -82,7 +91,7 @@ object Permissions {
                     key = key,
                     title = tr("Accessibility service", "خدمة إمكانية الوصول"),
                     purpose = tr("Reads the screen and taps for you", "تقرأ الشاشة وتضغط نيابةً عنك"),
-                    granted = false,
+                    granted = health.selectedInSystemSettings,
                     hint = tr(
                         "Android 13+ blocks sideloaded APKs with 'Restricted setting'. Tap Allow restricted settings › top-right ⋮ › Allow restricted settings, then enable Lamsa in Accessibility.",
                         "أندرويد 13+ يقفل تطبيقات APK خارج المتجر تحت «إعداد مقيد». اضغط «السماح بالإعدادات المقيدة» › القائمة ⋮ أعلى الشاشة › السماح بالإعدادات المقيدة، ثم فعّل لمسة من إمكانية الوصول.",
@@ -91,15 +100,15 @@ object Permissions {
             }
         }
         PermissionKey.ALL_FILES -> PermissionStatus(
-            key, tr("All files access", "모든 파일 접근"), tr("Tidies your Downloads and Photos folders", "다운로드·사진 폴더를 정리해요"), Environment.isExternalStorageManager(), null,
+            key, tr("All files access", "الوصول إلى جميع الملفات"), tr("Tidies your Downloads and Photos folders", "ترتّب مجلدَي التنزيلات والصور"), Environment.isExternalStorageManager(), null,
         )
         PermissionKey.NOTIFICATIONS -> PermissionStatus(
-            key, tr("Notifications", "알림"), tr("Tells you the result even when the app is closed", "앱을 닫아도 작업 결과를 알려줘요"),
+            key, tr("Notifications", "الإشعارات"), tr("Tells you the result even when the app is closed", "تخبرك بالنتيجة حتى عند إغلاق التطبيق"),
             context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true, null,
         )
         PermissionKey.NOTIFICATION_ACCESS -> PermissionStatus(
-            key, tr("Notification access", "알림 읽기"), tr("Groups incoming notifications into replies, money and parcels", "받은 알림을 답장·돈·택배로 묶어 요약해요"), PhoneUseNotificationListener.enabled(context),
-            tr("Notification text stays on your phone for 7 days and goes to the model only when you ask for a summary.", "알림 내용은 폰 안에만 7일 동안 두고, 요약을 부탁할 때만 모델에 보내요."),
+            key, tr("Notification access", "الوصول إلى الإشعارات"), tr("Groups incoming notifications into replies, money and parcels", "تصنّف الإشعارات الواردة إلى ردود ومدفوعات وطرود"), PhoneUseNotificationListener.enabled(context),
+            tr("Notification text stays on your phone for 7 days and goes to the model only when you ask for a summary.", "يبقى نص الإشعار على هاتفك 7 أيام، ولا يُرسل إلى النموذج إلا عند طلب تلخيصه."),
         )
         PermissionKey.WRITE_SETTINGS -> PermissionStatus(
             key, tr("Modify system settings", "تعديل إعدادات النظام"), tr("Allows Lamsa to change screen brightness when you request it", "يسمح للمسة بتغيير سطوع الشاشة عند طلبك"), Settings.System.canWrite(context),
@@ -110,11 +119,11 @@ object Permissions {
             tr("Grant only if you use the DND control. This is separate from notification display permission.", "امنح هذا الإذن فقط إذا كنت تستخدم التحكم في عدم الإزعاج. وهو منفصل عن إذن عرض الإشعارات."),
         )
         PermissionKey.ASSISTANT -> PermissionStatus(
-            key, tr("Default digital assistant", "기본 디지털 어시스턴트"), tr("Call it with the side button", "측면 버튼으로 바로 불러요"), assistantHeld(context),
-            tr("Galaxy: Settings › Advanced features › Side key › Press and hold › choose Wake digital assistant to call it with the side button.", "갤럭시: 설정 › 유용한 기능 › 측면 버튼 › 길게 누르기 › ‘디지털 어시스턴트 깨우기’를 고르면 측면 버튼으로 불러요."),
+            key, tr("Default digital assistant", "المساعد الرقمي الافتراضي"), tr("Call it with the side button", "استدعِه باستخدام الزر الجانبي"), assistantHeld(context),
+            tr("Galaxy: Settings › Advanced features › Side key › Press and hold › choose Wake digital assistant to call it with the side button.", "على أجهزة Galaxy: الإعدادات › الميزات المتقدمة › الزر الجانبي › الضغط المطوّل، ثم اختر تشغيل المساعد الرقمي."),
         )
         PermissionKey.BATTERY -> PermissionStatus(
-            key, tr("Battery optimization exemption", "배터리 최적화 예외"), tr("Long tasks won't be cut off midway", "긴 작업이 중간에 끊기지 않아요"),
+            key, tr("Battery optimization exemption", "استثناء من تحسين البطارية"), tr("Long tasks won't be cut off midway", "تمنع انقطاع المهام الطويلة في منتصفها"),
             context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true,
             null,
         )
@@ -172,7 +181,7 @@ object Permissions {
             )
         }
         if (!launchFirst(context, candidates)) {
-            Toast.makeText(context, tr("Couldn't open the settings screen", "설정 화면을 열 수 없어요"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("Couldn't open the settings screen", "تعذر فتح شاشة الإعدادات"), Toast.LENGTH_SHORT).show()
         }
     }
 

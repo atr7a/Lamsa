@@ -81,8 +81,8 @@ class ChatUserGate(
     }
 
     companion object {
-        const val CONFIRM_YES = "허용"
-        const val CONFIRM_NO = "거부"
-        const val HAND_OFF_DONE = "완료"
+        const val CONFIRM_YES = "allow"
+        const val CONFIRM_NO = "deny"
+        const val HAND_OFF_DONE = "done"
     }
 }

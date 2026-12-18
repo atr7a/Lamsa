@@ -22,7 +22,7 @@ class NudgePrefs(context: Context) {
 
     fun setMaxPerDay(n: Int) = edit { putInt(MAX_PER_DAY, n.coerceIn(1, 20)) }
 
-    /** The one-time card about "항상 허용" location (leave times and the briefing's weather need it) was closed. */
+
     var locationHintSeen: Boolean
         get() = prefs.getBoolean(LOCATION_HINT_SEEN, false)
         set(v) = prefs.edit().putBoolean(LOCATION_HINT_SEEN, v).apply()

@@ -5,6 +5,7 @@ import com.lamsa.agent.chat.HistoryBuilder
 import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.policy.UntrustedDataEnvelope
+import com.lamsa.agent.security.SecretRedactor
 import com.lamsa.agent.cards.CardSpec
 import com.lamsa.agent.chat.ForgottenMemory
 import com.lamsa.agent.chat.MemoryRef
@@ -168,6 +169,8 @@ class AgentLoop(
     private val taskLedger: TaskLedger? = null,
     /** Persists [taskLedger] periodically (every [LEDGER_CHECKPOINT_EVERY] steps); null = run stays in memory only. */
     private val ledgerStore: TaskLedgerStore? = null,
+    /** False for conversational turns that must not offer or execute tools. */
+    private val toolsEnabled: Boolean = true,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -175,7 +178,11 @@ class AgentLoop(
      * The tools offered to the main model: delegate whenever there is a helper. It stays listed after the helper
      * fails (it then answers with an error), so the tool list, and with it the prompt cache, never changes mid-run.
      */
-    private val tools = executor.specs.filter { it.name != "delegate" || helper != null }
+    private val tools = if (toolsEnabled) {
+        executor.specs.filter { it.name != "delegate" || helper != null }
+    } else {
+        emptyList()
+    }
 
     /**
      * Runs one user [message] on top of the earlier conversation [history]. With [observeFirst] the current
@@ -208,11 +215,11 @@ class AgentLoop(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ServiceUnavailableException) {
-            AgentEvent.Failed(tr("Accessibility service was turned off", "접근성 서비스가 꺼졌어요"))
+            AgentEvent.Failed(tr("Accessibility service was turned off"))
         } catch (e: Fail) {
             AgentEvent.Failed(e.message, e.code)
         } catch (e: Exception) {
-            AgentEvent.Failed(tr("Error: ${e.message}", "오류: ${e.message}"))
+            AgentEvent.Failed(tr("Error: ${e.message}"))
         } finally {
             steering.close()
         }
@@ -266,7 +273,7 @@ class AgentLoop(
             emit(AgentEvent.DeviceUse)
             deviceUsed = true
             val observed = executor.observe()
-            current = observed.screen ?: throw Fail(tr("Error: couldn't read the screen", "오류: 화면을 읽지 못했어요"))
+            current = observed.screen ?: throw Fail(tr("Error: couldn't read the screen"))
             journal.revisit(0, "start", observed.screen)
             addOutput(InputItem.UserText(UntrustedDataEnvelope.wrapScreenOutput(observed.output, observed.screen.text)), observed.screen)
             observed.screenshot?.let { addImage(input, it) }
@@ -333,7 +340,7 @@ class AgentLoop(
         val doomLoop = DoomLoopDetector(maxConsecutiveRepeats = 2)
         while (true) {
             addSteering(input)
-            if (step >= maxSteps) throw Fail(tr("Step limit exceeded", "단계 한도 초과"))
+            if (step >= maxSteps) throw Fail(tr("Step limit exceeded"))
             step++
             emit(AgentEvent.Thinking)
             trimToBudget()
@@ -420,7 +427,7 @@ class AgentLoop(
                         return
                     }
                     throw Fail(
-                        tr("Error: the model's reply was empty. Please try again", "오류: 모델 답이 비어 있어요. 다시 시도해 주세요"),
+                        tr("Error: the model's reply was empty. Please try again"),
                         EMPTY_REPLY_CODE,
                     )
                 }
@@ -439,6 +446,9 @@ class AgentLoop(
             }
             // The model answered with tool calls: the nudge budget starts over for a later empty turn.
             emptyRetries = 0
+            if (!toolsEnabled) {
+                throw Fail(tr("This chat reply requested a tool; please retry as a work request", "طلب رد المحادثة أداة تنفيذية؛ أعد المحاولة كطلب عمل"))
+            }
             // The model's own reasoning goes back in, so the next step remembers its plan and what it tried.
             input += turn.reasoning
             if (turn.text != null) {
@@ -484,7 +494,7 @@ class AgentLoop(
                 if (call.name in WORK_TOOLS) worked = true
                 // finish is reported once, by the Finished event below; a card shows itself.
                 val description = describe(call, current)
-                val tipDescription = if (Lang.korean) description else describe(call, current, korean = true)
+                val tipDescription = description
                 if (call.name !in QUIET_TOOLS) emit(AgentEvent.Acting(description))
 
                 val screenBefore = current
@@ -492,11 +502,52 @@ class AgentLoop(
                 toolNames += call.name
                 if (call.name == "delegate" && helper != null) {
                     input += call
+                    val helperStartedAt = System.currentTimeMillis()
+                    emit(
+                        AgentEvent.ToolBadge(
+                            com.lamsa.agent.app.LiveToolBadgeEvent(
+                                id = call.callId,
+                                toolName = call.name,
+                                source = "Lamsa",
+                                status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
+                                detail = description,
+                                timestampMs = helperStartedAt,
+                            ),
+                        ),
+                    )
                     if (!helper.available) {
+                        emit(
+                            AgentEvent.ToolBadge(
+                                com.lamsa.agent.app.LiveToolBadgeEvent(
+                                    id = call.callId,
+                                    toolName = call.name,
+                                    source = "Lamsa",
+                                    status = com.lamsa.agent.app.ToolBadgeStatus.FAILED,
+                                    detail = HELPER_DOWN,
+                                    durationMs = (System.currentTimeMillis() - helperStartedAt).coerceAtLeast(1L),
+                                ),
+                            ),
+                        )
                         addOutput(InputItem.FunctionOutput(call.callId, HELPER_DOWN), null)
                         continue
                     }
                     val r = runHelper(helper, call, step)
+                    emit(
+                        AgentEvent.ToolBadge(
+                            com.lamsa.agent.app.LiveToolBadgeEvent(
+                                id = call.callId,
+                                toolName = call.name,
+                                source = "Lamsa",
+                                status = if (r.ok) {
+                                    com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED
+                                } else {
+                                    com.lamsa.agent.app.ToolBadgeStatus.FAILED
+                                },
+                                detail = description,
+                                durationMs = (System.currentTimeMillis() - helperStartedAt).coerceAtLeast(1L),
+                            ),
+                        ),
+                    )
                     val safeOutput = UntrustedDataEnvelope.wrapScreenOutput(annotate(Helper.output(r), step, description, r.screen), r.screen?.text)
                     addOutput(InputItem.FunctionOutput(call.callId, safeOutput), r.screen)
                     r.screen?.let { current = it }
@@ -508,6 +559,7 @@ class AgentLoop(
                     "Lamsa"
                 }
                 val toolStartMs = System.currentTimeMillis()
+                val runningExecution = executionDetail(call.name, call.argumentsJson, "")
                 emit(
                     AgentEvent.ToolBadge(
                         com.lamsa.agent.app.LiveToolBadgeEvent(
@@ -516,7 +568,11 @@ class AgentLoop(
                             source = badgeSource,
                             status = com.lamsa.agent.app.ToolBadgeStatus.RUNNING,
                             detail = description,
+                            args = call.argumentsJson,
                             timestampMs = toolStartMs,
+                            detailRef = runningExecution,
+                            command = runningExecution.command,
+                            cwd = runningExecution.cwd,
                         ),
                     ),
                 )
@@ -532,11 +588,11 @@ class AgentLoop(
                     )
                     if (ledgerStore != null && step % LEDGER_CHECKPOINT_EVERY == 0) ledgerStore.save(taskLedger)
                 }
-                val badgeStatus = when {
-                    result.output.startsWith("BLOCKED:") -> com.lamsa.agent.app.ToolBadgeStatus.BLOCKED
-                    result.output.startsWith("ERROR:") -> com.lamsa.agent.app.ToolBadgeStatus.FAILED
-                    else -> com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED
-                }
+                val badgeStatus = com.lamsa.agent.app.ToolExecutionStatusClassifier.classify(
+                    call.name,
+                    result.output,
+                )
+                val execution = executionDetail(call.name, call.argumentsJson, result.output)
                 emit(
                     AgentEvent.ToolBadge(
                         com.lamsa.agent.app.LiveToolBadgeEvent(
@@ -545,13 +601,24 @@ class AgentLoop(
                             source = badgeSource,
                             status = badgeStatus,
                             detail = result.output.lineSequence().firstOrNull().orEmpty().take(120),
+                            args = call.argumentsJson,
                             durationMs = toolDurationMs,
+                            detailRef = execution,
+                            command = execution.command,
+                            cwd = execution.cwd,
+                            stdout = execution.stdout,
+                            stderr = execution.stderr,
+                            exitCode = execution.exitCode,
+                            cancelled = execution.cancelled,
+                            timedOut = execution.timedOut,
                         ),
                     ),
                 )
                 // Debug builds only: arguments and outputs carry typed text, messages and screen contents.
                 if (BuildConfig.DEBUG) {
-                    TRACE.info("step=$step call=${call.name} args=${call.argumentsJson.take(300)} -> ${result.output.take(1500).replace('\n', '|')}")
+                    val safeArgs = SecretRedactor.redact(call.argumentsJson).take(300)
+                    val safeOutput = SecretRedactor.redact(result.output).take(1500).replace('\n', '|')
+                    TRACE.info("step=$step call=${call.name} args=$safeArgs -> $safeOutput")
                 }
                 // The user wrote while the run was finishing: it goes on with the new instruction instead.
                 val overridden = result.finishedSummary != null && !steering.closeIfEmpty()
@@ -628,7 +695,7 @@ class AgentLoop(
         val doneWhen = (args["done_when"] as? JsonPrimitive)?.content
         val steps = ((args["max_steps"] as? JsonPrimitive)?.content?.toIntOrNull() ?: Helper.DEFAULT_STEPS)
             .coerceIn(1, Helper.MAX_STEPS)
-        emit(AgentEvent.Acting(tr("Quick helper: ${task.take(60)}", "빠른 도우미: ${task.take(60)}")))
+        emit(AgentEvent.Acting(tr("Quick helper: ${task.take(60)}")))
         return helper.run(
             task, doneWhen, steps,
             onAction = { c, screen -> emit(AgentEvent.Acting("⚡ " + describe(c, screen))) },
@@ -778,7 +845,7 @@ class AgentLoop(
     } catch (e: ModelException) {
         val status = e.status
         when {
-            status == 401 || status == 403 -> throw Fail(e.message ?: tr("Authentication failed", "인증에 실패했어요"))
+            status == 401 || status == 403 -> throw Fail(e.message ?: tr("Authentication failed"))
             ModelRetry.contextOverflow(e) -> throw Overflow(e)
             else -> throw Fail(ModelRetry.message(e), e.code)
         }
@@ -844,13 +911,13 @@ class AgentLoop(
                 if (head != null) "Open link: $head" else "Open link"
             }
             // A batch may type; keep only that it was one.
-            "batch" -> VERBS["batch"]?.second
+            "batch" -> VERBS["batch"]?.first
             else -> description
         }
     }
 
-    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?, korean: Boolean = Lang.korean): String {
-        val verb = VERBS[call.name]?.let { if (korean) it.second else it.first } ?: call.name
+    private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?): String {
+        val verb = VERBS[call.name]?.first ?: call.name
         val args = try {
             Json.parseToJsonElement(call.argumentsJson) as? JsonObject
         } catch (e: Exception) {
@@ -911,7 +978,7 @@ class AgentLoop(
         val WORK_TOOLS = TIP_ACTIONS - setOf("open_app", "open_uri") + "delegate"
 
         /** Fields whose input must never be kept, even as a label. */
-        val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|인증|비밀번호|보안|코드")
+        val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|رمز|كلمة\\s*المرور|أمان")
 
         /** Never tipped: this app and the system UI. */
         val NO_TIP_PACKAGES = setOf(BuildConfig.APPLICATION_ID, "com.android.systemui")
@@ -919,12 +986,73 @@ class AgentLoop(
         const val OMITTED_SCREENSHOT = "[earlier screenshot omitted]"
         const val PHOTO_MARK = HistoryBuilder.PHOTO_MARK
         val TARGET_KEYS = listOf("package", "name", "uri", "key", "text", "path", "to_dir", "from")
+        fun executionDetail(
+            toolName: String,
+            argumentsJson: String,
+            output: String,
+        ): com.lamsa.agent.app.ExecutionDetail {
+            val kind = when {
+                toolName.contains("terminal", ignoreCase = true) || toolName.startsWith("git_") ||
+                    toolName.startsWith("workspace_") || toolName == "shizuku_exec" ->
+                    com.lamsa.agent.app.ExecutionKind.TERMINAL
+                toolName.contains("search", ignoreCase = true) || toolName.startsWith("code_web_") ->
+                    com.lamsa.agent.app.ExecutionKind.SEARCH
+                toolName.contains("file", ignoreCase = true) || toolName.startsWith("list_dir") ||
+                    toolName.startsWith("workspace") || toolName.contains("path", ignoreCase = true) ->
+                    com.lamsa.agent.app.ExecutionKind.FILE
+                ToolExecutor.DEVICE_TOOLS.contains(toolName) -> com.lamsa.agent.app.ExecutionKind.DEVICE
+                else -> com.lamsa.agent.app.ExecutionKind.OTHER
+            }
+            val args = runCatching { org.json.JSONObject(argumentsJson) }.getOrNull()
+            val command = args?.optString("command").orEmpty().ifBlank {
+                args?.optString("cmd").orEmpty().ifBlank { null }
+            }
+            val cwd = args?.optString("cwd").orEmpty().ifBlank {
+                args?.optString("working_dir").orEmpty().ifBlank { null }
+            }
+            val path = args?.optString("path").orEmpty().ifBlank {
+                args?.optString("file").orEmpty().ifBlank { null }
+            }
+            val exitCode = Regex("""(?i)(?:exit(?:ed)?(?:\s+with)?(?:\s+code)?\s*[=: ]?)\s*(-?\d+)""")
+                .find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: Regex("""(?i)\[exit=(-?\d+)""").find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val timedOut = output.contains("timed out", ignoreCase = true)
+            val cancelled = output.contains("cancelled", ignoreCase = true) || output.contains("canceled", ignoreCase = true)
+            val stdout = Regex("""(?s)stdout:\s*(.*?)(?:\nstderr:|$)""").find(output)?.groupValues?.getOrNull(1)?.trim()
+            val stderr = Regex("""(?s)stderr:\s*(.*)$""").find(output)?.groupValues?.getOrNull(1)?.trim()
+            return com.lamsa.agent.app.ExecutionDetail(
+                kind = kind,
+                command = command,
+                cwd = cwd,
+                stdout = if (kind == com.lamsa.agent.app.ExecutionKind.TERMINAL) (stdout ?: output.take(64 * 1024)) else null,
+                stderr = if (kind == com.lamsa.agent.app.ExecutionKind.TERMINAL) stderr else null,
+                exitCode = exitCode,
+                path = path,
+                timedOut = timedOut,
+                cancelled = cancelled,
+            )
+        }
         /** English action labels used in the agent timeline. */
         /** Tool calls and results in logcat (tag PU_TRACE), for debugging runs; debug builds only. */
         private val TRACE: java.util.logging.Logger = java.util.logging.Logger.getLogger("PU_TRACE")
 
         val VERBS: Map<String, Pair<String, String>> = mapOf(
             "update_plan" to ("Plan" to "Plan"),
+            "workspace_create_project" to ("Create project" to "Create project"),
+            "workspace_projects" to ("List projects" to "List projects"),
+            "workspace_list" to ("List project files" to "List project files"),
+            "workspace_read" to ("Read project file" to "Read project file"),
+            "workspace_write" to ("Write project file" to "Write project file"),
+            "workspace_search" to ("Search project files" to "Search project files"),
+            "terminal_run" to ("Run terminal command" to "Run terminal command"),
+            "terminal_session_open" to ("Open terminal session" to "Open terminal session"),
+            "terminal_session_send" to ("Send terminal input" to "Send terminal input"),
+            "git_status" to ("Check Git status" to "Check Git status"),
+            "git_diff" to ("Review code changes" to "Review code changes"),
+            "git_commit" to ("Create Git commit" to "Create Git commit"),
+            "task_queue_update" to ("Update task list" to "Update task list"),
+            "artifact_build_zip" to ("Build project archive" to "Build project archive"),
+            "delegate" to ("Run focused helper" to "Run focused helper"),
             "tap" to ("Tap" to "Tap"), "long_press" to ("Long press" to "Long press"), "type_text" to ("Type" to "Type"),
             "scroll" to ("Scroll" to "Scroll"), "swipe" to ("Swipe" to "Swipe"), "pinch" to ("Zoom" to "Zoom"),
             "rotate" to ("Rotate" to "Rotate"), "two_finger_swipe" to ("Two-finger swipe" to "Two-finger swipe"), "press_key" to ("Key" to "Key"),

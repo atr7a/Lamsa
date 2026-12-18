@@ -9,6 +9,7 @@ import java.io.File
 class LamsaApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        Lang.loadPersistedLocale(this)
         updateLanguage(resources.configuration)
         // OSM tile policy: identify the app; keep tiles in the cache dir (no storage permission needed).
         Configuration.getInstance().apply {

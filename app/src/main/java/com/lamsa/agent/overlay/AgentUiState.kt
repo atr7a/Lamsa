@@ -33,11 +33,10 @@ fun submitDockText(
     return if (card is DockCard.Ask) answer(card.id, t) else steer(t)
 }
 
-fun RiskCategory.koreanName(): String = when (this) {
-
-    RiskCategory.MONEY -> tr("Payment", "결제")
-    RiskCategory.SECURITY -> tr("Security", "보안")
-    RiskCategory.DELETE -> tr("Delete", "삭제")
-    RiskCategory.SEND -> tr("Send", "전송")
-    RiskCategory.CHANGE -> tr("Change", "변경")
+fun RiskCategory.localizedName(): String = when (this) {
+    RiskCategory.MONEY -> tr("Payment", "الدفع")
+    RiskCategory.SECURITY -> tr("Security", "الأمان")
+    RiskCategory.DELETE -> tr("Delete", "الحذف")
+    RiskCategory.SEND -> tr("Send", "الإرسال")
+    RiskCategory.CHANGE -> tr("Change", "التغيير")
 }

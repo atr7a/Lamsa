@@ -1,5 +1,24 @@
 package com.lamsa.agent.ui.chat
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.provider.Settings
+import android.app.Activity
+import android.provider.Settings as AndroidSettings
+import androidx.core.content.ContextCompat
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -17,13 +36,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +65,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -242,6 +270,125 @@ fun StitchFloatingInputBar(
 /**
  * Clean Stitch-inspired navigation side drawer (Projects, MCP Hub, Settings).
  */
+private data class LamsaDeviceStatus(
+    val model: String,
+    val manufacturer: String,
+    val batteryPercent: Int?,
+    val charging: Boolean,
+    val full: Boolean,
+    val batteryHealth: String?,
+    val powerSave: Boolean,
+    val usedBytes: Long,
+    val totalBytes: Long,
+)
+
+@Composable
+private fun StitchDrawerAccordionRow(
+    label: String,
+    glyph: StitchIconGlyph,
+    selected: Boolean,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(shape)
+            .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .border(
+                1.dp,
+                if (selected) colors.primary.copy(alpha = 0.28f) else Color.Transparent,
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            StitchLineIcon(
+                glyph = glyph,
+                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            color = if (selected) colors.primary else colors.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+        Text(
+            text = if (expanded) "⌃" else "⌄",
+            color = colors.onSurfaceVariant,
+            fontSize = 16.sp,
+        )
+    }
+}
+
+@Composable
+private fun rememberLamsaDeviceStatus(context: Context): LamsaDeviceStatus {
+    var batteryPercent by remember { mutableStateOf<Int?>(null) }
+    var charging by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) }
+    var batteryHealth by remember { mutableStateOf<String?>(null) }
+    var powerSave by remember {
+        mutableStateOf((context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true)
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != Intent.ACTION_BATTERY_CHANGED) return
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                batteryPercent = if (level >= 0 && scale > 0) (level * 100 / scale) else null
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                full = status == BatteryManager.BATTERY_STATUS_FULL
+                val health = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
+                batteryHealth = when (health) {
+                    BatteryManager.BATTERY_HEALTH_GOOD -> "GOOD"
+                    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "OVERHEAT"
+                    BatteryManager.BATTERY_HEALTH_COLD -> "COLD"
+                    BatteryManager.BATTERY_HEALTH_DEAD -> "DEAD"
+                    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "OVER_VOLTAGE"
+                    BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "FAILURE"
+                    else -> null
+                }
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    val stat = remember(context) {
+        val fs = StatFs(Environment.getExternalStorageDirectory().path)
+        val total = fs.totalBytes
+        val available = fs.availableBytes
+        total to (total - available)
+    }
+    val (totalBytes, usedBytes) = stat
+    val model = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+        ?.takeIf { it.isNotBlank() }
+        ?: Build.MODEL
+    return LamsaDeviceStatus(
+        model = model,
+        manufacturer = Build.MANUFACTURER,
+        batteryPercent = batteryPercent,
+        charging = charging,
+        full = full,
+        batteryHealth = batteryHealth,
+        powerSave = powerSave,
+        usedBytes = usedBytes,
+        totalBytes = totalBytes,
+    )
+}
+
 @Composable
 fun StitchNavigationDrawerContent(
     activeWorkspaceName: String,
@@ -252,15 +399,70 @@ fun StitchNavigationDrawerContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val device = rememberLamsaDeviceStatus(context)
+    var expanded by remember { mutableStateOf<String?>(null) }
+    var networkLabel by remember { mutableStateOf(if (arabic) "غير متصل" else "Disconnected") }
+    var networkAvailable by remember { mutableStateOf(false) }
+    var wifiNameNeedsPermission by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        fun update(network: Network?) {
+            val caps = cm?.getNetworkCapabilities(network ?: cm.activeNetwork)
+            val connected = caps != null
+            val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            networkAvailable = connected && validated
+            networkLabel = when {
+                wifi && !validated -> if (arabic) "متصل بدون إنترنت" else "Connected without internet"
+                wifi -> {
+                    val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                    wifiNameNeedsPermission = !fineGranted
+                    val wifiInfo = caps.transportInfo as? WifiInfo
+                    val ssid = wifiInfo?.ssid?.trim('"')
+                    if (fineGranted && !ssid.isNullOrBlank() && ssid != "<unknown ssid>") ssid
+                    else if (arabic) "Wi-Fi متصل · الاسم غير متاح" else "Wi-Fi connected · name unavailable"
+                }
+                cellular -> if (arabic) "بيانات الجوال" else "Mobile data"
+                connected -> if (arabic) "متصل" else "Connected"
+                else -> if (arabic) "غير متصل" else "Disconnected"
+            }
+        }
+        update(null)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = update(network)
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = update(network)
+            override fun onLost(network: Network) = update(null)
+        }
+        cm?.registerDefaultNetworkCallback(callback)
+        onDispose { cm?.unregisterNetworkCallback(callback) }
+    }
+
+    val batteryPercent = device.batteryPercent
+    val usedGb = device.usedBytes / 1_000_000_000.0
+    val totalGb = device.totalBytes / 1_000_000_000.0
+    val batteryStatus = if (device.full) {
+        if (arabic) "ممتلئة" else "Full"
+    } else if (device.charging) {
+        if (arabic) "قيد الشحن" else "Charging"
+    } else if (batteryPercent != null) {
+        if (arabic) "غير مربوط بالشحن" else "Not charging"
+    } else {
+        if (arabic) "غير متاح" else "Unavailable"
+    }
+
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .width(280.dp)
+            .width(300.dp)
             .background(colors.surface)
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(top = 20.dp, bottom = 12.dp),
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -293,50 +495,133 @@ fun StitchNavigationDrawerContent(
                 )
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.outline),
-        )
-
-        StitchDrawerDestination.entries.forEach { dest ->
-            val selected = dest == selectedDestination
-            val glyph = when (dest) {
-                StitchDrawerDestination.PROJECTS -> StitchIconGlyph.FOLDER
-                StitchDrawerDestination.MCP_HUB -> StitchIconGlyph.HUB
-                StitchDrawerDestination.SETTINGS -> StitchIconGlyph.SLIDERS
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item("chats") {
+                    StitchDrawerAccordionRow(
+                        label = if (arabic) "الدردشات" else "Chats",
+                        glyph = StitchIconGlyph.MENU,
+                        selected = true,
+                        expanded = false,
+                        onClick = { expanded = null },
+                    )
             }
-            val itemShape = RoundedCornerShape(14.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(itemShape)
-                    .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
-                    .clickable { onSelectDestination(dest) }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                StitchLineIcon(
-                    glyph = glyph,
-                    tint = if (selected) colors.primary else colors.onSurfaceVariant,
-                )
-                Text(
-                    text = if (arabic) dest.labelAr else dest.labelEn,
-                    color = if (selected) colors.primary else colors.onSurface,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                )
+            item("device") {
+                    StitchDrawerAccordionRow(
+                        label = if (arabic) "الجهاز والهواتف" else "Device & phones",
+                        glyph = StitchIconGlyph.SLIDERS,
+                        selected = false,
+                        expanded = expanded == "device",
+                        onClick = { expanded = if (expanded == "device") null else "device" },
+                    )
+                    if (expanded == "device") {
+                        Spacer(Modifier.height(6.dp))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(colors.surfaceVariant.copy(alpha = 0.72f))
+                                .border(1.dp, colors.outline.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "${device.model} · ${device.manufacturer} · Android ${Build.VERSION.RELEASE}",
+                                color = colors.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                text = batteryPercent?.let { "$it% · $batteryStatus" }
+                                    ?: "$batteryStatus",
+                                color = when {
+                                    batteryPercent != null && batteryPercent <= 10 && !device.charging -> colors.error
+                                    batteryPercent != null && batteryPercent <= 20 && !device.charging -> Color(0xFFF3B94F)
+                                    else -> colors.onSurfaceVariant
+                                },
+                                fontSize = 12.sp,
+                            )
+                            if (device.batteryHealth != null && device.batteryHealth != "GOOD") {
+                                Text(device.batteryHealth, color = Color(0xFFF3B94F), fontSize = 11.sp)
+                            }
+                            if (device.powerSave) {
+                                Text(if (arabic) "موفر الطاقة نشط" else "Power saver active", color = Color(0xFFF3B94F), fontSize = 11.sp)
+                            }
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1f GB / %.1f GB", usedGb, totalGb),
+                                style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                                color = colors.onSurfaceVariant,
+                                fontSize = 12.sp,
+                            )
+                            val networkColor = when {
+                                !networkAvailable && networkLabel.contains("غير متصل") -> colors.error
+                                !networkAvailable -> Color(0xFFF3B94F)
+                                else -> Color(0xFF28D99A)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(networkLabel, color = networkColor, fontSize = 12.sp)
+                                    if (wifiNameNeedsPermission) {
+                                        Text(
+                                            if (arabic) "لقراءة اسم الشبكة يطلب أندرويد صلاحية الموقع ولن تستخدم لغير ذلك."
+                                            else "Android requires location permission to read the Wi-Fi name; it will not be used otherwise.",
+                                            color = colors.onSurfaceVariant,
+                                            fontSize = 10.5.sp,
+                                        )
+                                    }
+                                }
+                                if (wifiNameNeedsPermission) {
+                                    TextButton(onClick = {
+                                        val activity = context as? Activity
+                                        activity?.requestPermissions(
+                                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                                            1001,
+                                        )
+                                    }) {
+                                        Text(if (arabic) "إظهار الاسم" else "Show name", color = colors.primary, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+            }
+            for (dest in StitchDrawerDestination.entries) {
+                    item(dest.id) {
+                        StitchDrawerAccordionRow(
+                            label = if (arabic) dest.labelAr else dest.labelEn,
+                            glyph = when (dest) {
+                                StitchDrawerDestination.PROJECTS -> StitchIconGlyph.FOLDER
+                                StitchDrawerDestination.MCP_HUB -> StitchIconGlyph.HUB
+                                StitchDrawerDestination.SETTINGS -> StitchIconGlyph.SLIDERS
+                            },
+                            selected = dest == selectedDestination,
+                            expanded = false,
+                            onClick = { onSelectDestination(dest) },
+                        )
+                    }
             }
         }
-
-        Spacer(modifier = Modifier.weight(1f))
-        Text(
-            text = "Pocket OS & Coding Agent",
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-        )
+        Row(
+            modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                    text = if (arabic) "الإعدادات" else "Settings",
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+            )
+        }
     }
 }

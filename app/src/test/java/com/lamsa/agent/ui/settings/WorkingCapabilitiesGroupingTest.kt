@@ -14,24 +14,26 @@ class WorkingCapabilitiesGroupingTest {
     @Test
     fun `group definition covers every capability exactly once`() {
         val all = WorkingCapabilitiesModel.GROUPS.flatMap { it.second }
-        assertEquals(ExtendedCapability.entries.size, all.size)
-        assertEquals(ExtendedCapability.entries.toSet(), all.toSet())
+        val visible = ExtendedCapability.entries.filter { it != ExtendedCapability.AUTO_SYNC }
+        assertEquals(visible.size, all.size)
+        assertEquals(visible.toSet(), all.toSet())
     }
 
     @Test
     fun `grouped toggles keep every capability exactly once`() {
         val groups = WorkingCapabilitiesModel().groupedToggles(emptySet())
         val seen = groups.flatMap { it.toggles }.map { it.capability }
-        assertEquals(ExtendedCapability.entries.size, seen.size)
-        assertEquals(ExtendedCapability.entries.toSet(), seen.toSet())
+        val visible = ExtendedCapability.entries.filter { it != ExtendedCapability.AUTO_SYNC }
+        assertEquals(visible.size, seen.size)
+        assertEquals(visible.toSet(), seen.toSet())
     }
 
     @Test
-    fun `cloud and sync group holds drive and auto sync`() {
+    fun `cloud and sync group hides auto sync and holds drive`() {
         val groups = WorkingCapabilitiesModel().groupedToggles(emptySet())
         val cloud = groups.first { it.titleEn == "Cloud & sync" }
         assertEquals(
-            setOf(ExtendedCapability.GOOGLE_DRIVE_MCP, ExtendedCapability.AUTO_SYNC),
+            setOf(ExtendedCapability.GOOGLE_DRIVE_MCP),
             cloud.toggles.map { it.capability }.toSet(),
         )
     }
@@ -64,8 +66,11 @@ class WorkingCapabilitiesGroupingTest {
         val groups = model.groupedToggles(emptySet())
         val seen = groups.flatMap { it.toggles }.map { it.capability }
         assertTrue(ExtendedCapability.GOOGLE_DRIVE_MCP !in seen)
+        val visible = ExtendedCapability.entries.filter {
+            it != ExtendedCapability.GOOGLE_DRIVE_MCP && it != ExtendedCapability.AUTO_SYNC
+        }
         assertEquals(
-            setOf(ExtendedCapability.entries.toSet() - ExtendedCapability.GOOGLE_DRIVE_MCP),
+            setOf(visible.toSet()),
             setOf(seen.toSet()),
         )
         assertEquals("Needs Google Play services", model.hiddenCapabilities()[ExtendedCapability.GOOGLE_DRIVE_MCP])
@@ -82,11 +87,9 @@ class WorkingCapabilitiesGroupingTest {
     @Test
     fun `user enabled flag flows through grouping`() {
         val model = WorkingCapabilitiesModel()
-        val groups = model.groupedToggles(setOf(ExtendedCapability.AUTO_SYNC))
+        val groups = model.groupedToggles(setOf(ExtendedCapability.GOOGLE_DRIVE_MCP))
         val cloud = groups.first { it.titleEn == "Cloud & sync" }
-        val autoSync = cloud.toggles.first { it.capability == ExtendedCapability.AUTO_SYNC }
         val drive = cloud.toggles.first { it.capability == ExtendedCapability.GOOGLE_DRIVE_MCP }
-        assertTrue(autoSync.userEnabled)
-        assertTrue(!drive.userEnabled)
+        assertTrue(drive.userEnabled)
     }
 }

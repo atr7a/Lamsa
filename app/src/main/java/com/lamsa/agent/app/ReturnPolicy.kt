@@ -35,10 +35,10 @@ object ReturnPolicy {
      */
     fun needsFallback(launchedAt: Long, lastResumedAt: Long): Boolean = lastResumedAt < launchedAt
 
-    /** The fallback notification's text: "작업 끝 · " and the summary's first non-blank line, shortened. */
+
     fun fallbackText(summary: String?): String {
-        val line = summary?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: tr("Done", "완료")
+        val line = summary?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: tr("Done")
         val short = if (line.length > FALLBACK_MAX_CHARS) line.take(FALLBACK_MAX_CHARS - 1).trimEnd() + "…" else line
-        return tr("Task finished · $short", "작업 끝 · $short")
+        return tr("Task finished · $short")
     }
 }

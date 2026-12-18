@@ -138,6 +138,8 @@ private fun DomainEventRow(event: LiveToolBadgeEvent) {
         ToolBadgeStatus.SUCCEEDED -> c.success
         ToolBadgeStatus.BLOCKED -> Color(0xFFD97706)
         ToolBadgeStatus.FAILED -> c.danger
+        ToolBadgeStatus.CANCELLED -> c.textSub
+        ToolBadgeStatus.DECLINED -> Color(0xFFF3B94F)
     }
     Row(
         Modifier.fillMaxWidth(),

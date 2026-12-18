@@ -9,18 +9,18 @@ import java.math.BigDecimal
  * spending.
  */
 object JudgmentCheck {
-    /** A number standing alone (not part of a longer one), with an optional Korean 만/천 multiplier after it. */
-    private val NUMBER = Regex("""(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,]|\.\d)\s*(만|천)?""")
+    /** A number standing alone (not part of a longer one), optionally followed by an English or Arabic magnitude. */
+    private val NUMBER = Regex("""(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,]|\.\d)\s*(million|thousand|m|k|مليون|ألف)?""", RegexOption.IGNORE_CASE)
 
-    /** Whether [text] shows [amountMinor] in [currency]: "4,500", "4500원", "10만 원", "1.2만", "$12.50", "USD 12.50". */
+
     fun amountAppears(amountMinor: Long, currency: String, text: String): Boolean {
         val digits = Money.minorDigits(currency)
         return NUMBER.findAll(text).any { m ->
             val whole = m.groupValues[1].replace(",", "")
             val value = BigDecimal(whole + m.groupValues[2])
-            val factor = when (m.groupValues[3]) {
-                "만" -> BigDecimal(10_000)
-                "천" -> BigDecimal(1_000)
+            val factor = when (m.groupValues[3].lowercase()) {
+                "million", "m", "مليون" -> BigDecimal(1_000_000)
+                "thousand", "k", "ألف" -> BigDecimal(1_000)
                 else -> BigDecimal.ONE
             }
             val minor = runCatching { value.multiply(factor).movePointRight(digits).longValueExact() }.getOrNull()

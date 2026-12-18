@@ -71,7 +71,7 @@ jobs:
   build:
     name: Signed Release
     needs: release_guard
-    if: needs.release_guard.outputs.should_release == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: needs.release_guard.outputs.should_release == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.check_only == true))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -142,8 +142,8 @@ jobs:
               echo "::error::Pushed tag '$pushed_tag' does not match app version '$tag'. Update versionName before tagging."
               exit 1
             fi
-          elif [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Release must run from main or an approved v* version tag."
+          elif [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$CHECK_ONLY" != true ]; then
+            echo "::error::A non-main build is allowed only as a manual check-only run."
             exit 1
           fi
           if [ -z "$version" ] || [ -z "$version_code" ] || [ -z "$application_id" ]; then

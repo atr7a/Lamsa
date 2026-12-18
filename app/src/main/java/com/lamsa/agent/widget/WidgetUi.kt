@@ -196,25 +196,24 @@ object WidgetText {
         if (at <= 0L) return ""
         val d = (now - at).coerceAtLeast(0L)
         return when {
-            d < MINUTE -> tr("Just now", "방금")
-            d < 60 * MINUTE -> tr("${d / MINUTE} min ago", "${d / MINUTE}분 전")
-            d < 24 * 60 * MINUTE -> tr("${d / (60 * MINUTE)} h ago", "${d / (60 * MINUTE)}시간 전")
+            d < MINUTE -> tr("Just now")
+            d < 60 * MINUTE -> tr("${d / MINUTE} min ago")
+            d < 24 * 60 * MINUTE -> tr("${d / (60 * MINUTE)} h ago")
             else -> Instant.ofEpochMilli(at).atZone(zone).let { "%d/%d %02d:%02d".format(it.monthValue, it.dayOfMonth, it.hour, it.minute) }
         }
     }
 
     /** The greeting over the brief: by the hour. */
     fun greeting(hour: Int): String = when (hour) {
-        in 5..10 -> tr("Good morning", "좋은 아침이에요")
-        in 11..16 -> tr("Good afternoon", "좋은 오후예요")
-        in 17..21 -> tr("Good evening", "좋은 저녁이에요")
-        else -> tr("Tonight", "오늘 밤")
+        in 5..10 -> tr("Good morning")
+        in 11..16 -> tr("Good afternoon")
+        in 17..21 -> tr("Good evening")
+        else -> tr("Tonight")
     }
 
-    /** The brief's date line: "11월 11일 화" or "Tue, Nov 11". */
+
     fun date(now: ZonedDateTime): String = when {
         Lang.arabic -> now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE، d MMMM", Lang.locale))
-        Lang.korean -> "${now.monthValue}월 ${now.dayOfMonth}일 ${now.dayOfWeek.getDisplayName(FormatStyle.SHORT, Locale.ENGLISH)}"
         else -> "${now.dayOfWeek.getDisplayName(FormatStyle.SHORT, Locale.ENGLISH)}, ${now.month.getDisplayName(FormatStyle.SHORT, Locale.ENGLISH)} ${now.dayOfMonth}"
     }
 

@@ -131,11 +131,11 @@ object CardJson {
         is ParcelCard -> "Parcel: ${card.stage()?.wire ?: "?"}" +
             (card.tracking?.takeIf { TRACKING.matches(it) }?.let { " $it" } ?: "") +
             (if (card.events.isEmpty()) "" else ", ${card.events.size} steps " + card.events.mapNotNull { it.at.takeIf { a -> CLOCK.matches(a) } }.joinToString(" "))
-        is PermissionCard -> tr("Permission card: ${card.label} [Allow permission]", "권한 요청 카드: ${card.label} [권한 허용]")
+        is PermissionCard -> tr("Permission card: ${card.label} [Allow permission]")
         is RoutineCard -> card.parsed()?.let { r ->
-            tr("Routine preview '${r.title}': ", "루틴 미리보기 '${r.title}': ") + "${com.lamsa.agent.routine.RoutineText.whenText(r.trigger)} → " +
-                com.lamsa.agent.routine.RoutineText.steps(r.action).joinToString(", ") { it.text } + " [${tr("Save routine", "루틴 저장")}]"
-        } ?: tr("Routine preview", "루틴 미리보기")
+            tr("Routine preview '${r.title}': ") + "${com.lamsa.agent.routine.RoutineText.whenText(r.trigger)} → " +
+                com.lamsa.agent.routine.RoutineText.steps(r.action).joinToString(", ") { it.text } + " [${tr("Save routine")}]"
+        } ?: tr("Routine preview")
     }
 
     private val CLOCK = Regex("""(\d{2}/\d{2} )?\d{1,2}:\d{2}""")

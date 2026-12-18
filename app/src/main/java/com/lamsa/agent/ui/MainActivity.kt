@@ -70,6 +70,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -373,7 +374,7 @@ private fun AppRoot(
                 // A password, card or ID number: say why it was not kept.
                 Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
-                Toast.makeText(context, tr("Couldn't change the memory", "기억을 바꾸지 못했어요"), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Couldn't change the memory"), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -413,6 +414,8 @@ private fun AppRoot(
     }
 
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
+    val screenStateHolder = rememberSaveableStateHolder()
+    val drawerStateHolder = rememberSaveableStateHolder()
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     // WP-7 sidebar projects: "+ New Project" dialog state and the SAF folder pickers.
     var showNewProject by remember { mutableStateOf(false) }
@@ -528,7 +531,7 @@ private fun AppRoot(
         }
     }
     val connectorsSummary = (listOfNotNull("Google".takeIf { connectorGoogle?.connected == true }) + connectorServers.filter { it.enabled }.map { it.name })
-        .takeIf { it.isNotEmpty() }?.joinToString(" · ", postfix = tr(" connected", " 연결됨")).orEmpty()
+        .takeIf { it.isNotEmpty() }?.joinToString(" · ", postfix = tr(" connected")).orEmpty()
 
     val model by settings.model.collectAsState(SettingsStore.DEFAULT_MODEL)
     val modelAuto by settings.modelAuto.collectAsState(true)
@@ -571,7 +574,7 @@ private fun AppRoot(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            shown.copy(listError = tr("Couldn't load the model list: ", "모델 목록을 불러오지 못했어요: ") + (e.message ?: e.javaClass.simpleName).take(120))
+            shown.copy(listError = tr("Couldn't load the model list: ") + (e.message ?: e.javaClass.simpleName).take(120))
         }
     }
     val webSearch by settings.webSearch.collectAsState(true)
@@ -603,7 +606,7 @@ private fun AppRoot(
     val posture = rememberPosture()
     val multiWindow = rememberMultiWindow()
     val onResultAction = rememberCardActionRunner { text ->
-        if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+        if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes"), Toast.LENGTH_SHORT).show()
     }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -664,7 +667,7 @@ private fun AppRoot(
         }
         if (!started) {
             if (p.typed) ConversationDrafts.state(vm.current.value).value = TextFieldValue(p.text)
-            Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("You can do that when the current task finishes"), Toast.LENGTH_SHORT).show()
         }
     }
     // The picker and import scope survive even when a fold layout temporarily has no chat pane.
@@ -797,106 +800,110 @@ private fun AppRoot(
     }
 
         @Composable
-        fun drawer(modifier: Modifier) = DrawerContent(
-            conversations = conversations,
-            current = current,
-            accountLine = account.summary,
-            theme = theme,
-            onSetTheme = { mode -> scope.launch { settings.setThemeMode(mode) } },
-            onNewChat = {
-                vm.newChat()
-                scope.launch { drawerState.close() }
-            },
-            onSelect = {
-                vm.select(it)
-                scope.launch { drawerState.close() }
-            },
-            onDelete = { vm.delete(it) },
-            onSettings = {
-                screen = Screen.SETTINGS
-                scope.launch { drawerState.close() }
-            },
-            onSkills = {
-                screen = Screen.SKILLS
-                scope.launch { drawerState.close() }
-            },
-            modifier = modifier,
-            onRoutines = {
-                screen = Screen.ROUTINES
-                scope.launch { drawerState.close() }
-            },
-            routinesOn = routineList.count { it.enabled },
-            onWorkspace = {
-                screen = Screen.WORKSPACE
-                scope.launch { drawerState.close() }
-            },
-            onNewProject = {
-                editingProject = null
-                showNewProject = true
-            },
-            onOpenProject = {
-                screen = Screen.WORKSPACE
-                scope.launch { drawerState.close() }
-            },
-            onEditProject = { proj ->
-                editingProject = proj
-                showNewProject = true
-            },
-            onStartChatInProject = { proj ->
-                scope.launch {
-                    val newId = AppGraph.chats.createConversation(proj.name)
-                    AppGraph.chats.setProject(newId, proj.id)
-                    if (proj.path.isNotBlank()) {
-                        if (proj.kind == com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX) {
-                            AppGraph.chatBindings.bindPosix(newId, proj.path)
-                        } else {
-                            runCatching { AppGraph.chatBindings.bindFolder(newId, android.net.Uri.parse(proj.path)) }
+        fun drawer(modifier: Modifier) = drawerStateHolder.SaveableStateProvider("drawer") {
+            DrawerContent(
+                conversations = conversations,
+                current = current,
+                accountLine = account.summary,
+                theme = theme,
+                onSetTheme = { mode -> scope.launch { settings.setThemeMode(mode) } },
+                onNewChat = {
+                    vm.newChat()
+                    scope.launch { drawerState.close() }
+                },
+                onSelect = {
+                    vm.select(it)
+                    scope.launch { drawerState.close() }
+                },
+                onDelete = { vm.delete(it) },
+                onSettings = {
+                    screen = Screen.SETTINGS
+                    scope.launch { drawerState.close() }
+                },
+                onSkills = {
+                    screen = Screen.SKILLS
+                    scope.launch { drawerState.close() }
+                },
+                modifier = modifier,
+                onRoutines = {
+                    screen = Screen.ROUTINES
+                    scope.launch { drawerState.close() }
+                },
+                routinesOn = routineList.count { it.enabled },
+                onWorkspace = {
+                    screen = Screen.WORKSPACE
+                    scope.launch { drawerState.close() }
+                },
+                onNewProject = {
+                    editingProject = null
+                    showNewProject = true
+                },
+                onOpenProject = {
+                    screen = Screen.WORKSPACE
+                    scope.launch { drawerState.close() }
+                },
+                onEditProject = { proj ->
+                    editingProject = proj
+                    showNewProject = true
+                },
+                onStartChatInProject = { proj ->
+                    scope.launch {
+                        val newId = AppGraph.chats.createConversation(proj.name)
+                        AppGraph.chats.setProject(newId, proj.id)
+                        if (proj.path.isNotBlank()) {
+                            if (proj.kind == com.lamsa.agent.workspace.ProjectRegistry.KIND_POSIX) {
+                                AppGraph.chatBindings.bindPosix(newId, proj.path)
+                            } else {
+                                runCatching { AppGraph.chatBindings.bindFolder(newId, android.net.Uri.parse(proj.path)) }
+                            }
                         }
+                        vm.select(newId)
+                        drawerState.close()
                     }
-                    vm.select(newId)
-                    drawerState.close()
-                }
-            },
-            onPickWorkspaceFolder = { workspaceFolderPicker.launch(null) },
-            onRenameChat = { id, title -> vm.rename(id, title) },
-            onPinChat = { id, pinned -> vm.setPinned(id, pinned) },
-            onCustomizeChat = { id, cardHex, badgeHex -> vm.setCustomization(id, cardHex, badgeHex) },
-            onAssignChatProject = { id, projId -> vm.setProject(id, projId) },
-            projectsRefreshKey = projectsRefreshKey,
-        )
+                },
+                onPickWorkspaceFolder = { workspaceFolderPicker.launch(null) },
+                onRenameChat = { id, title -> vm.rename(id, title) },
+                onPinChat = { id, pinned -> vm.setPinned(id, pinned) },
+                onCustomizeChat = { id, cardHex, badgeHex -> vm.setCustomization(id, cardHex, badgeHex) },
+                onAssignChatProject = { id, projId -> vm.setProject(id, projId) },
+                projectsRefreshKey = projectsRefreshKey,
+            )
+        }
 
         @Composable
-        fun settingsPane(modifier: Modifier) = SettingsScreen(
-            settings = settings,
-            http = AppGraph.http,
-            account = account,
-            model = model,
-            fast = fast,
-            effort = effort,
-            theme = theme,
-            resumeTick = resumeTick,
-            webSearch = webSearch,
-            memory = MemorySettings(memoryOn, autoRemember, memories?.size ?: 0, personalization),
-            onAccountChanged = { accountVersion++ },
-            onOpenModelSheet = { sheetOpen = true },
-            onOpenUsage = { screen = Screen.USAGE },
-            onOpenMemory = { openMemory(Screen.SETTINGS) },
-            onDeleteAll = {
-                // The chat leaves the deleted conversation and any run stops; FullWipe deletes everything else
-                // (and the conversations again, in case the screen's own delete raced a new one).
-                // The run is stopped and waited for first, and the wipe runs in the process scope (AppGraph.wipeAll).
-                vm.newChat()
-                com.lamsa.agent.app.FullWipe.resultText(AppGraph.wipeAll(context))
-            },
-            onBack = { screen = Screen.CHAT },
-            modifier = modifier,
-            onOpenConnectors = { screen = Screen.CONNECTORS },
-            connectorsSummary = connectorsSummary,
-            onOpenDigest = { openDigest(Screen.SETTINGS) },
-            onOpenNudges = { screen = Screen.NUDGES },
-            onExport = { com.lamsa.agent.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
-            countExpired = { days -> AppGraph.expiredConversations(days) },
-        )
+        fun settingsPane(modifier: Modifier) = screenStateHolder.SaveableStateProvider("settings") {
+            SettingsScreen(
+                settings = settings,
+                http = AppGraph.http,
+                account = account,
+                model = model,
+                fast = fast,
+                effort = effort,
+                theme = theme,
+                resumeTick = resumeTick,
+                webSearch = webSearch,
+                memory = MemorySettings(memoryOn, autoRemember, memories?.size ?: 0, personalization),
+                onAccountChanged = { accountVersion++ },
+                onOpenModelSheet = { sheetOpen = true },
+                onOpenUsage = { screen = Screen.USAGE },
+                onOpenMemory = { openMemory(Screen.SETTINGS) },
+                onDeleteAll = {
+                    // The chat leaves the deleted conversation and any run stops; FullWipe deletes everything else
+                    // (and the conversations again, in case the screen's own delete raced a new one).
+                    // The run is stopped and waited for first, and the wipe runs in the process scope (AppGraph.wipeAll).
+                    vm.newChat()
+                    com.lamsa.agent.app.FullWipe.resultText(AppGraph.wipeAll(context))
+                },
+                onBack = { screen = Screen.CHAT },
+                modifier = modifier,
+                onOpenConnectors = { screen = Screen.CONNECTORS },
+                connectorsSummary = connectorsSummary,
+                onOpenDigest = { openDigest(Screen.SETTINGS) },
+                onOpenNudges = { screen = Screen.NUDGES },
+                onExport = { com.lamsa.agent.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
+                countExpired = { days -> AppGraph.expiredConversations(days) },
+            )
+        }
 
         when (screen) {
             Screen.SKILLS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
@@ -915,11 +922,11 @@ private fun AppRoot(
                     onBack = { screen = Screen.CHAT },
                     // The sentence goes to a new chat, where make_routine shows the preview card to save.
                     onMakeFromSentence = { text ->
-                        val started = vm.startTyped(tr("Make a routine: $text", "루틴 만들어줘: $text"))
+                        val started = vm.startTyped(tr("Make a routine: $text"))
                         if (started) {
                             screen = Screen.CHAT
                         } else {
-                            Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, tr("You can do that when the current task finishes"), Toast.LENGTH_SHORT).show()
                         }
                         started
                     },
@@ -1040,7 +1047,7 @@ private fun AppRoot(
                         runningHere = runningHere,
                         liveSteps = liveSteps,
                         onVoice = { spoken ->
-                            if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes", "다른 대화의 작업이 끝나면 말할 수 있어요"), Toast.LENGTH_SHORT).show()
+                            if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes"), Toast.LENGTH_SHORT).show()
                         },
                         onStop = { vm.stop() },
                         modifier = Modifier.fillMaxSize().windowInsetsPadding(topInsets),

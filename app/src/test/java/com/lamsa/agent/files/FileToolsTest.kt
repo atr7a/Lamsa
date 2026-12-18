@@ -90,10 +90,10 @@ class FileToolsTest {
         file("Download/.pending-1-d.jpg")
         file("Download/keep/e.jpg")
         File(root, "Download/album.jpg").mkdirs()
-        val r = tools.moveMatching("Download", listOf("*.jpg"), "Download/사진")
-        assertEquals("moved 2 of 2 to Download/사진", r)
-        assertTrue(File(root, "Download/사진/a.jpg").isFile)
-        assertTrue(File(root, "Download/사진/B.JPG").isFile)
+        val r = tools.moveMatching("Download", listOf("*.jpg"), "Download/Pictures")
+        assertEquals("moved 2 of 2 to Download/Pictures", r)
+        assertTrue(File(root, "Download/Pictures/a.jpg").isFile)
+        assertTrue(File(root, "Download/Pictures/B.JPG").isFile)
         assertFalse(File(root, "Download/a.jpg").exists())
         assertTrue(File(root, "Download/c.pdf").isFile)
         assertTrue(File(root, "Download/.pending-1-d.jpg").isFile)
@@ -110,37 +110,37 @@ class FileToolsTest {
 
     @Test fun moveMatchingHandlesHundredsInOneCall() {
         repeat(500) { file("Download/f$it.pdf") }
-        assertEquals("moved 500 of 500 to Download/문서", tools.moveMatching("Download", listOf("*.pdf"), "Download/문서"))
-        assertEquals(500, File(root, "Download/문서").list()!!.size)
+        assertEquals("moved 500 of 500 to Download/Documents", tools.moveMatching("Download", listOf("*.pdf"), "Download/Documents"))
+        assertEquals(500, File(root, "Download/Documents").list()!!.size)
     }
 
     @Test fun moveMatchingNeverOverwritesATakenName() {
         file("Download/a.jpg", "new")
-        file("Download/사진/a.jpg", "old")
-        val r = tools.moveMatching("Download", listOf("*.jpg"), "Download/사진")
-        assertEquals("moved 1 of 1 to Download/사진\nkept both under a new name: 1", r)
-        assertEquals("old", File(root, "Download/사진/a.jpg").readText())
-        assertEquals("new", File(root, "Download/사진/a (2).jpg").readText())
+        file("Download/Pictures/a.jpg", "old")
+        val r = tools.moveMatching("Download", listOf("*.jpg"), "Download/Pictures")
+        assertEquals("moved 1 of 1 to Download/Pictures\nkept both under a new name: 1", r)
+        assertEquals("old", File(root, "Download/Pictures/a.jpg").readText())
+        assertEquals("new", File(root, "Download/Pictures/a (2).jpg").readText())
     }
 
     @Test fun moveMatchingKeepsGoingPastAFailure() {
         // A taken 255-character name cannot grow a " (2)", so that one file fails on any file system.
         val long = "x".repeat(251) + ".jpg"
         file("Download/$long", "new")
-        file("Download/사진/$long", "old")
+        file("Download/Pictures/$long", "old")
         file("Download/z.jpg")
-        val lines = tools.moveMatching("Download", listOf("*.jpg"), "Download/사진").lines()
-        assertEquals("moved 1 of 2 to Download/사진", lines[0])
+        val lines = tools.moveMatching("Download", listOf("*.jpg"), "Download/Pictures").lines()
+        assertEquals("moved 1 of 2 to Download/Pictures", lines[0])
         assertTrue(lines.toString(), lines.last().startsWith("failed: $long"))
-        assertTrue(File(root, "Download/사진/z.jpg").isFile)
+        assertTrue(File(root, "Download/Pictures/z.jpg").isFile)
         assertEquals("new", File(root, "Download/$long").readText())
-        assertEquals("old", File(root, "Download/사진/$long").readText())
+        assertEquals("old", File(root, "Download/Pictures/$long").readText())
     }
 
     @Test fun moveMatchingSaysWhenNothingMatched() {
         file("Download/a.txt")
-        assertEquals("moved 0: nothing matched in Download", tools.moveMatching("Download", listOf("*.jpg"), "Download/사진"))
-        assertFalse(File(root, "Download/사진").exists())
+        assertEquals("moved 0: nothing matched in Download", tools.moveMatching("Download", listOf("*.jpg"), "Download/Pictures"))
+        assertFalse(File(root, "Download/Pictures").exists())
     }
 
     @Test fun moveMatchingRefusesBadFolders() {

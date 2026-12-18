@@ -35,22 +35,22 @@ enum class ReasoningEffort { LOW, MEDIUM, HIGH }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Settings "측면 버튼 길게 누르기": suggestions for the screen underneath, or only the input. */
+
 enum class AssistAction { SUGGEST, TYPE }
 
-/** Settings "조작 속도": every settle wait of the agent is multiplied by [waitScale]. */
+
 enum class ControlSpeed(val waitScale: Double) { FAST(0.7), NORMAL(1.0), SLOW(1.4) }
 
-/** Settings "글자 크기": multiplies the system font scale inside the app. */
+
 enum class FontSize(val scale: Float) { DEFAULT(1f), LARGE(1.15f), LARGEST(1.3f) }
 
-/** Settings "펼친 화면에서": the result pane beside the chat, or the chat alone. */
+
 enum class UnfoldedLayout { SIDE_BY_SIDE, CHAT_ONLY }
 
-/** Settings "모델에 보내는 화면 내용": the screen tree and screenshots, or the tree (text) only. */
+
 enum class ScreenContent { ALL, TEXT_ONLY }
 
-/** Settings "음성으로 말하기": the speech recognizer's language; [tag] null = the system's. */
+
 enum class VoiceLanguage(val tag: String?) { ENGLISH("en-US"), ARABIC("ar-DZ"), SYSTEM(null) }
 
 /**
@@ -194,13 +194,13 @@ class SettingsStore internal constructor(
         if (name == KEY_API) setApiKey(v) else writeSecret(name, v.trim().ifEmpty { null })
     }
 
-    /** Board Memory "기억 끄기": memories are neither put into the prompt nor saved; on by default. */
+
     val memoryEnabled: Flow<Boolean> = store.data.map { it[MEMORY_ON] ?: true }
 
-    /** Settings "대화에서 자동으로 기억": the prompt asks the model to remember new facts; on by default. */
+
     val autoRemember: Flow<Boolean> = store.data.map { it[AUTO_REMEMBER] ?: true }
 
-    /** Settings "말투와 호칭" and "나에 대해 알려주기". */
+
     val personalization: Flow<Personalization> = store.data.map { prefs ->
         Personalization(
             callName = prefs[CALL_NAME] ?: "",
@@ -214,7 +214,7 @@ class SettingsStore internal constructor(
         prefs[THEME]?.let { s -> ThemeMode.entries.firstOrNull { it.name == s } } ?: ThemeMode.SYSTEM
     }
 
-    /** Settings "대화 기록 보관": days to keep a conversation after its last message; 0 = forever (the default). */
+
     val retentionDays: Flow<Int> = store.data.map { prefs -> prefs[RETENTION]?.takeIf { it in RETENTION_OPTIONS } ?: 0 }
 
     /**
@@ -227,13 +227,13 @@ class SettingsStore internal constructor(
      */
     val riskJudge: Flow<Boolean> = store.data.map { it[RISK_JUDGE] ?: true }
 
-    /** Settings "알림 내용 분석": notification text goes to the model to sort payments, parcels and replies (on by default). */
+
     val understandNotifications: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTIFICATIONS] ?: true }
 
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], AssistAction.SUGGEST) }
     val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
 
-    /** Settings "오늘 요약 받기": minute of the day for the daily digest notification; -1 = off. */
+
     val summaryMinute: Flow<Int> = store.data.map { prefs -> prefs[SUMMARY_MINUTE]?.takeIf { it in -1 until DAY_MINUTES } ?: DEFAULT_SUMMARY_MINUTE }
 
     val quietHours: Flow<QuietHours> = store.data.map { prefs ->
@@ -248,7 +248,7 @@ class SettingsStore internal constructor(
     val unfoldedLayout: Flow<UnfoldedLayout> = store.data.map { prefs -> enumOf(prefs[UNFOLDED], UnfoldedLayout.SIDE_BY_SIDE) }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
 
-    /** Settings "답 소리 내어 읽기": replies are read aloud when a run ends; off by default. */
+
     val readAloud: Flow<Boolean> = store.data.map { it[READ_ALOUD] ?: false }
     val screenContent: Flow<ScreenContent> = store.data.map { prefs -> enumOf(prefs[SCREEN_CONTENT], ScreenContent.ALL) }
 
@@ -499,7 +499,7 @@ class SettingsStore internal constructor(
         }
     }
 
-    /** "자동": no model is kept, so the newest of the default's family is used (see [ModelUpgrade]). */
+
     suspend fun setModelAuto() {
         store.edit { prefs ->
             val mode = modeOf(prefs)
@@ -665,7 +665,7 @@ class SettingsStore internal constructor(
         const val DEFAULT_FAST_MODE = true
         /** Dictation follows the device language until the user picks one. */
         val DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.ENGLISH
-        /** The lighter preset routines use when "루틴은 가벼운 모델로" is on. */
+
         const val ROUTINE_LIGHT_MODEL = "gpt-6-luna"
         /** The fast helper's model: quick, with a large quota. */
         const val HELPER_MODEL = ROUTINE_LIGHT_MODEL
@@ -734,7 +734,7 @@ class SettingsStore internal constructor(
         private val ABOUT_ME = stringPreferencesKey("about_me")
         private val ACTIVE_WORKSPACE = stringPreferencesKey("active_workspace")
 
-        /** "대화 기록 보관" choices in days; 0 = forever. */
+
         val RETENTION_OPTIONS = listOf(30, 90, 365, 0)
         // 20:00, an hour before the DELIVERY nudge's 21:00 spending total, so the two never arrive together.
         const val DEFAULT_SUMMARY_MINUTE = 20 * 60

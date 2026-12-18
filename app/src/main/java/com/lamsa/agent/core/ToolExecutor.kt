@@ -38,9 +38,9 @@ data class ToolResult(
     val stayInApp: Boolean = false,
     /** finish's success (default true); false when the model reported the task could not be done. */
     val finishedOk: Boolean = true,
-    /** A memory remember saved; the reply shows "기억했어요 · <text> [취소]" for it. */
+
     val remembered: MemoryRef? = null,
-    /** A memory forget removed; the reply shows "잊었어요 · <text> [되돌리기]" for it. */
+
     val forgotten: ForgottenMemory? = null,
 )
 
@@ -76,7 +76,7 @@ class ToolExecutor(
      * DELETE asks unless the user asked for that deletion ([deleteSkips]).
      */
     confirmSend: Boolean = true,
-    /** Settings "모델에 보내는 화면 내용: 글자만": false keeps screenshots out of the run (the screen tree still goes). */
+
     private val screenshots: Boolean = true,
     /**
      * An earlier run of this conversation read third-party text (ChatRepository.thirdPartySeen): its
@@ -88,7 +88,7 @@ class ToolExecutor(
     val fixedSend: FixedSend? = null,
     /** The app context, for modules that read the phone themselves (see [ToolDeps.context]); null in unit tests. */
     appContext: android.content.Context? = null,
-    /** Settings "AI 안전 검사": the acting model's inline risk declaration counts (see [RiskJudge]); false = keywords only. */
+
     private val inlineRisk: Boolean = false,
     /** Zero-Placebo capability enforcer tied to live SettingsStore switches. */
     private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
@@ -448,7 +448,7 @@ class ToolExecutor(
                 if (gated == Gate.DENIED) return null
                 if (args.bool("submit") == true && !userAuthorized(args, now, index, text) &&
                     gated != Gate.CONFIRMED_SEND && !isSearchField(node) &&
-                    !confirmOnScreen(now, RiskCategory.SEND, tr("Type and send: \"${preview(text, SEND_PREVIEW_CHARS)}\"", "입력 후 전송: \"${preview(text, SEND_PREVIEW_CHARS)}\""))
+                    !confirmOnScreen(now, RiskCategory.SEND, tr("Type and send: \"${preview(text, SEND_PREVIEW_CHARS)}\""))
                 ) {
                     return null
                 }

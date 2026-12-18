@@ -92,7 +92,7 @@ class UsageStore(context: Context, private val zone: () -> ZoneId = { ZoneId.sys
         _version.update { it + 1 }
     }
 
-    /** Settings "모든 데이터 지우기": the daily request counts go. */
+
     suspend fun clear() {
         withContext(Dispatchers.IO) {
             writeLock.withLock {

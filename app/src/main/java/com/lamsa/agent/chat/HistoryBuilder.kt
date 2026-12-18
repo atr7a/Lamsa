@@ -2,6 +2,7 @@ package com.lamsa.agent.chat
 
 import com.lamsa.agent.cards.CardJson
 import com.lamsa.agent.model.InputItem
+import com.lamsa.agent.policy.UntrustedDataEnvelope
 
 /**
  * Turns stored chat messages into model input, keeping the newest messages that fit a character budget.
@@ -89,7 +90,8 @@ object HistoryBuilder {
     }
 
     private fun withSteps(message: ChatMessage): String {
-        val sb = StringBuilder(message.text)
+        val text = UntrustedDataEnvelope.sanitizeAssistantOutput(message.text)
+        val sb = StringBuilder(text)
         if (message.steps.isNotEmpty()) {
             val summary = message.steps.takeLast(MAX_STEPS).joinToString("; ") { it.text }
             sb.append("\n(Steps taken: ").append(summary).append(')')

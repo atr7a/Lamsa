@@ -29,7 +29,7 @@ class ContactsTool(private val source: ContactsSource) {
             // Revoked between the check and the read.
             return PhoneReply.PermissionNeeded(LABEL, PERMISSIONS)
         }
-        if (hits.isEmpty()) return PhoneReply.Ok("결과 없음: '$query' 이름의 연락처가 없어요.")
+        if (hits.isEmpty()) return PhoneReply.Ok("No contacts named '$query' were found.")
         return PhoneReply.Ok(
             buildJsonArray {
                 for (c in hits.take(MAX)) {
@@ -46,7 +46,7 @@ class ContactsTool(private val source: ContactsSource) {
     }
 
     companion object {
-        val LABEL get() = tr("Contacts", "연락처")
+        val LABEL get() = tr("Contacts")
         val PERMISSIONS = listOf("android.permission.READ_CONTACTS")
         const val MAX = 10
         private const val MAX_EACH = 5

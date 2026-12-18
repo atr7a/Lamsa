@@ -53,9 +53,9 @@ class CallLogTool(private val source: CallLogSource, private val now: () -> Zone
             // Revoked between the check and the read.
             return PhoneReply.PermissionNeeded(LABEL, PERMISSIONS)
         } catch (e: RuntimeException) {
-            return PhoneReply.Failed("통화 기록을 읽지 못했어요")
+            return PhoneReply.Failed("Could not read the call history.")
         }
-        if (calls.isEmpty()) return PhoneReply.Ok("결과 없음: 최근 ${back}일 동안 ${EMPTY.getValue(wanted)} 없어요.")
+        if (calls.isEmpty()) return PhoneReply.Ok("No ${EMPTY.getValue(wanted)} in the last $back days.")
         return PhoneReply.Ok(
             buildJsonArray {
                 for (c in calls.take(max)) {
@@ -74,7 +74,7 @@ class CallLogTool(private val source: CallLogSource, private val now: () -> Zone
     }
 
     companion object {
-        val LABEL get() = tr("Call history", "통화 기록")
+        val LABEL get() = tr("Call history")
         val PERMISSIONS = listOf("android.permission.READ_CALL_LOG")
         const val DEFAULT_LIMIT = 10
         const val MAX_LIMIT = 30
@@ -82,7 +82,7 @@ class CallLogTool(private val source: CallLogSource, private val now: () -> Zone
         const val MAX_DAYS = 90
 
         /** What the model reads in place of a number the caller hid. */
-        const val HIDDEN = "발신번호 표시제한"
+        const val HIDDEN = "Private number"
         private const val ALL = "all"
         private const val MAX_NAME = 60
         private const val MAX_NUMBER = 32
@@ -96,7 +96,7 @@ class CallLogTool(private val source: CallLogSource, private val now: () -> Zone
             "incoming" to setOf(CallKind.INCOMING, CallKind.MISSED, CallKind.REJECTED, CallKind.BLOCKED, CallKind.VOICEMAIL),
             "outgoing" to setOf(CallKind.OUTGOING),
         )
-        private val EMPTY = mapOf(ALL to "통화 기록이", "missed" to "부재중 전화가", "incoming" to "걸려 온 전화가", "outgoing" to "건 전화가")
+        private val EMPTY = mapOf(ALL to "calls", "missed" to "missed calls", "incoming" to "incoming calls", "outgoing" to "outgoing calls")
         private val AT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 
         /**

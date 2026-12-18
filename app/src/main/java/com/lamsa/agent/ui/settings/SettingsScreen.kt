@@ -108,9 +108,11 @@ import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import com.lamsa.agent.service.PhoneUseAccessibilityService
 
 /** Who the app talks to the model as. */
 data class AccountInfo(
@@ -143,7 +145,7 @@ data class AccountInfo(
 val THEME_OPTIONS get() = listOf(ThemeMode.SYSTEM to tr("Follow system", "حسب النظام"), ThemeMode.LIGHT to tr("Light", "فاتح"), ThemeMode.DARK to tr("Dark", "داكن"))
 
 /** Language choices: Arabic, English, or the system locale (the default). */
-val LANGUAGE_OPTIONS get() = listOf("ar" to tr("العربية", "العربية"), "en" to "English", "system" to tr("System language", "لغة النظام"))
+val LANGUAGE_OPTIONS get() = listOf("ar" to tr("Arabic", "العربية"), "en" to "English", "system" to tr("System language", "لغة النظام"))
 
 /** The language choice key matching the current [Lang] state. */
 val currentLanguageKey: String
@@ -198,11 +200,20 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var permissions by remember { mutableStateOf(Permissions.check(context)) }
-    var mediaEngineStatus by remember { mutableStateOf("Checking media engine…") }
+    var mediaEngineStatus by remember { mutableStateOf(tr("Checking media engine…", "جارٍ فحص محرك الوسائط…")) }
+    var ytDlpAvailable by remember { mutableStateOf(false) }
     var updatingMediaEngine by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
         permissions = Permissions.check(context)
-        mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
+        mediaEngineStatus = withContext(Dispatchers.IO) {
+            ytDlpAvailable = MediaDownloadTool.ytDlpAvailable()
+            MediaDownloadTool.engineStatus(context)
+        }
+    }
+    LaunchedEffect(context) {
+        PhoneUseAccessibilityService.connected.collect {
+            permissions = Permissions.check(context)
+        }
     }
     var themeDialog by remember { mutableStateOf(false) }
     var langDialog by remember { mutableStateOf(false) }
@@ -279,12 +290,13 @@ fun SettingsScreen(
     val appearanceScroll = rememberScrollState()
     val privacyScroll = rememberScrollState()
     val advancedScroll = rememberScrollState()
+    val hubScroll = rememberScrollState()
     if (page != null) BackHandler { page = null }
     val modelsSummary = when (account.mode) {
         AuthMode.CHATGPT -> if (account.chatGptSignedIn) tr("Signed in") else tr("Not signed in")
         else -> if (account.hasApiKey) tr("Key saved") else tr("No key yet")
     }
-    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered") else tr("Off · ${memory.count} things remembered")
+    val memorySummary = if (memory.enabled) tr("${memory.count} things remembered", "تم حفظ ${memory.count} عنصر") else tr("Off · ${memory.count} things remembered", "متوقفة · ${memory.count} عنصر")
     val phoneSummary = label(AUTONOMY_LEVEL_LABELS, autonomyLevel)
     val notifySummary = summaryLabel(summaryMinute)
     val appearanceSummary = THEME_OPTIONS.first { it.first == theme }.second + " · " + LANGUAGE_OPTIONS.first { it.first == currentLanguageKey }.second
@@ -323,12 +335,13 @@ fun SettingsScreen(
                     SettingsPage.MEMORY to memorySummary,
                     SettingsPage.PHONE to phoneSummary,
                     SettingsPage.NOTIFY to notifySummary,
-                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers") },
+                    SettingsPage.CONNECTORS to connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google وNotion وخوادم MCP") },
                     SettingsPage.APPEARANCE to appearanceSummary,
                     SettingsPage.PRIVACY to privacySummary,
                     SettingsPage.ADVANCED to advancedSummary,
                 ),
                 onOpen = { page = it },
+                scrollState = hubScroll,
             )
             SettingsPage.MODELS ->             Column(
                 Modifier
@@ -477,7 +490,7 @@ fun SettingsScreen(
                         Text(mediaEngineStatus, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
                     }
                     TextButton(
-                        enabled = !updatingMediaEngine && !mediaEngineStatus.startsWith("Direct HTTP only"),
+                        enabled = !updatingMediaEngine && ytDlpAvailable,
                         onClick = {
                             updatingMediaEngine = true
                             scope.launch {
@@ -631,7 +644,10 @@ fun SettingsScreen(
                     scope.launch { settings.setAssistantToolsEnabled(enabled) }
                 }
                 SwitchRow(
-                    tr("Auto-continue & send without asking", "\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629 \u0648\u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u062f\u0648\u0646 \u0633\u0624\u0627\u0644"),
+                    tr(
+                        "Auto-continue reversible local work",
+                        "المتابعة التلقائية للتغييرات المحلية القابلة للعكس",
+                    ),
                     tr(
                         "Skips confirmation cards for file changes and deletions while this session runs; messages, payments, security and sign-in actions still ask.",
                         "\u064a\u062a\u062e\u0637\u0649 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0623\u0643\u064a\u062f \u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0648\u0627\u0644\u062d\u0630\u0641 \u0623\u062b\u0646\u0627\u0621 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0647 \u0627\u0644\u062c\u0644\u0633\u0629\u061b \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u0648\u0627\u0644\u0623\u0645\u0646 \u0648\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u062a\u0628\u0642\u0649 \u062a\u0637\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629.",
@@ -962,16 +978,6 @@ fun SettingsScreen(
                     "الوضع الموجّه يطلب التأكيد قبل التغييرات المحلية. المستقل ينفّذ التغييرات القابلة للعكس. والتحكم المتقدم يقلل الأسئلة الروتينية. تبقى التأكيدات الحساسة وأذونات Android إلزامية في جميع الأوضاع.",
                 ),
             ) { level -> scope.launch { settings.setUserAutonomyLevel(level) } }
-            Choice.AUTO_SYNC -> ChoiceDialog(
-                tr("Backup destination preference", "تفضيل وجهة النسخ الاحتياطي"),
-                AUTO_SYNC_LABELS,
-                autoSyncTarget,
-                close,
-                note = tr(
-                    "This selection is stored as a preference only. Upload, scheduled sync, and full app restore are not wired in this build.",
-                    "يُحفظ هذا الاختيار كتفضيل فقط. الرفع والمزامنة المجدولة واستعادة بيانات التطبيق بالكامل غير موصولة في هذا الإصدار.",
-                ),
-            ) { v -> scope.launch { settings.setAutoSyncTarget(v) } }
             Choice.SCREEN -> ChoiceDialog(
                 tr("Screen content sent to the model", "محتوى الشاشة المرسل للنموذج"), SCREEN_LABELS, screenContent, close,
                 note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen.", "عند اختيار نص فقط لا تُرسل لقطات الشاشة بل النص والبنية فقط."),
@@ -1537,20 +1543,21 @@ private fun PermissionRow(
     onOpenAppInfo: (() -> Unit)? = null,
 ) {
     val c = pu
+    val fullyAvailable = p.granted && !p.needsAttention
     RowDivider(first)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (p.granted) PuIcons.Check else PuIcons.Alert,
-                contentDescription = if (p.granted) tr("Allowed", "مسموح") else tr("Needed", "مطلوب"),
-                tint = if (p.granted) c.success else c.accentText,
+                if (fullyAvailable) PuIcons.Check else PuIcons.Alert,
+                contentDescription = if (fullyAvailable) tr("Allowed", "مسموح") else tr("Needs attention", "يتطلب الانتباه"),
+                tint = if (fullyAvailable) c.success else c.accentText,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.title, fontSize = 15.sp, color = c.text)
                 Text(
-                    if (p.granted) tr("Allowed · ${p.purpose}", "مسموح · ${p.purpose}") else p.purpose,
+                    if (fullyAvailable) tr("Allowed · ${p.purpose}", "مسموح · ${p.purpose}") else p.purpose,
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
                     color = c.textSub,
@@ -1561,14 +1568,14 @@ private fun PermissionRow(
                 tr("Open", "فتح"),
                 onOpen,
                 Modifier.testTag("permission_open_${p.key.name.lowercase()}"),
-                kind = if (p.granted) ButtonKind.OUTLINE else ButtonKind.PRIMARY,
+                kind = if (fullyAvailable) ButtonKind.OUTLINE else ButtonKind.PRIMARY,
                 height = 36.dp,
                 radius = 12.dp,
                 fontSize = 13,
             )
         }
         val hint = p.hint
-        if (hint != null && (!p.granted || p.key == PermissionKey.ASSISTANT)) {
+        if (hint != null && (!fullyAvailable || p.key == PermissionKey.ASSISTANT)) {
             Text(
                 hint,
                 Modifier
@@ -1748,7 +1755,10 @@ private fun ProfileEditDialog(
                     Text(tr("Thinking level", "\u0645\u0633\u062a\u0648\u0649 \u0627\u0644\u062a\u0641\u0643\u064a\u0631"), Modifier.weight(1f), fontSize = 14.sp, color = c.text)
                     PuButton(
                         effort.ifBlank { tr("Default", "\u0627\u0641\u062a\u0631\u0627\u0636\u064a") },
-                        { effort = effortCycle[(effortCycle.indexOf(effort).takeIf { it >= 0 } ?: 0 + 1).coerceAtMost(effortCycle.lastIndex)] },
+                        {
+                            val currentIndex = effortCycle.indexOf(effort).takeIf { it >= 0 } ?: 0
+                            effort = effortCycle[(currentIndex + 1).coerceAtMost(effortCycle.lastIndex)]
+                        },
                         kind = ButtonKind.OUTLINE,
                         height = 38.dp,
                         radius = 10.dp,
@@ -1805,7 +1815,11 @@ internal enum class SettingsPage(val titleEn: String) {
 
 /** The Settings main page: a search field and section cards, no switches or fields (U2). */
 @Composable
-private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsHub(
+    summaries: Map<SettingsPage, String>,
+    onOpen: (SettingsPage) -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState,
+) {
     val c = pu
     var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
@@ -1842,7 +1856,7 @@ private fun SettingsHub(summaries: Map<SettingsPage, String>, onOpen: (SettingsP
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         ) {
             val q = query.trim().lowercase()

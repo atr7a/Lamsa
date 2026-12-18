@@ -63,7 +63,7 @@ data class Conditions(
     }
 }
 
-/** One line of the builder's "할 일" list; [device] shows the "폰 조작" tag. */
+
 data class RoutineStep(val text: String, val device: Boolean = false)
 
 /** What a routine does. */
@@ -90,7 +90,7 @@ data class Routine(
     val action: RoutineAction,
     val enabled: Boolean = true,
     val lastRunAt: Long? = null,
-    /** The last run a trigger started; the cooldown counts from it. "지금 실행" does not set it. */
+
     val cooldownFrom: Long? = null,
     val lastResult: String? = null,
     val conversationId: Long? = null,
@@ -99,7 +99,7 @@ data class Routine(
     val sendTo: String? = null,
     val sendBody: String? = null,
     val sentence: String? = null,
-    /** Set when saved from a make_routine preview card, so the card can show "저장됨". */
+
     val cardKey: String? = null,
 ) {
     /** The saved message a run may send without the confirm card; null = every send confirms. */

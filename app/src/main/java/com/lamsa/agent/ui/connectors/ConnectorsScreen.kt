@@ -91,7 +91,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** One "폰 안" tile: a phone data source and whether the app may read it. */
+
 private data class PhoneSource(val title: String, val state: String?, val granted: Boolean, val open: (Context) -> Unit)
 
 private fun granted(context: Context, permission: String) =
@@ -104,9 +104,9 @@ private fun open(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, tr("Couldn't open the settings screen", "설정 화면을 열 수 없어요"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Couldn't open the settings screen", "تعذّر فتح شاشة الإعدادات"), Toast.LENGTH_SHORT).show()
     } catch (e: SecurityException) {
-        Toast.makeText(context, tr("Couldn't open the settings screen", "설정 화면을 열 수 없어요"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Couldn't open the settings screen", "تعذّر فتح شاشة الإعدادات"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -117,16 +117,16 @@ private fun phoneSources(context: Context): List<PhoneSource> {
     val location = granted(context, Manifest.permission.ACCESS_FINE_LOCATION) || granted(context, Manifest.permission.ACCESS_COARSE_LOCATION)
     // Sources whose permission this build leaves out (see Declared) are not listed.
     return listOfNotNull(
-        PhoneSource(tr("Contacts", "연락처"), null, granted(context, Manifest.permission.READ_CONTACTS), ::appDetails)
+        PhoneSource(tr("Contacts"), null, granted(context, Manifest.permission.READ_CONTACTS), ::appDetails)
             .takeIf { Declared.has(context, Manifest.permission.READ_CONTACTS) },
-        PhoneSource(tr("Calendar", "캘린더"), null, granted(context, Manifest.permission.READ_CALENDAR), ::appDetails),
-        PhoneSource(tr("SMS", "문자"), null, granted(context, Manifest.permission.READ_SMS), ::appDetails)
+        PhoneSource(tr("Calendar"), null, granted(context, Manifest.permission.READ_CALENDAR), ::appDetails),
+        PhoneSource(tr("SMS", "الرسائل النصية"), null, granted(context, Manifest.permission.READ_SMS), ::appDetails)
             .takeIf { Declared.has(context, Manifest.permission.READ_SMS) },
-        PhoneSource(tr("Notifications", "알림"), null, listeners.contains(context.packageName + "/")) {
+        PhoneSource(tr("Notifications"), null, listeners.contains(context.packageName + "/")) {
             open(it, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         },
-        PhoneSource(tr("Photos", "사진"), null, granted(context, photos), ::appDetails),
-        PhoneSource(tr("Location", "위치"), if (location) tr("While in use", "쓸 때만") else null, location, ::appDetails),
+        PhoneSource(tr("Photos"), null, granted(context, photos), ::appDetails),
+        PhoneSource(tr("Location", "الموقع"), if (location) tr("While in use", "أثناء الاستخدام") else null, location, ::appDetails),
     )
 }
 
@@ -134,7 +134,7 @@ private fun openBrowser(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, tr("Couldn't open the browser", "브라우저를 열 수 없어요"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Couldn't open the browser", "تعذّر فتح المتصفح"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -155,7 +155,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Toast.makeText(context, tr("Couldn't read the connector settings", "커넥터 설정을 읽지 못했어요"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("Couldn't read the connector settings", "تعذّرت قراءة إعدادات الموصلات"), Toast.LENGTH_SHORT).show()
         }
     }
     val servers by connectors.store.servers.collectAsState()
@@ -170,8 +170,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     var url by remember { mutableStateOf("") }
 
     fun describe(e: Exception): String = when {
-        e is McpException && e.status == 401 -> tr("Sign-in needed", "로그인 필요")
-        else -> e.message ?: tr("Couldn't connect", "연결하지 못했어요")
+        e is McpException && e.status == 401 -> tr("Sign-in needed")
+        else -> e.message ?: tr("Couldn't connect", "تعذّر الاتصال")
     }
 
     /** Runs [block] as the one connector action in progress ([key] shows its spinner). */
@@ -195,12 +195,12 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     suspend fun loginServer(id: String) {
         try {
             val toolCount = connectors.login(id) { openBrowser(context, it) }
-            status[id] = tr("$toolCount tools", "도구 ${toolCount}개")
+            status[id] = tr("$toolCount tools", "${toolCount} أدوات")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            status[id] = tr("Sign-in needed", "로그인 필요")
-            throw Exception(tr("Couldn't sign in. You can connect with a token instead (${e.message})", "로그인하지 못했어요. 토큰으로 연결할 수 있어요 (${e.message})"))
+            status[id] = tr("Sign-in needed")
+            throw Exception(tr("Couldn't sign in. You can connect with a token instead (${e.message})", "تعذّر تسجيل الدخول. يمكنك الاتصال باستخدام رمز وصول بدلاً من ذلك."))
         }
     }
 
@@ -209,7 +209,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
         if (count >= 0) {
             status[server.id] = verificationLabel(connectors.verifyServer(server.id))
         } else {
-            status[server.id] = tr("Sign-in needed", "로그인 필요")
+            status[server.id] = tr("Sign-in needed")
             loginServer(server.id)
         }
     }
@@ -240,8 +240,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack)
-            Text(tr("Connectors", "커넥터"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
+            IconBtn(PuIcons.Back, tr("Back"), onBack)
+            Text(tr("Connectors"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
             Spacer(Modifier.width(44.dp))
         }
         Column(
@@ -252,14 +252,14 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                tr("The more you connect, the more it answers directly without operating the screen. Sending and deleting are always confirmed, even when connected.", "연결할수록 화면을 조작하지 않고 바로 답해요. 보내기·삭제는 연결해도 항상 확인받아요."),
+                tr("The more you connect, the more it answers directly without operating the screen. Sending and deleting are always confirmed, even when connected.", "كلما أضفت أدوات موثوقة، أمكن إنجاز مزيد من المهام مباشرةً دون التحكم بالشاشة. يظل الإرسال والحذف بحاجة إلى تأكيد حتى مع اتصال الأدوات."),
                 Modifier.padding(horizontal = 4.dp),
                 fontSize = 13.5.sp,
                 lineHeight = 21.sp,
                 color = c.textSub,
             )
 
-            SectionLabel(tr("On your phone", "폰 안"))
+            SectionLabel(tr("On your phone", "على هاتفك"))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 sources.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,14 +268,14 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            SectionLabel(tr("Accounts", "계정"), top = 8)
+            SectionLabel(tr("Accounts", "الحسابات"), top = 8)
             Card {
                 AccountRow(
                     letter = "G",
                     brandKey = "google",
                     title = "Google",
-                    sub = google?.takeIf { it.connected }?.let { tr("Connected", "연결됨") + (it.email?.let { e -> " · $e" } ?: "") } ?: tr("Read mail and drafts · search Drive", "메일 읽기·초안 · 드라이브 검색"),
-                    button = if (google?.connected == true) tr("Manage", "관리") else tr("Connect", "연결"),
+                    sub = google?.takeIf { it.connected }?.let { tr("Connected", "متصل") + (it.email?.let { e -> " · $e" } ?: "") } ?: tr("Read mail and drafts · search Drive", "قراءة البريد والمسودات · البحث في Drive"),
+                    button = if (google?.connected == true) tr("Manage") else tr("Connect"),
                     primary = google?.connected != true,
                     first = true,
                 ) { googleDialog = true }
@@ -287,14 +287,14 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                         brandKey = preset.key,
                         title = preset.title,
                         sub = when {
-                            presetUrl == null -> tr("Coming soon", "준비 중")
+                            presetUrl == null -> tr("Coming soon")
                             server != null -> status[server.id]?.let { "${preset.subtitle} · $it" } ?: preset.subtitle
                             else -> preset.subtitle
                         },
                         button = when {
-                            presetUrl == null -> tr("Coming soon", "준비 중")
-                            server != null -> tr("Manage", "관리")
-                            else -> tr("Connect", "연결")
+                            presetUrl == null -> tr("Coming soon")
+                            server != null -> tr("Manage")
+                            else -> tr("Connect")
                         },
                         primary = server == null && presetUrl != null,
                         enabled = presetUrl != null,
@@ -438,8 +438,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                             letter = s.name.take(1).uppercase(),
                             brandKey = s.id + "_" + s.name,
                             title = s.name,
-                            sub = listOfNotNull(if (s.enabled) status[s.id] else tr("Off", "꺼짐"), s.url.removePrefix("https://")).joinToString(" · "),
-                            button = tr("Manage", "관리"),
+                            sub = listOfNotNull(if (s.enabled) status[s.id] else tr("Off"), s.url.removePrefix("https://")).joinToString(" · "),
+                            button = tr("Manage"),
                             primary = false,
                             first = i == 0,
                         ) { serverDialog = s.id }
@@ -447,9 +447,9 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Field(url, { url = it.trim() }, tr("MCP server address https://…", "MCP 서버 주소 https://…"), tr("MCP server address", "MCP 서버 주소"), Modifier.weight(1f), keyboard = KeyboardType.Uri)
+                Field(url, { url = it.trim() }, tr("MCP server address https://…", "عنوان خادم MCP ‏https://…"), tr("MCP server address", "عنوان خادم MCP"), Modifier.weight(1f), keyboard = KeyboardType.Uri)
                 PuButton(
-                    tr("Add", "추가"),
+                    tr("Add"),
                     { act("add") { add(url, null).also { url = "" } } },
                     height = 46.dp,
                     radius = 12.dp,
@@ -468,7 +468,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 enabled = busy == null,
             )
             Text(
-                tr("Use an MCP server's tools right in chat. If the server asks you to sign in, a browser opens. Tools that send, delete or pay are confirmed every time.", "MCP 서버의 도구를 대화에서 바로 써요. 서버가 로그인을 요구하면 브라우저가 열려요. 보내기·삭제·결제 도구는 쓸 때마다 확인받아요."),
+                tr("Use an MCP server's tools right in chat. If the server asks you to sign in, a browser opens. Tools that send, delete or pay are confirmed every time.", "استخدم أدوات خادم MCP في المحادثة. إذا طلب الخادم تسجيل الدخول، سيفتح المتصفح. تتطلب أدوات الإرسال والحذف والدفع تأكيداً في كل مرة."),
                 Modifier.padding(horizontal = 4.dp),
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
@@ -476,8 +476,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             )
             if (job != null && busy != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(tr("When the browser opens, finish signing in", "브라우저가 열리면 로그인을 마쳐 주세요"), Modifier.weight(1f), fontSize = 12.5.sp, color = c.text2)
-                    TextButton(onClick = { job?.cancel() }) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 13.sp) }
+                    Text(tr("When the browser opens, finish signing in", "أكمل تسجيل الدخول عند فتح المتصفح"), Modifier.weight(1f), fontSize = 12.5.sp, color = c.text2)
+                    TextButton(onClick = { job?.cancel() }) { Text(tr("Cancel"), color = c.text, fontSize = 13.sp) }
                 }
             }
         }
@@ -501,14 +501,14 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                                "لم تتم تفويض Google. تأكد من تحديث خدمات Google Play ثم أعد المحاولة"),
                         )
                     connectors.connectGoogleNative(token)
-                    Toast.makeText(context, tr("Connected Google", "Google를 연결했어요"), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr("Connected Google", "تم ربط Google"), Toast.LENGTH_SHORT).show()
                     googleDialog = false
                 }
             },
             onConnect = { id, secret ->
                 act("google") {
                     connectors.connectGoogle(id, secret) { openBrowser(context, it) }
-                    Toast.makeText(context, tr("Connected Google", "Google을 연결했어요"), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr("Connected Google", "تم ربط Google"), Toast.LENGTH_SHORT).show()
                     googleDialog = false
                 }
             },
@@ -617,7 +617,7 @@ private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
             .clip(shape)
             .background(c.surface)
             .border(1.dp, c.line, shape)
-            .clickable(role = Role.Button, onClickLabel = tr("${s.title} permissions", "${s.title} 권한 설정"), onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = tr("${s.title} permissions", "أذونات ${s.title}"), onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -627,9 +627,9 @@ private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
             s.granted -> {
                 Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(c.success))
                 Spacer(Modifier.width(5.dp))
-                Text(tr("Allowed", "허용"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.success)
+                Text(tr("Allowed", "مسموح"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.success)
             }
-            else -> Text(tr("Asks when needed", "쓸 때 물어봐요"), fontSize = 12.sp, color = c.textSub)
+            else -> Text(tr("Asks when needed", "يطلب الإذن عند الحاجة"), fontSize = 12.sp, color = c.textSub)
         }
     }
 }
@@ -798,12 +798,12 @@ private fun GoogleDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         shape = RoundedCornerShape(22.dp),
-        title = { Text(tr("Connect Google", "Google 연결"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+        title = { Text(tr("Connect Google"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (connected) {
-                    Text(tr("Connected", "연결됨") + (email?.let { " · $it" } ?: ""), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.success)
-                    Text(tr("Uses Gmail reading and drafts, and Drive search. Sending mail is always confirmed.", "Gmail 읽기·초안, 드라이브 검색을 써요. 메일 보내기는 항상 확인받아요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                    Text(tr("Connected", "متصل") + (email?.let { " · $it" } ?: ""), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.success)
+                    Text(tr("Uses Gmail reading and drafts, and Drive search. Sending mail is always confirmed.", "يستخدم قراءة Gmail والمسودات والبحث في Drive. يتطلب إرسال البريد تأكيداً دائماً."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
                 }
                 Text(
                     tr("Lamsa asks Google for these permissions, and only these: read your mail to search and read it, create drafts and send only after you confirm, a private hidden backup space on your Drive that other apps and your normal Drive view cannot see, and read-only access to Drive files when you ask about them."),
@@ -815,16 +815,16 @@ private fun GoogleDialog(
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Connecting…", "جارٍ الاتصال…"), Modifier.weight(1f), fontSize = 13.sp, color = c.text2)
-                        TextButton(onClick = onCancel) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 13.sp) }
+                        TextButton(onClick = onCancel) { Text(tr("Cancel", "إلغاء"), color = c.text, fontSize = 13.sp) }
                     }
                 }
                 PuButton(
-                    if (connected) tr("Reconnect", "다시 연결") else tr("Connect Google", "Google 연결"),
+                    if (connected) tr("Reconnect", "إعادة الاتصال") else tr("Connect Google", "الاتصال بـ Google"),
                     onNativeConnect,
                     Modifier.fillMaxWidth(),
                     loading = busy,
                 )
-                if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
+                if (connected) PuButton(tr("Disconnect", "قطع الاتصال"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
                 Text(
                     tr("Advanced: use your own OAuth client (Desktop app) ›", "متقدّم: استخدم عميل OAuth الخاص بك (تطبيق سطح مكتب) ›"),
                     fontSize = 12.5.sp,
@@ -839,10 +839,10 @@ private fun GoogleDialog(
                         lineHeight = 18.sp,
                         color = c.text2,
                     )
-                    Field(clientId, { clientId = it.trim() }, tr("Client ID (…apps.googleusercontent.com)", "클라이언트 ID (…apps.googleusercontent.com)"), tr("Google client ID", "Google 클라이언트 ID"))
-                    Field(secret, { secret = it.trim() }, if (connected) tr("Client secret (only to change it)", "클라이언트 보안 비밀번호 (바꿄 때만)") else tr("Client secret", "클라이언트 보안 비밀번호"), tr("Google client secret", "Google 클라이언트 보안 비밀번호"), secret = true)
+                    Field(clientId, { clientId = it.trim() }, tr("Client ID (…apps.googleusercontent.com)", "معرّف العميل (…apps.googleusercontent.com)"), tr("Google client ID", "معرّف عميل Google"))
+                    Field(secret, { secret = it.trim() }, if (connected) tr("Client secret (only to change it)", "سرّ العميل (للتغيير فقط)") else tr("Client secret", "سرّ العميل"), tr("Google client secret", "سرّ عميل Google"), secret = true)
                     PuButton(
-                        if (connected) tr("Reconnect", "다시 연결") else tr("Connect with Google", "Google로 연결"),
+                        if (connected) tr("Reconnect", "إعادة الاتصال") else tr("Connect with Google", "الاتصال عبر Google"),
                         { onConnect(clientId, secret.ifEmpty { null }) },
                         Modifier.fillMaxWidth(),
                         enabled = GoogleOAuth.looksLikeClientId(clientId),
@@ -851,7 +851,7 @@ private fun GoogleDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "닫기"), color = c.text, fontSize = 15.sp) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close"), color = c.text, fontSize = 15.sp) } },
     )
 }
 
@@ -878,25 +878,25 @@ private fun ServerDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(server.url, fontSize = 12.5.sp, color = c.textSub)
                 val auth = when {
-                    server.oauth != null -> tr("Signed in", "로그인됨")
-                    server.token != null -> tr("Using token", "토큰 사용 중")
-                    else -> tr("No authentication", "인증 없음")
+                    server.oauth != null -> tr("Signed in", "تم تسجيل الدخول")
+                    server.token != null -> tr("Using token", "يستخدم رمز وصول")
+                    else -> tr("No authentication", "بلا مصادقة")
                 }
                 Text(listOfNotNull(status, auth).joinToString(" · "), fontSize = 13.5.sp, color = c.text)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Enabled", "사용"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
-                    PuSwitch(server.enabled, onEnabled, tr("Enable ${server.name}", "${server.name} 사용"))
+                    Text(tr("Enabled", "مفعّل"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
+                    PuSwitch(server.enabled, onEnabled, tr("Enable ${server.name}", "تفعيل ${server.name}"))
                 }
-                PuButton(tr("Sign in with browser", "브라우저로 로그인"), onLogin, Modifier.fillMaxWidth(), loading = busy)
-                Text(tr("For servers that can't sign in, paste an access token to connect.", "로그인이 안 되는 서버는 발급받은 토큰을 붙여 넣어 연결해요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
-                Field(token, { token = it.trim() }, tr("Bearer token", "Bearer 토큰"), tr("${server.name} token", "${server.name} 토큰"), secret = true)
+                PuButton(tr("Sign in with browser", "تسجيل الدخول عبر المتصفح"), onLogin, Modifier.fillMaxWidth(), loading = busy)
+                Text(tr("For servers that can't sign in, paste an access token to connect.", "للخوادم التي لا تدعم تسجيل الدخول عبر المتصفح، الصق رمز وصول للاتصال."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                Field(token, { token = it.trim() }, tr("Bearer token", "رمز Bearer"), tr("${server.name} token", "رمز ${server.name}"), secret = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PuButton(tr("Connect with token", "토큰으로 연결"), { onToken(token) }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = token.isNotEmpty() && !busy)
-                    PuButton(tr("Check again", "다시 확인"), onTest, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = !busy)
+                    PuButton(tr("Connect with token", "الاتصال برمز وصول"), { onToken(token) }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = token.isNotEmpty() && !busy)
+                    PuButton(tr("Check again", "إعادة التحقق"), onTest, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = !busy)
                 }
-                PuButton(tr("Delete", "삭제"), onRemove, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, enabled = !busy)
+                PuButton(tr("Delete"), onRemove, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, enabled = !busy)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "닫기"), color = c.text, fontSize = 15.sp) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close"), color = c.text, fontSize = 15.sp) } },
     )
 }

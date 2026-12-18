@@ -43,7 +43,7 @@ import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** "오픈소스 라이선스" (Settings → 정보): the libraries bundled in this build and the licences they come under. */
+
 @Composable
 internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
     val c = pu
@@ -66,8 +66,8 @@ internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
             Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack)
-            Text(tr("Open-source licenses", "오픈소스 라이선스"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
+            IconBtn(PuIcons.Back, tr("Back"), onBack)
+            Text(tr("Open-source licenses"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
             Spacer(Modifier.width(44.dp))
         }
         val list = notices
@@ -86,14 +86,14 @@ internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
             )
             if (list == null) return@Column
             if (list.libraries.isEmpty()) {
-                Text(tr("Couldn't load the list.", "목록을 불러오지 못했어요."), Modifier.padding(6.dp), fontSize = 14.sp, color = c.textSub)
+                Text(tr("Couldn't load the list."), Modifier.padding(6.dp), fontSize = 14.sp, color = c.textSub)
                 return@Column
             }
-            SectionTitle(tr("Libraries · ${list.libraries.size}", "라이브러리 · ${list.libraries.size}개"))
+            SectionTitle(tr("Libraries · ${list.libraries.size}"))
             LicenseGroup {
                 list.libraries.forEachIndexed { i, lib -> LibraryRow(lib, first = i == 0, texts = list.texts) }
             }
-            SectionTitle(tr("License texts", "라이선스 전문"))
+            SectionTitle(tr("License texts"))
             LicenseGroup {
                 list.texts.forEachIndexed { i, license ->
                     val open = opened == license.id
@@ -110,7 +110,7 @@ internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
                         } else if (open) {
                             Text(license.text, Modifier.padding(top = 6.dp), style = MonoStyle, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
                         } else {
-                            Text(tr("Tap to read", "눌러서 보기"), fontSize = 12.5.sp, color = c.textSub)
+                            Text(tr("Tap to read"), fontSize = 12.5.sp, color = c.textSub)
                         }
                     }
                 }

@@ -24,7 +24,7 @@ sealed interface MdBlock {
 
     /** Every row has exactly as many cells as [header]. */
     data class Table(val header: List<List<MdSpan>>, val rows: List<List<List<MdSpan>>>) : MdBlock
-    data class Code(val text: String) : MdBlock
+    data class Code(val text: String, val language: String = "") : MdBlock
 
     /** A `>` block: the answer's key line, shown as a highlighted box. */
     data class Quote(val spans: List<MdSpan>) : MdBlock
@@ -43,6 +43,7 @@ object Markdown {
     private val numbered = Regex("""^\s*(\d{1,4})[.)]\s+(.*)$""")
     private val rule = Regex("""^\s*([-*_])(\s*\1){2,}\s*$""")
     private val fence = Regex("""^\s*```""")
+    private val fenceLanguage = Regex("""^\s*```([A-Za-z0-9_+#.-]*)""")
     private val quote = Regex("""^\s{0,3}>\s?(.*)$""")
     private val tableSeparator = Regex("""^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$""")
     private val httpUrl = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
@@ -112,11 +113,12 @@ object Markdown {
                 }
                 fence.containsMatchIn(line) -> {
                     flushParagraph()
+                    val language = fenceLanguage.find(line)?.groupValues?.get(1).orEmpty()
                     val body = mutableListOf<String>()
                     i++
                     while (i < lines.size && !fence.containsMatchIn(lines[i])) body += lines[i++]
                     i++ // the closing fence, if any
-                    blocks += MdBlock.Code(body.joinToString("\n").trimEnd('\n'))
+                    blocks += MdBlock.Code(body.joinToString("\n").trimEnd('\n'), language)
                 }
                 heading.matches(line) -> {
                     flushParagraph()

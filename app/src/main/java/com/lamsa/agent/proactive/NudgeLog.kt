@@ -72,7 +72,7 @@ class NudgeLog(private val file: File) {
 
     fun get(id: String): SentNudge? = all().lastOrNull { it.dedupeKey == id }
 
-    /** Settings "삭제" of everything: the log goes too. */
+
     fun clear() = change { emptyList() }
 
     private fun change(transform: (List<SentNudge>) -> List<SentNudge>) {
@@ -115,7 +115,7 @@ class NudgeLog(private val file: File) {
         fun active(entries: List<SentNudge>, now: Long): List<SentNudge> =
             entries.filter { it.outcome == NudgeOutcome.PENDING && now < it.nudge.expiresAt }.sortedByDescending { it.sentAt }
 
-        /** Board NudgeSettings' "이번 주 n번 챙겼고": nudges sent in the last seven days. */
+
         fun sentThisWeek(entries: List<SentNudge>, now: Long): Int = entries.count { now - it.sentAt < 7L * 24 * 60 * 60_000 }
     }
 }

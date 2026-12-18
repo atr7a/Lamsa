@@ -16,7 +16,7 @@ interface ReminderScheduler {
     /** False when the app may not post notifications (permission off). */
     fun canNotify(): Boolean
 
-    /** What the [권한 허용] card asks for; empty below Android 13, where only the settings page can turn them on. */
+
     fun notifyPermissions(): List<String> = PERMISSIONS
 
     /** Schedules [text] at [at]. True when exact; false when the system only allows an inexact (maybe late) one. */
@@ -53,14 +53,14 @@ object ReminderTime {
         }
     }
 
-    /** "18:05", "내일 08:00" or "11월 5일 08:00", relative to [now]. */
+
     fun describe(at: ZonedDateTime, now: ZonedDateTime): String {
         val local = at.withZoneSameInstant(now.zone)
         val clock = "%02d:%02d".format(local.hour, local.minute)
         val day: LocalDate = local.toLocalDate()
         return when (day) {
             now.toLocalDate() -> clock
-            now.toLocalDate().plusDays(1) -> tr("Tomorrow $clock", "내일 $clock")
+            now.toLocalDate().plusDays(1) -> tr("Tomorrow $clock")
             else -> tr(
                 "${day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH))} $clock",
                 "${day.monthValue}/${day.dayOfMonth} $clock",

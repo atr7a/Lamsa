@@ -13,7 +13,7 @@ import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.policy.ToolCapability
 
 /** The settings that open a choice dialog. */
-enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY, AUTO_SYNC }
+enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY }
 
 val RETENTION_LABELS get() = listOf(30 to tr("30 days", "30 يوماً"), 90 to tr("90 days", "90 يوماً"), 365 to tr("1 year", "سنة واحدة"), 0 to tr("Forever", "دائماً"))
 val ASSIST_LABELS get() = listOf(AssistAction.SUGGEST to tr("Ideas for this screen", "اقتراحات لهذه الشاشة"), AssistAction.TYPE to tr("Talk right away", "تحدث مباشرة"))

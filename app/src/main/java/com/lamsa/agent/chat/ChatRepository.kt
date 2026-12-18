@@ -126,14 +126,44 @@ data class ImportReport(
 object StepsCodec {
     private val serializer = ListSerializer(String.serializer())
 
-    fun encode(steps: List<StepLog>): String = Json.encodeToString(serializer, steps.map { it.text })
+    fun encode(steps: List<StepLog>): String {
+        val array = org.json.JSONArray()
+        for (step in steps) {
+            array.put(
+                org.json.JSONObject()
+                    .put("text", step.text)
+                    .put("state", step.state.name)
+                    .put("startedAtMs", step.startedAtMs ?: org.json.JSONObject.NULL)
+                    .put("endedAtMs", step.endedAtMs ?: org.json.JSONObject.NULL),
+            )
+        }
+        return array.toString()
+    }
 
     fun decode(raw: String?): List<StepLog> {
         if (raw.isNullOrEmpty()) return emptyList()
         return try {
-            Json.decodeFromString(serializer, raw).map { StepLog(it) }
+            val array = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.opt(i)
+                    if (item is String) add(StepLog(item))
+                    else if (item is org.json.JSONObject) {
+                        val state = runCatching { StepState.valueOf(item.optString("state", "PENDING")) }
+                            .getOrDefault(StepState.PENDING)
+                        add(
+                            StepLog(
+                                text = item.optString("text", ""),
+                                state = state,
+                                startedAtMs = item.optLong("startedAtMs").takeIf { item.has("startedAtMs") && !item.isNull("startedAtMs") },
+                                endedAtMs = item.optLong("endedAtMs").takeIf { item.has("endedAtMs") && !item.isNull("endedAtMs") },
+                            ),
+                        )
+                    }
+                }
+            }
         } catch (e: Exception) {
-            emptyList()
+            runCatching { Json.decodeFromString(serializer, raw).map { StepLog(it) } }.getOrDefault(emptyList())
         }
     }
 }

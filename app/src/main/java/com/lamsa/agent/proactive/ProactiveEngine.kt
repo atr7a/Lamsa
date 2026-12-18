@@ -183,7 +183,7 @@ object ProactiveEngine {
             NudgeKind.LEAVE,
             tr(
                 "Leave at ${hm(depart, now.zone)} to reach ${e.title.trim().take(20)} by ${hm(depart + travelMs, now.zone)}",
-                "${hm(depart, now.zone)}에 나가면 ${e.title.trim().take(20)} ${hm(depart + travelMs, now.zone)} 도착",
+                "Leave at ${hm(depart, now.zone)} to reach ${e.title.trim().take(20)} by ${hm(depart + travelMs, now.zone)}",
             ),
             "About ${est.minutes} min to $place · estimated from the distance",
             listOf(
@@ -286,7 +286,7 @@ object ProactiveEngine {
             add(
                 Nudge(
                     NudgeKind.DELIVERY,
-                    tr("${today.size} ${if (today.size == 1) "payment" else "payments"} today · $total", "오늘 결제 ${today.size}건 · $total"),
+                    tr("${today.size} ${if (today.size == 1) "payment" else "payments"} today · $total"),
                     top,
                     listOf(NudgeAction.prompt("See details", "Summarize today's payments")),
                     at, endOf(day, now.zone), "spending:$day",
@@ -343,7 +343,7 @@ object ProactiveEngine {
                     listOf(
                         NudgeAction.prompt(
                             "Make it a routine",
-                            tr("${BriefingText.ROUTINE_PROMPT_EN} at ${"%02d".format(hour)}:00: $sentence", "루틴 만들어줘: 매일 ${hour}시에 $sentence"),
+                            tr("${BriefingText.ROUTINE_PROMPT_EN} at ${"%02d".format(hour)}:00: $sentence"),
                         ),
                     ),
                     latest.at, latest.at + 7 * DAY_MS, "routine:${key.first}:${key.second}",
@@ -377,14 +377,14 @@ object ProactiveEngine {
         else -> day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", Lang.locale))
     }
 
-    /** AskKinds.band (kept Korean in the data) as "in the morning". */
+    /** A normalized local-time band, rendered as "in the morning". */
     private fun bandEn(band: String): String = "in the $band"
 
     /** The currency most of [payments] are in (KRW when there are none). */
     fun mainCurrency(payments: List<PaymentRecord>): String =
         payments.groupingBy { it.currency }.eachCount().maxByOrNull { it.value }?.key ?: "KRW"
 
-    /** "CJ대한통운", else what was ordered, else "택배". */
+
     fun parcelName(p: ParcelRecord): String = p.carrier ?: p.itemHint?.take(20) ?: "Parcel"
 }
 
@@ -395,7 +395,7 @@ object BriefingText {
     const val REPLY_PROMPT = "Summarize the notifications that need a reply"
     const val ROUTINE_PROMPT_EN = "Make a routine: every day"
 
-    /** "10:00 팀 회의, 15:00 치과. 택배 1개 오늘 도착. 밤사이 답장 필요한 메시지 2개." */
+
     fun body(events: List<UpcomingEvent>, parcels: Int, replies: Int, zone: ZoneId): String {
         val parts = ArrayList<String>()
         if (events.isEmpty()) {
@@ -404,8 +404,8 @@ object BriefingText {
             val shown = events.take(2).joinToString(", ") { "${ProactiveEngine.hm(it.startsAt, zone)} ${it.title.trim().take(16)}" }
             parts += if (events.size > 2) "$shown and ${events.size - 2} more." else "$shown."
         }
-        if (parcels > 0) parts += tr(if (parcels == 1) "1 parcel arriving today." else "$parcels parcels arriving today.", "택배 ${parcels}개 오늘 도착.")
-        if (replies > 0) parts += tr(if (replies == 1) "1 message needs a reply from overnight." else "$replies messages need a reply from overnight.", "밤사이 답장 필요한 메시지 ${replies}개.")
+        if (parcels > 0) parts += tr(if (parcels == 1) "1 parcel arriving today." else "$parcels parcels arriving today.")
+        if (replies > 0) parts += tr(if (replies == 1) "1 message needs a reply from overnight." else "$replies messages need a reply from overnight.")
         return parts.joinToString(" ")
     }
 
@@ -426,7 +426,7 @@ object BriefingText {
     /** A coordinate rounded to 0.01° (about a kilometre) before the reverse lookup: only the district is needed. */
     fun coarse(degrees: Double): Double = Math.round(degrees * 100) / 100.0
 
-    /** "역삼동, 강남구, 서울특별시, 06236, 대한민국" → "서울특별시 강남구": city and district only; null when none. */
+
     fun area(displayName: String?): String? {
         val parts = displayName.orEmpty().split(",").map { it.trim() }
             .filter { it.isNotEmpty() && it.none(Char::isDigit) && it != "South Korea" && it != "South Korea" }

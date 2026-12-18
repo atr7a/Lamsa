@@ -275,7 +275,7 @@ class GeofenceReceiver : BroadcastReceiver() {
     }
 }
 
-/** The "잠금 해제 후 실행" notification's target: runs the routine (Android asks to unlock first) and closes. */
+
 class RoutineRunActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

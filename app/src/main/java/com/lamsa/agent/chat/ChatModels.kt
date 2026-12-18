@@ -6,8 +6,22 @@ import kotlinx.serialization.Serializable
 
 enum class MessageRole { USER, ASSISTANT }
 
-/** One action line the agent reported while producing an assistant message. */
-data class StepLog(val text: String)
+enum class StepState {
+    PENDING,
+    RUNNING,
+    SUCCESS,
+    WARNING,
+    FAILED,
+    CANCELLED,
+}
+
+/** One real action line the agent reported while producing an assistant message. */
+data class StepLog(
+    val text: String,
+    val state: StepState = StepState.PENDING,
+    val startedAtMs: Long? = null,
+    val endedAtMs: Long? = null,
+)
 
 /** A memory as a reply shows it: its id (to open or undo it) and its text at the time. */
 @Serializable

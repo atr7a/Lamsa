@@ -21,6 +21,8 @@ data class TerminalResult(
     val durationMs: Long,
     val timedOut: Boolean = false,
     val blockedReason: String? = null,
+    val stdout: String = "",
+    val stderr: String = "",
 )
 
 /**
@@ -103,7 +105,7 @@ class SandboxTerminal(
         return try {
             val pb = ProcessBuilder("/system/bin/sh", "-c", command)
                 .directory(canonicalDir)
-                .redirectErrorStream(true)
+                .redirectErrorStream(false)
 
             // Fallback to /bin/sh on JVM/Linux host tests
             if (!File("/system/bin/sh").exists()) {
@@ -129,25 +131,43 @@ class SandboxTerminal(
 
             val process = pb.start()
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+            val stdoutFuture = pool.submit<String> { process.inputStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
+            val stderrFuture = pool.submit<String> { process.errorStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                val partial = process.inputStream.readNBytes(maxOutputBytes).toString(Charsets.UTF_8)
-                val redacted = SecretRedactor.redact(partial)
+                val partialOut = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+                val partialErr = runCatching { stderrFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+                pool.shutdownNow()
                 val dur = System.currentTimeMillis() - start
                 auditLog?.record(AuditCategory.TERMINAL, "exec_timeout", command, "timeout", "sec=$clampedTimeout,session=$sessionId")
-                return TerminalResult(command, -1, "$redacted\n[Timed out after ${clampedTimeout}s; session=$sessionId]", dur, timedOut = true)
+                return TerminalResult(
+                    command, -1,
+                    "Timed out after ${clampedTimeout}s; session=$sessionId",
+                    dur,
+                    timedOut = true,
+                    stdout = SecretRedactor.redact(partialOut),
+                    stderr = SecretRedactor.redact(partialErr),
+                )
             }
-
-            val rawBytes = process.inputStream.readNBytes(maxOutputBytes + 1)
-            val truncated = rawBytes.size > maxOutputBytes
-            val text = rawBytes.take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8)
-            val redacted = SecretRedactor.redact(text) + if (truncated) "\n... [output truncated at $maxOutputBytes bytes]" else ""
+            val stdout = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+            val stderr = runCatching { stderrFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+            pool.shutdown()
+            val redactedOut = SecretRedactor.redact(stdout)
+            val redactedErr = SecretRedactor.redact(stderr)
             val code = process.exitValue()
             val dur = System.currentTimeMillis() - start
-            val formatted = if (code != 0 && redacted.isBlank()) "[Command exited with code $code; no output]" else redacted
+            val formatted = buildString {
+                if (redactedOut.isNotBlank()) append(redactedOut)
+                if (redactedErr.isNotBlank()) {
+                    if (isNotEmpty()) append('\n')
+                    append(redactedErr)
+                }
+                if (code != 0 && isEmpty()) append("[Command exited with code $code; no output]")
+            }.trim()
             auditLog?.record(AuditCategory.TERMINAL, "exec", command, "exit=$code", "ms=$dur,session=$sessionId")
-            TerminalResult(command, code, formatted, dur)
+            TerminalResult(command, code, formatted, dur, stdout = redactedOut, stderr = redactedErr)
         } catch (e: Exception) {
             val dur = System.currentTimeMillis() - start
             val msg = SecretRedactor.redact(e.message ?: "Execution failed")

@@ -17,11 +17,6 @@ object Lang {
     /** True while no in-app override is set and the UI follows the system locale. */
     var followSystem: Boolean by mutableStateOf(true)
 
-    @Deprecated("Korean locale was removed; English is the default.")
-    var korean: Boolean
-        get() = false
-        set(_) {}
-
     @Deprecated("French locale was removed; English is the default.")
     var french: Boolean
         get() = false
@@ -75,13 +70,10 @@ object Lang {
     }
 
     fun update(locale: Locale) {
-        arabic = isArabic(locale)
+        if (followSystem) arabic = isArabic(locale)
     }
 
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
-
-    @Deprecated("Korean locale was removed.")
-    fun isKorean(@Suppress("UNUSED_PARAMETER") locale: Locale): Boolean = false
 
     @Deprecated("French locale was removed.")
     fun isFrench(@Suppress("UNUSED_PARAMETER") locale: Locale): Boolean = false
@@ -94,5 +86,11 @@ object Lang {
 /** English source strings with an optional Arabic catalogue. */
 fun tr(en: String): String = if (Lang.arabic) ArabicStrings.translate(en) ?: en else en
 
-@Deprecated("Use tr(en); legacy Korean strings are no longer used.")
-fun tr(en: String, @Suppress("UNUSED_PARAMETER") legacy: String): String = tr(en)
+private val ARABIC_SCRIPT = Regex("[\\u0600-\\u06FF]")
+
+/** Uses the reviewed catalogue first; a supplied fallback is accepted only when it contains Arabic text. */
+fun tr(en: String, arabicFallback: String): String = if (Lang.arabic) {
+    ArabicStrings.translate(en) ?: arabicFallback.takeIf { ARABIC_SCRIPT.containsMatchIn(it) } ?: en
+} else {
+    en
+}

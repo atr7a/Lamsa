@@ -33,35 +33,35 @@ class CallTool(
             Recipient.NeedsContacts -> return PhoneReply.PermissionNeeded(ContactsTool.LABEL, ContactsTool.PERMISSIONS)
         }
         if (!source.canCall()) return NEEDED
-        if (source.inCall()) return PhoneReply.Failed("이미 통화 중이라 새로 걸지 않았어요")
+        if (source.inCall()) return PhoneReply.Failed("A call is already in progress; no new call was placed.")
         if (!confirm(who, confirmSummary(who))) return PhoneReply.Cancelled
         try {
-            if (!source.call(who.number)) return PhoneReply.Failed("이 기기에서는 전화를 걸 수 없어요")
+            if (!source.call(who.number)) return PhoneReply.Failed("This device could not start the call.")
         } catch (e: SecurityException) {
             return NEEDED
         }
         repeat(VERIFY_TRIES) {
             wait(VERIFY_INTERVAL_MS)
             if (source.inCall()) {
-                return PhoneReply.Ok("OK: ${who.shown}에 전화를 걸고 있어요. 통화 화면이 떠 있으니 더 조작하지 말고 stay_in_app=true로 finish 하세요.")
+                return PhoneReply.Ok("OK: Calling ${who.shown}. The call screen is open; do not interact further and finish with stay_in_app=true.")
             }
         }
         // Not seen: never dial again (a second call on top of a slow first one).
         return PhoneReply.Ok(
-            "확인 못 함: ${who.shown}에 전화를 요청했지만 통화가 시작됐는지 확인하지 못했어요. 다시 걸지 말고, " +
-                "사용자에게 화면을 확인해 달라고 하세요 (긴급 번호는 다이얼 화면까지만 열려요).",
+            "Could not confirm whether the call to ${who.shown} started. Do not call again; ask the user to check the screen. " +
+                "Emergency numbers only open the dialer.",
         )
     }
 
     companion object {
-        val LABEL get() = tr("Phone calls", "전화 걸기")
+        val LABEL get() = tr("Phone calls")
         val PERMISSIONS = listOf("android.permission.CALL_PHONE")
         private val NEEDED get() = PhoneReply.PermissionNeeded(LABEL, PERMISSIONS)
         private const val VERIFY_TRIES = 8
         private const val VERIFY_INTERVAL_MS = 500L
 
         /** Starts the card summary of a call (see confirmCopy): the number, then the contact's name on its own line. */
-        val CONFIRM_PREFIX get() = "" + tr("Call → ", "전화 걸기 → ")
+        val CONFIRM_PREFIX get() = "" + tr("Call → ")
 
         fun confirmSummary(who: Recipient.Found) = "$CONFIRM_PREFIX${who.number}\n${who.name.orEmpty()}"
     }
