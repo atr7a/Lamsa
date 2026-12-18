@@ -54,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -673,7 +675,9 @@ private fun StitchLiveExecutionCard(
     onStop: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val clipboard = LocalClipboardManager.current
     var expanded by remember { mutableStateOf(false) }
+    var showAllEvents by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     val startedAt = events.firstOrNull()?.timestampMs ?: now
 
@@ -761,7 +765,36 @@ private fun StitchLiveExecutionCard(
                     fontSize = 12.sp,
                 )
             } else {
-                events.takeLast(24).forEach { event ->
+                val visibleEvents = if (showAllEvents) events else events.takeLast(5)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = {
+                        val log = events.joinToString("\n") { event ->
+                            val offset = ((event.timestampMs - startedAt).coerceAtLeast(0L) / 1000.0)
+                            String.format(java.util.Locale.US, "+%.1fs", offset) +
+                                " | " + humanLoopPhase(event.phase, arabic) +
+                                if (event.detail.isBlank()) "" else " | " + event.detail
+                        }
+                        clipboard.setText(AnnotatedString(log))
+                    }) {
+                        Text(if (arabic) "نسخ السجل" else "Copy log")
+                    }
+                    if (events.size > 5) {
+                        TextButton(onClick = { showAllEvents = !showAllEvents }) {
+                            Text(
+                                if (showAllEvents) {
+                                    if (arabic) "عرض آخر 5" else "Show latest 5"
+                                } else {
+                                    if (arabic) "عرض الكل (${events.size})" else "Show all (${events.size})"
+                                }
+                            )
+                        }
+                    }
+                }
+                visibleEvents.forEach { event ->
                     val stateColor = when (event.phase) {
                         "blocked", "doom_loop" -> Color(0xFFFF5577)
                         "approval" -> Color(0xFFF3B94F)
