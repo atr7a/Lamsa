@@ -60,7 +60,7 @@ object FullWipe {
                 // Last, after every delete: deleted text leaves the full-text segments and the free pages.
                 tr("Storage cleanup") to {
                     val db = ChatDb.get(app).writable
-                    ChatDbSchema.compact.forEach(db::execSQL)
+                    ChatDbSchema.compactStatements(ChatDb.hasFts5(db)).forEach(db::execSQL)
                 },
             ),
         )
