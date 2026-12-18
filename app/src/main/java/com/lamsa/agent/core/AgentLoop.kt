@@ -578,20 +578,20 @@ class AgentLoop(
                 )
                 val result = executor.execute(call, current)
                 val toolDurationMs = (System.currentTimeMillis() - toolStartMs).coerceAtLeast(0L)
+                val badgeStatus = com.lamsa.agent.app.ToolExecutionStatusClassifier.classify(
+                    call.name,
+                    result.output,
+                )
                 if (taskLedger != null && call.name != "finish") {
                     taskLedger.recordStep(
                         call.name,
                         com.lamsa.agent.core.ExecutionPath.DIRECT_INTERNAL,
                         result.output.lineSequence().firstOrNull().orEmpty().take(160),
-                        !result.output.startsWith("ERROR") && !result.output.startsWith("BLOCKED:"),
+                        badgeStatus == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED,
                         toolDurationMs,
                     )
                     if (ledgerStore != null && step % LEDGER_CHECKPOINT_EVERY == 0) ledgerStore.save(taskLedger)
                 }
-                val badgeStatus = com.lamsa.agent.app.ToolExecutionStatusClassifier.classify(
-                    call.name,
-                    result.output,
-                )
                 val execution = executionDetail(call.name, call.argumentsJson, result.output)
                 emit(
                     AgentEvent.ToolBadge(
@@ -1016,8 +1016,9 @@ class AgentLoop(
             val exitCode = Regex("""(?i)(?:exit(?:ed)?(?:\s+with)?(?:\s+code)?\s*[=: ]?)\s*(-?\d+)""")
                 .find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: Regex("""(?i)\[exit=(-?\d+)""").find(output)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            val timedOut = output.contains("timed out", ignoreCase = true)
-            val cancelled = output.contains("cancelled", ignoreCase = true) || output.contains("canceled", ignoreCase = true)
+            val timedOut = Regex("""(?im)^exit=-?\d+\s+timedOut=true(?:\s|$)""").containsMatchIn(output) ||
+                output.contains("timed out", ignoreCase = true)
+            val cancelled = Regex("""(?im)^exit=-?\d+\s+timedOut=(?:true|false)\s+cancelled=true(?:\s|$)""").containsMatchIn(output)
             val stdout = Regex("""(?s)stdout:\s*(.*?)(?:\nstderr:|$)""").find(output)?.groupValues?.getOrNull(1)?.trim()
             val stderr = Regex("""(?s)stderr:\s*(.*)$""").find(output)?.groupValues?.getOrNull(1)?.trim()
             return com.lamsa.agent.app.ExecutionDetail(
