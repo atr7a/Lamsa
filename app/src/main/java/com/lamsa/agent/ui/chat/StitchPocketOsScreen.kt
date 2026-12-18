@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -676,10 +677,14 @@ private fun StitchLiveExecutionCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(isRunning) }
     var showAllEvents by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     val startedAt = events.firstOrNull()?.timestampMs ?: now
+    val accent = Color(0xFF9B6BFF)
+    val success = Color(0xFF25C995)
+    val danger = Color(0xFFFF5577)
+    val warning = Color(0xFFFFB84D)
 
     LaunchedEffect(isRunning) {
         if (isRunning) {
@@ -687,11 +692,8 @@ private fun StitchLiveExecutionCard(
                 now = System.currentTimeMillis()
                 delay(1000)
             }
-        } else {
-            now = System.currentTimeMillis()
-        }
+        } else now = System.currentTimeMillis()
     }
-
     LaunchedEffect(stopReason) {
         when (stopReason) {
             LoopStopReason.DOOM_LOOP_HALTED,
@@ -704,133 +706,207 @@ private fun StitchLiveExecutionCard(
     }
 
     val activeCount = events.count { event ->
-        event.phase == "tool_running" &&
-            events.none { it.step == event.step && it.phase == "tool" }
+        event.phase == "tool_running" && events.none { it.step == event.step && it.phase == "tool" }
+    }
+    val statusColor = when {
+        isRunning -> accent
+        stopReason == LoopStopReason.COMPLETED -> success
+        stopReason == LoopStopReason.USER_DENIED -> warning
+        stopReason == LoopStopReason.CANCELLED -> colors.onSurfaceVariant
+        else -> danger
     }
     val statusText = when {
-        isRunning -> if (arabic) "قيد العمل · $activeCount نشط" else "Working · $activeCount active"
-        stopReason == LoopStopReason.CANCELLED -> if (arabic) "أُوقفت" else "Cancelled"
-        stopReason == LoopStopReason.COMPLETED -> if (arabic) "اكتملت" else "Completed"
-        stopReason == LoopStopReason.DOOM_LOOP_HALTED ||
-            stopReason == LoopStopReason.MAX_STEPS_REACHED -> if (arabic) "فشلت" else "Failed"
-        stopReason == LoopStopReason.USER_DENIED -> if (arabic) "تحتاج موافقة" else "Approval required"
-        else -> if (arabic) "قيد العمل" else "Working"
+        isRunning -> if (arabic) "جارٍ التنفيذ" else "Executing"
+        stopReason == LoopStopReason.CANCELLED -> if (arabic) "تم الإيقاف" else "Stopped"
+        stopReason == LoopStopReason.COMPLETED -> if (arabic) "اكتملت المهمة" else "Task completed"
+        stopReason == LoopStopReason.USER_DENIED -> if (arabic) "بانتظار الموافقة" else "Awaiting approval"
+        stopReason == LoopStopReason.DOOM_LOOP_HALTED || stopReason == LoopStopReason.MAX_STEPS_REACHED ->
+            if (arabic) "تعذر إكمال المهمة" else "Execution failed"
+        else -> if (arabic) "حالة التنفيذ" else "Execution status"
     }
     val elapsed = ((now - startedAt).coerceAtLeast(0L) / 1000.0)
-    val shape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.outline, shape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth()
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        colors.surface,
+                        colors.surface.copy(alpha = 0.97f),
+                        accent.copy(alpha = if (colors.surface.luminance() < 0.5f) 0.12f else 0.055f),
+                    )
+                )
+            )
+            .border(1.dp, accent.copy(alpha = 0.38f), cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded },
+            Modifier.fillMaxWidth().clickable { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                Modifier.size(10.dp).clip(CircleShape).background(
-                    if (isRunning) colors.primary else if (stopReason == LoopStopReason.COMPLETED) Color(0xFF28D99A) else Color(0xFFFF5577)
-                ),
-            )
-            Text(
-                text = statusText,
-                modifier = Modifier.weight(1f),
-                color = colors.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-            )
-            Text(
-                text = String.format(java.util.Locale.US, "%.1fs", elapsed),
-                color = colors.onSurfaceVariant,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-            )
-            if (isRunning) {
-                TextButton(onClick = onStop) {
-                    Text(if (arabic) "إيقاف" else "Stop", color = Color(0xFFFF5577))
+                Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("✦", color = accent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (arabic) "التفكير المباشر" else "Live thinking",
+                    color = colors.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (arabic) "متابعة نشاط الوكيل والأدوات" else "Agent and tool activity",
+                    color = colors.onSurfaceVariant,
+                    fontSize = 10.sp,
+                )
+            }
+            Box(
+                Modifier.clip(CircleShape).background(statusColor.copy(alpha = 0.14f))
+                    .border(1.dp, statusColor.copy(alpha = 0.38f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(statusText, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(if (expanded) "⌃" else "⌄", color = colors.onSurfaceVariant, fontSize = 16.sp)
+        }
+
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(colors.surfaceVariant.copy(alpha = 0.62f))
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (arabic) "الوقت المنقضي" else "ELAPSED", color = colors.onSurfaceVariant, fontSize = 9.sp)
+                Text(
+                    String.format(java.util.Locale.US, "%02d:%02d", elapsed.toInt() / 60, elapsed.toInt() % 60),
+                    color = colors.onSurface,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (arabic) "المهام النشطة" else "ACTIVE TASKS", color = colors.onSurfaceVariant, fontSize = 9.sp)
+                Text(
+                    activeCount.toString(),
+                    color = if (activeCount > 0) accent else colors.onSurface,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (arabic) "الأحداث" else "EVENTS", color = colors.onSurfaceVariant, fontSize = 9.sp)
+                Text(
+                    events.size.toString(),
+                    color = colors.onSurface,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                )
+            }
+        }
+
+        if (isRunning) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxWidth(0.34f).height(3.dp).clip(CircleShape).background(accent))
                 }
-            } else {
-                Text(if (expanded) "⌃" else "⌄", color = colors.onSurfaceVariant)
+                Text(if (arabic) "يعمل" else "LIVE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (isRunning) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onStop) {
+                    Text(if (arabic) "إيقاف التنفيذ" else "Stop execution", color = danger, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
 
         if (expanded) {
-            if (events.isEmpty()) {
-                Text(
-                    text = if (arabic) "لا توجد أحداث تنفيذ بعد" else "No execution events yet",
-                    color = colors.onSurfaceVariant,
-                    fontSize = 12.sp,
-                )
-            } else {
-                val visibleEvents = if (showAllEvents) events else events.takeLast(5)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            androidx.compose.material3.HorizontalDivider(color = colors.outline.copy(alpha = 0.45f))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(if (arabic) "سجل التنفيذ" else "Execution timeline", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         val log = events.joinToString("\n") { event ->
                             val offset = ((event.timestampMs - startedAt).coerceAtLeast(0L) / 1000.0)
-                            String.format(java.util.Locale.US, "+%.1fs", offset) +
-                                " | " + humanLoopPhase(event.phase, arabic) +
+                            String.format(java.util.Locale.US, "+%.1fs", offset) + " | " +
+                                humanLoopPhase(event.phase, arabic) +
                                 if (event.detail.isBlank()) "" else " | " + event.detail
                         }
                         clipboard.setText(AnnotatedString(log))
-                    }) {
-                        Text(if (arabic) "نسخ السجل" else "Copy log")
-                    }
+                    }) { Text(if (arabic) "نسخ السجل" else "Copy log", fontSize = 10.sp) }
                     if (events.size > 5) {
                         TextButton(onClick = { showAllEvents = !showAllEvents }) {
                             Text(
-                                if (showAllEvents) {
-                                    if (arabic) "عرض آخر 5" else "Show latest 5"
-                                } else {
-                                    if (arabic) "عرض الكل (${events.size})" else "Show all (${events.size})"
-                                }
+                                if (showAllEvents) { if (arabic) "آخر 5" else "Latest 5" }
+                                else { if (arabic) "عرض الكل" else "Show all" },
+                                fontSize = 10.sp,
                             )
                         }
                     }
                 }
-                visibleEvents.forEach { event ->
-                    val stateColor = when (event.phase) {
-                        "blocked", "doom_loop" -> Color(0xFFFF5577)
-                        "approval" -> Color(0xFFF3B94F)
-                        "complete", "tool" -> if (event.detail.contains("success=true") || event.detail.contains("exit=0")) Color(0xFF28D99A) else colors.onSurfaceVariant
+            }
+            if (events.isEmpty()) {
+                Text(if (arabic) "بانتظار أول حدث تنفيذ..." else "Waiting for the first execution event...", color = colors.onSurfaceVariant, fontSize = 11.sp)
+            } else {
+                val visibleEvents = if (showAllEvents) events else events.takeLast(5)
+                visibleEvents.forEachIndexed { index, event ->
+                    val eventColor = when (event.phase) {
+                        "blocked", "doom_loop" -> danger
+                        "approval" -> warning
+                        "complete", "tool" -> if (event.detail.contains("success=true") || event.detail.contains("exit=0")) success else colors.onSurfaceVariant
                         "cancelled" -> colors.onSurfaceVariant
-                        else -> colors.primary
+                        else -> accent
                     }
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(stateColor))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = humanLoopPhase(event.phase, arabic),
-                                color = colors.onSurface,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(10.dp).clip(CircleShape)
+                                    .background(eventColor)
+                                    .border(2.dp, eventColor.copy(alpha = 0.22f), CircleShape)
                             )
+                            if (index != visibleEvents.lastIndex) {
+                                Box(Modifier.width(1.dp).height(30.dp).background(colors.outline.copy(alpha = 0.55f)))
+                            }
+                        }
+                        Column(Modifier.weight(1f).padding(bottom = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(humanLoopPhase(event.phase, arabic), color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                             if (event.detail.isNotBlank() && event.phase != "thought") {
                                 Text(
-                                    text = humanLoopDetail(event.phase, event.detail, arabic),
+                                    humanLoopDetail(event.phase, event.detail, arabic),
                                     color = colors.onSurfaceVariant,
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                 )
                             }
                         }
                         Text(
-                            text = String.format(java.util.Locale.US, "+%.1fs", (event.timestampMs - startedAt).coerceAtLeast(0L) / 1000.0),
+                            String.format(java.util.Locale.US, "+%.1fs", (event.timestampMs - startedAt).coerceAtLeast(0L) / 1000.0),
                             color = colors.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 9.sp,
