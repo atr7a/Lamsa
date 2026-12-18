@@ -52,6 +52,8 @@ import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.delay
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 /**
  * Compact live execution bar that expands on tap:
@@ -74,6 +76,7 @@ fun LiveThinkingTraceCard(
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showAllEvents by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(session.completionStatus) {
         if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
@@ -115,7 +118,7 @@ fun LiveThinkingTraceCard(
                         beat.status == com.lamsa.agent.app.ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
                         else -> tr("Failed", "فشل")
                     }
-                    "${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
+                    "${formatEventTime(beat.timestampMs)} · ${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
                 }
             }
         }.ifEmpty {
@@ -215,8 +218,15 @@ fun LiveThinkingTraceCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (session.traceBeats.isNotEmpty()) {
+                            if (session.traceBeats.size > 5) {
+                                TraceActionPill(
+                                    label = if (showAllEvents) tr("Show latest five", "عرض آخر خمسة") else tr("Show all activity", "عرض كل الأنشطة"),
+                                    onClick = { showAllEvents = !showAllEvents },
+                                    modifier = Modifier.testTag("toggle_all_activity_button"),
+                                )
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                session.traceBeats.takeLast(24).forEach { beat ->
+                                session.traceBeats.takeLast(if (showAllEvents) 24 else 5).forEach { beat ->
                                     when (beat) {
                                         is TraceBeat.Note -> Unit
                                         is TraceBeat.Call -> {
@@ -229,7 +239,7 @@ fun LiveThinkingTraceCard(
                                                 else -> tr("Failed", "فشل")
                                             }
                                             Text(
-                                                text = "${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $status",
+                                                text = "${formatEventTime(beat.timestampMs)} · ${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $status",
                                                 fontSize = 12.sp,
                                                 lineHeight = 17.sp,
                                                 color = c.textSub,
@@ -328,6 +338,9 @@ fun LiveThinkingTraceCard(
         }
     }
 }
+
+private fun formatEventTime(timestampMs: Long): String =
+    if (timestampMs <= 0L) "--:--" else SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestampMs))
 
 internal fun toolActivityLabel(rawName: String): String {
     val name = rawName.substringAfterLast("__").replace('-', '_').lowercase()

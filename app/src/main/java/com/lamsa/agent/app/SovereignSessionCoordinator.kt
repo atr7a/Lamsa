@@ -93,6 +93,7 @@ sealed class TraceBeat {
             ok -> ToolBadgeStatus.SUCCEEDED
             else -> ToolBadgeStatus.FAILED
         },
+        val timestampMs: Long = 0L,
     ) : TraceBeat()
 }
 
@@ -247,6 +248,7 @@ class SovereignSessionCoordinator(
                 ok = event.status == ToolBadgeStatus.SUCCEEDED,
                 status = event.status,
                 detailRef = event.detailRef,
+                timestampMs = event.timestampMs,
             )
             s.copy(traceBeats = TraceBeatReducer.upsertCall(s.traceBeats, call))
         }
