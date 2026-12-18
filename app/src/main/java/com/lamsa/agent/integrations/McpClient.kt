@@ -4,9 +4,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Lightweight JSON-RPC 2.0 Model Context Protocol (MCP) client protocol codec.
- * Connects Lamsa to external authorized MCP servers (tools/list and tools/call).
+ * Legacy lightweight JSON-RPC 2.0 Model Context Protocol (MCP) client protocol codec.
+ *
+ * Retained temporarily for compatibility; use [com.lamsa.agent.mcp.McpClient] and
+ * [com.lamsa.agent.mcp.McpResultEnvelope] for all production MCP calls.
  */
+@Deprecated(
+    message = "Use com.lamsa.agent.mcp.McpClient and com.lamsa.agent.mcp.McpResultEnvelope.",
+    replaceWith = ReplaceWith("McpClient", "com.lamsa.agent.mcp.McpClient"),
+)
 class McpClient(private val transport: (requestJson: String) -> String) {
     private var nextId = 1
 

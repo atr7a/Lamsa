@@ -1,6 +1,6 @@
 package com.lamsa.agent.core
 
-import com.lamsa.agent.integrations.McpConfigLoader
+import com.lamsa.agent.mcp.McpConfigLoader
 import com.lamsa.agent.workspace.PosixWorkspaceManager
 import com.lamsa.agent.workspace.SafGitSync
 import org.junit.Assert.assertEquals
