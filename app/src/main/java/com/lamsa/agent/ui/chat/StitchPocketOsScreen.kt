@@ -735,7 +735,7 @@ private fun StitchLiveExecutionCard(
                     listOf(
                         colors.surface,
                         colors.surface.copy(alpha = 0.97f),
-                        accent.copy(alpha = if (colors.surface.luminance() < 0.5f) 0.12f else 0.055f),
+                        accent.copy(alpha = 0.085f),
                     )
                 )
             )
