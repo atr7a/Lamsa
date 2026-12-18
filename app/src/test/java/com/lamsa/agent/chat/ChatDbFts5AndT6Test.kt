@@ -57,6 +57,42 @@ class ChatDbFts5AndT6Test {
     }
 
     @Test
+    fun `v12 to v13 migration succeeds without FTS5 statements on stock Android SQLite`() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.execute(
+                    "CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, kind TEXT NOT NULL, " +
+                        "confidence TEXT NOT NULL, conversation_id INTEGER, origin TEXT, date TEXT, due TEXT, " +
+                        "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, workspace_id INTEGER)",
+                )
+                stmt.execute(
+                    "INSERT INTO memories (text, kind, confidence, created_at, updated_at) " +
+                        "VALUES ('Prefers Arabic responses', 'PREFERENCE', 'SURE', 1, 1)",
+                )
+                val safeStatements = ChatDbSchema.migrations(12, 13).filterNot(ChatDbSchema::isFts5Statement)
+                assertTrue(safeStatements.size < ChatDbSchema.migrations(12, 13).size)
+                for (sql in safeStatements) {
+                    stmt.execute(sql)
+                }
+                stmt.executeQuery("SELECT auto_saved, review_status FROM memories WHERE id = 1").use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals(0, rs.getInt(1))
+                    assertEquals("confirmed", rs.getString(2))
+                }
+                stmt.execute(
+                    "INSERT INTO library_files (scope, name, path, summary, updated_at) " +
+                        "VALUES ('global', 'note.md', '/docs/note.md', 'No FTS5 required', 2)",
+                )
+                stmt.executeQuery("SELECT name FROM library_files WHERE id = 1").use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals("note.md", rs.getString(1))
+                }
+                assertFalse(ChatDbSchema.compactStatements(hasFts5 = false).any(ChatDbSchema::isFts5Statement))
+            }
+        }
+    }
+
+    @Test
     fun `hybrid memory guard blocks secrets and marks non-sensitive auto-saves reviewable`() {
         val blockedKey = HybridMemoryGuard.evaluateAutoSave("my openai key is sk-1234567890abcdef")
         assertEquals(MemorySaveOutcome.BLOCKED_SECRET, blockedKey.outcome)
