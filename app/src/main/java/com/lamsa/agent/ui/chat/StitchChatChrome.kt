@@ -545,6 +545,22 @@ fun StitchNavigationDrawerContent(
                                 },
                                 fontSize = 12.sp,
                             )
+                            if (batteryPercent != null) {
+                                val batteryColor = when {
+                                    batteryPercent <= 10 && !device.charging -> colors.error
+                                    batteryPercent <= 20 && !device.charging -> Color(0xFFF3B94F)
+                                    else -> Color(0xFF28D99A)
+                                }
+                                Box(
+                                    Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                        .background(colors.onSurface.copy(alpha = 0.10f)),
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxWidth((batteryPercent.coerceIn(0, 100)) / 100f)
+                                            .height(6.dp).clip(CircleShape).background(batteryColor),
+                                    )
+                                }
+                            }
                             if (device.batteryHealth != null && device.batteryHealth != "GOOD") {
                                 Text(device.batteryHealth, color = Color(0xFFF3B94F), fontSize = 11.sp)
                             }
@@ -557,6 +573,20 @@ fun StitchNavigationDrawerContent(
                                 color = colors.onSurfaceVariant,
                                 fontSize = 12.sp,
                             )
+                            if (device.totalBytes > 0L) {
+                                val storageRatio = (device.usedBytes.toDouble() / device.totalBytes.toDouble())
+                                    .coerceIn(0.0, 1.0)
+                                Box(
+                                    Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                        .background(colors.onSurface.copy(alpha = 0.10f)),
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxWidth(storageRatio.toFloat()).height(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (storageRatio >= 0.90) Color(0xFFF3B94F) else colors.primary),
+                                    )
+                                }
+                            }
                             val networkColor = when {
                                 !networkAvailable && networkLabel.contains("غير متصل") -> colors.error
                                 !networkAvailable -> Color(0xFFF3B94F)
