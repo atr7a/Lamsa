@@ -35,7 +35,19 @@ class TraceBeatReducerTest {
         )
         assertEquals(
             ToolBadgeStatus.CANCELLED,
-            ToolExecutionStatusClassifier.classify("terminal_run", "Process cancelled"),
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=-1 timedOut=false cancelled=true (15ms)\nstdout:\n\nstderr:"),
+        )
+        assertEquals(
+            ToolBadgeStatus.FAILED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=-1 timedOut=true cancelled=false (1000ms)\nstdout:\n\nstderr:"),
+        )
+        assertEquals(
+            ToolBadgeStatus.SUCCEEDED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=0 timedOut=false cancelled=false (4ms)\nstdout:\norder cancelled\nstderr:"),
+        )
+        assertEquals(
+            ToolBadgeStatus.SUCCEEDED,
+            ToolExecutionStatusClassifier.classify("terminal_run", "exit=0 timedOut=false cancelled=false (4ms)\nstdout:\nDECLINED by user\nstderr:"),
         )
     }
     @Test

@@ -31,35 +31,45 @@ android {
             "storePassword" to "RELEASE_STORE_PASSWORD",
             "keyAlias" to "RELEASE_KEY_ALIAS",
             "keyPassword" to "RELEASE_KEY_PASSWORD",
-        ).forEach { (key, env) ->
-            System.getenv(env)?.takeIf { it.isNotBlank() }?.let { setProperty(key, it) }
+        ).forEach { (key, env) -> System.getenv(env)?.takeIf { it.isNotEmpty() }?.let { setProperty(key, it) } }
+    }
+    val releaseKeyProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    val hasAnyReleaseKey = releaseKeyProperties.any { !releaseKeys.getProperty(it).isNullOrBlank() }
+    val hasCompleteReleaseKey = releaseKeyProperties.all { !releaseKeys.getProperty(it).isNullOrBlank() }
+    val releaseTaskRequested = gradle.startParameter.taskNames.any {
+        it.contains("release", ignoreCase = true)
+    }
+    if (releaseTaskRequested && !hasCompleteReleaseKey) {
+        throw GradleException(
+            "Release signing requires storeFile, storePassword, keyAlias, and keyPassword; no unsigned Release APK may be produced."
+        )
+    }
+    if (hasAnyReleaseKey && !hasCompleteReleaseKey) {
+        throw GradleException("Release signing requires storeFile, storePassword, keyAlias, and keyPassword.")
+    }
+    signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        if (hasCompleteReleaseKey) create("release") {
+            storeFile = file(releaseKeys.getProperty("storeFile"))
+            storePassword = releaseKeys.getProperty("storePassword")
+            keyAlias = releaseKeys.getProperty("keyAlias")
+            keyPassword = releaseKeys.getProperty("keyPassword")
         }
     }
-    val hasReleaseKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all {
-        !releaseKeys.getProperty(it).isNullOrBlank()
-    } && file(releaseKeys.getProperty("storeFile")).isFile
-    if (hasReleaseKey) {
-        signingConfigs {
-            create("release") {
-                storeFile = file(releaseKeys.getProperty("storeFile"))
-                storePassword = releaseKeys.getProperty("storePassword")
-                keyAlias = releaseKeys.getProperty("keyAlias")
-                keyPassword = releaseKeys.getProperty("keyPassword")
-            }
-        }
-    }
-
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debugConfig")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasReleaseKey) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -68,52 +78,75 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+
+    testOptions {
+        unitTests.all {
+            it.systemProperty("user.language", "en")
+            it.systemProperty("user.country", "US")
+        }
+    }
+    packaging {
+        dex { useLegacyPackaging = true }
+        jniLibs { useLegacyPackaging = true }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
-
-    packaging {
-        resources {
-            excludes += setOf(
-                "META-INF/DEPENDENCIES",
-                "META-INF/LICENSE",
-                "META-INF/LICENSE.txt",
-                "META-INF/NOTICE",
-                "META-INF/NOTICE.txt",
-            )
-        }
-    }
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.security.crypto)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.documentfile)
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.serialization.json)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.text.google.fonts)
+    implementation(libs.activity.compose)
+    implementation(libs.fragment)
+    implementation(libs.coroutines.android)
+    implementation(libs.serialization.json)
     implementation(libs.okhttp)
-    implementation(libs.okhttp.sse)
-    implementation(libs.coil.compose)
+    implementation(libs.jsoup)
+    implementation(libs.datastore.preferences)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.lifecycle.service)
+    implementation(libs.savedstate)
+    implementation(libs.exifinterface)
+    implementation(libs.osmdroid)
+    implementation(libs.window)
+    implementation(libs.play.services.location)
+    implementation(libs.play.services.auth)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
+    implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
-    implementation(libs.aboutlibraries.compose.m3)
+    implementation(libs.youtubedl.library)
+    implementation(libs.youtubedl.ffmpeg)
+    implementation(libs.anthropic.java)
+    implementation(libs.kotlin.reflect)
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    implementation(libs.junrar)
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.sqlite.jdbc)
+    // Real org.json for JVM unit tests; android.jar only ships throwing stubs.
+    testImplementation("org.json:json:20240303")
 }

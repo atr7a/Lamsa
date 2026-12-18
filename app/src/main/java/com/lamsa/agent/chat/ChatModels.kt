@@ -13,6 +13,7 @@ enum class StepState {
     WARNING,
     FAILED,
     CANCELLED,
+    DECLINED,
 }
 
 /** One real action line the agent reported while producing an assistant message. */
