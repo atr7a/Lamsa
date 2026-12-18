@@ -19,10 +19,8 @@ class StitchUiAndWorkspaceTest {
     }
 
     @Test
-    fun stitchDrawerIncludesProjectsMcpHubAndSettings() {
+    fun stitchDrawerIncludesProjectsAndSettings() {
         val names = StitchDrawerDestination.entries.map { it.labelEn }
-        assertTrue(names.contains("Projects"))
-        assertTrue(names.contains("MCP Hub"))
-        assertTrue(names.contains("Settings"))
+        assertEquals(listOf("Projects", "Settings"), names)
     }
 }
