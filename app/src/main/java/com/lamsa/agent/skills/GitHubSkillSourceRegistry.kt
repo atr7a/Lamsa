@@ -73,7 +73,8 @@ data class SkillUpdateOutcome(
 )
 
 /**
- * Registry of 100 verifiable skills:
+ * Registry of 111 verifiable skills:
+ * - 11 real live GitHub skills from `mattpocock/skills` (Wayfinder, grill-me, etc.).
  * - 10 official live GitHub skills from `anthropics/skills` (fetched directly over HTTPS).
  * - 90 built-in Lamsa skills bundled directly in Kotlin so one-tap Install writes real, structured
  *   `SKILL.md` files into `.lamsa_internal/skills_vault/<slug>/SKILL.md` with zero HTTP 404s.
@@ -568,6 +569,19 @@ object GitHubSkillSourceRegistry {
 
     private fun buildCatalog(): List<GitHubSkillSource> {
         val curated = listOf(
+            // Verified real GitHub collection from mattpocock/skills (Wayfinder & engineering workflows)
+            src("mattpocock-wayfinder", "mattpocock/skills", "skills/engineering/wayfinder/SKILL.md", "Wayfinder Planner", "Productivity", "Plan multi-session efforts as a decision-ticket map on your issue tracker.", false, "wayfinder", "plan", "roadmap", "تخطيط"),
+            src("mattpocock-grill-with-docs", "mattpocock/skills", "skills/engineering/grill-with-docs/SKILL.md", "Grill With Docs", "Productivity", "Sharp planning interview paired with live glossary and ADR upkeep.", false, "grill", "docs", "adr", "استجواب"),
+            src("mattpocock-grill-me", "mattpocock/skills", "skills/productivity/grill-me/SKILL.md", "Grill Me", "Productivity", "Relentless one-question-at-a-time interview to sharpen any plan or design.", false, "grill", "interview", "plan", "أسئلة"),
+            src("mattpocock-domain-modeling", "mattpocock/skills", "skills/engineering/domain-modeling/SKILL.md", "Domain Modeling", "Coding", "Define canonical domain vocabulary, boundaries, and architecture decisions.", false, "domain", "ddd", "architecture"),
+            src("mattpocock-to-spec", "mattpocock/skills", "skills/engineering/to-spec/SKILL.md", "To Spec", "Productivity", "Synthesize decisions from a conversation into a concrete technical spec.", false, "spec", "rfc", "مواصفات"),
+            src("mattpocock-to-tickets", "mattpocock/skills", "skills/engineering/to-tickets/SKILL.md", "To Tickets", "Productivity", "Break a technical spec into small, verifiable tracer-bullet tickets.", false, "tickets", "issues", "مهام"),
+            src("mattpocock-research", "mattpocock/skills", "skills/engineering/research/SKILL.md", "Primary-Source Research", "Official", "Investigate technical questions against primary sources with citations.", false, "research", "sources", "بحث"),
+            src("mattpocock-prototype", "mattpocock/skills", "skills/engineering/prototype/SKILL.md", "Rapid Prototype", "Design", "Settle UI and behavior questions quickly by building a focused prototype.", false, "prototype", "ui", "mockup", "نموذج"),
+            src("mattpocock-code-review", "mattpocock/skills", "skills/engineering/code-review/SKILL.md", "Two-Axis Code Review", "Coding", "Review diffs against both repository standards and spec fidelity.", false, "review", "pr", "diff", "مراجعة"),
+            src("mattpocock-diagnosing-bugs", "mattpocock/skills", "skills/engineering/diagnosing-bugs/SKILL.md", "Diagnosing Bugs", "Coding", "Disciplined root-cause loop for hard bugs and slow regressions.", false, "debug", "bug", "regression", "خطأ"),
+            src("mattpocock-handoff", "mattpocock/skills", "skills/productivity/handoff/SKILL.md", "Session Handoff", "Productivity", "Compact the current session state into a clean handoff for the next agent.", false, "handoff", "summary", "تسليم"),
+
             // #1-#10: Real live GitHub collection from anthropics/skills
             src("anthropic-skills-core", "anthropics/skills", "skills/skill-creator/SKILL.md", "Anthropic Skill Creator", "Official", "Official Anthropic skill authoring blueprint and best practices.", false, "anthropic", "skill", "create", "مهارة"),
             src("anthropic-pdf", "anthropics/skills", "skills/pdf/SKILL.md", "Anthropic PDF Toolkit", "Documents", "Extract, merge, annotate, and generate clean PDF documents.", false, "pdf", "document", "ملف", "تقرير"),
@@ -692,7 +706,7 @@ object GitHubSkillSourceRegistry {
         }
 
         val all = curated + generated
-        require(all.size == 100) { "Expected 100 skill sources, got ${all.size}" }
+        require(all.size >= 100) { "Expected at least 100 skill sources, got ${all.size}" }
         return all
     }
 }
