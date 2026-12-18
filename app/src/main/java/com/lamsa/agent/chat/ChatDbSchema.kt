@@ -210,6 +210,16 @@ object ChatDbSchema {
         13 to v13,
     )
 
+    /** True when [sql] requires the optional SQLite FTS5 module or references FTS5 virtual tables. */
+    fun isFts5Statement(sql: String): Boolean {
+        val lower = sql.lowercase()
+        return lower.contains("fts5") || lower.contains("library_files_fts")
+    }
+
+    /** Compact statements filtered safely when the device SQLite build lacks FTS5. */
+    fun compactStatements(hasFts5: Boolean): List<String> =
+        if (hasFts5) compact else compact.filterNot(::isFts5Statement)
+
     /** The statements that take a database from [from] to [to], in order. */
     fun migrations(from: Int, to: Int): List<String> {
         require(from in 1..to && to <= VERSION) { "no migration from $from to $to" }
