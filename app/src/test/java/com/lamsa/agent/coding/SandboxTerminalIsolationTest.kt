@@ -33,4 +33,41 @@ class SandboxTerminalIsolationTest {
         assertEquals(7, err.exitCode)
         assertFalse(err.output.isBlank())
     }
+
+    @Test
+    fun `sandbox terminal reports success stdout and failure stderr with exit code`() {
+        val dir = tmp.newFolder("terminal-results")
+        val terminal = SandboxTerminal(permissionMode = { PermissionMode.ALLOW_ALWAYS })
+
+        val success = terminal.execute(dir, "printf 'hello\\n'")
+        assertEquals(0, success.exitCode)
+        assertEquals("hello", success.stdout.trim())
+        assertEquals("", success.stderr)
+
+        val failure = terminal.execute(dir, "printf 'boom\\n' >&2; exit 7")
+        assertEquals(7, failure.exitCode)
+        assertTrue(failure.stderr.contains("boom"))
+        assertEquals("boom", failure.stderr.trim())
+    }
+
+    @Test
+    fun `sandbox terminal enforces timeout and real cancellation`() {
+        val dir = tmp.newFolder("terminal-stop")
+        val terminal = SandboxTerminal(permissionMode = { PermissionMode.ALLOW_ALWAYS })
+
+        val timedOut = terminal.execute(dir, "sleep 2", timeoutSeconds = 1)
+        assertTrue(timedOut.timedOut)
+        assertEquals(-1, timedOut.exitCode)
+
+        var cancelledResult: com.lamsa.agent.coding.TerminalResult? = null
+        val thread = Thread {
+            cancelledResult = terminal.execute(dir, "sleep 10", timeoutSeconds = 30)
+        }
+        thread.start()
+        Thread.sleep(200)
+        terminal.cancelActiveProcess()
+        thread.join(5_000)
+        assertFalse(thread.isAlive)
+        assertTrue(cancelledResult?.cancelled == true)
+    }
 }

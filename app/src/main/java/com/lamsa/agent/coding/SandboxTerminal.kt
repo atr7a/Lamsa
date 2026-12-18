@@ -23,6 +23,7 @@ data class TerminalResult(
     val blockedReason: String? = null,
     val stdout: String = "",
     val stderr: String = "",
+    val cancelled: Boolean = false,
 )
 
 /**
@@ -39,6 +40,8 @@ class SandboxTerminal(
     /** WP-8: the hidden on-device runtime bin dir, prepended to PATH so installed tools resolve. */
     private val runtimeBinDir: File? = null,
 ) {
+    @Volatile private var activeProcess: Process? = null
+    @Volatile private var cancelRequested: Boolean = false
     sealed interface PolicyCheck {
         data object Allowed : PolicyCheck
         data class NeedsConfirmation(val reason: String) : PolicyCheck
@@ -130,11 +133,27 @@ class SandboxTerminal(
             runtimeBinDir?.let { OnDeviceRuntime.prependPath(env, it) }
 
             val process = pb.start()
+            activeProcess = process
+            cancelRequested = false
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
             val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
             val stdoutFuture = pool.submit<String> { process.inputStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
             val stderrFuture = pool.submit<String> { process.errorStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
+            if (cancelRequested) {
+                val partialOut = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+                val partialErr = runCatching { stderrFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
+                pool.shutdownNow()
+                val dur = System.currentTimeMillis() - start
+                auditLog?.record(AuditCategory.TERMINAL, "exec_cancel", command, "cancelled", "session=$sessionId")
+                return TerminalResult(
+                    command, -1, "Cancelled",
+                    dur,
+                    cancelled = true,
+                    stdout = SecretRedactor.redact(partialOut),
+                    stderr = SecretRedactor.redact(partialErr),
+                )
+            }
             if (!finished) {
                 process.destroyForcibly()
                 val partialOut = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
@@ -174,8 +193,14 @@ class SandboxTerminal(
             auditLog?.record(AuditCategory.TERMINAL, "exec_error", command, "error", "session=$sessionId,$msg")
             TerminalResult(command, -1, "ERROR: $msg", dur)
         } finally {
+            activeProcess = null
             sessionDir?.let { runCatching { it.deleteRecursively() } }
         }
+    }
+
+    fun cancelActiveProcess() {
+        cancelRequested = true
+        activeProcess?.destroyForcibly()
     }
 
     companion object {
