@@ -98,13 +98,13 @@ internal class CodingModule(
                         } else {
                             val res = coding.terminal.execute(dir, command)
                             val body = res.output.ifBlank { "(no output)" }
-                            ok("exit=${res.exitCode}${if (res.timedOut) " timedOut=true" else ""} (${res.durationMs}ms)\nstdout:\n${res.stdout}\nstderr:\n${res.stderr}")
+                            ok("exit=${res.exitCode} timedOut=${res.timedOut} cancelled=${res.cancelled} (${res.durationMs}ms)\nstdout:\n${res.stdout}\nstderr:\n${res.stderr}")
                         }
                     }
                     SandboxTerminal.PolicyCheck.Allowed -> {
                         val res = coding.terminal.execute(dir, command)
                         val body = res.output.ifBlank { "(no output)" }
-                        ok("exit=${res.exitCode}${if (res.timedOut) " timedOut=true" else ""} (${res.durationMs}ms)\nstdout:\n${res.stdout}\nstderr:\n${res.stderr}")
+                        ok("exit=${res.exitCode} timedOut=${res.timedOut} cancelled=${res.cancelled} (${res.durationMs}ms)\nstdout:\n${res.stdout}\nstderr:\n${res.stderr}")
                     }
                 }
             }

@@ -82,12 +82,14 @@ class SandboxTerminal(
         return PolicyCheck.Allowed
     }
 
+    @Synchronized
     fun execute(
         workingDir: File,
         command: String,
         timeoutSeconds: Long = DEFAULT_TIMEOUT_SEC,
         maxOutputBytes: Int = MAX_OUTPUT_BYTES,
     ): TerminalResult {
+        cancelRequested = false
         val start = System.currentTimeMillis()
         val check = evaluateCommand(command)
         if (check is PolicyCheck.Blocked) {
@@ -134,11 +136,12 @@ class SandboxTerminal(
 
             val process = pb.start()
             activeProcess = process
-            cancelRequested = false
+            if (cancelRequested) process.destroyForcibly()
             val clampedTimeout = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SEC)
             val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-            val stdoutFuture = pool.submit<String> { process.inputStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
-            val stderrFuture = pool.submit<String> { process.errorStream.readNBytes(maxOutputBytes + 1).take(maxOutputBytes).toByteArray().toString(Charsets.UTF_8) }
+            val outputLimit = maxOutputBytes.coerceAtLeast(0)
+            val stdoutFuture = pool.submit<String> { readAndDrain(process.inputStream, outputLimit) }
+            val stderrFuture = pool.submit<String> { readAndDrain(process.errorStream, outputLimit) }
             val finished = process.waitFor(clampedTimeout, TimeUnit.SECONDS)
             if (cancelRequested) {
                 val partialOut = runCatching { stdoutFuture.get(2L, TimeUnit.SECONDS) }.getOrDefault("")
@@ -201,6 +204,20 @@ class SandboxTerminal(
     fun cancelActiveProcess() {
         cancelRequested = true
         activeProcess?.destroyForcibly()
+    }
+
+    private fun readAndDrain(stream: java.io.InputStream, limit: Int): String {
+        val captured = java.io.ByteArrayOutputStream(minOf(limit, 8 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        stream.use { input ->
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                val remaining = limit - captured.size()
+                if (remaining > 0) captured.write(buffer, 0, minOf(count, remaining))
+            }
+        }
+        return captured.toByteArray().toString(Charsets.UTF_8)
     }
 
     companion object {
