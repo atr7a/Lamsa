@@ -693,9 +693,14 @@ private fun StitchLiveExecutionCard(
     }
 
     LaunchedEffect(stopReason) {
-        if (stopReason == LoopStopReason.DOOM_LOOP_HALTED) expanded = true
-        if (stopReason == LoopStopReason.CANCELLED) expanded = false
-        if (stopReason == LoopStopReason.COMPLETED) expanded = false
+        when (stopReason) {
+            LoopStopReason.DOOM_LOOP_HALTED,
+            LoopStopReason.MAX_STEPS_REACHED,
+            LoopStopReason.USER_DENIED -> expanded = true
+            LoopStopReason.CANCELLED,
+            LoopStopReason.COMPLETED -> expanded = false
+            null -> Unit
+        }
     }
 
     val activeCount = events.count { event ->
