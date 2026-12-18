@@ -6,7 +6,7 @@ package com.lamsa.agent.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 12
+    const val VERSION = 13
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -140,8 +140,47 @@ object ChatDbSchema {
         "ALTER TABLE conversations ADD COLUMN project_id TEXT",
     )
 
+    /**
+     * v13 (T6): additive FTS5 library and memory indexing plus hybrid memory review columns.
+     * Existing v12 tables and FTS4 indexes remain untouched for compatibility.
+     */
+    private val v13: List<String> = listOf(
+        "ALTER TABLE memories ADD COLUMN auto_saved INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE memories ADD COLUMN review_status TEXT NOT NULL DEFAULT 'confirmed'",
+        "CREATE TABLE IF NOT EXISTS library_files (" +
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "scope TEXT NOT NULL DEFAULT 'global', " +
+            "project_id TEXT, " +
+            "name TEXT NOT NULL, " +
+            "path TEXT NOT NULL, " +
+            "mime_type TEXT NOT NULL DEFAULT 'application/octet-stream', " +
+            "summary TEXT NOT NULL DEFAULT '', " +
+            "size_bytes INTEGER NOT NULL DEFAULT 0, " +
+            "updated_at INTEGER NOT NULL, " +
+            "synced_at INTEGER)",
+        "CREATE INDEX IF NOT EXISTS idx_library_files_scope ON library_files(scope, project_id)",
+        "CREATE INDEX IF NOT EXISTS idx_library_files_updated ON library_files(updated_at)",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS library_files_fts USING fts5(name, summary, path, content='library_files', content_rowid='id')",
+        "CREATE TRIGGER IF NOT EXISTS library_files_fts_ai AFTER INSERT ON library_files BEGIN " +
+            "INSERT INTO library_files_fts(rowid, name, summary, path) VALUES (new.id, new.name, new.summary, new.path); END",
+        "CREATE TRIGGER IF NOT EXISTS library_files_fts_ad AFTER DELETE ON library_files BEGIN " +
+            "INSERT INTO library_files_fts(library_files_fts, rowid, name, summary, path) VALUES ('delete', old.id, old.name, old.summary, old.path); END",
+        "CREATE TRIGGER IF NOT EXISTS library_files_fts_au AFTER UPDATE OF name, summary, path ON library_files BEGIN " +
+            "INSERT INTO library_files_fts(library_files_fts, rowid, name, summary, path) VALUES ('delete', old.id, old.name, old.summary, old.path); " +
+            "INSERT INTO library_files_fts(rowid, name, summary, path) VALUES (new.id, new.name, new.summary, new.path); END",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts5 USING fts5(text, kind, content='memories', content_rowid='id')",
+        "CREATE TRIGGER IF NOT EXISTS memories_fts5_ai AFTER INSERT ON memories BEGIN " +
+            "INSERT INTO memories_fts5(rowid, text, kind) VALUES (new.id, new.text, new.kind); END",
+        "CREATE TRIGGER IF NOT EXISTS memories_fts5_ad AFTER DELETE ON memories BEGIN " +
+            "INSERT INTO memories_fts5(memories_fts5, rowid, text, kind) VALUES ('delete', old.id, old.text, old.kind); END",
+        "CREATE TRIGGER IF NOT EXISTS memories_fts5_au AFTER UPDATE OF text, kind ON memories BEGIN " +
+            "INSERT INTO memories_fts5(memories_fts5, rowid, text, kind) VALUES ('delete', old.id, old.text, old.kind); " +
+            "INSERT INTO memories_fts5(rowid, text, kind) VALUES (new.id, new.text, new.kind); END",
+        "INSERT INTO memories_fts5(rowid, text, kind) SELECT id, text, kind FROM memories",
+    )
+
     /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12 + v13
 
     /**
      * leaves them, then rebuilds the file so freed pages holding old text are gone. Run outside a transaction.
@@ -149,6 +188,8 @@ object ChatDbSchema {
     val compact: List<String> = listOf(
         "INSERT INTO messages_fts(messages_fts) VALUES('optimize')",
         "INSERT INTO memories_fts(memories_fts) VALUES('optimize')",
+        "INSERT INTO memories_fts5(memories_fts5) VALUES('optimize')",
+        "INSERT INTO library_files_fts(library_files_fts) VALUES('optimize')",
         "VACUUM",
     )
 
@@ -166,6 +207,7 @@ object ChatDbSchema {
         10 to v10,
         11 to v11,
         12 to v12,
+        13 to v13,
     )
 
     /** The statements that take a database from [from] to [to], in order. */
