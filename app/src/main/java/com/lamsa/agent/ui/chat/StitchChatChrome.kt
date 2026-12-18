@@ -330,7 +330,7 @@ private fun StitchDrawerAccordionRow(
 }
 
 @Composable
-private fun rememberLamsaDeviceStatus(context: Context): LamsaDeviceStatus {
+private fun rememberLamsaDeviceStatus(context: Context, refreshKey: Int): LamsaDeviceStatus {
     var batteryPercent by remember { mutableStateOf<Int?>(null) }
     var charging by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
@@ -376,7 +376,7 @@ private fun rememberLamsaDeviceStatus(context: Context): LamsaDeviceStatus {
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    val stat = remember(context) {
+    val stat = remember(context, refreshKey) {
         val fs = StatFs(Environment.getExternalStorageDirectory().path)
         val total = fs.totalBytes
         val available = fs.availableBytes
@@ -410,7 +410,8 @@ fun StitchNavigationDrawerContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val device = rememberLamsaDeviceStatus(context)
+    var deviceRefresh by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val device = rememberLamsaDeviceStatus(context, deviceRefresh)
     var expanded by remember { mutableStateOf<String?>(null) }
     var networkLabel by remember { mutableStateOf(if (arabic) "غير متصل" else "Disconnected") }
     var networkAvailable by remember { mutableStateOf(false) }
@@ -538,7 +539,14 @@ fun StitchNavigationDrawerContent(
                         glyph = StitchIconGlyph.SLIDERS,
                         selected = false,
                         expanded = expanded == "device",
-                        onClick = { expanded = if (expanded == "device") null else "device" },
+                        onClick = {
+                            if (expanded == "device") {
+                                expanded = null
+                            } else {
+                                deviceRefresh++
+                                expanded = "device"
+                            }
+                        },
                     )
                     if (expanded == "device") {
                         Spacer(Modifier.height(6.dp))
