@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
-import android.app.Activity
 import android.provider.Settings as AndroidSettings
 import androidx.core.content.ContextCompat
 
@@ -405,8 +404,15 @@ fun StitchNavigationDrawerContent(
     var networkLabel by remember { mutableStateOf(if (arabic) "غير متصل" else "Disconnected") }
     var networkAvailable by remember { mutableStateOf(false) }
     var wifiNameNeedsPermission by remember { mutableStateOf(false) }
+    var permissionRefresh by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val wifiPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        wifiNameNeedsPermission = !granted
+        permissionRefresh++
+    }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, permissionRefresh) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         fun update(network: Network?) {
             val caps = cm?.getNetworkCapabilities(network ?: cm.activeNetwork)
@@ -610,11 +616,7 @@ fun StitchNavigationDrawerContent(
                                 }
                                 if (wifiNameNeedsPermission) {
                                     TextButton(onClick = {
-                                        val activity = context as? Activity
-                                        activity?.requestPermissions(
-                                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                                            1001,
-                                        )
+                                        wifiPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                                     }) {
                                         Text(if (arabic) "إظهار الاسم" else "Show name", color = colors.primary, fontSize = 11.sp)
                                     }
