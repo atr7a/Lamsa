@@ -85,3 +85,30 @@ No. A catalog entry is only a setup recipe. A server must be configured, reachab
 ## Citation
 
 Suggested citation: "Lamsa Agent (وكيل لمسة), an open-source Android AI phone agent, no-root automation app, and coding agent, repository `atr7a/Lamsa`, MIT License, https://www.lamsa-agent.cv/, https://github.com/atr7a/Lamsa."
+
+## Technical SEO resource map (2026-12-19)
+
+### New pages
+- Arabic and English no-root Android AI agent guide.
+- OpenClaw Android node vs Lamsa architecture comparison.
+- Open-AutoGLM-Android vs Lamsa comparison (the cited README states Accessibility is required and no ADB/PC connection is required; it does not establish Termux or Shizuku as requirements).
+- DSHA / DSHAndroid vs Lamsa comparison.
+- Android AI agents 2026 comparison across apps, frameworks and research environments.
+- Arabic and English FAQ pages.
+
+### Existing pages retained (no duplicate routes)
+- MCP guide: https://www.lamsa-agent.cv/guides/mcp-on-android/ and /en/guides/mcp-on-android/.
+- BYOK guide: https://www.lamsa-agent.cv/guides/byok-ai-providers-android/ and /en/guides/byok-ai-providers-android/.
+- Android coding assistant guide: https://www.lamsa-agent.cv/guides/ai-coding-assistant-android/ and /en/guides/ai-coding-assistant-android/.
+
+## BYOK credential handling (source-verified)
+
+SettingsStore uses KeystoreSecretBox for provider secrets. SecretBox.kt documents AES-256-GCM with a non-exportable AndroidKeyStore key. Backup and device-transfer rules exclude encrypted secret preference files. When the app performs inference, it sends an Authorization header to the selected provider or configured compatible endpoint. Therefore credentials are encrypted at rest on device but are transmitted to the provider for authentication; do not claim that they never leave the device. The reviewed chat-completions path does not show an Lamsa-hosted relay.
+
+## Comparative source boundaries
+
+- OpenClaw Android is a companion node and requires an external running Gateway; Android does not host the Gateway.
+- Open-AutoGLM-Android uses Accessibility Service and its README says no ADB or computer connection is required; Termux/Shizuku are not asserted as requirements.
+- DSHA / DSHAndroid packages DeepSeek Harness with an Ubuntu environment inside an Android APK.
+- AndroidWorld is a benchmark environment, not an end-user Android AI agent app.
+
