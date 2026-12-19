@@ -4,17 +4,13 @@
   <p>
     <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
     <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-1A1231?style=flat-square" alt="Website" /></a>
-    <a href="https://www.lamsa-agent.cv/en/docs/"><img src="https://img.shields.io/badge/Docs-EN%20%2F%20AR-1A1231?style=flat-square" alt="Documentation" /></a>
     <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F0A22?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-0F0A22?style=flat-square" alt="Android 11+" />
     <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-5B19BC?style=flat-square" alt="Kotlin and Jetpack Compose" />
   </p>
 
   <p>
-    <a href="https://www.lamsa-agent.cv/">Arabic Site</a> ·
-    <a href="https://www.lamsa-agent.cv/en/">English Site</a> ·
-    <a href="https://www.lamsa-agent.cv/guides/">Guides</a> ·
-    <a href="https://www.lamsa-agent.cv/en/docs/">Documentation</a> ·
+    <a href="https://www.lamsa-agent.cv/">Website</a> ·
     <a href="https://github.com/atr7a/Lamsa/releases/latest">Releases</a> ·
     <a href="#contact">Contact</a>
   </p>
@@ -55,7 +51,7 @@ Connect your preferred AI provider and step straight into your device:
 
 1. Download and install the official signed release: **[Lamsa.apk](https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk)** (Android 11+, `arm64-v8a`).
 2. Add your API key (**BYOK**) in Settings — OpenRouter, Google Gemini, OpenAI, Anthropic, or any OpenAI-compatible endpoint.
-3. Optional: enable Android Accessibility (or Shizuku for elevated non-root actions) when you want screen inspection and guided UI automation.
+3. Optional: enable Android Accessibility (or Shizuku for elevated non-root actions) for screen inspection and guided UI automation.
 4. Choose **Plan** mode to analyze safely in read-only mode, or **Build** mode to execute supported local workspace and tool operations.
 
 ---
@@ -91,22 +87,10 @@ Debug builds are intended for development and testing only.
 
 ---
 
-## Documentation &amp; Guides
-
-- **Arabic Website:** [lamsa-agent.cv](https://www.lamsa-agent.cv/)
-- **English Website:** [lamsa-agent.cv/en](https://www.lamsa-agent.cv/en/)
-- **Technical Docs:** [Arabic](https://www.lamsa-agent.cv/docs/) · [English](https://www.lamsa-agent.cv/en/docs/)
-- **Technical Guides:** [Arabic Hub](https://www.lamsa-agent.cv/guides/) · [English Hub](https://www.lamsa-agent.cv/en/guides/)
-- **AI-Readable Reference:** [llms.txt](https://www.lamsa-agent.cv/llms.txt) · [llms-full.txt](https://www.lamsa-agent.cv/llms-full.txt)
-- **Repository Guides:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
-
----
-
 ## Contact
 
 - **Support:** [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv)
 - **Security:** [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv)
-- **Business:** [business@lamsa-agent.cv](mailto:business@lamsa-agent.cv)
 
 ---
 

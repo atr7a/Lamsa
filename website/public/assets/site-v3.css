@@ -1033,3 +1033,135 @@ pre.code {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* === Responsive Use-Cases Grid (Fixes 12-col .bento overlap) === */
+.usecases-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.usecases-grid .uc-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 1.25rem 1.3rem;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  min-width: 0;
+  box-sizing: border-box;
+  transition: border-color .2s ease, background .2s ease;
+}
+.usecases-grid .uc-card:hover {
+  border-color: var(--border-glow);
+  background: var(--card-hover);
+}
+.usecases-grid .uc-card h3 {
+  margin: 0 0 .45rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.usecases-grid .uc-card p {
+  margin: 0;
+  font-size: .88rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+@media (max-width: 900px) {
+  .usecases-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .usecases-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* === Compact Official Contact Strip (2 Channels) === */
+.contact-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.contact-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.contact-mini:hover {
+  border-color: var(--border-glow);
+}
+.contact-mini-info {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.contact-mini-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--glow-rgb), 0.14);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.contact-mini-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.contact-mini-label {
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.contact-mini-mail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  direction: ltr;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.contact-mini-mail:hover {
+  color: var(--accent);
+}
+.contact-mini-copy {
+  padding: .38rem .7rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.contact-mini-copy:hover {
+  border-color: var(--border-glow);
+  background: rgba(var(--glow-rgb), 0.16);
+}
+@media (max-width: 680px) {
+  .contact-strip { grid-template-columns: minmax(0, 1fr); }
+}
