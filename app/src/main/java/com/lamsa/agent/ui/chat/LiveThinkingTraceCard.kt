@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -39,11 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lamsa.agent.app.ExecutionKind
 import com.lamsa.agent.app.RunCompletionStatus
 import com.lamsa.agent.app.SovereignSessionState
-import com.lamsa.agent.app.TraceBeat
 import com.lamsa.agent.app.ToolBadgeStatus
-import com.lamsa.agent.app.ExecutionKind
+import com.lamsa.agent.app.TraceBeat
 import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.i18n.tr
@@ -52,31 +51,45 @@ import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.delay
 import java.util.Locale
-import java.text.SimpleDateFormat
-import java.util.Date
+
+private const val MAX_PREVIEW_LINES = 8
+
+private sealed class TraceRowItem {
+    data class SingleCall(val call: TraceBeat.Call) : TraceRowItem()
+    data class DeviceGroup(val id: String, val calls: List<TraceBeat.Call>) : TraceRowItem()
+}
 
 /**
- * Compact live execution bar that expands on tap:
- * - Starts compact (`expanded = false`) and opens on tap
- * - Real-time phase label + elapsed timer (`0.0s`) + active tool count
- * - Native text selection (`SelectionContainer`) plus one trace-copy action
- * - Instant Stop button wired to cancel the active call
+ * Compact collapsible live thinking indicator:
+ * - Default collapsed single line (e.g. "Inspecting device · 3 steps · 4.1s" -> "Done · 4s").
+ * - No Stop button inside the card (Stop stays in composer).
+ * - Deduplicates calls by `callId` and groups consecutive device-inspection calls.
+ * - Tapping a step reveals 3 layers only: concise app-derived summary, mono command,
+ *   and first 8 output lines with "More" (or full raw output when [showRawToolOutput] is true).
  */
 @Composable
 fun LiveThinkingTraceCard(
     session: SovereignSessionState,
-    onStop: () -> Unit,
+    onStop: () -> Unit = {},
     steps: List<StepLog> = emptyList(),
+    showRawToolOutput: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val hasContent = session.isActive || session.traceBeats.isNotEmpty() || steps.isNotEmpty()
+    // Deduplicate calls strictly by callId keeping latest status/details in first-seen order.
+    val uniqueCalls = remember(session.traceBeats) { deduplicateCalls(session.traceBeats) }
+    val latestNote = remember(session.traceBeats) {
+        session.traceBeats.filterIsInstance<TraceBeat.Note>()
+            .map { it.text.trim() }
+            .lastOrNull { it.isNotBlank() }
+    }
+    val hasContent = session.isActive || uniqueCalls.isNotEmpty() || latestNote != null || steps.isNotEmpty()
     if (!hasContent) return
 
     val c = pu
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var noteExpanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var showAllEvents by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(session.completionStatus) {
         if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
@@ -92,65 +105,49 @@ fun LiveThinkingTraceCard(
     }
 
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
-    val timerText = String.format(Locale.US, "%.1fs", elapsedSec)
-    val shape = RoundedCornerShape(16.dp)
-    val liveRunningBeats = session.traceBeats.count {
-        it is TraceBeat.Call && it.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING
-    }
-    val liveRunningSteps = steps.count { it.state == StepState.RUNNING }
-    val activeCount = maxOf(session.activeCallCount, liveRunningBeats, liveRunningSteps)
-    val headerLabel = when {
-        session.isActive && activeCount > 0 -> tr(
-            "Working · $activeCount active · $timerText",
-            "جارٍ العمل · $activeCount نشط · $timerText",
-        )
-        session.isActive -> tr(
-            "Working · $timerText",
-            "جارٍ العمل · $timerText",
-        )
-        session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${elapsedSec.toLong()}s", "أُوقف · ${elapsedSec.toLong()}ث")
-        session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${elapsedSec.toLong()}s", "فشل · ${elapsedSec.toLong()}ث")
-        else -> tr("Done · ${elapsedSec.toLong()}s", "تم · ${elapsedSec.toLong()}ث")
-    }
-
-    val fullCopyText = remember(headerLabel, session.traceBeats, steps) {
-        session.traceBeats.mapNotNull { beat ->
-            when (beat) {
-                is TraceBeat.Note -> null
-                is TraceBeat.Call -> {
-                    val result = when {
-                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING -> tr("Running", "قيد التنفيذ")
-                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
-                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
-                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
-                        beat.status == com.lamsa.agent.app.ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
-                        else -> tr("Failed", "فشل")
-                    }
-                    "${formatEventTime(beat.timestampMs)} · ${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $result"
-                }
-            }
-        }.joinToString("\n").ifEmpty {
-            buildString {
-                if (steps.isNotEmpty()) steps.forEach { appendLine("• ${it.text}") }
-                if (isEmpty()) append(headerLabel)
-            }.trim()
+    val timerText = String.format(Locale.US, "%.1f", elapsedSec)
+    val doneSec = elapsedSec.toLong()
+    val groupedRows = remember(uniqueCalls) { groupTraceCalls(uniqueCalls) }
+    val stepCount = if (uniqueCalls.isNotEmpty()) uniqueCalls.size else steps.size
+    val activeIntentLabel = remember(uniqueCalls, session.phaseLabel) {
+        val lastCall = uniqueCalls.lastOrNull()
+        when {
+            lastCall != null && isDeviceInspectionCall(lastCall) -> tr("Inspecting device", "فحص الجهاز")
+            lastCall != null -> toolActivityLabel(lastCall.tool)
+            session.phaseLabel.isNotBlank() -> session.phaseLabel
+            else -> tr("Working", "جارٍ العمل")
         }
     }
 
+    val headerLabel = when {
+        session.isActive && stepCount > 0 -> tr(
+            "$activeIntentLabel · $stepCount steps · ${timerText}s",
+            "$activeIntentLabel · $stepCount خطوات · ${timerText}ث",
+        )
+        session.isActive -> tr(
+            "$activeIntentLabel · ${timerText}s",
+            "$activeIntentLabel · ${timerText}ث",
+        )
+        session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${doneSec}s", "أُوقف · ${doneSec}ث")
+        session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${doneSec}s", "فشل · ${doneSec}ث")
+        else -> tr("Done · ${doneSec}s", "تم · ${doneSec}ث")
+    }
+
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.liveBg)
-            .border(1.dp, c.liveBorder, shape),
+            .background(c.surface.copy(alpha = 0.72f))
+            .border(1.dp, c.lineSoft, shape),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 42.dp)
                 .testTag("live_thinking_header")
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -162,39 +159,22 @@ fun LiveThinkingTraceCard(
                     RunCompletionStatus.FAILED -> PuIcons.Alert to c.danger
                     else -> PuIcons.Check to c.success
                 }
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
             }
             Text(
                 text = headerLabel,
                 modifier = Modifier.weight(1f),
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.liveText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = c.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (session.isActive) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(c.dangerSoft)
-                        .testTag("stop_thinking_button")
-                        .clickable(role = Role.Button, onClick = onStop)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        tr("Stop", "إيقاف"),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.danger,
-                    )
-                }
-            }
             Icon(
                 if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                contentDescription = if (expanded) tr("Collapse thinking", "طي التفكير") else tr("Expand thinking", "فتح التفكير"),
+                contentDescription = if (expanded) tr("Collapse steps", "طي الخطوات") else tr("Expand steps", "فتح الخطوات"),
                 tint = c.textSub,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
             )
         }
 
@@ -202,142 +182,77 @@ fun LiveThinkingTraceCard(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TraceActionPill(
-                        label = tr("Copy trace", "نسخ سجل التنفيذ"),
-                        onClick = { copyToClipboard(context, fullCopyText) },
-                        modifier = Modifier.testTag("copy_thinking_button"),
-                    )
-                    Spacer(Modifier.weight(1f))
+                // Single thinking note line, expands once on tap.
+                if (latestNote != null) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { noteExpanded = !noteExpanded }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = latestNote,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = c.textSub,
+                            maxLines = if (noteExpanded) Int.MAX_VALUE else 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
-                SelectionContainer {
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (session.traceBeats.isNotEmpty()) {
-                            if (session.traceBeats.size > 5) {
-                                TraceActionPill(
-                                    label = if (showAllEvents) tr("Show latest five", "عرض آخر خمسة") else tr("Show all activity", "عرض كل الأنشطة"),
-                                    onClick = { showAllEvents = !showAllEvents },
-                                    modifier = Modifier.testTag("toggle_all_activity_button"),
+                if (groupedRows.isNotEmpty()) {
+                    groupedRows.forEach { row ->
+                        when (row) {
+                            is TraceRowItem.SingleCall -> {
+                                TraceStepRow(
+                                    call = row.call,
+                                    showRawToolOutput = showRawToolOutput,
+                                    onCopy = { text -> copyToClipboard(context, text) },
                                 )
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                session.traceBeats.takeLast(if (showAllEvents) 24 else 5).forEach { beat ->
-                                    when (beat) {
-                                        is TraceBeat.Note -> Unit
-                                        is TraceBeat.Call -> {
-                                            val status = when {
-                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING -> tr("Running", "قيد التنفيذ")
-                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.SUCCEEDED -> tr("Succeeded", "نجح")
-                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
-                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
-                                                beat.status == com.lamsa.agent.app.ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
-                                                else -> tr("Failed", "فشل")
-                                            }
-                                            Text(
-                                                text = "${formatEventTime(beat.timestampMs)} · ${toolActivityLabel(beat.tool)}${if (beat.status == com.lamsa.agent.app.ToolBadgeStatus.RUNNING) "" else " · ${beat.ms}ms"} · $status",
-                                                fontSize = 12.sp,
-                                                lineHeight = 17.sp,
-                                                color = c.textSub,
-                                            )
-                                            beat.detailRef?.let { detail ->
-                                                val terminal = detail.kind == ExecutionKind.TERMINAL
-                                                if (terminal && (!detail.command.isNullOrBlank() || detail.exitCode != null)) {
-                                                    Column(
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .background(c.text.copy(alpha = 0.06f))
-                                                            .border(1.dp, c.lineSoft, RoundedCornerShape(10.dp))
-                                                            .padding(10.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                                    ) {
-                                                        if (!detail.cwd.isNullOrBlank()) {
-                                                            Text(
-                                                                text = detail.cwd,
-                                                                style = MonoStyle,
-                                                                fontSize = 10.5.sp,
-                                                                color = c.textSub,
-                                                            )
-                                                        }
-                                                        if (!detail.command.isNullOrBlank()) {
-                                                            Text(
-                                                                text = "\u2066$ ${detail.command}\u2069",
-                                                                style = MonoStyle,
-                                                                fontSize = 11.sp,
-                                                                color = c.text,
-                                                            )
-                                                        }
-                                                        val streams = buildString {
-                                                            if (!detail.stdout.isNullOrBlank()) append(detail.stdout)
-                                                            if (!detail.stderr.isNullOrBlank()) {
-                                                                if (isNotEmpty()) append('\n')
-                                                                append(detail.stderr)
-                                                            }
-                                                        }.trim()
-                                                        if (streams.isNotBlank()) {
-                                                            Text(
-                                                                text = streams,
-                                                                style = MonoStyle,
-                                                                fontSize = 11.sp,
-                                                                lineHeight = 16.sp,
-                                                                color = c.text2,
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = if (detail.cancelled) {
-                                                                tr("Cancelled", "أُلغي")
-                                                            } else if (detail.timedOut) {
-                                                                tr("Timed out", "انتهت المهلة")
-                                                            } else if (detail.exitCode != null) {
-                                                                tr("Exit code ${detail.exitCode}", "رمز الخروج ${detail.exitCode}")
-                                                            } else {
-                                                                tr("Exit code unavailable", "رمز الخروج غير متاح")
-                                                            },
-                                                            style = MonoStyle,
-                                                            fontSize = 10.5.sp,
-                                                            color = if (detail.cancelled || detail.timedOut || (detail.exitCode ?: 0) != 0) c.danger else c.success,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            if (steps.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    steps.takeLast(12).forEach { step ->
-                                        Text(
-                                            text = "• ${step.text} · ${step.state.name.lowercase()}",
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp,
-                                            color = c.textSub,
-                                        )
-                                    }
-                                }
+                            is TraceRowItem.DeviceGroup -> {
+                                DeviceGroupRow(
+                                    group = row,
+                                    showRawToolOutput = showRawToolOutput,
+                                    onCopy = { text -> copyToClipboard(context, text) },
+                                )
                             }
                         }
-                        if (session.isActive && session.traceBeats.isEmpty()) {
+                    }
+                } else if (steps.isNotEmpty()) {
+                    steps.takeLast(12).forEach { step ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                text = session.phaseLabel.ifBlank {
-                                    tr("Working on your request…", "جارٍ العمل على طلبك…")
-                                },
+                                text = step.text,
+                                modifier = Modifier.weight(1f),
                                 fontSize = 12.5.sp,
-                                color = c.textSub,
+                                color = c.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = when (step.state) {
+                                    StepState.RUNNING -> tr("Running", "جارٍ")
+                                    StepState.SUCCESS -> tr("Done", "نجح")
+                                    StepState.FAILED -> tr("Failed", "فشل")
+                                    StepState.CANCELLED -> tr("Cancelled", "أُلغي")
+                                    StepState.DECLINED -> tr("Declined", "رُفض")
+                                    StepState.WARNING -> tr("Warning", "تنبيه")
+                                    StepState.PENDING -> tr("Pending", "بالانتظار")
+                                },
+                                fontSize = 11.sp,
+                                color = if (step.state == StepState.FAILED) c.danger else c.textSub,
                             )
                         }
                     }
@@ -347,11 +262,358 @@ fun LiveThinkingTraceCard(
     }
 }
 
-private fun formatEventTime(timestampMs: Long): String =
-    if (timestampMs <= 0L) "--:--" else SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestampMs))
+@Composable
+private fun DeviceGroupRow(
+    group: TraceRowItem.DeviceGroup,
+    showRawToolOutput: Boolean,
+    onCopy: (String) -> Unit,
+) {
+    val c = pu
+    var groupOpen by rememberSaveable(group.id) { mutableStateOf(false) }
+    val totalMs = group.calls.sumOf { it.ms }
+    val anyRunning = group.calls.any { it.status == ToolBadgeStatus.RUNNING }
+    val anyFailed = group.calls.any { it.status == ToolBadgeStatus.FAILED || it.status == ToolBadgeStatus.BLOCKED }
+    val badgeText = when {
+        anyRunning -> tr("Running", "جارٍ")
+        anyFailed -> tr("Failed", "فشل")
+        totalMs > 0L -> "${totalMs}ms"
+        else -> tr("Done", "نجح")
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.bg.copy(alpha = 0.4f))
+            .border(1.dp, c.lineSoft, RoundedCornerShape(8.dp)),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { groupOpen = !groupOpen }
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = tr(
+                    "Device inspection (${group.calls.size})",
+                    "فحص الجهاز (${group.calls.size})",
+                ),
+                modifier = Modifier.weight(1f),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = badgeText,
+                style = MonoStyle,
+                fontSize = 11.sp,
+                color = if (anyFailed) c.danger else c.textSub,
+            )
+            Icon(
+                if (groupOpen) PuIcons.ChevronUp else PuIcons.ChevronDown,
+                contentDescription = null,
+                tint = c.textSub,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        AnimatedVisibility(visible = groupOpen, enter = expandVertically(), exit = shrinkVertically()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                group.calls.forEach { call ->
+                    TraceStepRow(
+                        call = call,
+                        showRawToolOutput = showRawToolOutput,
+                        onCopy = onCopy,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TraceStepRow(
+    call: TraceBeat.Call,
+    showRawToolOutput: Boolean,
+    onCopy: (String) -> Unit,
+) {
+    val c = pu
+    var open by rememberSaveable(call.id) { mutableStateOf(false) }
+    var showFullOutput by rememberSaveable(call.id) { mutableStateOf(false) }
+
+    val detail = call.detailRef
+    val commandText = detail?.command?.trim().orEmpty()
+    val rawStreams = remember(detail?.stdout, detail?.stderr) {
+        buildString {
+            if (!detail?.stdout.isNullOrBlank()) append(detail?.stdout)
+            if (!detail?.stderr.isNullOrBlank()) {
+                if (isNotEmpty()) append('\n')
+                append(detail?.stderr)
+            }
+        }.trim()
+    }
+    val actionTitle = remember(call.tool, commandText) {
+        arabicStepVerb(call.tool, commandText)
+    }
+    val metricOrStatus = when {
+        call.status == ToolBadgeStatus.RUNNING -> tr("Running", "جارٍ")
+        call.status == ToolBadgeStatus.FAILED -> tr("Failed", "فشل")
+        call.status == ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
+        call.status == ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
+        call.status == ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
+        call.ms > 0L -> "${call.ms}ms"
+        else -> tr("Done", "نجح")
+    }
+    val summarySentence = remember(call.tool, commandText, rawStreams, call.status, detail?.exitCode) {
+        deriveStepSummary(call, commandText, rawStreams)
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button) { open = !open }
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = actionTitle,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.5.sp,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = metricOrStatus,
+                style = MonoStyle,
+                fontSize = 11.sp,
+                color = when (call.status) {
+                    ToolBadgeStatus.FAILED, ToolBadgeStatus.BLOCKED -> c.danger
+                    ToolBadgeStatus.SUCCEEDED -> c.textSub
+                    else -> c.textSub
+                },
+            )
+        }
+
+        AnimatedVisibility(visible = open, enter = expandVertically(), exit = shrinkVertically()) {
+            SelectionContainer {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(c.text.copy(alpha = 0.045f))
+                        .border(1.dp, c.lineSoft, RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    // Layer 1: App-derived concise result sentence.
+                    Text(
+                        text = summarySentence,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = c.text2,
+                    )
+
+                    // Layer 2: Small monospace real command (when present).
+                    if (commandText.isNotBlank()) {
+                        Text(
+                            text = commandText,
+                            style = MonoStyle,
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = c.textSub,
+                        )
+                    }
+
+                    // Layer 3: Output capped at 8 lines unless "More" or showRawToolOutput is enabled.
+                    if (rawStreams.isNotBlank()) {
+                        val lines = remember(rawStreams) { rawStreams.lines() }
+                        val expandAll = showRawToolOutput || showFullOutput || lines.size <= MAX_PREVIEW_LINES
+                        val visibleText = remember(lines, expandAll) {
+                            if (expandAll) rawStreams else lines.take(MAX_PREVIEW_LINES).joinToString("\n")
+                        }
+                        Text(
+                            text = visibleText,
+                            style = MonoStyle,
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = c.text2,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (!showRawToolOutput && lines.size > MAX_PREVIEW_LINES) {
+                                TraceActionPill(
+                                    label = if (showFullOutput) tr("Less", "أقل") else tr("More (${lines.size - MAX_PREVIEW_LINES})", "المزيد (${lines.size - MAX_PREVIEW_LINES})"),
+                                    onClick = { showFullOutput = !showFullOutput },
+                                    modifier = Modifier.testTag("trace_step_more_button"),
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TraceActionPill(
+                                label = tr("Copy step", "نسخ الخطوة"),
+                                onClick = {
+                                    val payload = buildString {
+                                        if (commandText.isNotBlank()) appendLine(commandText)
+                                        append(rawStreams)
+                                    }.trim()
+                                    onCopy(payload)
+                                },
+                                modifier = Modifier.testTag("trace_step_copy_button"),
+                            )
+                        }
+                    } else if (commandText.isNotBlank()) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Spacer(Modifier.weight(1f))
+                            TraceActionPill(
+                                label = tr("Copy command", "نسخ الأمر"),
+                                onClick = { onCopy(commandText) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun deduplicateCalls(beats: List<TraceBeat>): List<TraceBeat.Call> {
+    val ordered = LinkedHashMap<String, TraceBeat.Call>()
+    beats.forEach { beat ->
+        if (beat is TraceBeat.Call) {
+            ordered[beat.id] = beat
+        }
+    }
+    return ordered.values.toList()
+}
+
+private fun groupTraceCalls(calls: List<TraceBeat.Call>): List<TraceRowItem> {
+    val out = mutableListOf<TraceRowItem>()
+    val pendingDevice = mutableListOf<TraceBeat.Call>()
+
+    fun flushDevice() {
+        if (pendingDevice.size >= 2) {
+            out += TraceRowItem.DeviceGroup(
+                id = "dev_${pendingDevice.first().id}",
+                calls = pendingDevice.toList(),
+            )
+        } else if (pendingDevice.size == 1) {
+            out += TraceRowItem.SingleCall(pendingDevice.first())
+        }
+        pendingDevice.clear()
+    }
+
+    calls.forEach { call ->
+        if (isDeviceInspectionCall(call)) {
+            pendingDevice += call
+        } else {
+            flushDevice()
+            out += TraceRowItem.SingleCall(call)
+        }
+    }
+    flushDevice()
+    return out
+}
+
+internal fun isDeviceInspectionCall(call: TraceBeat.Call): Boolean {
+    val name = call.tool.substringAfterLast("__").lowercase(Locale.ROOT)
+    val cmd = call.detailRef?.command?.lowercase(Locale.ROOT).orEmpty()
+    if (name.startsWith("device_") || name.startsWith("android_")) return true
+    if (call.detailRef?.kind == ExecutionKind.DEVICE) return true
+    if (name == "terminal_run" || call.detailRef?.kind == ExecutionKind.TERMINAL) {
+        return cmd.contains("dumpsys") ||
+            cmd.contains("pm list") ||
+            cmd.contains("settings get") ||
+            cmd.contains("getprop") ||
+            cmd.contains("wm size") ||
+            cmd.contains("wm density") ||
+            cmd.contains("am start")
+    }
+    return false
+}
+
+internal fun arabicStepVerb(rawTool: String, command: String): String {
+    val cmd = command.lowercase(Locale.ROOT)
+    if (cmd.contains("dumpsys power")) return tr("Read power state", "قرأت حالة الطاقة")
+    if (cmd.contains("dumpsys battery")) return tr("Read battery level", "قرأت حالة البطارية")
+    if (cmd.contains("pm list")) return tr("Listed installed apps", "قرأت قائمة التطبيقات")
+    if (cmd.contains("settings get")) return tr("Read system setting", "قرأت إعداد النظام")
+    if (cmd.contains("getprop")) return tr("Read device properties", "قرأت خصائص الجهاز")
+    if (cmd.contains("am start")) return tr("Opened system screen", "فتحت شاشة النظام")
+    return toolActivityLabel(rawTool)
+}
+
+internal fun deriveStepSummary(call: TraceBeat.Call, command: String, rawOutput: String): String {
+    val cmd = command.lowercase(Locale.ROOT)
+    val detail = call.detailRef
+    if (call.status == ToolBadgeStatus.CANCELLED || detail?.cancelled == true) {
+        return tr("Step was cancelled.", "أُلغيت هذه الخطوة.")
+    }
+    if (detail?.timedOut == true) {
+        return tr("Step timed out before finishing.", "انتهت مهلة الخطوة قبل اكتمالها.")
+    }
+    if (call.status == ToolBadgeStatus.DECLINED) {
+        return tr("Execution was declined.", "رُفض تنفيذ هذه الخطوة.")
+    }
+    if (call.status == ToolBadgeStatus.BLOCKED) {
+        return tr("Blocked by active policy or mode.", "حُظرت بواسطة السياسة أو الوضع الحالي.")
+    }
+    if (cmd.contains("dumpsys battery") || cmd.contains("dumpsys power")) {
+        val levelRegex = Regex("(?:level|capacity)\\s*[:=]\\s*(\\d{1,3})", RegexOption.IGNORE_CASE)
+        val level = levelRegex.find(rawOutput)?.groupValues?.get(1)
+        val charging = rawOutput.contains("AC powered: true", ignoreCase = true) ||
+            rawOutput.contains("USB powered: true", ignoreCase = true) ||
+            rawOutput.contains("status: 2", ignoreCase = true)
+        if (level != null) {
+            return if (charging) {
+                tr("Battery is $level% and charging.", "المستوى $level٪ والجهاز موصول بالشاحن.")
+            } else {
+                tr("Battery is $level%.", "مستوى البطارية $level٪.")
+            }
+        }
+    }
+    if (cmd.contains("pm list")) {
+        val count = rawOutput.lineSequence().count { it.trimStart().startsWith("package:") }
+        if (count > 0) {
+            return tr("Found $count visible packages.", "عدد الحزم الظاهرة $count.")
+        }
+    }
+    if (detail?.exitCode != null) {
+        return if (detail.exitCode == 0) {
+            tr("Completed cleanly (exit 0).", "اكتملت بنجاح (رمز الخروج 0).")
+        } else {
+            tr("Finished with exit code ${detail.exitCode}.", "انتهت برمز خروج ${detail.exitCode}.")
+        }
+    }
+    val firstLine = rawOutput.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+    if (!firstLine.isNullOrBlank()) {
+        return firstLine.take(120)
+    }
+    return when (call.status) {
+        ToolBadgeStatus.RUNNING -> tr("Running…", "قيد التنفيذ…")
+        ToolBadgeStatus.SUCCEEDED -> tr("Completed.", "تم التنفيذ.")
+        else -> tr("Did not succeed.", "لم تكتمل الخطوة.")
+    }
+}
 
 internal fun toolActivityLabel(rawName: String): String {
-    val name = rawName.substringAfterLast("__").replace('-', '_').lowercase()
+    val name = rawName.substringAfterLast("__").replace('-', '_').lowercase(Locale.ROOT)
     val labels = mapOf(
         "workspace_create_project" to ("Create project" to "إنشاء مشروع"),
         "workspace_projects" to ("List projects" to "عرض المشاريع"),
@@ -359,17 +621,17 @@ internal fun toolActivityLabel(rawName: String): String {
         "workspace_read" to ("Read project file" to "قراءة ملف المشروع"),
         "workspace_write" to ("Write project file" to "كتابة ملف المشروع"),
         "workspace_search" to ("Search project files" to "البحث في ملفات المشروع"),
-        "terminal_run" to ("Run terminal command" to "تشغيل أمر طرفية"),
+        "terminal_run" to ("Run command" to "تشغيل أمر"),
         "terminal_session_open" to ("Open terminal session" to "فتح جلسة طرفية"),
         "terminal_session_send" to ("Send terminal input" to "إرسال أمر للطرفية"),
         "git_status" to ("Check Git status" to "فحص حالة Git"),
-        "git_diff" to ("Review code changes" to "مراجعة تغييرات الشيفرة"),
-        "git_commit" to ("Create Git commit" to "إنشاء حفظ في Git"),
-        "task_queue_update" to ("Update task list" to "تحديث قائمة المهام"),
-        "artifact_build_zip" to ("Build project archive" to "إنشاء أرشيف المشروع"),
-        "web_search" to ("Search the web" to "البحث على الويب"),
+        "git_diff" to ("Review changes" to "مراجعة التغييرات"),
+        "git_commit" to ("Commit changes" to "حفظ التغييرات"),
+        "task_queue_update" to ("Update tasks" to "تحديث قائمة المهام"),
+        "artifact_build_zip" to ("Build archive" to "إنشاء أرشيف المشروع"),
+        "web_search" to ("Search web" to "البحث على الويب"),
         "search_files" to ("Find files" to "العثور على ملفات"),
-        "list_dir" to ("List folder contents" to "عرض محتويات المجلد"),
+        "list_dir" to ("List folder" to "عرض محتويات المجلد"),
     )
     val label = labels[name] ?: ("Agent action" to "إجراء الوكيل")
     return tr(label.first, label.second)
@@ -384,18 +646,18 @@ private fun TraceActionPill(
     val c = pu
     Box(
         modifier
-            .heightIn(min = 32.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 28.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(8.dp))
+            .border(1.dp, c.lineSoft, RoundedCornerShape(7.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 9.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
             color = c.text,
         )
     }
