@@ -91,6 +91,9 @@ class SettingsStore internal constructor(
     /** The model-hosted web search tool; on by default. */
     val webSearch: Flow<Boolean> = store.data.map { it[WEB_SEARCH] ?: true }
 
+    /** Developer toggle: show full raw tool stdout inside expanded trace steps only; off by default. */
+    val showRawToolOutput: Flow<Boolean> = store.data.map { it[SHOW_RAW_TOOL_OUTPUT] ?: false }
+
     /** Board Usage: routines run on [ROUTINE_LIGHT_MODEL] instead of the chosen model; off by default. */
     val routineLightModel: Flow<Boolean> = store.data.map { it[ROUTINE_LIGHT] ?: false }
 
@@ -541,6 +544,10 @@ class SettingsStore internal constructor(
         store.edit { it[WEB_SEARCH] = v }
     }
 
+    suspend fun setShowRawToolOutput(v: Boolean) {
+        store.edit { it[SHOW_RAW_TOOL_OUTPUT] = v }
+    }
+
     suspend fun setRoutineLightModel(v: Boolean) {
         store.edit { it[ROUTINE_LIGHT] = v }
     }
@@ -724,6 +731,7 @@ class SettingsStore internal constructor(
         private val REASONING = stringPreferencesKey("reasoning_effort")
         private val THEME = stringPreferencesKey("theme_mode")
         private val WEB_SEARCH = booleanPreferencesKey("web_search")
+        private val SHOW_RAW_TOOL_OUTPUT = booleanPreferencesKey("show_raw_tool_output")
         private val ROUTINE_LIGHT = booleanPreferencesKey("routine_light_model")
         private val HELPER = booleanPreferencesKey("helper_model")
         private val MEMORY_ON = booleanPreferencesKey("memory_enabled")
