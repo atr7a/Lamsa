@@ -2,7 +2,7 @@
 
 Required for every official Android release. Stop if a gate fails.
 
-Baseline: `v0.2.1`, `versionCode` 11, package `com.lamsa.mobile`.
+Last published baseline: `v0.2.7`, `versionCode` 17, package `com.lamsa.mobile`., package `com.lamsa.mobile`.
 
 ## Identity
 
