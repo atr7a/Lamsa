@@ -196,4 +196,112 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/releases/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/releases/"/>
   </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/guides/android-ai-agent-without-root/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/android-ai-agent-without-root/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/android-ai-agent-without-root/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/android-ai-agent-without-root/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/guides/android-ai-agent-without-root/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/android-ai-agent-without-root/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/android-ai-agent-without-root/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/android-ai-agent-without-root/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/alternatives/openclaw-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/openclaw-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/openclaw-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/openclaw-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/alternatives/openclaw-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/openclaw-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/openclaw-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/openclaw-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/alternatives/autoglm-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/autoglm-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/autoglm-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/autoglm-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/alternatives/autoglm-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/autoglm-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/autoglm-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/autoglm-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/alternatives/dsh-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/dsh-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/dsh-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/dsh-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/alternatives/dsh-android/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/alternatives/dsh-android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/alternatives/dsh-android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/alternatives/dsh-android/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/faq/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/faq/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/faq/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/faq/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/faq/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/faq/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/compare/android-ai-agents-2026/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/compare/android-ai-agents-2026/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/compare/android-ai-agents-2026/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/compare/android-ai-agents-2026/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/compare/android-ai-agents-2026/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/compare/android-ai-agents-2026/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/compare/android-ai-agents-2026/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/compare/android-ai-agents-2026/"/>
+  </url>
 </urlset>
