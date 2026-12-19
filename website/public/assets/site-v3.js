@@ -125,10 +125,7 @@
           var isAr = document.documentElement.getAttribute("lang") === "ar";
           var note = fbInput ? fbInput.value.trim() : "";
           var subject = encodeURIComponent("[Lamsa Website Feedback] " + (selectedRate || "General"));
-          var body = encodeURIComponent("Rating: " + (selectedRate || "Not selected") + "
-Page: " + location.href + "
-
-" + note);
+          var body = encodeURIComponent("Rating: " + (selectedRate || "Not selected") + "\nPage: " + location.href + "\n\n" + note);
           markSeen();
           fbCard.classList.remove("open");
           showToast(isAr ? "شكراً لملاحظتك" : "Thank you for your feedback");
