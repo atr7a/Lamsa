@@ -65,4 +65,3 @@ User-agent: ZhipuBot
 Allow: /
 
 Sitemap: https://www.lamsa-agent.cv/sitemap.xml
-Host: https://www.lamsa-agent.cv
