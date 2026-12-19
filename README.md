@@ -1,14 +1,5 @@
 <div align="center">
-  <table>
-    <tr>
-      <td align="center" valign="middle" style="border:none;">
-        <img src="website/public/assets/brand/lamsa-logo.webp" alt="Lamsa Agent" width="56" height="56" />
-      </td>
-      <td align="left" valign="middle" style="border:none;">
-        <h1>Lamsa Agent</h1>
-      </td>
-    </tr>
-  </table>
+  <img src="website/public/assets/brand/lamsa-readme-hero.svg" alt="Lamsa Agent" width="100%" />
 
   <p><strong>Open-source AI phone agent, no-root Android automation &amp; coding workspace.</strong></p>
 
