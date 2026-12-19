@@ -42,10 +42,10 @@
     <circle cx="71" cy="30" r="6" fill="#E9D5FF" filter="url(#glow)"/>
   </g>
 
-  <!-- Brand Lockup: Huge crisp white Lamsa + slightly smaller glowing violet Agent -->
+  <!-- Brand Lockup -->
   <text x="190" y="102" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="#FFFFFF" letter-spacing="-2">Lamsa</text>
   <text x="452" y="100" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" fill="#C084FC" filter="url(#glow)" letter-spacing="-1">Agent</text>
 
-  <!-- Clean Tagline -->
-  <text x="192" y="135" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#B6A9D6" letter-spacing="0.4">Open-source AI phone agent, no-root Android automation &amp; coding workspace</text>
+  <!-- Short crisp tagline -->
+  <text x="192" y="135" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#B6A9D6" letter-spacing="0.4">AI Phone Agent · No-Root Android Automation · Coding Workspace</text>
 </svg>

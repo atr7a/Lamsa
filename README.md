@@ -1,18 +1,14 @@
 <div align="center">
   <img src="website/public/assets/brand/lamsa-readme-hero.svg" alt="Lamsa Agent" width="760" />
 
-  <p>
-    <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
-    <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-1A1231?style=flat-square" alt="Website" /></a>
-    <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F0A22?style=flat-square" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-0F0A22?style=flat-square" alt="Android 11+" />
-    <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-5B19BC?style=flat-square" alt="Kotlin and Jetpack Compose" />
-  </p>
+  <p><strong>Your open-source AI agent for Android — chat, automate, and code directly from your phone.</strong></p>
 
   <p>
-    <a href="https://www.lamsa-agent.cv/">Website</a> ·
-    <a href="https://github.com/atr7a/Lamsa/releases/latest">Releases</a> ·
-    <a href="#contact">Contact</a>
+    <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
+    <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-8B5CF6?style=flat-square&logo=googlechrome&logoColor=white" alt="lamsa-agent.cv" /></a>
+    <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F0A22?style=flat-square" alt="MIT" /></a>
+    <img src="https://img.shields.io/badge/Android-11%2B-0F0A22?style=flat-square" alt="Android 11+" />
+    <img src="https://img.shields.io/badge/Kotlin-Compose-5B19BC?style=flat-square" alt="Kotlin and Jetpack Compose" />
   </p>
 </div>
 
@@ -20,7 +16,7 @@
   <img src="website/public/assets/showcase/hero-v3.webp" alt="Lamsa Agent overview showcase" width="100%" />
 </p>
 
-**Lamsa Agent** (`com.lamsa.mobile`) is a native, open-source Android AI assistant, no-root phone automation agent, and mobile coding workspace built with Kotlin and Jetpack Compose. It pairs full Arabic RTL and English interfaces with user-configured AI providers (BYOK), optional Accessibility and Shizuku automation, and verified MCP tool connectors.
+**Lamsa Agent** (`com.lamsa.mobile`) is a native Kotlin and Jetpack Compose app with Arabic RTL and English interfaces, BYOK multi-model support, optional Accessibility and Shizuku automation, and verified MCP connectors.
 
 ---
 
@@ -92,8 +88,4 @@ Debug builds are intended for development and testing only.
 - **Support:** [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv)
 - **Security:** [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv)
 
----
-
-## License
-
-Lamsa Agent is distributed under the [MIT License](LICENSE).
+<p align="center"><sub><a href="LICENSE">MIT License</a> · Copyright © 2026 Lamsa Contributors</sub></p>
