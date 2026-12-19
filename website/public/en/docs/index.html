@@ -351,6 +351,17 @@
       padding: 0 .45rem;
     }
   }
+
+  .docs-nav-extra{display:grid;gap:.55rem;margin-top:.9rem;padding-top:.85rem;border-top:1px solid var(--border)}
+  .docs-nav-group{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);overflow:hidden}
+  .docs-nav-group summary{list-style:none;cursor:pointer;padding:.62rem .75rem;font-size:.86rem;font-weight:800;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .docs-nav-group summary::-webkit-details-marker{display:none}
+  .docs-nav-group summary:after{content:'＋';color:var(--accent);font-size:.9rem}
+  .docs-nav-group[open] summary:after{content:'−'}
+  .docs-nav-sub{display:grid;gap:.15rem;padding:.1rem .45rem .55rem}
+  .docs-nav-sub a{display:block;padding:.45rem .55rem;border-radius:8px;color:var(--muted);font-size:.82rem;font-weight:600;text-decoration:none;line-height:1.5}
+  .docs-nav-sub a:hover{background:rgba(var(--glow-rgb),.13);color:var(--text)}
+  @media(max-width:860px){.docs-nav-extra{grid-template-columns:1fr;gap:.5rem;overflow:visible;padding-bottom:.1rem}.docs-nav-group{min-width:0;width:100%}.docs-nav-group summary{padding:.68rem .85rem;font-size:.88rem}.docs-nav-sub{max-height:none;overflow:visible;padding:.1rem .45rem .55rem}.docs-nav-sub a{padding:.5rem .6rem;font-size:.85rem}}
 </style>
 </head>
 <body>
@@ -404,7 +415,31 @@
 <a data-ar="القيود المعروفة" data-en="Known Limitations" href="#limitations">Known Limitations</a>
 <a data-ar="البناء من المصدر" data-en="Building from Source" href="#build">Building from Source</a>
 </nav>
-</aside>
+
+<div class="docs-nav-extra" aria-label="Guide and resource links">
+<details class="docs-nav-group"><summary data-ar="مكتبة الأدلة" data-en="Guide library">Guide library</summary><div class="docs-nav-sub">
+<a href="/en/guides/android-ai-agent-without-root/" data-ar="وكيل أندرويد بدون روت" data-en="Android agent without root">Android agent without root</a>
+<a href="/en/guides/mcp-on-android/" data-ar="MCP على أندرويد" data-en="MCP on Android">MCP on Android</a>
+<a href="/en/guides/byok-ai-providers-android/" data-ar="مزوّدات BYOK" data-en="BYOK providers">BYOK providers</a>
+<a href="/en/guides/ai-coding-assistant-android/" data-ar="مساعد البرمجة" data-en="AI coding assistant">AI coding assistant</a>
+<a href="/en/guides/android-agent-permissions-privacy/" data-ar="الصلاحيات والخصوصية" data-en="Permissions & privacy">Permissions & privacy</a>
+<a href="/en/guides/shizuku-android-automation/" data-ar="أتمتة Shizuku" data-en="Shizuku automation">Shizuku automation</a>
+<a href="/en/guides/accessibility-vs-shizuku-vs-adb/" data-ar="Accessibility وShizuku وADB" data-en="Accessibility vs Shizuku vs ADB">Accessibility vs Shizuku vs ADB</a>
+</div></details>
+<details class="docs-nav-group"><summary data-ar="المقارنات والتحليل" data-en="Comparisons & research">Comparisons & research</summary><div class="docs-nav-sub">
+<a href="/en/alternatives/openclaw-android/" data-ar="OpenClaw مقابل Lamsa" data-en="OpenClaw vs Lamsa">OpenClaw vs Lamsa</a>
+<a href="/en/alternatives/autoglm-android/" data-ar="AutoGLM مقابل Lamsa" data-en="AutoGLM vs Lamsa">AutoGLM vs Lamsa</a>
+<a href="/en/alternatives/dsh-android/" data-ar="DSH مقابل Lamsa" data-en="DSH vs Lamsa">DSH vs Lamsa</a>
+<a href="/en/compare/android-ai-agents-2026/" data-ar="مقارنة وكلاء أندرويد 2026" data-en="Android agents comparison 2026">Android agents comparison 2026</a>
+<a href="/en/faq/" data-ar="الأسئلة الشائعة" data-en="FAQ">FAQ</a>
+</div></details>
+<details class="docs-nav-group"><summary data-ar="الإصدارات والمشروع" data-en="Releases & project">Releases & project</summary><div class="docs-nav-sub">
+<a href="/en/releases/" data-ar="سجل الإصدارات" data-en="Release history">Release history</a>
+<a href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener" data-ar="إصدارات GitHub" data-en="GitHub releases">GitHub releases</a>
+<a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" data-ar="المصدر المفتوح" data-en="Open-source repository">Open-source repository</a>
+</div></details>
+</div>
+    </aside>
 <div class="docs-content">
 <section class="doc-section" id="getting-started">
 <h2 data-ar="البدء السريع" data-en="Getting Started">Getting Started</h2>
@@ -470,7 +505,7 @@ cd Lamsa
 <div class="docs-empty" data-ar="لا توجد نتائج مطابقة للبحث." data-docs-empty="" data-en="No matching sections found.">No matching sections found.</div>
 </div>
 </div>
-<section class="doc-section"><h2>Additional technical guides and references</h2><ul><li><a href="/en/guides/android-ai-agent-without-root/">Android AI Agent Without Root</a></li><li><a href="/en/alternatives/openclaw-android/">OpenClaw vs Lamsa</a></li><li><a href="/en/alternatives/autoglm-android/">AutoGLM vs Lamsa</a></li><li><a href="/en/alternatives/dsh-android/">DSHA vs Lamsa</a></li><li><a href="/en/compare/android-ai-agents-2026/">Android AI Agents Comparison 2026</a></li><li><a href="/en/faq/">FAQ</a></li><li><a href="/en/guides/mcp-on-android/">MCP guide</a></li><li><a href="/en/guides/byok-ai-providers-android/">BYOK guide</a></li><li><a href="/en/guides/ai-coding-assistant-android/">AI coding assistant guide</a></li></ul></section>
+<section class="doc-section"><h2>Additional technical guides and references</h2><ul><li><a href="/en/guides/android-ai-agent-without-root/">Android AI Agent Without Root</a></li><li><a href="/en/alternatives/openclaw-android/">OpenClaw vs Lamsa</a></li><li><a href="/en/alternatives/autoglm-android/">AutoGLM vs Lamsa</a></li><li><a href="/en/alternatives/dsh-android/">DSH vs Lamsa</a></li><li><a href="/en/compare/android-ai-agents-2026/">Android AI Agents Comparison 2026</a></li><li><a href="/en/faq/">FAQ</a></li><li><a href="/en/guides/mcp-on-android/">MCP guide</a></li><li><a href="/en/guides/byok-ai-providers-android/">BYOK guide</a></li><li><a href="/en/guides/ai-coding-assistant-android/">AI coding assistant guide</a></li></ul></section>
 </main>
 <footer class="footer">
 <div class="container">
