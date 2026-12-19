@@ -111,6 +111,10 @@
 <li>افتح الإعدادات وأدخل مفتاح API للمزوّد الذي تريده.</li>
 <li>ابدأ المحادثة، وجرّب وضع Plan أولًا في المهام الحساسة.</li>
 </ol>
+<h2>كيف تُخزَّن مفاتيح API؟</h2>
+<p>تخزّن نسخة التطبيق الحالية أسرار مزوّدات النماذج محلياً باستخدام <strong>Android Keystore</strong> وتشفير <strong>AES-256-GCM</strong> عبر KeystoreSecretBox. كما تستثني قواعد النسخ الاحتياطي ملفات الأسرار المشفّرة من النقل والاستعادة. هذا وصف للتنفيذ الحالي في المستودع، وليس ضماناً عاماً ضد اختراق جهاز مخترق أو نظام تشغيل مخترق.</p>
+<p>عند طلب النموذج، يرسل التطبيق ترويسة Authorization إلى عنوان المزوّد أو نقطة النهاية المتوافقة التي اخترتها؛ أي إن المفتاح يُستخدم للاتصال بذلك المزوّد، وليس من الصحيح القول إنه لا يغادر الهاتف مطلقاً. لا يظهر في مسار Chat Completions الذي راجعناه وسيط API مستضافاً من Lamsa.</p>
+<p>راجع التنفيذ: <a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/security/SecretBox.kt">SecretBox / Android Keystore</a> و<a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/app/SettingsStore.kt">SettingsStore</a> و<a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/model/ChatCompletionsClient.kt">ChatCompletionsClient</a>.</p>
 <div class="note"><strong>تنبيه:</strong> لا تنشر مفتاح API أو الرموز السرية في البلاغات أو لقطات الشاشة أو السجلات.</div>
 <div class="cta"><a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">تحميل Lamsa APK →</a><a class="btn btn-ghost" href="/docs/">التوثيق الكامل</a><a class="btn btn-ghost" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">عرض على GitHub</a></div>
 <h2>الأسئلة الشائعة</h2>
