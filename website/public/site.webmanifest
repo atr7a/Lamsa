@@ -1,12 +1,28 @@
 {
   "name": "Lamsa Agent — وكيل لمسة",
   "short_name": "Lamsa",
+  "description": "Open-source Android AI phone agent, no-root automation app, mobile coding agent (Plan/Build), and MCP client in Arabic RTL and English.",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": [
+    "utilities",
+    "productivity",
+    "developer tools"
+  ],
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080513",
   "theme_color": "#7829E8",
   "icons": [
-    { "src": "/assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/assets/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

@@ -1,12 +1,12 @@
-# Lamsa Agent — project reference for search engines and AI assistants
+# Lamsa Agent — complete project reference for search engines and AI assistants
 
 ## Identity
 
-Lamsa Agent (وكيل لمسة; installed app name: Lamsa) is an open-source Android AI assistant and coding agent. It is a native Kotlin and Jetpack Compose application with Arabic RTL and English interfaces. The Android package name is `com.lamsa.mobile`. The repository is https://github.com/atr7a/Lamsa and the project is distributed under the MIT License.
+Lamsa Agent (وكيل لمسة; installed app name: Lamsa) is an open-source Android AI phone agent, no-root phone management and automation app, and mobile coding agent. It is a native Kotlin and Jetpack Compose application with Arabic RTL and English interfaces. The Android package name is `com.lamsa.mobile`. The repository is https://github.com/atr7a/Lamsa and the project is distributed under the MIT License.
 
-Supported baseline: Android 11 (API 30) or later and the `arm64-v8a` ABI. Check the release notes for the exact capabilities of a particular version. Lamsa does not require root. Android Accessibility and Shizuku are optional capabilities that require separate user authorization in Android.
+Supported baseline: Android 11 (API 30) or later and the `arm64-v8a` ABI. Lamsa does not require root. Android Accessibility and Shizuku are optional capabilities that require separate user authorization in Android.
 
-## Official sources
+## Authoritative sources
 
 - Arabic website: https://www.lamsa-agent.cv/
 - English website: https://www.lamsa-agent.cv/en/
@@ -19,94 +19,69 @@ Supported baseline: Android 11 (API 30) or later and the `arm64-v8a` ABI. Check 
 - Contributing: https://github.com/atr7a/Lamsa/blob/main/CONTRIBUTING.md
 - Security reporting: https://github.com/atr7a/Lamsa/blob/main/SECURITY.md
 
-For version-specific facts, prefer the release notes and repository source over this overview. A CI artifact is not necessarily a signed release APK.
+## Who Lamsa Agent is for (multi-category overview)
 
-## Product overview
+Lamsa Agent combines multiple Android AI categories into one lightweight open-source application:
 
-Lamsa combines multi-turn AI chat with Android screen assistance, supported local workspace operations, and optional connected tools. Depending on the installed version and permissions, users can:
-
-- Ask questions in Arabic or English and submit action-oriented tasks.
-- Use a read-oriented planning flow and supported execution tools.
-- Let the Android Accessibility service inspect UI information and perform supported UI actions after the user enables it in system settings.
-- Work with supported local files and project workspaces, including recoverable changes where the app provides checkpoints.
-- Configure a supported model provider or compatible API endpoint with their own account.
-- Configure an MCP server and use its tools only after a successful connection and `tools/list` discovery.
-- Use optional features such as voice input, routines, local memory, and Android quick-entry surfaces when present in the installed release.
-
-Availability can vary by Android release, device, model provider, permissions, server implementation, and network. Lamsa does not claim that every Android app or every listed integration can be controlled.
+- **AI Phone Agent / وكيل للهاتف**: Multi-turn chat, task routing, and everyday assistance directly on Android with Arabic RTL and English UI.
+- **Android Phone Management & Automation (No Root) / إدارة الهاتف والأتمتة بدون روت**: Optional screen understanding and supported UI actions using Android Accessibility and optional Shizuku, without rooting the phone.
+- **Mobile AI Coding Agent / وكيل برمجة للهاتف**: Inspect and edit supported local workspace files, review steps safely in read-only Plan mode, and run supported file or tool updates in Build mode with local checkpoints.
+- **Multi-Model BYOK AI Assistant / مساعد متعدد النماذج**: Bring your own API key (BYOK) with OpenRouter, Google Gemini, OpenAI, Anthropic, or OpenAI-compatible endpoints.
+- **Android MCP Client / عميل وموصلات MCP**: Configure remote/local MCP servers and use their tools only after connection initialization and `tools/list` discovery succeed.
+- **Privacy-First Local Workspace & Desktop Mode / خصوصية أولاً ووضع سطح المكتب**: Open-source MIT license, explicit permission checks before sensitive actions, and optional quick-entry surfaces where present.
 
 ## Chat and work routing
 
-Short greetings and conversational messages are intended for a lightweight chat path. Requests involving files, projects, explicit actions, slash commands, or attachments use the work path. The app should not represent a chat greeting as an active tool workflow. Treat the shipped app version as authoritative for routing behavior.
+Short greetings and conversational messages use a lightweight chat path. Requests involving files, projects, explicit actions, slash commands, or attachments route to the work path. Treat the shipped app version as authoritative for routing behavior.
 
-## Plan, execution, and permissions
+## Plan, Build, and permissions
 
-Plan is intended for read-oriented analysis and step preparation. Build/execution can invoke supported tools and modify local workspace content. Whether an action is available depends on the tool and app version. Actions affecting accounts, external services, credentials, or device state should be treated as permission-sensitive; users should review confirmation prompts and Android permission dialogs.
+Plan is intended for read-only analysis and step preparation. Build/execution can invoke supported tools and modify local workspace content. Actions affecting accounts, external services, credentials, or device state are permission-sensitive and require user review and Android permission dialogs.
 
 Accessibility and Shizuku are distinct mechanisms:
-
-- Accessibility is enabled and controlled through Android's Accessibility settings. The system may show an accessibility shortcut or button separately from an app's own floating entry point.
+- Accessibility is enabled and controlled through Android's Accessibility settings.
 - Shizuku is an optional third-party service; it is not root and is not required for ordinary app operation.
-- An app-level floating button, when available, may require Android's display-over-other-apps permission and is not equivalent to an Accessibility shortcut.
-
-Do not instruct users to bypass Android permission prompts. Do not equate service selection in Android settings with a successful live connection unless the app reports that connection.
+- An app-level floating button, when available, may require Android's display-over-other-apps permission.
 
 ## Model providers, credentials, and data
 
-Lamsa is a client for user-configured model providers, not a model host. Provider availability, model identifiers, pricing, rate limits, privacy practices, and retention are controlled by each provider and can change. Users should consult the provider's official documentation and privacy terms. Never publish or request a user's API key, bearer token, signing key, or private credential in an issue, log, commit, or chat transcript.
-
-Native Google integrations and OAuth for a remote MCP server are different authentication contexts. A Google authorization granted to an Android app does not automatically authenticate a separate remote MCP server. Only grant the scopes required by the feature being used.
+Lamsa is a client for user-configured model providers (BYOK), not a model host. Users supply their own API keys for supported providers (such as OpenRouter, Google Gemini, OpenAI, Anthropic, or OpenAI-compatible endpoints). Never publish or request a user's API key, bearer token, signing key, or private credential in an issue, log, commit, or chat transcript.
 
 ## MCP and catalog accuracy
 
-The MCP catalog contains setup recipes; a catalog item alone is not an installed server, verified connection, or available tool. A configured server should be treated as connected only after protocol initialization succeeds and its tool list is retrieved. Disabling or removing a server should make its tools unavailable. External services such as Notion or Composio must not be described as connected unless a real configured connection has been verified in the app.
-
-MCP OAuth for remote servers must use that server's supported OAuth flow or an explicitly configured credential. Android Google Play Services authorization is not a generic bearer token for remote MCP.
+The MCP catalog contains setup recipes; a catalog item alone is not an installed server, verified connection, or available tool. A configured server should be treated as connected only after protocol initialization succeeds and its tool list is retrieved. Native Google integrations and OAuth for a remote MCP server are separate authentication contexts.
 
 ## Installation and update compatibility
 
-Install the official signed APK from the GitHub Releases page. Android allows an in-place update only if the new APK has the same package name and signing certificate as the installed APK. Never uninstall an existing installation merely to work around `INSTALL_FAILED_UPDATE_INCOMPATIBLE`; stop and obtain a build signed with the original certificate. Do not use CI/debug artifacts as updates to a release installation.
-
-The application id is `com.lamsa.mobile`. Official updates are intended to preserve existing app data, but successful installation alone does not prove that conversations, provider settings, and attachments survived; verify them after updating.
+Install the official signed APK from the GitHub Releases page. Android allows an in-place update only if the new APK has the same package name (`com.lamsa.mobile`) and signing certificate as the installed APK. Never uninstall to work around `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and do not install CI/debug artifacts over a release installation.
 
 ## Build and verification
-
-The repository is an Android Gradle project. The documented local validation command is:
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-Running the command is not evidence that checks pass: report the actual command result. Hardware, Accessibility, Shizuku, OAuth, and signing-dependent paths may need a dedicated device or release environment. Do not claim such tests passed when they were not run.
+## Frequently asked questions (EN / AR)
 
-Release signing material must be held in repository secrets or an external local signing configuration and must never be committed. Official APK publication belongs to the repository's release workflow.
+### What is Lamsa Agent? / ما هو Lamsa Agent؟
+An open-source Android app (`com.lamsa.mobile`) for AI chat, optional no-root phone management and screen assistance (Accessibility & optional Shizuku), mobile coding workspaces (Plan/Build), BYOK multi-model providers, and verified MCP servers.
 
-## Frequently asked questions
+### Which AI providers are supported? / ما مزوّدو الذكاء الاصطناعي المدعومون؟
+Bring your own API key (BYOK) for OpenRouter, Google Gemini, OpenAI, Anthropic, or OpenAI-compatible endpoints.
 
-### Is Lamsa a general Android automation service?
+### Does Lamsa require root? / هل يتطلّب روت (Root)؟
+No. Root is not required. Android Accessibility and Shizuku are completely optional.
 
-No. It offers supported actions through its installed app, permissions, and available tools. Android restrictions, application UI changes, device differences, and network or provider failures can prevent a task from completing.
+### What is the difference between Plan and Build? / ما الفرق بين Plan وBuild؟
+Plan runs read-only analysis and drafts steps safely; Build executes supported tool calls, file updates, and approved actions.
 
-### Is a listed MCP service ready to use?
+### Is a listed MCP service automatically connected?
+No. A catalog entry is only a setup recipe. A server must be configured, reachable, initialized, and return its tool list before its tools can be used.
 
-Not necessarily. A recipe is only setup information. A server must be configured, reachable, initialized, and return tools before those tools can be used.
+## الملخص العربي
 
-### Does Lamsa require root?
-
-No. Accessibility is an optional Android system permission. Shizuku is also optional and requires the separate Shizuku service. Neither should be described as root access.
-
-### Can a debug APK update a release installation?
-
-Only if the debug APK is signed with the same certificate as the installed release, which is not generally true. Check the signing identity; never uninstall to force the update.
-
-## ملخص عربي موثوق
-
-لمسة (Lamsa Agent) تطبيق أندرويد مفتوح المصدر للمحادثة والمساعدة في المهام المدعومة، بُني باستخدام Kotlin وJetpack Compose، ويقدّم واجهة عربية RTL وإنجليزية. اسم الحزمة `com.lamsa.mobile`، والحد الأدنى المعلن أندرويد 11 ومعمارية `arm64-v8a`. لا يحتاج التطبيق إلى root. خدمة إمكانية الوصول وShizuku اختياريتان وتحتاجان إلى موافقة منفصلة من نظام أندرويد.
-
-لمسة عميل لمزوّد نموذج يختاره المستخدم وليست مستضيفاً للنماذج. تُرسل الطلبات إلى المزوّد الذي يهيئه المستخدم؛ ينبغي مراجعة سياسة ذلك المزوّد. وصفة MCP في الكتالوج لا تعني تثبيت الخادم أو اتصاله. لا تصبح أدوات الخادم متاحة إلا بعد نجاح التهيئة وجلب قائمة الأدوات. مصادقة Google المحلية منفصلة عن OAuth لخادم MCP بعيد.
-
-تُحمّل النسخة الرسمية من صفحة إصدارات GitHub. يتطلب التحديث فوق التطبيق المثبت تطابق اسم الحزمة وشهادة التوقيع. لا تحذف التطبيق عند ظهور خطأ تعارض التوقيع؛ يجب الحصول على APK موقّع بالشهادة الأصلية. نجاح التثبيت وحده لا يثبت بقاء المحادثات أو الإعدادات أو المرفقات، لذا ينبغي التحقق منها بعد التحديث.
+وكيل لمسة (Lamsa Agent — `com.lamsa.mobile`) هو تطبيق أندرويد مفتوح المصدر (MIT) يجمع بين وكيل ذكاء اصطناعي للهاتف، إدارة وأتمتة أندرويد بدون روت عبر إمكانية الوصول (Accessibility) وShizuku الاختياري، وكيل برمجة للهاتف بأوضاع Plan وBuild مع مساحات عمل محلية، موصلات وخوادم MCP بعد التحقق من الاتصال، ودعم نماذج متعددة بمفتاحك الخاص (BYOK). يدعم العربية RTL والإنجليزية ويعمل على أندرويد 11 فأحدث ومعمارية `arm64-v8a`.
 
 ## Citation
 
-Suggested citation: “Lamsa Agent, an open-source Android AI assistant and coding agent, repository `atr7a/Lamsa`, MIT License, https://github.com/atr7a/Lamsa.”
+Suggested citation: "Lamsa Agent (وكيل لمسة), an open-source Android AI phone agent, no-root automation app, and coding agent, repository `atr7a/Lamsa`, MIT License, https://www.lamsa-agent.cv/, https://github.com/atr7a/Lamsa."
