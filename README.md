@@ -1,7 +1,16 @@
 <div align="center">
-  <img src="website/public/assets/brand/lamsa-readme-hero.svg" alt="Lamsa Agent" width="760" />
+  <table>
+    <tr>
+      <td align="center" valign="middle" style="border:none;">
+        <img src="website/public/assets/brand/lamsa-logo.webp" alt="Lamsa Agent" width="56" height="56" />
+      </td>
+      <td align="left" valign="middle" style="border:none;">
+        <h1>Lamsa Agent</h1>
+      </td>
+    </tr>
+  </table>
 
-  <p><strong>Your open-source AI agent for Android — chat, automate, and code directly from your phone.</strong></p>
+  <p><strong>Open-source AI phone agent, no-root Android automation &amp; coding workspace.</strong></p>
 
   <p>
     <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
