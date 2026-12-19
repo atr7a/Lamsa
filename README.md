@@ -4,6 +4,9 @@
   <p><strong>An open-source AI assistant and coding agent for Android.</strong></p>
   <p>Understand a task, inspect the screen or workspace, and use only the tools and permissions you choose.</p>
   <p>
+    <a href="https://deepwiki.com/atr7a/Lamsa"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
+  </p>
+  <p>
     <a href="https://www.lamsa-agent.cv/">Official website</a> ·
     <a href="https://www.lamsa-agent.cv/docs/">Documentation</a> ·
     <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">Official release APK</a> ·
