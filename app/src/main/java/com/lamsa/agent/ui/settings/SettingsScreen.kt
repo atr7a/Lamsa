@@ -243,6 +243,7 @@ fun SettingsScreen(
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
     val autonomyLevel by settings.userAutonomyLevel.collectAsState(AutonomyLevel.GUIDED)
     val assistantToolsEnabled by settings.assistantToolsEnabled.collectAsState(false)
+    val showRawToolOutput by settings.showRawToolOutput.collectAsState(false)
     val permissionMode by AppGraph.permissionMode.collectAsState()
     val autoSyncTarget by settings.autoSyncTarget.collectAsState("off")
     val extendedCaps by settings.enabledExtendedCapabilities.collectAsState(emptySet())
@@ -621,6 +622,21 @@ fun SettingsScreen(
                 }
             }
 
+
+
+
+            Section(tr("Developer", "المطوّر"))
+            Group {
+                SwitchRow(
+                    tr("Show raw tool output", "إظهار مخرجات الأدوات"),
+                    tr(
+                        "Off by default. When on, the opened thinking step shows the full command output. The chat answer stays a sentence either way.",
+                        "مغلق افتراضياً. عند فتحه تعرض الخطوة المفتوحة مخرج الأمر كاملاً. تبقى فقاعة الرد جملة في الحالتين.",
+                    ),
+                    showRawToolOutput,
+                    first = true,
+                ) { v -> scope.launch { settings.setShowRawToolOutput(v) } }
+            }
 
             // Stage-4: power capabilities moved here from Phone control — they are advanced, and
             // they are shown in understandable groups (WorkingCapabilitiesModel.GROUPS), never one
