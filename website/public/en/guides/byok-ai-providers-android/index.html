@@ -111,6 +111,10 @@
 <li>Open Settings and enter the API key for the provider you want.</li>
 <li>Start chatting, and try Plan mode first for sensitive tasks.</li>
 </ol>
+<h2>How are API keys stored?</h2>
+<p>The current app source stores provider secrets locally using <strong>Android Keystore</strong> with <strong>AES-256-GCM</strong> through KeystoreSecretBox. Android backup and device-transfer rules also exclude the encrypted secret preferences. This describes the implementation reviewed in the repository; it is not a blanket guarantee against a compromised device or operating system.</p>
+<p>When an inference request is made, the app sends an Authorization header to the provider or compatible endpoint you configured. Therefore, it would be inaccurate to say the key never leaves the phone: it is used to authenticate directly with that selected provider. The Chat Completions request path reviewed here does not show an Lamsa-hosted API relay.</p>
+<p>Review the implementation: <a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/security/SecretBox.kt">SecretBox / Android Keystore</a>, <a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/app/SettingsStore.kt">SettingsStore</a> and <a href="https://github.com/atr7a/Lamsa/blob/main/app/src/main/java/com/lamsa/agent/model/ChatCompletionsClient.kt">ChatCompletionsClient</a>.</p>
 <div class="note"><strong>Heads up:</strong> never post your API key or secret tokens in bug reports, screenshots or logs.</div>
 <div class="cta"><a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">Get Lamsa APK →</a><a class="btn btn-ghost" href="/en/docs/">Full documentation</a><a class="btn btn-ghost" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">View on GitHub</a></div>
 <h2>FAQ</h2>
