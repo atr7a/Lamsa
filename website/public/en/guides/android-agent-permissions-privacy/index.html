@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lamsa Permissions: Accessibility, Shizuku, No Root</title>
+<meta name="description" content="How Lamsa handles permissions: approval before sensitive actions, optional Accessibility and Shizuku, no root needed, and open source code to review.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/">
+<link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/android-agent-permissions-privacy/">
+<link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/">
+<link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/android-agent-permissions-privacy/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Lamsa Agent">
+<meta property="og:title" content="Lamsa Permissions: Accessibility, Shizuku, No Root">
+<meta property="og:description" content="How Lamsa handles permissions: approval before sensitive actions, optional Accessibility and Shizuku, no root needed, and open source code to review.">
+<meta property="og:url" content="https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:image" content="https://www.lamsa-agent.cv/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lamsa Permissions: Accessibility, Shizuku, No Root">
+<meta name="twitter:description" content="How Lamsa handles permissions: approval before sensitive actions, optional Accessibility and Shizuku, no root needed, and open source code to review.">
+<meta name="twitter:image" content="https://www.lamsa-agent.cv/social-card.png">
+<meta name="theme-color" content="#080513">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="/favicon-64x64.png?v=3" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.ico?v=3" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem('lamsa-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<link rel="stylesheet" href="/assets/site-v3.css?v=3">
+<style>
+.guide{max-width:860px;margin:0 auto;padding:2.2rem 0 3.5rem}
+.crumbs{font-size:.85rem;color:var(--muted);margin-bottom:1rem}
+.crumbs a{color:var(--accent)}
+.guide h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:800;line-height:1.25;margin:.2rem 0 .8rem}
+.guide .lead{font-size:1.05rem;color:var(--muted);margin:0 0 1.4rem;line-height:1.85}
+.guide h2{font-size:1.3rem;font-weight:800;margin:2rem 0 .6rem}
+.guide p,.guide li{color:var(--muted);line-height:1.85}
+.guide ul,.guide ol{padding-inline-start:1.3rem}
+.guide li{margin:.35rem 0}
+.guide strong{color:var(--text)}
+.guide a:not(.btn){color:var(--accent)}
+.guide .note{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem 1.1rem;margin:1.4rem 0}
+.guide .note p,.guide .note{color:var(--muted);line-height:1.8}
+.guide .cta{display:flex;gap:.7rem;flex-wrap:wrap;margin:1.6rem 0}
+.guide .related{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.guide .related a{display:block;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:.9rem 1rem;font-weight:700;color:var(--text)}
+.guide .related a span{display:block;font-weight:500;font-size:.85rem;color:var(--muted);margin-top:.2rem}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Lamsa permissions and privacy: Accessibility and Shizuku, no root","description":"How Lamsa handles permissions: approval before sensitive actions, optional Accessibility and Shizuku, no root needed, and open source code to review.","inLanguage":"en","url":"https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/","mainEntityOfPage":"https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/","datePublished":"2026-12-19","dateModified":"2026-12-19","image":"https://www.lamsa-agent.cv/social-card.png","author":{"@type":"Organization","name":"Lamsa Agent","url":"https://www.lamsa-agent.cv/","logo":"https://www.lamsa-agent.cv/assets/brand/lamsa-logo.webp?v=3","sameAs":["https://github.com/atr7a/Lamsa","https://instagram.com/atr7a","https://tiktok.com/@atr7a","https://facebook.com/atr7a","https://t.me/atr7a"]},"publisher":{"@type":"Organization","name":"Lamsa Agent","url":"https://www.lamsa-agent.cv/","logo":"https://www.lamsa-agent.cv/assets/brand/lamsa-logo.webp?v=3","sameAs":["https://github.com/atr7a/Lamsa","https://instagram.com/atr7a","https://tiktok.com/@atr7a","https://facebook.com/atr7a","https://t.me/atr7a"]},"about":{"@type":"SoftwareApplication","name":"Lamsa Agent","operatingSystem":"Android 11 and later","applicationCategory":"UtilitiesApplication","url":"https://www.lamsa-agent.cv/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Lamsa Agent","item":"https://www.lamsa-agent.cv/en/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.lamsa-agent.cv/en/guides/"},{"@type":"ListItem","position":3,"name":"Lamsa permissions and privacy: Accessibility and Shizuku, no root","item":"https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does Lamsa work without enabling Accessibility?","acceptedAnswer":{"@type":"Answer","text":"Accessibility is optional. Chat and supported local tools remain available, while screen understanding and UI automation need it enabled with your consent."}},{"@type":"Question","name":"Does Lamsa need root?","acceptedAnswer":{"@type":"Answer","text":"No. It runs without root, and Shizuku integration is optional."}},{"@type":"Question","name":"How do I update without losing my data?","acceptedAnswer":{"@type":"Answer","text":"Install the official signed release over the current one; official updates are designed to preserve your data."}}]}]}</script>
+</head>
+<body>
+<div class="bg-aurora" aria-hidden="true"></div>
+
+<header class="header">
+  <div class="container nav">
+    <a class="brand" href="/en/">
+      <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent" width="34" height="34">
+      <span>Lamsa <span class="accent">Agent</span></span>
+      <span class="brand-ar-pill">لمسة</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/en/#bento"><span data-ar="المميزات" data-en="Features">Features</span></a>
+      <a href="/en/#architecture"><span data-ar="المعمارية" data-en="Architecture">Architecture</span></a>
+      <a href="/en/#build"><span data-ar="البناء" data-en="Build">Build</span></a>
+      <a href="/en/docs/"><span data-ar="التوثيق" data-en="Docs">Docs</span></a>
+    <a href="/en/guides/"><span data-ar="الأدلة" data-en="Guides">Guides</span></a>
+      <a href="/en/#faq"><span data-ar="الأسئلة" data-en="FAQ">FAQ</span></a>
+    </nav>
+    <div class="nav-actions">
+      <a class="ctrl-btn" href="https://www.lamsa-agent.cv/guides/android-agent-permissions-privacy/" hreflang="ar">عربي</a>
+      <button type="button" class="ctrl-btn" data-theme-btn aria-label="Toggle theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <a class="btn btn-primary btn-sm nav-cta-desk" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">Get Lamsa</span></a>
+      <button type="button" class="ctrl-btn mobile-toggle" data-menu-btn aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <div class="mobile-drawer" data-drawer>
+    <a href="/en/#bento"><span data-ar="المميزات" data-en="Features">Features</span></a>
+    <a href="/en/#architecture"><span data-ar="المعمارية" data-en="Architecture">Architecture</span></a>
+    <a href="/en/#build"><span data-ar="البناء" data-en="Build">Build</span></a>
+    <a href="/en/docs/"><span data-ar="التوثيق" data-en="Docs">Docs</span></a>
+    <a href="/en/guides/"><span data-ar="الأدلة" data-en="Guides">Guides</span></a>
+    <a href="/en/#faq"><span data-ar="الأسئلة" data-en="FAQ">FAQ</span></a>
+    <a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">Get Lamsa</span></a>
+  </div>
+</header>
+
+<main id="top"><section class="section"><div class="container"><article class="guide">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/en/">Home</a> / <a href="/en/guides/">Guides</a></nav>
+<h1>Lamsa permissions and privacy: Accessibility and Shizuku, no root</h1>
+<p class="lead">Lamsa works on a clear principle: you decide. It asks for your approval before any sensitive action, and its permissions stay explicit and revocable from system settings.</p>
+<h2>Optional permissions</h2>
+<ul>
+<li><strong>Accessibility service:</strong> optional, used for screen understanding and UI automation after you enable it yourself in system settings.</li>
+<li><strong>Shizuku:</strong> completely optional for advanced automation, and not needed for basic use.</li>
+<li><strong>Root:</strong> not required.</li>
+</ul>
+<h2>Safe installs and updates</h2>
+<p>Install from the official signed GitHub release (the file Lamsa.apk). Android only allows an in-place update when the installed and update APKs share the same signing certificate, so do not install a CI/debug build over an official release.</p>
+<h2>Open source, open to review</h2>
+<p>The full code is available under the MIT license on <a href="https://github.com/atr7a/Lamsa">GitHub</a>, so you can review what the app does and contribute.</p>
+<div class="note"><strong>Heads up:</strong> never share secret tokens or API keys in logs or bug reports.</div>
+<div class="cta"><a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">Get Lamsa APK →</a><a class="btn btn-ghost" href="/en/docs/">Full documentation</a><a class="btn btn-ghost" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">View on GitHub</a></div>
+<h2>FAQ</h2>
+<div class="faq"><details><summary>Does Lamsa work without enabling Accessibility?</summary><div class="ans">Accessibility is optional. Chat and supported local tools remain available, while screen understanding and UI automation need it enabled with your consent.</div></details><details><summary>Does Lamsa need root?</summary><div class="ans">No. It runs without root, and Shizuku integration is optional.</div></details><details><summary>How do I update without losing my data?</summary><div class="ans">Install the official signed release over the current one; official updates are designed to preserve your data.</div></details></div>
+<h2>Keep reading</h2>
+<div class="related"><a href="/en/guides/android-ai-agent/">An AI agent for your Android phone: what can Lamsa do?<span>Screen understanding, files and media, and supported task automation with your approval.</span></a><a href="/en/guides/ai-coding-assistant-android/">An AI coding assistant for Android<span>Project workspaces, Plan mode for analysis and Build mode for execution.</span></a><a href="/en/guides/mcp-on-android/">Using MCP on Android with the Lamsa agent<span>Add an MCP server and its tools become available after a verified connection.</span></a><a href="/en/guides/byok-ai-providers-android/">Use your own API key: AI providers in Lamsa<span>OpenRouter, Gemini, OpenAI, Anthropic and compatible endpoints.</span></a></div>
+</article></div></section></main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-row">
+      <a class="brand" href="/en/">
+        <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent" width="32" height="32">
+        <span>Lamsa <span class="accent">Agent</span></span>
+      </a>
+      <div class="f-links">
+        <a href="/en/docs/"><span data-ar="التوثيق" data-en="Docs">Docs</span></a>
+    <a href="/en/guides/"><span data-ar="الأدلة" data-en="Guides">Guides</span></a>
+        <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
+        <a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener">CI</a>
+        <a href="/llms.txt">llms.txt</a>
+      </div>
+      <div class="socials" aria-label="Social links">
+  <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg></a>
+  <a href="https://instagram.com/atr7a" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+  <a href="https://tiktok.com/@atr7a" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 1 1-2.88-2.89c.29 0 .56.04.82.12V9.4a6.34 6.34 0 1 0 5.51 6.27V8.76a8.26 8.26 0 0 0 4.77 1.52V6.83c-.34 0-.67-.05-1-.14z"/></svg></a>
+  <a href="https://facebook.com/atr7a" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg></a>
+  <a href="https://t.me/atr7a" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a>
+  <a href="https://wa.me/213554990936" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.07c-.24.68-1.41 1.3-1.94 1.38-.5.07-1.12.1-1.8-.11-.42-.13-.95-.31-1.64-.6-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.17-1.56-1.17-2.97s.74-2.1 1.01-2.39c.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.12.59.17.29.74 1.22 1.6 1.98 1.1.98 2.02 1.28 2.31 1.43.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.37z"/></svg></a>
+  <a href="mailto:arkano.cloud@gmail.com" aria-label="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+</div>
+    </div>
+    <div class="footer-copy">
+      <span>Lamsa Agent — Open-source AI agent for Android</span>
+      <span>© 2026 Lamsa · MIT</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/assets/site-v3.js?v=3" defer></script>
+</body>
+</html>
