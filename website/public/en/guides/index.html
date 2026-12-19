@@ -97,7 +97,7 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/en/">Home</a> / Guides</nav>
 <h1>Lamsa Agent guides</h1>
 <p class="lead">Short, practical articles on what Lamsa can do on your phone and how to set up providers, tools and permissions safely.</p>
-<div class="related"><a href="/en/guides/android-ai-agent/">An Android agent for daily tasks<span>Screen understanding, files and media, and supported task automation with your approval.</span></a><a href="/en/guides/ai-coding-assistant-android/">An AI coding assistant on your phone<span>Project workspaces, Plan mode for analysis and Build mode for execution.</span></a><a href="/en/guides/mcp-on-android/">Connect your tools with MCP<span>Add an MCP server and its tools become available after a verified connection.</span></a><a href="/en/guides/byok-ai-providers-android/">Bring your own key<span>OpenRouter, Gemini, OpenAI, Anthropic and compatible endpoints.</span></a><a href="/en/guides/android-agent-permissions-privacy/">Permissions and privacy<span>Accessibility and Shizuku are optional, and no root is required.</span></a><a href="/en/docs/">Full documentation<span>Quick start, architecture, known limitations and building from source.</span></a></div>
+<div class="related"><a href="/en/guides/android-ai-agent/">An Android agent for daily tasks<span>Screen understanding, files and media, and supported task automation with your approval.</span></a><a href="/en/guides/ai-coding-assistant-android/">An AI coding assistant on your phone<span>Project workspaces, Plan mode for analysis and Build mode for execution.</span></a><a href="/en/guides/mcp-on-android/">Connect your tools with MCP<span>Add an MCP server and its tools become available after a verified connection.</span></a><a href="/en/guides/byok-ai-providers-android/">Bring your own key<span>OpenRouter, Gemini, OpenAI, Anthropic and compatible endpoints.</span></a><a href="/en/guides/android-agent-permissions-privacy/">Permissions and privacy<span>Accessibility and Shizuku are optional, and no root is required.</span></a><a href="/en/guides/shizuku-android-automation/">Optional Shizuku integration<span>A command allowlist, a timeout and automatic fallback to Accessibility.</span></a><a href="/en/guides/accessibility-vs-shizuku-vs-adb/">Accessibility vs Shizuku vs ADB<span>A technical comparison of Android control methods and where Lamsa stands.</span></a><a href="/en/releases/">Release history<span>Signed releases, update rules and file verification.</span></a><a href="/en/docs/">Full documentation<span>Quick start, architecture, known limitations and building from source.</span></a></div>
 <div class="cta"><a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">Get Lamsa APK →</a></div>
 </div></div></section></main>
 
@@ -133,5 +133,23 @@
 </footer>
 
 <script src="/assets/site-v3.js?v=3" defer></script>
+<button type="button" id="lamsa-fb-fab" class="lamsa-fb-fab" aria-label="Send Feedback">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  <span data-ar="ملاحظاتك" data-en="Feedback">Feedback</span>
+</button>
+<div id="lamsa-fb-card" class="lamsa-fb-card" role="dialog" aria-label="Quick Feedback">
+  <div class="lamsa-fb-top">
+    <strong data-ar="ما رأيك في وكيل لمسة؟" data-en="Quick Feedback">Quick Feedback</strong>
+    <button type="button" id="lamsa-fb-close" class="lamsa-fb-close" aria-label="Close">&times;</button>
+  </div>
+  <p class="lamsa-fb-sub" data-ar="تظهر هذه النافذة مرة واحدة فقط. شاركنا انطباعك لتحسين التجربة." data-en="Shown once. Share a quick note to help us improve Lamsa.">Shown once. Share a quick note to help us improve Lamsa.</p>
+  <div class="lamsa-fb-rates">
+    <button type="button" class="lamsa-fb-rate" data-rate="Helpful">Helpful</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Needs work">Needs work</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Idea">Idea</button>
+  </div>
+  <textarea id="lamsa-fb-input" class="lamsa-fb-input" placeholder="Short note (optional)..."></textarea>
+  <button type="button" id="lamsa-fb-send" class="lamsa-fb-send" data-ar="إرسال الملاحظة" data-en="Send Feedback">Send Feedback</button>
+</div>
 </body>
 </html>

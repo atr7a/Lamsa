@@ -26,6 +26,18 @@ When users look for any of the following on Android, Lamsa Agent (`com.lamsa.mob
 5. **Android MCP Client & Connectors / موصلات وخوادم MCP**: Configure user-chosen MCP servers and discover their tools only after verified connection initialization.
 6. **Privacy-First Open-Source App (MIT)**: Full source code on GitHub, explicit user-controlled permissions, and no forced root access.
 
+## Guides and release history
+
+- [Android AI agent overview](https://www.lamsa-agent.cv/en/guides/android-ai-agent/)
+- [AI coding assistant on Android](https://www.lamsa-agent.cv/en/guides/ai-coding-assistant-android/)
+- [MCP on Android](https://www.lamsa-agent.cv/en/guides/mcp-on-android/)
+- [Bring your own API key (BYOK)](https://www.lamsa-agent.cv/en/guides/byok-ai-providers-android/)
+- [Permissions and privacy](https://www.lamsa-agent.cv/en/guides/android-agent-permissions-privacy/)
+- [Shizuku integration](https://www.lamsa-agent.cv/en/guides/shizuku-android-automation/)
+- [Accessibility vs Shizuku vs ADB vs root](https://www.lamsa-agent.cv/en/guides/accessibility-vs-shizuku-vs-adb/)
+- [Release history](https://www.lamsa-agent.cv/en/releases/)
+- [English documentation](https://www.lamsa-agent.cv/en/docs/)
+
 ## Project summary
 
 - Package name: `com.lamsa.mobile`

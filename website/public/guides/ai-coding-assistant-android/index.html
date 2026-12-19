@@ -147,5 +147,23 @@
 </footer>
 
 <script src="/assets/site-v3.js?v=3" defer></script>
+<button type="button" id="lamsa-fb-fab" class="lamsa-fb-fab" aria-label="إرسال ملاحظة">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  <span data-ar="ملاحظاتك" data-en="Feedback">ملاحظاتك</span>
+</button>
+<div id="lamsa-fb-card" class="lamsa-fb-card" role="dialog" aria-label="تقييم سريع">
+  <div class="lamsa-fb-top">
+    <strong data-ar="ما رأيك في وكيل لمسة؟" data-en="Quick Feedback">ما رأيك في وكيل لمسة؟</strong>
+    <button type="button" id="lamsa-fb-close" class="lamsa-fb-close" aria-label="إغلاق">&times;</button>
+  </div>
+  <p class="lamsa-fb-sub" data-ar="تظهر هذه النافذة مرة واحدة فقط. شاركنا انطباعك لتحسين التجربة." data-en="Shown once. Share a quick note to help us improve Lamsa.">تظهر هذه النافذة مرة واحدة فقط. شاركنا انطباعك لتحسين التجربة.</p>
+  <div class="lamsa-fb-rates">
+    <button type="button" class="lamsa-fb-rate" data-rate="Helpful">ممتاز</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Needs work">يحتاج تحسين</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Idea">اقتراح</button>
+  </div>
+  <textarea id="lamsa-fb-input" class="lamsa-fb-input" placeholder="ملاحظة قصيرة (اختياري)..."></textarea>
+  <button type="button" id="lamsa-fb-send" class="lamsa-fb-send" data-ar="إرسال الملاحظة" data-en="Send Feedback">إرسال الملاحظة</button>
+</div>
 </body>
 </html>

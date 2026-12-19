@@ -154,4 +154,46 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/mcp-on-android/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/mcp-on-android/"/>
   </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/guides/shizuku-android-automation/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/shizuku-android-automation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/shizuku-android-automation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/shizuku-android-automation/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/guides/shizuku-android-automation/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/shizuku-android-automation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/shizuku-android-automation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/shizuku-android-automation/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/guides/accessibility-vs-shizuku-vs-adb/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/accessibility-vs-shizuku-vs-adb/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/accessibility-vs-shizuku-vs-adb/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/accessibility-vs-shizuku-vs-adb/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/guides/accessibility-vs-shizuku-vs-adb/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/guides/accessibility-vs-shizuku-vs-adb/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/guides/accessibility-vs-shizuku-vs-adb/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/guides/accessibility-vs-shizuku-vs-adb/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/releases/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/releases/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/releases/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/releases/"/>
+  </url>
+  <url>
+    <loc>https://www.lamsa-agent.cv/en/releases/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/releases/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/releases/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/releases/"/>
+  </url>
 </urlset>
