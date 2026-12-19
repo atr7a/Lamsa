@@ -308,6 +308,17 @@
       padding: 0 .45rem;
     }
   }
+
+  .docs-nav-extra{display:grid;gap:.55rem;margin-top:.9rem;padding-top:.85rem;border-top:1px solid var(--border)}
+  .docs-nav-group{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);overflow:hidden}
+  .docs-nav-group summary{list-style:none;cursor:pointer;padding:.62rem .75rem;font-size:.86rem;font-weight:800;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .docs-nav-group summary::-webkit-details-marker{display:none}
+  .docs-nav-group summary:after{content:'＋';color:var(--accent);font-size:.9rem}
+  .docs-nav-group[open] summary:after{content:'−'}
+  .docs-nav-sub{display:grid;gap:.15rem;padding:.1rem .45rem .55rem}
+  .docs-nav-sub a{display:block;padding:.45rem .55rem;border-radius:8px;color:var(--muted);font-size:.82rem;font-weight:600;text-decoration:none;line-height:1.5}
+  .docs-nav-sub a:hover{background:rgba(var(--glow-rgb),.13);color:var(--text)}
+  @media(max-width:860px){.docs-nav-extra{grid-template-columns:repeat(3,minmax(190px,1fr));overflow-x:auto;padding-bottom:.3rem}.docs-nav-group{min-width:190px}.docs-nav-sub{max-height:260px;overflow:auto}}
 </style>
 </head>
 <body>
@@ -362,6 +373,30 @@
         <a href="#limitations" data-ar="القيود المعروفة" data-en="Known Limitations">القيود المعروفة</a>
         <a href="#build" data-ar="البناء من المصدر" data-en="Building from Source">البناء من المصدر</a>
       </nav>
+    
+      <div class="docs-nav-extra" aria-label="روابط الأدلة والموارد">
+        <details class="docs-nav-group"><summary data-ar="مكتبة الأدلة" data-en="Guide library">مكتبة الأدلة</summary><div class="docs-nav-sub">
+          <a href="/guides/android-ai-agent-without-root/" data-ar="وكيل أندرويد بدون روت" data-en="Android agent without root">وكيل أندرويد بدون روت</a>
+          <a href="/guides/mcp-on-android/" data-ar="MCP على أندرويد" data-en="MCP on Android">MCP على أندرويد</a>
+          <a href="/guides/byok-ai-providers-android/" data-ar="مزوّدات BYOK" data-en="BYOK providers">مزوّدات BYOK</a>
+          <a href="/guides/ai-coding-assistant-android/" data-ar="مساعد البرمجة" data-en="AI coding assistant">مساعد البرمجة</a>
+          <a href="/guides/android-agent-permissions-privacy/" data-ar="الصلاحيات والخصوصية" data-en="Permissions & privacy">الصلاحيات والخصوصية</a>
+          <a href="/guides/shizuku-android-automation/" data-ar="أتمتة Shizuku" data-en="Shizuku automation">أتمتة Shizuku</a>
+          <a href="/guides/accessibility-vs-shizuku-vs-adb/" data-ar="Accessibility وShizuku وADB" data-en="Accessibility vs Shizuku vs ADB">Accessibility وShizuku وADB</a>
+        </div></details>
+        <details class="docs-nav-group"><summary data-ar="المقارنات والتحليل" data-en="Comparisons & research">المقارنات والتحليل</summary><div class="docs-nav-sub">
+          <a href="/alternatives/openclaw-android/" data-ar="OpenClaw مقابل Lamsa" data-en="OpenClaw vs Lamsa">OpenClaw مقابل Lamsa</a>
+          <a href="/alternatives/autoglm-android/" data-ar="AutoGLM مقابل Lamsa" data-en="AutoGLM vs Lamsa">AutoGLM مقابل Lamsa</a>
+          <a href="/alternatives/dsh-android/" data-ar="DSHA مقابل Lamsa" data-en="DSHA vs Lamsa">DSHA مقابل Lamsa</a>
+          <a href="/compare/android-ai-agents-2026/" data-ar="مقارنة وكلاء أندرويد 2026" data-en="Android agents comparison 2026">مقارنة وكلاء أندرويد 2026</a>
+          <a href="/faq/" data-ar="الأسئلة الشائعة" data-en="FAQ">الأسئلة الشائعة</a>
+        </div></details>
+        <details class="docs-nav-group"><summary data-ar="الإصدارات والمشروع" data-en="Releases & project">الإصدارات والمشروع</summary><div class="docs-nav-sub">
+          <a href="/releases/" data-ar="سجل الإصدارات" data-en="Release history">سجل الإصدارات</a>
+          <a href="https://github.com/atr7a/Lamsa/releases" target="_blank" rel="noopener" data-ar="إصدارات GitHub" data-en="GitHub releases">إصدارات GitHub</a>
+          <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" data-ar="المصدر المفتوح" data-en="Open-source repository">المصدر المفتوح</a>
+        </div></details>
+      </div>
     </aside>
 
     <div class="docs-content">
