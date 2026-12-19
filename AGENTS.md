@@ -44,3 +44,5 @@ GitHub Issues in `atr7a/Lamsa` are the canonical planning tracker. Wayfinder map
 ### Domain docs
 
 Document Lamsa as a single bounded context unless evidence justifies splitting it. Use the root `GLOSSARY.md` for canonical domain vocabulary and `docs/adr/` for durable architecture decisions. See [`docs/agents/domain.md`](docs/agents/domain.md).
+## Git Commits & Attribution
+- Do NOT add `Co-authored-by:` trailers or any AI tool attribution to commit messages or pull requests.
