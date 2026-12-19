@@ -72,4 +72,10 @@
     <string name="memory_notes_clear_title">Clear what you wrote?</string>
     <string name="memory_notes_clear_text">Deletes every line you wrote yourself. What Lamsa inferred stays.</string>
     <string name="memory_notes_error">Couldn\'t change the memory</string>
+    <!-- In-app update checker -->
+    <string name="update_available_title">Update available: %1$s</string>
+    <string name="update_available_body">A newer signed release of Lamsa Agent is ready on GitHub Releases.</string>
+    <string name="update_download_apk">Download APK</string>
+    <string name="update_skip_version">Skip version</string>
+    <string name="update_later">Later</string>
 </resources>

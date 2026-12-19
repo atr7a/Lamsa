@@ -5,6 +5,7 @@
 
   <p>
     <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
+    <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.lamsa.mobile%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fatr7a%2FLamsa%22%2C%22author%22%3A%22atr7a%22%2C%22name%22%3A%22Lamsa%20Agent%22%7D"><img src="https://img.shields.io/badge/Obtainium-Auto--Update-7C3AED?style=flat-square" alt="Obtainium Auto-Update" /></a>
     <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-8B5CF6?style=flat-square&logo=googlechrome&logoColor=white" alt="lamsa-agent.cv" /></a>
     <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F0A22?style=flat-square" alt="MIT" /></a>
     <img src="https://img.shields.io/badge/Android-11%2B-0F0A22?style=flat-square" alt="Android 11+" />

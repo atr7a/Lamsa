@@ -71,4 +71,10 @@
     <string name="memory_notes_clear_title">مسح ما كتبته أنت؟</string>
     <string name="memory_notes_clear_text">يحذف كل ما كتبته بنفسك. ما استنتجته لمسة يبقى.</string>
     <string name="memory_notes_error">تعذّر تغيير الذاكرة</string>
+    <!-- In-app update checker -->
+    <string name="update_available_title">يتوفر تحديث جديد: %1$s</string>
+    <string name="update_available_body">يتوفر إصدار موقّع أحدث من تطبيق لمسة على GitHub Releases.</string>
+    <string name="update_download_apk">تحميل APK</string>
+    <string name="update_skip_version">تخطي الإصدار</string>
+    <string name="update_later">لاحقًا</string>
 </resources>

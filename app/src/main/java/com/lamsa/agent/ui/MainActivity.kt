@@ -520,6 +520,13 @@ private fun AppRoot(
         }
     }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<com.lamsa.agent.app.UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val info = com.lamsa.agent.app.UpdateChecker.checkForUpdate(context)
+        if (info != null && info.tagName != com.lamsa.agent.app.UpdateChecker.skippedVersion(context)) {
+            availableUpdate = info
+        }
+    }
     var accountVersion by remember { mutableIntStateOf(0) }
     val connectorServers by AppGraph.connectors.store.servers.collectAsState()
     val connectorGoogle by AppGraph.connectors.store.google.collectAsState()
@@ -1099,6 +1106,21 @@ private fun AppRoot(
             onEffort = { scope.launch { settings.setReasoningEffort(it) } },
             onDismiss = { sheetOpen = false },
             choices = modelChoices,
+        )
+    }
+
+    availableUpdate?.let { update ->
+        com.lamsa.agent.ui.settings.UpdateAvailableDialog(
+            info = update,
+            onDownload = {
+                com.lamsa.agent.ui.settings.AboutLinks.open(context, update.downloadUrl)
+                availableUpdate = null
+            },
+            onSkip = {
+                com.lamsa.agent.app.UpdateChecker.skipVersion(context, update.tagName)
+                availableUpdate = null
+            },
+            onDismiss = { availableUpdate = null },
         )
     }
     }
