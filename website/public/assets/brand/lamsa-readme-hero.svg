@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 176" width="820" height="176" role="img" aria-label="Lamsa Agent">
+  <defs>
+    <linearGradient id="bgCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0816"/>
+      <stop offset="55%" stop-color="#140E26"/>
+      <stop offset="100%" stop-color="#0B0816"/>
+    </linearGradient>
+    <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1C1238"/>
+      <stop offset="100%" stop-color="#0B0718"/>
+    </linearGradient>
+    <linearGradient id="violetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E9D5FF"/>
+      <stop offset="45%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="borderGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C084FC" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.25"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0B0816" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="2" y="2" width="816" height="172" rx="28" fill="url(#bgCard)" stroke="url(#borderGlow)" stroke-width="1.5"/>
+  <ellipse cx="140" cy="88" rx="140" ry="88" fill="url(#aura)"/>
+  <ellipse cx="590" cy="88" rx="180" ry="70" fill="url(#aura)"/>
+
+  <!-- Rounded-square App Icon -->
+  <g transform="translate(56, 36)">
+    <rect x="0" y="0" width="104" height="104" rx="24" fill="url(#iconBg)" stroke="url(#borderGlow)" stroke-width="2"/>
+    <path d="M35 24 C35 20.5 38 18 41.5 18 L46 18 C49.5 18 52 20.5 52 24 L52 67 L72 67 C75.5 67 78 69.5 78 73 L78 78 C78 81.5 75.5 84 72 84 L41.5 84 C38 84 35 81.5 35 78 Z" fill="url(#violetGrad)" filter="url(#glow)"/>
+    <circle cx="71" cy="30" r="6" fill="#E9D5FF" filter="url(#glow)"/>
+  </g>
+
+  <!-- Brand Lockup: Huge crisp white Lamsa + slightly smaller glowing violet Agent -->
+  <text x="190" y="102" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="#FFFFFF" letter-spacing="-2">Lamsa</text>
+  <text x="452" y="100" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" fill="#C084FC" filter="url(#glow)" letter-spacing="-1">Agent</text>
+
+  <!-- Clean Tagline -->
+  <text x="192" y="135" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#B6A9D6" letter-spacing="0.4">Open-source AI phone agent, no-root Android automation &amp; coding workspace</text>
+</svg>

@@ -1,44 +1,85 @@
 <div align="center">
-  <img src="website/public/assets/brand/lamsa-logo.webp" alt="Lamsa Agent logo" width="112" />
-  <h1>Lamsa Agent</h1>
-  <p><strong>An open-source AI assistant and coding agent for Android.</strong></p>
-  <p>Understand a task, inspect the screen or workspace, and use only the tools and permissions you choose.</p>
+  <img src="website/public/assets/brand/lamsa-readme-hero.svg" alt="Lamsa Agent" width="760" />
+
   <p>
-    <a href="https://deepwiki.com/atr7a/Lamsa"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
+    <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><img src="https://img.shields.io/badge/Download-APK-7C3AED?style=flat-square&logo=android&logoColor=white" alt="Download APK" /></a>
+    <a href="https://www.lamsa-agent.cv/"><img src="https://img.shields.io/badge/Website-lamsa--agent.cv-1A1231?style=flat-square" alt="Website" /></a>
+    <a href="https://www.lamsa-agent.cv/en/docs/"><img src="https://img.shields.io/badge/Docs-EN%20%2F%20AR-1A1231?style=flat-square" alt="Documentation" /></a>
+    <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F0A22?style=flat-square" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-0F0A22?style=flat-square" alt="Android 11+" />
+    <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-5B19BC?style=flat-square" alt="Kotlin and Jetpack Compose" />
   </p>
+
   <p>
-    <a href="https://www.lamsa-agent.cv/">Official website</a> ·
-    <a href="https://www.lamsa-agent.cv/docs/">Documentation</a> ·
-    <a href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk">Official release APK</a> ·
-    <a href="LICENSE">MIT license</a>
+    <a href="https://www.lamsa-agent.cv/">Arabic Site</a> ·
+    <a href="https://www.lamsa-agent.cv/en/">English Site</a> ·
+    <a href="https://www.lamsa-agent.cv/guides/">Guides</a> ·
+    <a href="https://www.lamsa-agent.cv/en/docs/">Documentation</a> ·
+    <a href="https://github.com/atr7a/Lamsa/releases/latest">Releases</a> ·
+    <a href="#contact">Contact</a>
   </p>
 </div>
 
-Lamsa (`com.lamsa.mobile`) is a native Android application built with Kotlin and Jetpack Compose. It combines conversational AI with optional, user-authorized work on Android screens, local workspaces, and connected tools. Lamsa supports Arabic RTL and English interfaces and runs on Android 11 (API 30) or later on `arm64-v8a` devices.
+<p align="center">
+  <img src="website/public/assets/showcase/hero-v3.webp" alt="Lamsa Agent overview showcase" width="100%" />
+</p>
 
-## What Lamsa does
+**Lamsa Agent** (`com.lamsa.mobile`) is a native, open-source Android AI assistant, no-root phone automation agent, and mobile coding workspace built with Kotlin and Jetpack Compose. It pairs full Arabic RTL and English interfaces with user-configured AI providers (BYOK), optional Accessibility and Shizuku automation, and verified MCP tool connectors.
 
-- **Chat and task routing:** keep short conversations lightweight; route requests involving files, projects, or actions to the work flow.
-- **Plan and Build:** review a read-oriented plan before moving to supported local or connected actions. Sensitive operations remain subject to permission and confirmation checks.
-- **Android assistance:** use the Android Accessibility service for screen understanding and supported UI actions. Shizuku is optional; root is not required.
-- **Coding workspaces:** inspect and edit supported project files, review workspace changes, and use local checkpoints for recoverable file operations.
-- **Model choice:** connect a supported provider or OpenAI-compatible endpoint using your own account and credentials.
-- **Connectors:** install and connect MCP servers as needed. A catalog entry is a recipe, not a live integration; server tools are available only after connection and tool discovery succeed. Native Google integrations are separate from remote MCP authentication.
-- **Everyday tools:** use supported files, voice input, routines, local memory, and Android quick-entry surfaces where available.
+---
 
-Lamsa does not promise that every action works in every app or on every device. Results depend on Android version, granted permissions, provider availability, network access, and which connectors are actually connected.
+## Screenshots
 
-## Privacy and control
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="website/public/assets/showcase/screen-home-v3.webp" alt="Lamsa Agent Home" width="100%" /><br />
+      <sub><strong>Home &amp; Assistant</strong></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="website/public/assets/showcase/screen-device-control-v3.webp" alt="Lamsa Agent Device Control" width="100%" /><br />
+      <sub><strong>No-Root Device Control</strong></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="website/public/assets/showcase/screen-task-v3.webp" alt="Lamsa Agent Tasks and Plan/Build" width="100%" /><br />
+      <sub><strong>Tasks &amp; Plan / Build</strong></sub>
+    </td>
+  </tr>
+</table>
 
-Lamsa requests Android permissions when a feature needs them. Accessibility and Shizuku are optional and have separate system-level authorization. API requests are sent to the model provider you configure; review that provider's data practices before use. Do not treat catalog listings as proof that an external service is connected.
+---
 
-## Install and update
+## Quick Start
 
-Download the official signed release from [GitHub Releases](https://github.com/atr7a/Lamsa/releases/latest) or use the permanent [latest APK URL](https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk).
+Connect your preferred AI provider and step straight into your device:
 
-Requirements: Android 11 or later, `arm64-v8a`, and access to a supported model provider. Do not install a CI/debug APK over an official release: Android requires an update to use the same signing certificate. A normal official update keeps the package id `com.lamsa.mobile` and is designed to preserve app data.
+1. Download and install the official signed release: **[Lamsa.apk](https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk)** (Android 11+, `arm64-v8a`).
+2. Add your API key (**BYOK**) in Settings — OpenRouter, Google Gemini, OpenAI, Anthropic, or any OpenAI-compatible endpoint.
+3. Optional: enable Android Accessibility (or Shizuku for elevated non-root actions) when you want screen inspection and guided UI automation.
+4. Choose **Plan** mode to analyze safely in read-only mode, or **Build** mode to execute supported local workspace and tool operations.
 
-## Build from source
+---
+
+## Capabilities
+
+- **AI Phone Agent &amp; Task Routing** — Lightweight multi-turn chat for quick questions, routing file, project, and action requests into dedicated workflows.
+- **No-Root Phone Management** — Optional screen understanding and supported UI actions through Android Accessibility and optional Shizuku. Root is never required.
+- **Plan &amp; Build Coding Workspaces** — Inspect and edit supported local workspace files, review planned steps before applying changes, and rely on local checkpoints for recovery.
+- **Bring Your Own Key (BYOK)** — Connect directly to your chosen model provider or OpenAI-compatible endpoint using your own credentials.
+- **MCP Connectors** — Configure external MCP servers and expose their tools only after connection initialization and tool discovery succeed. Catalog entries are setup recipes, not pre-connected services.
+- **Bilingual by Design** — Full Arabic RTL and English interfaces with explicit system-level permission gates.
+
+Capabilities depend on Android version, granted permissions, configured providers, and verified server connections.
+
+---
+
+## Installation &amp; Update Safety
+
+- Always install updates from **[GitHub Releases](https://github.com/atr7a/Lamsa/releases/latest)**.
+- Official APKs share the package ID `com.lamsa.mobile` and permanent release signing certificate to support in-place updates that preserve app data.
+- Do **not** install CI/debug artifacts over an official release build.
+
+### Build from Source
 
 ```bash
 git clone https://github.com/atr7a/Lamsa.git
@@ -46,22 +87,33 @@ cd Lamsa
 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-The debug APK is for development and testing. Official release builds are signed and published only through the repository's release workflow; signing keys must never be committed.
+Debug builds are intended for development and testing only.
 
-## Project links
+---
 
-- [Arabic product site](https://www.lamsa-agent.cv/)
-- [English product site](https://www.lamsa-agent.cv/en/)
-- [Technical documentation](https://www.lamsa-agent.cv/docs/)
-- [AI-readable project overview](https://www.lamsa-agent.cv/llms.txt)
-- [Detailed AI-readable reference](https://www.lamsa-agent.cv/llms-full.txt)
-- [Contributing guide](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
+## Documentation &amp; Guides
 
-## Contributing
+- **Arabic Website:** [lamsa-agent.cv](https://www.lamsa-agent.cv/)
+- **English Website:** [lamsa-agent.cv/en](https://www.lamsa-agent.cv/en/)
+- **Technical Docs:** [Arabic](https://www.lamsa-agent.cv/docs/) · [English](https://www.lamsa-agent.cv/en/docs/)
+- **Technical Guides:** [Arabic Hub](https://www.lamsa-agent.cv/guides/) · [English Hub](https://www.lamsa-agent.cv/en/guides/)
+- **AI-Readable Reference:** [llms.txt](https://www.lamsa-agent.cv/llms.txt) · [llms-full.txt](https://www.lamsa-agent.cv/llms-full.txt)
+- **Repository Guides:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
 
-Focused issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing permissions, authentication, signing, or persisted user data. Report security issues through [SECURITY.md](SECURITY.md), not a public issue.
+---
+
+## Contact
+
+Use the appropriate channel so your inquiry reaches the right place:
+
+| Channel | Email | Purpose |
+| --- | --- | --- |
+| **Technical Support** | [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv) | Installation help, Android permissions, Shizuku setup, BYOK providers, MCP connectors, and general bug reports. |
+| **Security Vulnerability Reports** | [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv) | Confidential disclosure of vulnerabilities, key exposure risks, or permission bypasses. Do not open public issues for security bugs. |
+| **Business &amp; Partnerships** | [business@lamsa-agent.cv](mailto:business@lamsa-agent.cv) | Commercial collaborations, sponsorships, media inquiries, enterprise integrations, and partnership proposals. |
+
+---
 
 ## License
 
-Lamsa is distributed under the [MIT License](LICENSE).
+Lamsa Agent is distributed under the [MIT License](LICENSE).

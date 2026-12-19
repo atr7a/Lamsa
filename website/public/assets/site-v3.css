@@ -762,3 +762,274 @@ pre.code {
   .shield-row { flex-direction: column; text-align: center; }
   .footer-row { flex-direction: column; align-items: flex-start; }
 }
+
+
+/* === Contact Channels (Enterprise 3-Column Bento) === */
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.contact-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 1.45rem;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  transition: border-color .2s ease, transform .2s ease, background .2s ease;
+}
+.contact-card:hover {
+  border-color: var(--border-glow);
+  background: var(--card-hover);
+  transform: translateY(-2px);
+}
+.contact-head {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.contact-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--glow-rgb), 0.14);
+  border: 1px solid var(--border-glow);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.contact-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.contact-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.62;
+  flex: 1;
+}
+.contact-email {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--accent);
+  direction: ltr;
+  text-align: left;
+  padding: .55rem .75rem;
+  border-radius: 12px;
+  background: rgba(var(--glow-rgb), 0.08);
+  border: 1px solid var(--border);
+  word-break: break-all;
+}
+.contact-actions {
+  display: flex;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+.contact-btn {
+  flex: 1;
+  min-width: 108px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .62rem .85rem;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: .86rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.contact-btn:hover {
+  border-color: var(--border-glow);
+  background: rgba(var(--glow-rgb), 0.16);
+}
+.contact-btn.primary {
+  background: linear-gradient(135deg, var(--primary-deep), var(--primary));
+  color: #FFFFFF;
+  border-color: transparent;
+}
+.contact-btn.primary:hover {
+  filter: brightness(1.08);
+}
+
+/* === Toast Notification === */
+.lamsa-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%) translateY(18px);
+  background: var(--card-solid);
+  color: var(--text);
+  border: 1px solid var(--border-glow);
+  box-shadow: var(--shadow);
+  padding: .62rem 1.05rem;
+  border-radius: 999px;
+  font-size: .86rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+  z-index: 9999;
+}
+.lamsa-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* === One-Time Sleek Feedback Widget === */
+.lamsa-fb-fab {
+  position: fixed;
+  bottom: 20px;
+  inset-inline-end: 20px;
+  z-index: 990;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .58rem .95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-glow);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+.lamsa-fb-fab:hover {
+  transform: translateY(-2px);
+  background: var(--card-hover);
+}
+.lamsa-fb-card {
+  position: fixed;
+  bottom: 70px;
+  inset-inline-end: 20px;
+  width: min(340px, calc(100vw - 32px));
+  z-index: 995;
+  background: var(--card-solid);
+  border: 1px solid var(--border-glow);
+  border-radius: 20px;
+  padding: 1.1rem 1.15rem;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  pointer-events: none;
+  transition: opacity .26s ease, transform .26s ease;
+}
+.lamsa-fb-card.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.lamsa-fb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .35rem;
+}
+.lamsa-fb-top strong {
+  font-size: .95rem;
+  color: var(--text);
+}
+.lamsa-fb-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: .15rem .35rem;
+  border-radius: 8px;
+}
+.lamsa-fb-close:hover {
+  background: rgba(var(--glow-rgb), 0.14);
+  color: var(--text);
+}
+.lamsa-fb-sub {
+  margin: 0 0 .75rem;
+  font-size: .82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.lamsa-fb-rates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .45rem;
+  margin-bottom: .65rem;
+}
+.lamsa-fb-rate {
+  padding: .48rem .4rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .16s ease, color .16s ease, background .16s ease;
+}
+.lamsa-fb-rate:hover,
+.lamsa-fb-rate.active {
+  border-color: var(--primary);
+  background: rgba(var(--glow-rgb), 0.18);
+  color: var(--text);
+}
+.lamsa-fb-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 62px;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .83rem;
+  padding: .55rem .7rem;
+  margin-bottom: .65rem;
+  outline: none;
+}
+.lamsa-fb-input:focus {
+  border-color: var(--primary);
+}
+.lamsa-fb-send {
+  width: 100%;
+  padding: .58rem .9rem;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, var(--primary-deep), var(--primary));
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lamsa-fb-send:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 900px) {
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+}

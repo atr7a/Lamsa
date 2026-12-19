@@ -15,7 +15,7 @@ Install updates from [the latest release](https://github.com/atr7a/Lamsa/release
 
 Do not open a public issue for a security report.
 
-Use [GitHub private vulnerability reporting](https://github.com/atr7a/Lamsa/security/advisories/new) for this repository.
+Report vulnerabilities privately via email at **[security@lamsa-agent.cv](mailto:security@lamsa-agent.cv)** or through [GitHub private vulnerability reporting](https://github.com/atr7a/Lamsa/security/advisories/new).
 
 Include:
 
