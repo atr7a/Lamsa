@@ -104,13 +104,9 @@ Debug builds are intended for development and testing only.
 
 ## Contact
 
-Use the appropriate channel so your inquiry reaches the right place:
-
-| Channel | Email | Purpose |
-| --- | --- | --- |
-| **Technical Support** | [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv) | Installation help, Android permissions, Shizuku setup, BYOK providers, MCP connectors, and general bug reports. |
-| **Security Vulnerability Reports** | [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv) | Confidential disclosure of vulnerabilities, key exposure risks, or permission bypasses. Do not open public issues for security bugs. |
-| **Business &amp; Partnerships** | [business@lamsa-agent.cv](mailto:business@lamsa-agent.cv) | Commercial collaborations, sponsorships, media inquiries, enterprise integrations, and partnership proposals. |
+- **Support:** [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv)
+- **Security:** [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv)
+- **Business:** [business@lamsa-agent.cv](mailto:business@lamsa-agent.cv)
 
 ---
 
