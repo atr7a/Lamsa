@@ -10,11 +10,11 @@ class ToolActivityLabelTest {
         val label = toolActivityLabel("workspace_create_project")
         assertEquals("Create project", label)
         assertFalse(label.contains("workspace_"))
-        assertEquals("Run terminal command", toolActivityLabel("terminal_run"))
+        assertEquals("Run command", toolActivityLabel("terminal_run"))
     }
 
     @Test
     fun `mcp provider prefixes are not exposed as tool names`() {
-        assertEquals("Search the web", toolActivityLabel("mcp__search__web_search"))
+        assertEquals("Search web", toolActivityLabel("mcp__search__web_search"))
     }
 }
