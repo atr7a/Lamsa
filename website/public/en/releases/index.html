@@ -212,7 +212,7 @@
   return "#";
  }
  function render(items){
-  const stable=items.filter(x=>!x.draft&&!x.prerelease&&/^v?\\d+\\.\\d+\\.\\d+/.test(x.tag_name||"")).sort(compare);
+  const stable=items.filter(x=>!x.draft&&!x.prerelease&&/^v?\d+\.\d+\.\d+/.test(x.tag_name||"")).sort(compare);
   if(!stable.length)throw new Error("No stable releases");
   root.innerHTML=stable.map((r,i)=>{
    const asset=(r.assets||[]).find(a=>a.name==="Lamsa.apk");
