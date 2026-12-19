@@ -1165,3 +1165,27 @@ pre.code {
 @media (max-width: 680px) {
   .contact-strip { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Unified resources menu, grouped drawer, docs quick links (v4) ---- */
+.header .nav{position:relative}
+.nav-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;color:inherit;font:inherit;font-weight:600}
+.nav-more>summary::-webkit-details-marker{display:none}
+.nav-more>summary::after{content:"";width:.4rem;height:.4rem;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s ease}
+.nav-more[open]>summary::after{transform:rotate(225deg) translateY(-1px)}
+.nav-more[open]>summary,.nav-more>summary:hover{color:var(--accent)}
+.nav-more-panel{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:95;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem 1.6rem;padding:1.2rem 1.4rem;border:1px solid var(--border);border-radius:18px;background:var(--card-solid);box-shadow:0 26px 60px rgba(0,0,0,.34)}
+.nav-more-panel h4{margin:0 0 .5rem;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.nav-more-panel a{display:block;padding:.34rem 0;font-size:.88rem;font-weight:600;color:var(--text);opacity:.86;line-height:1.5}
+.nav-more-panel a:hover,.nav-more-panel a[aria-current=page]{opacity:1;color:var(--accent)}
+.nav-links a[aria-current=page]{color:var(--accent)}
+.mobile-drawer{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.drawer-group{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);overflow:hidden}
+.drawer-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem .85rem;font-size:.92rem;font-weight:800;color:var(--text)}
+.drawer-group>summary::-webkit-details-marker{display:none}
+.drawer-group>summary::after{content:"+";color:var(--accent);font-size:1.05rem;line-height:1}
+.drawer-group[open]>summary::after{content:"\2212"}
+.drawer-sub{display:grid;padding:0 .85rem .65rem}
+.drawer-sub a,.mobile-drawer>a:not(.btn){padding:.5rem 0;font-size:.92rem;font-weight:600}
+.drawer-sub a[aria-current=page],.mobile-drawer a[aria-current=page]{color:var(--accent)}
+.f-links a[aria-current=page]{color:var(--accent)}
+@media (max-width:1024px){.nav-more-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}

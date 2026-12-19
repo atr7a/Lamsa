@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem('lamsa-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
-<link rel="stylesheet" href="/assets/site-v3.css?v=3">
+<link rel="stylesheet" href="/assets/site-v3.css?v=4">
 <style>
 .guide{max-width:860px;margin:0 auto;padding:2.2rem 0 3.5rem}
 .crumbs{font-size:.85rem;color:var(--muted);margin-bottom:1rem}
@@ -72,23 +72,23 @@
       <a href="/#architecture"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></a>
       <a href="/#build"><span data-ar="البناء" data-en="Build">البناء</span></a>
       <a href="/docs/"><span data-ar="التوثيق" data-en="Docs">التوثيق</span></a>
-    <a href="/guides/"><span data-ar="الأدلة" data-en="Guides">الأدلة</span></a>
+      <details class="nav-more"><summary>المصادر</summary><div class="nav-more-panel"><div><h4>الأدلة</h4><a href="/guides/" aria-current="page">كل الأدلة</a><a href="/guides/android-ai-agent/">نظرة عامة على الوكيل</a><a href="/guides/android-ai-agent-without-root/">وكيل أندرويد بدون روت</a><a href="/guides/mcp-on-android/">MCP على أندرويد</a><a href="/guides/byok-ai-providers-android/">مفاتيحك الخاصة (BYOK)</a><a href="/guides/ai-coding-assistant-android/">مساعد البرمجة</a><a href="/guides/android-agent-permissions-privacy/">الصلاحيات والخصوصية</a><a href="/guides/shizuku-android-automation/">تكامل Shizuku</a><a href="/guides/accessibility-vs-shizuku-vs-adb/">Accessibility وShizuku وADB</a></div><div><h4>المقارنات</h4><a href="/alternatives/openclaw-android/">OpenClaw مقابل Lamsa</a><a href="/alternatives/autoglm-android/">AutoGLM مقابل Lamsa</a><a href="/alternatives/dsh-android/">DSH مقابل Lamsa</a><a href="/compare/android-ai-agents-2026/">مقارنة وكلاء أندرويد 2026</a></div><div><h4>المشروع</h4><a href="/docs/">التوثيق الكامل</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">سجل الإصدارات</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">المستودع على GitHub</a><a href="/#contact">التواصل</a></div></div></details>
+      <a href="/#contact"><span data-ar="التواصل" data-en="Contact">التواصل</span></a>
       <a href="/#faq"><span data-ar="الأسئلة" data-en="FAQ">الأسئلة</span></a>
     </nav>
     <div class="nav-actions">
-      <a class="ctrl-btn" href="https://www.lamsa-agent.cv/en/guides/" hreflang="en">EN</a>
+      <a class="ctrl-btn" href="/en/guides/" hreflang="en">EN</a>
       <button type="button" class="ctrl-btn" data-theme-btn aria-label="Toggle theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
       <a class="btn btn-primary btn-sm nav-cta-desk" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">تحميل APK</span></a>
-      <button type="button" class="ctrl-btn mobile-toggle" data-menu-btn aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button type="button" class="ctrl-btn mobile-toggle" data-menu-btn aria-label="Menu" aria-expanded="false" aria-controls="site-drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
-  <div class="mobile-drawer" data-drawer>
-    <a href="/#bento"><span data-ar="المميزات" data-en="Features">المميزات</span></a>
-    <a href="/#architecture"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></a>
-    <a href="/#build"><span data-ar="البناء" data-en="Build">البناء</span></a>
+  <div class="mobile-drawer" data-drawer id="site-drawer">
+    <a href="/#bento"><span data-ar="المميزات" data-en="Features">المميزات</span></a><a href="/#architecture"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></a><a href="/#build"><span data-ar="البناء" data-en="Build">البناء</span></a>
     <a href="/docs/"><span data-ar="التوثيق" data-en="Docs">التوثيق</span></a>
-    <a href="/guides/"><span data-ar="الأدلة" data-en="Guides">الأدلة</span></a>
-    <a href="/#faq"><span data-ar="الأسئلة" data-en="FAQ">الأسئلة</span></a>
+    <details class="drawer-group"><summary>الأدلة</summary><div class="drawer-sub"><a href="/guides/" aria-current="page">كل الأدلة</a><a href="/guides/android-ai-agent/">نظرة عامة على الوكيل</a><a href="/guides/android-ai-agent-without-root/">وكيل أندرويد بدون روت</a><a href="/guides/mcp-on-android/">MCP على أندرويد</a><a href="/guides/byok-ai-providers-android/">مفاتيحك الخاصة (BYOK)</a><a href="/guides/ai-coding-assistant-android/">مساعد البرمجة</a><a href="/guides/android-agent-permissions-privacy/">الصلاحيات والخصوصية</a><a href="/guides/shizuku-android-automation/">تكامل Shizuku</a><a href="/guides/accessibility-vs-shizuku-vs-adb/">Accessibility وShizuku وADB</a></div></details>
+    <details class="drawer-group"><summary>المقارنات</summary><div class="drawer-sub"><a href="/alternatives/openclaw-android/">OpenClaw مقابل Lamsa</a><a href="/alternatives/autoglm-android/">AutoGLM مقابل Lamsa</a><a href="/alternatives/dsh-android/">DSH مقابل Lamsa</a><a href="/compare/android-ai-agents-2026/">مقارنة وكلاء أندرويد 2026</a></div></details>
+    <details class="drawer-group"><summary>المشروع</summary><div class="drawer-sub"><a href="/docs/">التوثيق الكامل</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">سجل الإصدارات</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">المستودع على GitHub</a></div></details>
     <a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">تحميل APK</span></a>
   </div>
 </header>
@@ -108,13 +108,7 @@
         <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent" width="32" height="32">
         <span>Lamsa <span class="accent">Agent</span></span>
       </a>
-      <div class="f-links">
-        <a href="/docs/"><span data-ar="التوثيق" data-en="Docs">التوثيق</span></a>
-    <a href="/guides/"><span data-ar="الأدلة" data-en="Guides">الأدلة</span></a>
-        <a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
-        <a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener">CI</a>
-        <a href="/llms.txt">llms.txt</a>
-      </div>
+      <div class="f-links"><a href="/docs/">التوثيق</a><a href="/guides/" aria-current="page">الأدلة</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">الإصدارات</a><a href="/compare/android-ai-agents-2026/">المقارنة</a><a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a><a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener">CI</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">GitHub</a></div>
       <div class="socials" aria-label="Social links">
   <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg></a>
   <a href="https://instagram.com/atr7a" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
@@ -132,7 +126,7 @@
   </div>
 </footer>
 
-<script src="/assets/site-v3.js?v=3" defer></script>
+<script src="/assets/site-v3.js?v=4" defer></script>
 <button type="button" id="lamsa-fb-fab" class="lamsa-fb-fab" aria-label="إرسال ملاحظة">
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   <span data-ar="ملاحظاتك" data-en="Feedback">ملاحظاتك</span>

@@ -142,3 +142,20 @@
     }
   });
 })();
+
+(function(){
+  function closeMore(except){document.querySelectorAll(".nav-more[open]").forEach(function(d){if(d!==except)d.removeAttribute("open");});}
+  function drawerEls(){return {btn:document.querySelector("[data-menu-btn]"),dr:document.querySelector("[data-drawer]")};}
+  function closeDrawer(){var x=drawerEls();if(x.btn&&x.dr&&x.dr.classList.contains("open")){x.dr.classList.remove("open");x.btn.setAttribute("aria-expanded","false");}}
+  document.addEventListener("click",function(e){
+    var t=e.target;if(!t||!t.closest)return;
+    closeMore(t.closest(".nav-more"));
+    if(!t.closest("[data-drawer]")&&!t.closest("[data-menu-btn]"))closeDrawer();
+  });
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMore(null);closeDrawer();}});
+  document.addEventListener("DOMContentLoaded",function(){
+    var x=drawerEls();if(!x.btn||!x.dr)return;
+    x.btn.addEventListener("click",function(){setTimeout(function(){x.btn.setAttribute("aria-expanded",x.dr.classList.contains("open")?"true":"false");},0);});
+    x.dr.querySelectorAll(".drawer-group").forEach(function(g){if(g.querySelector('[aria-current="page"]'))g.setAttribute("open","");});
+  });
+})();
