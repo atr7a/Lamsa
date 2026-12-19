@@ -98,7 +98,7 @@ class Connectors(
         }
         val state = oauth.login(server.url, metadata, openBrowser)
         store.updateServer(serverId) { it.copy(oauth = state, token = null) }
-        registry.forget(serverId)?.close()
+        registry.invalidate(serverId)?.close()
         return registry.refresh(store.server(serverId)!!).size
     }
 
@@ -286,7 +286,15 @@ class Connectors(
                     return ToolResult("CANCELLED by user", null, null, null)
                 }
             }
-            val envelope = registry.client(tool.server).callToolEnvelope(
+            if (registry.isForgotten(tool.server.id) || store.server(tool.server.id)?.enabled != true) {
+                return fail(tr("This connector was removed or disabled", "تم حذف هذا الموصل أو تعطيله"))
+            }
+            val client = try {
+                registry.client(tool.server)
+            } catch (e: McpException) {
+                return fail(e.message ?: tr("This connector is no longer available"))
+            }
+            val envelope = client.callToolEnvelope(
                 name = tool.tool.name,
                 arguments = args,
                 readOnly = tool.tool.readOnly == true,

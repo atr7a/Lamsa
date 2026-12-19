@@ -4,7 +4,7 @@ Read this file before editing the repository. For a release, also read [docs/int
 
 ## Release identity
 
-- Public baseline: version `0.2.4`, `versionCode` `14`, tag `v0.2.4` (matching `app/build.gradle.kts`).
+- Current source baseline: version `0.2.7`, `versionCode` `17` (matching `app/build.gradle.kts` on `main`). The currently published release remains `v0.2.7` until a separately validated release is published.
 - Keep `applicationId = "com.lamsa.mobile"`, `namespace = "com.lamsa.agent"`, `compileSdk = 37`, `targetSdk = 36`, `minSdk = 30`, and `abiFilters = ["arm64-v8a"]` unless the owner authorizes a change.
 - Official updates use the existing production signing identity. The certificate SHA-256 is `bc1b95c147c21578e3c16f4b049af1cd2786cfd30fa410a5a62c84123ecfa1f0`.
 - Signing secrets stay in GitHub Actions: `LAMSA_KEYSTORE_BASE64`, `LAMSA_KEYSTORE_PASSWORD`, `LAMSA_KEY_ALIAS`, `LAMSA_KEY_PASSWORD`. Never print or commit them.

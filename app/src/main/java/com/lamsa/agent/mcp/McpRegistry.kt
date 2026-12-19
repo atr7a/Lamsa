@@ -41,6 +41,8 @@ class McpRegistry(
 
     private val lock = Mutex()
     private val entries = HashMap<String, Entry>()
+    /** IDs removed by the user stay revoked for the lifetime of this registry, including stale run snapshots. */
+    private val forgottenIds = HashSet<String>()
 
     /** The client for [server] (shared with [tools]). */
     suspend fun client(server: McpServer): McpClient = entry(server).client
@@ -72,8 +74,20 @@ class McpRegistry(
         return toolsOf(server)
     }
 
-    /** Drops [serverId]'s client and cached tools; returns the client so its session can be closed. */
-    fun forget(serverId: String): McpClient? = synchronized(entries) { entries.remove(serverId)?.client }
+    /** Invalidates a cached client without revoking the server (for credential changes and re-login). */
+    fun invalidate(serverId: String): McpClient? = synchronized(entries) { entries.remove(serverId)?.client }
+
+    /**
+     * Permanently revokes this server ID for the lifetime of this registry, then drops its client and tools.
+     * A stale RunTools snapshot cannot recreate a client after the user removes the connector.
+     */
+    fun forget(serverId: String): McpClient? = synchronized(entries) {
+        forgottenIds += serverId
+        entries.remove(serverId)?.client
+    }
+
+    /** True after explicit removal; used to fail closed for tools captured by an already-running turn. */
+    fun isForgotten(serverId: String): Boolean = synchronized(entries) { serverId in forgottenIds }
 
     /** Snapshot of already-cached discovered MCP tools across active entries without performing network calls. */
     fun cachedToolsSnapshot(): List<ExposedTool> = synchronized(entries) {
@@ -92,6 +106,7 @@ class McpRegistry(
     }
 
     private fun entry(server: McpServer): Entry = synchronized(entries) {
+        if (server.id in forgottenIds) throw McpException(tr("This connector was removed"))
         val key = server.url
         entries[server.id]?.takeIf { it.key == key } ?: Entry(key, clientFor(server)).also { entries[server.id] = it }
     }
