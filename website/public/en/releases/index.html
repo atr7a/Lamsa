@@ -206,19 +206,24 @@
   const pb=(b.tag_name||"").replace(/^v/,"").split(/[.+-]/).map(x=>/^\d+$/.test(x)?Number(x):x);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){const x=pa[i]??0,y=pb[i]??0;if(x===y)continue;if(typeof x==="number"&&typeof y==="number")return y-x;return String(y).localeCompare(String(x));}return 0;
  }
+ function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+ function safeUrl(value){
+  try{const u=new URL(value);if(u.protocol==="https:"&&(u.hostname==="github.com"||u.hostname==="release-assets.githubusercontent.com"))return esc(u.href);}catch(e){}
+  return "#";
+ }
  function render(items){
-  const stable=items.filter(x=>!x.draft&&!x.prerelease&&/^v?\d+\.\d+\.\d+/.test(x.tag_name||"")).sort(compare);
+  const stable=items.filter(x=>!x.draft&&!x.prerelease&&/^v?\\d+\\.\\d+\\.\\d+/.test(x.tag_name||"")).sort(compare);
   if(!stable.length)throw new Error("No stable releases");
   root.innerHTML=stable.map((r,i)=>{
    const asset=(r.assets||[]).find(a=>a.name==="Lamsa.apk");
    const date=r.published_at||r.created_at;
    const dateText=date?new Intl.DateTimeFormat(isAr?"ar-DZ":"en-GB",{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(date)):"";
-   const download=asset?asset.browser_download_url:r.html_url;
+   const releaseUrl=safeUrl(r.html_url);
+   const downloadUrl=asset?safeUrl(asset.browser_download_url):releaseUrl;
    const downloadTitle=asset?labels.download:labels.missing;
-   return '<article class="release-card"><div class="release-meta"><span class="release-android">'+androidIcon+'</span><div><div class="release-version">'+r.tag_name+(i===0?'<span class="release-latest">'+labels.latest+'</span>':'')+'</div><time class="release-date" datetime="'+(date||"")+'">'+dateText+'</time></div></div><div class="release-actions"><a class="release-icon-btn download" href="'+download+'" target="_blank" rel="noopener noreferrer" aria-label="'+downloadTitle+'" title="'+downloadTitle+'">'+androidIcon+'</a><a class="release-icon-btn" href="'+r.html_url+'" target="_blank" rel="noopener noreferrer" aria-label="'+labels.github+'" title="'+labels.github+'">'+githubIcon+'</a></div></article>';
+   return '<article class="release-card"><div class="release-meta"><span class="release-android">'+androidIcon+'</span><div><div class="release-version">'+esc(r.tag_name)+(i===0?'<span class="release-latest">'+labels.latest+'</span>':'')+'</div><time class="release-date" datetime="'+esc(date||"")+'">'+esc(dateText)+'</time></div></div><div class="release-actions"><a class="release-icon-btn download" href="'+downloadUrl+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(downloadTitle)+'" title="'+esc(downloadTitle)+'">'+androidIcon+'</a><a class="release-icon-btn" href="'+releaseUrl+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(labels.github)+'" title="'+esc(labels.github)+'">'+githubIcon+'</a></div></article>';
   }).join("");
  }
- render(fallback);
  fetch("https://api.github.com/repos/atr7a/Lamsa/releases?per_page=100",{headers:{Accept:"application/vnd.github+json"}})
   .then(r=>{if(!r.ok)throw new Error("GitHub API "+r.status);return r.json();})
   .then(render)
