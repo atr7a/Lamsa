@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, follow" />
+  <title>Lamsa 404 — Page Not Found</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #07050f;
+      --bg-obsidian: #0b0816;
+      --violet-core: #7c3aed;
+      --violet-bright: #8b5cf6;
+      --violet-glow: #a855f7;
+      --lavender: #c084fc;
+      --lavender-soft: #e9d5ff;
+      --text-main: #f5f3ff;
+      --text-muted: #b6add4;
+      --text-dim: #7e759e;
+      --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 24%, rgba(124, 58, 237, 0.22), transparent 68%),
+        radial-gradient(ellipse 55% 40% at 15% 42%, rgba(168, 85, 247, 0.10), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 85% 42%, rgba(139, 92, 246, 0.12), transparent 70%),
+        linear-gradient(180deg, #0b0816 0%, #090612 58%, #05030b 100%);
+    }
+
+    #starfield {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.72;
+    }
+
+    .ambient-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.04) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse 90% 60% at 50% 42%, rgba(0, 0, 0, 0.65), transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 42%, rgba(0, 0, 0, 0.65), transparent 80%);
+    }
+
+    .site-header {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      padding: max(12px, env(safe-area-inset-top)) 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-main);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .brand:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      display: block;
+      box-shadow:
+        0 0 18px rgba(139, 92, 246, 0.5),
+        0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #f5f3ff 0%, #c084fc 60%, #8b5cf6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      white-space: nowrap;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 10;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      width: 100%;
+    }
+
+    .hero-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      min-height: 44dvh;
+      margin-top: 2px;
+    }
+
+    .hero-wings {
+      position: absolute;
+      inset: 0;
+      background-image: url("/assets/lamsa-404.webp");
+      background-size: cover;
+      background-position: center;
+      filter: blur(36px) saturate(1.18) brightness(0.55);
+      transform: scale(1.18);
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .hero-parallax {
+      position: relative;
+      width: 100%;
+      max-width: 1360px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-image {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 58dvh;
+      object-fit: cover;
+      object-position: center 42%;
+      user-select: none;
+      -webkit-user-drag: none;
+      animation: gentleFloat 6.5s ease-in-out infinite;
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.9) 8%,
+        #000 72%,
+        transparent 100%
+      );
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.9) 8%,
+        #000 72%,
+        transparent 100%
+      );
+    }
+
+    .hero-fade {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 44%;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 65% 58% at 50% 85%, rgba(124, 58, 237, 0.24), transparent 72%),
+        linear-gradient(
+          to bottom,
+          rgba(7, 5, 15, 0) 0%,
+          rgba(16, 9, 32, 0.45) 45%,
+          rgba(7, 5, 15, 0.94) 88%,
+          #05030b 100%
+        );
+    }
+
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-7px) scale(1.012); }
+    }
+
+    .content {
+      position: relative;
+      z-index: 12;
+      width: 100%;
+      max-width: 520px;
+      margin: -34px auto 0;
+      padding: 0 20px 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title {
+      font-size: clamp(1.38rem, 4.6vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+      text-shadow: 0 2px 24px rgba(124, 58, 237, 0.45);
+    }
+
+    .subtitle {
+      font-size: clamp(0.88rem, 2.8vw, 0.98rem);
+      font-weight: 400;
+      line-height: 1.6;
+      color: var(--text-muted);
+      max-width: 420px;
+    }
+
+    .cta-home {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 11px 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(233, 213, 255, 0.25);
+      background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 52%, #a855f7 100%);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      box-shadow:
+        0 8px 28px rgba(124, 58, 237, 0.45),
+        0 0 0 1px rgba(168, 85, 247, 0.25) inset;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .cta-home:hover,
+    .cta-home:focus-visible {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow:
+        0 12px 34px rgba(139, 92, 246, 0.62),
+        0 0 0 1px rgba(233, 213, 255, 0.45) inset;
+      outline: none;
+    }
+
+    .cta-home:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    .cta-home svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .site-footer {
+      position: relative;
+      z-index: 15;
+      width: 100%;
+      margin-top: auto;
+      padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse 60% 100% at 50% 0%, rgba(124, 58, 237, 0.14), transparent 72%),
+        linear-gradient(180deg, rgba(7, 5, 15, 0.25) 0%, #05030b 48%, #040208 100%);
+      border-top: 1px solid rgba(168, 85, 247, 0.10);
+    }
+
+    .footer-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px 14px;
+    }
+
+    .footer-links a {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.18s ease;
+      padding: 2px 4px;
+    }
+
+    .footer-links a:hover,
+    .footer-links a:focus-visible {
+      color: var(--lavender-soft);
+      outline: none;
+    }
+
+    .footer-dot {
+      color: rgba(192, 132, 252, 0.35);
+      font-size: 0.7rem;
+      user-select: none;
+    }
+
+    .footer-meta {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+    }
+
+    @media (min-width: 768px) {
+      .site-header {
+        padding: 16px 32px 6px;
+        max-width: 1440px;
+        margin: 0 auto;
+      }
+
+      .brand-icon {
+        width: 38px;
+        height: 38px;
+      }
+
+      .brand-wordmark {
+        font-size: 1.02rem;
+      }
+
+      .hero-wrap {
+        min-height: 54dvh;
+      }
+
+      .hero-image {
+        max-height: 62dvh;
+        width: auto;
+        min-width: min(100%, 980px);
+        max-width: 100%;
+        object-fit: contain;
+        mask-image:
+          linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+          linear-gradient(to bottom, transparent 0%, #000 7%, #000 72%, transparent 100%);
+        mask-composite: intersect;
+        -webkit-mask-image:
+          linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+          linear-gradient(to bottom, transparent 0%, #000 7%, #000 72%, transparent 100%);
+        -webkit-mask-composite: source-in;
+      }
+
+      .content {
+        margin-top: -54px;
+        padding-bottom: 24px;
+      }
+
+      .site-footer {
+        padding: 12px 32px 14px;
+      }
+
+      .footer-inner {
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 16px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .hero-wrap {
+        min-height: 46dvh;
+      }
+      .hero-image {
+        width: 118%;
+        max-width: none;
+        min-height: 42dvh;
+        object-fit: cover;
+        object-position: center 44%;
+      }
+      .content {
+        margin-top: -26px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-image { animation: none; }
+      .hero-parallax { transition: none; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Lamsa Agent Home">
+      <img class="brand-icon" src="/assets/brand/lamsa-logo.svg" alt="Lamsa logo" width="38" height="38" />
+      <span class="brand-wordmark">Lamsa 404</span>
+    </a>
+  </header>
+
+  <main class="stage">
+    <section class="hero-wrap" aria-label="404 illustration">
+      <div class="hero-wings" aria-hidden="true"></div>
+      <div id="heroParallax" class="hero-parallax">
+        <img
+          class="hero-image"
+          src="/assets/lamsa-404.webp"
+          alt="Lamsa 404 Android AI robot mascot searching with a magnifying glass"
+          width="1344"
+          height="756"
+          decoding="async"
+        />
+      </div>
+      <div class="hero-fade" aria-hidden="true"></div>
+    </section>
+
+    <section class="content">
+      <h1 class="title">Page Not Found</h1>
+      <p class="subtitle">The page you are looking for may have been moved, removed, or doesn't exist.</p>
+      <a class="cta-home" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.8V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.8" />
+        </svg>
+        <span>Back to Home</span>
+      </a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="/">Home</a>
+        <span class="footer-dot" aria-hidden="true">&middot;</span>
+        <a href="/docs/">Docs</a>
+        <span class="footer-dot" aria-hidden="true">&middot;</span>
+        <a href="/faq/">Help</a>
+        <span class="footer-dot" aria-hidden="true">&middot;</span>
+        <a href="https://github.com/atr7a/Lamsa/issues" target="_blank" rel="noopener">Support</a>
+      </nav>
+      <div class="footer-meta">&copy; 2026 Lamsa Agent &middot; 404</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const heroParallax = document.getElementById("heroParallax");
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!reduceMotion && heroParallax) {
+        let targetX = 0, targetY = 0, curX = 0, curY = 0;
+
+        function updateParallax() {
+          curX += (targetX - curX) * 0.08;
+          curY += (targetY - curY) * 0.08;
+          heroParallax.style.transform =
+            "translate3d(" + curX.toFixed(2) + "px," + curY.toFixed(2) + "px,0)";
+          requestAnimationFrame(updateParallax);
+        }
+
+        window.addEventListener("pointermove", function (e) {
+          const nx = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+          const ny = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+          targetX = -nx * 10;
+          targetY = -ny * 6;
+        }, { passive: true });
+
+        window.addEventListener("pointerleave", function () {
+          targetX = 0;
+          targetY = 0;
+        }, { passive: true });
+
+        requestAnimationFrame(updateParallax);
+      }
+
+      const canvas = document.getElementById("starfield");
+      if (canvas && canvas.getContext && !reduceMotion) {
+        const ctx = canvas.getContext("2d");
+        let w = 0, h = 0, stars = [];
+
+        function resizeCanvas() {
+          w = canvas.width = window.innerWidth;
+          h = canvas.height = window.innerHeight;
+          const count = Math.min(75, Math.max(28, Math.floor((w * h) / 22000)));
+          stars = Array.from({ length: count }, function () {
+            return {
+              x: Math.random() * w,
+              y: Math.random() * h,
+              r: Math.random() * 1.45 + 0.35,
+              a: Math.random() * 0.65 + 0.2,
+              phase: Math.random() * Math.PI * 2,
+              speed: Math.random() * 0.012 + 0.004,
+              drift: (Math.random() - 0.5) * 0.08,
+              hue: Math.random() > 0.35 ? "225, 200, 255" : "168, 85, 247"
+            };
+          });
+        }
+
+        let t = 0;
+        function drawStars() {
+          ctx.clearRect(0, 0, w, h);
+          t += 1;
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            s.x += s.drift;
+            if (s.x < -4) s.x = w + 4;
+            if (s.x > w + 4) s.x = -4;
+            const twinkle = 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
+            ctx.fillStyle = "rgba(" + s.hue + "," + (s.a * (0.45 + 0.55 * twinkle)).toFixed(3) + ")";
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          requestAnimationFrame(drawStars);
+        }
+
+        window.addEventListener("resize", resizeCanvas, { passive: true });
+        resizeCanvas();
+        requestAnimationFrame(drawStars);
+      }
+    })();
+  </script>
+</body>
+</html>
