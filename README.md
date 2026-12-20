@@ -88,5 +88,6 @@ Debug builds are intended for development and testing only.
 
 - **Support:** [support@lamsa-agent.cv](mailto:support@lamsa-agent.cv)
 - **Security:** [security@lamsa-agent.cv](mailto:security@lamsa-agent.cv)
+- **Also on:** [DEV.to](https://dev.to/atr7a/i-built-lamsa-agent-an-open-source-ai-phone-agent-and-coding-workspace-for-android-no-root-2g5j) · [Hashnode](https://lamsa.hashnode.dev/) · [SourceForge](https://sourceforge.net/projects/lamsa-agent/)
 
 <p align="center"><sub><a href="LICENSE">MIT License</a> · Copyright © 2026 Lamsa Contributors</sub></p>
