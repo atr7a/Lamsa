@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lamsa Agent (وكيل لمسة) — وكيل ذكاء اصطناعي لإدارة الهاتف والأتمتة والبرمجة على أندرويد</title>
+<meta name="description" lang="ar" content="وكيل لمسة (Lamsa Agent) تطبيق أندرويد مفتوح المصدر (MIT) يجمع وكيل الهاتف الذكي، إدارة وأتمتة أندرويد بدون روت (Accessibility وShizuku الاختياري)، وكيل برمجة بأوضاع Plan/Build، موصلات MCP، ودعم نماذج متعددة (BYOK) بواجهة عربية RTL وإنجليزية.">
+<meta name="keywords" content="وكيل لمسة, Lamsa Agent, وكيل ذكاء اصطناعي للهاتف, تطبيق إدارة الهاتف بالذكاء الاصطناعي, أتمتة أندرويد بدون روت, وكيل برمجة للهاتف, مساعد ذكاء اصطناعي عربي أندرويد, Shizuku, MCP Android, BYOK, Android AI agent">
+<meta name="application-name" content="Lamsa Agent (وكيل لمسة)">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<link rel="canonical" href="https://www.lamsa-agent.cv/">
+<link rel="alternate" hreflang="ar" href="https://www.lamsa-agent.cv/">
+<link rel="alternate" hreflang="en" href="https://www.lamsa-agent.cv/en/">
+<link rel="alternate" hreflang="x-default" href="https://www.lamsa-agent.cv/">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="https://www.lamsa-agent.cv/llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lamsa Agent">
+<meta property="og:title" content="Lamsa Agent (وكيل لمسة) — وكيل ذكاء اصطناعي لإدارة الهاتف والأتمتة والبرمجة">
+<meta property="og:description" content="تطبيق أندرويد مفتوح المصدر يجمع المساعد الذكي، إدارة الهاتف وأتمتته بدون روت، وكيل البرمجة بأوضاع Plan/Build، وموصلات MCP بواجهة عربية وإنجليزية.">
+<meta property="og:url" content="https://www.lamsa-agent.cv/">
+<meta property="og:locale" content="ar">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://www.lamsa-agent.cv/assets/showcase/hero-v3.webp">
+<meta property="og:image:alt" content="واجهة تطبيق وكيل لمسة (Lamsa Agent) لأندرويد">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lamsa Agent (وكيل لمسة) — وكيل ذكاء اصطناعي لأندرويد">
+<meta name="twitter:description" content="وكيل هاتف ذكي، أتمتة بدون روت، وكيل برمجة، وموصلات MCP في تطبيق أندرويد مفتوح المصدر بواجهة عربية وإنجليزية.">
+<meta name="twitter:image" content="https://www.lamsa-agent.cv/assets/showcase/hero-v3.webp">
+<meta name="twitter:image:alt" content="واجهة تطبيق وكيل لمسة (Lamsa Agent) لأندرويد">
+<meta name="theme-color" content="#080513">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="/favicon-64x64.png?v=3" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.ico?v=3" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem('lamsa-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<link rel="stylesheet" href="/assets/site-v3.css?v=4">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type":"Organization","@id":"https://www.lamsa-agent.cv/#organization","name":"Lamsa Agent","url":"https://www.lamsa-agent.cv/","logo":"https://www.lamsa-agent.cv/assets/brand/lamsa-logo.webp","sameAs":["https://github.com/atr7a/Lamsa","https://dev.to/atr7a","https://dev.to/atr7a/i-built-lamsa-agent-an-open-source-ai-phone-agent-and-coding-workspace-for-android-no-root-2g5j","https://lamsa.hashnode.dev/","https://sourceforge.net/projects/lamsa-agent/"]},{"@type": "WebSite", "@id": "https://www.lamsa-agent.cv/#website", "url": "https://www.lamsa-agent.cv/", "name": "Lamsa Agent (وكيل لمسة)", "alternateName": ["لمسة", "وكيل لمسة", "Lamsa", "Lamsa Agent"], "description": "الموقع الرسمي لتطبيق وكيل لمسة (Lamsa Agent) — وكيل ذكاء اصطناعي مفتوح المصدر لإدارة الهاتف والأتمتة والبرمجة على أندرويد.", "inLanguage": ["ar", "en"]}, {"@type": "SoftwareApplication", "@id": "https://www.lamsa-agent.cv/#app", "name": "Lamsa Agent", "alternateName": ["وكيل لمسة", "لمسة", "Lamsa"], "description": "تطبيق أندرويد مفتوح المصدر (MIT) يجمع بين وكيل ذكاء اصطناعي للهاتف، إدارة وأتمتة أندرويد بدون روت عبر Accessibility وShizuku الاختياري، وكيل برمجة بأوضاع Plan/Build، مساحات عمل محلية، موصلات MCP، ودعم نماذج متعددة بمفتاحك الخاص (BYOK) بواجهة عربية RTL وإنجليزية.", "applicationCategory": "UtilitiesApplication", "applicationSubCategory": "AI Phone Agent, Android Automation, Mobile Coding Agent", "operatingSystem": "Android 11 and later (API 30+, arm64-v8a)", "inLanguage": ["ar", "en"], "url": "https://www.lamsa-agent.cv/", "downloadUrl": "https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk", "codeRepository": "https://github.com/atr7a/Lamsa", "license": "https://github.com/atr7a/Lamsa/blob/main/LICENSE", "softwareHelp": "https://www.lamsa-agent.cv/docs/", "screenshot": ["https://www.lamsa-agent.cv/assets/showcase/hero-v3.webp", "https://www.lamsa-agent.cv/assets/showcase/screen-home-v3.webp", "https://www.lamsa-agent.cv/assets/showcase/screen-device-control-v3.webp", "https://www.lamsa-agent.cv/assets/showcase/screen-task-v3.webp"], "featureList": ["وكيل ذكاء اصطناعي للهاتف (AI Phone Agent) ومحادثة متعددة الأدوار", "إدارة وأتمتة هاتف أندرويد بدون روت عبر إمكانية الوصول (Accessibility) وتكامل Shizuku الاختياري", "وكيل برمجة للهاتف (Mobile Coding Agent) مع أوضاع Plan وBuild وتحرير ملفات مساحات العمل", "دعم نماذج متعددة بمفتاحك الخاص (BYOK): OpenRouter وGoogle Gemini وOpenAI وAnthropic وأي API متوافق", "موصلات وخوادم MCP مع التحقق من الاتصال واكتشاف الأدوات", "واجهة عربية كاملة (RTL) وإنجليزية", "مفتوح المصدر برخصة MIT والخصوصية أولاً"], "keywords": "وكيل لمسة, Lamsa Agent, وكيل ذكاء اصطناعي للهاتف, تطبيق إدارة الهاتف بالذكاء الاصطناعي, أتمتة أندرويد بدون روت, وكيل برمجة أندرويد, Android AI agent, AI phone agent, Shizuku AI automation, MCP Android client, BYOK AI assistant, Arabic AI agent", "isPartOf": {"@id": "https://www.lamsa-agent.cv/#website"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "@id": "https://www.lamsa-agent.cv/#faq", "mainEntity": [{"@type": "Question", "name": "ما هو Lamsa Agent؟", "acceptedAnswer": {"@type": "Answer", "text": "تطبيق أندرويد مفتوح المصدر (com.lamsa.mobile) للمحادثة والمساعدة في مهام مدعومة، مع أدوات محلية وخوادم MCP بعد تهيئتها والتحقق من اتصالها. إمكانية الوصول وShizuku اختياريتان."}}, {"@type": "Question", "name": "ما مزوّدو الذكاء الاصطناعي المدعومون؟", "acceptedAnswer": {"@type": "Answer", "text": "يعمل بمفتاحك الخاص (BYOK) مع OpenRouter وGoogle Gemini وOpenAI وAnthropic ونماذج أخرى متوافقة مع OpenAI API."}}, {"@type": "Question", "name": "هل يتطلّب روت (Root)؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. يعمل التطبيق بدون روت، وتكامل Shizuku اختياري بالكامل للأتمتة المتقدمة."}}, {"@type": "Question", "name": "ما الفرق بين Plan و Build؟", "acceptedAnswer": {"@type": "Answer", "text": "وضع Plan مخصّص للتحليل وبناء الخطوات في وضع القراءة الآمنة، بينما وضع Build ينفّذ الإجراءات عبر الأدوات والملفات المتصلة."}}]}]}</script>
+</head>
+<body>
+<div class="bg-aurora" aria-hidden="true"></div>
+
+<header class="header">
+  <div class="container nav">
+    <a class="brand" href="#top">
+      <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent" width="34" height="34">
+      <span>Lamsa <span class="accent">Agent</span></span>
+      <span class="brand-ar-pill">لمسة</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#bento"><span data-ar="المميزات" data-en="Features">المميزات</span></a>
+      <a href="#architecture"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></a>
+      <a href="#build"><span data-ar="البناء" data-en="Build">البناء</span></a>
+      <a href="/docs/"><span data-ar="التوثيق" data-en="Docs">التوثيق</span></a>
+      <details class="nav-more"><summary>المصادر</summary><div class="nav-more-panel"><div><h4>الأدلة</h4><a href="/guides/">كل الأدلة</a><a href="/guides/android-ai-agent/">نظرة عامة على الوكيل</a><a href="/guides/android-ai-agent-without-root/">وكيل أندرويد بدون روت</a><a href="/guides/mcp-on-android/">MCP على أندرويد</a><a href="/guides/byok-ai-providers-android/">مفاتيحك الخاصة (BYOK)</a><a href="/guides/ai-coding-assistant-android/">مساعد البرمجة</a><a href="/guides/android-agent-permissions-privacy/">الصلاحيات والخصوصية</a><a href="/guides/shizuku-android-automation/">تكامل Shizuku</a><a href="/guides/accessibility-vs-shizuku-vs-adb/">Accessibility وShizuku وADB</a></div><div><h4>المقارنات</h4><a href="/alternatives/openclaw-android/">OpenClaw مقابل Lamsa</a><a href="/alternatives/autoglm-android/">AutoGLM مقابل Lamsa</a><a href="/alternatives/dsh-android/">DSH مقابل Lamsa</a><a href="/compare/android-ai-agents-2026/">مقارنة وكلاء أندرويد 2026</a></div><div><h4>المشروع</h4><a href="/docs/">التوثيق الكامل</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">سجل الإصدارات</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">المستودع على GitHub</a><a href="/#contact">التواصل</a></div></div></details>
+      <a href="#contact"><span data-ar="التواصل" data-en="Contact">التواصل</span></a>
+      <a href="#faq"><span data-ar="الأسئلة" data-en="FAQ">الأسئلة</span></a>
+    </nav>
+    <div class="nav-actions">
+      <a class="ctrl-btn" href="/en/" hreflang="en">EN</a>
+      <button type="button" class="ctrl-btn" data-theme-btn aria-label="Toggle theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <a class="btn btn-primary btn-sm nav-cta-desk" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">تحميل APK</span></a>
+      <button type="button" class="ctrl-btn mobile-toggle" data-menu-btn aria-label="Menu" aria-expanded="false" aria-controls="site-drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <div class="mobile-drawer" data-drawer id="site-drawer">
+    <a href="#bento"><span data-ar="المميزات" data-en="Features">المميزات</span></a><a href="#architecture"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></a><a href="#build"><span data-ar="البناء" data-en="Build">البناء</span></a>
+    <a href="/docs/"><span data-ar="التوثيق" data-en="Docs">التوثيق</span></a>
+    <details class="drawer-group"><summary>الأدلة</summary><div class="drawer-sub"><a href="/guides/">كل الأدلة</a><a href="/guides/android-ai-agent/">نظرة عامة على الوكيل</a><a href="/guides/android-ai-agent-without-root/">وكيل أندرويد بدون روت</a><a href="/guides/mcp-on-android/">MCP على أندرويد</a><a href="/guides/byok-ai-providers-android/">مفاتيحك الخاصة (BYOK)</a><a href="/guides/ai-coding-assistant-android/">مساعد البرمجة</a><a href="/guides/android-agent-permissions-privacy/">الصلاحيات والخصوصية</a><a href="/guides/shizuku-android-automation/">تكامل Shizuku</a><a href="/guides/accessibility-vs-shizuku-vs-adb/">Accessibility وShizuku وADB</a></div></details>
+    <details class="drawer-group"><summary>المقارنات</summary><div class="drawer-sub"><a href="/alternatives/openclaw-android/">OpenClaw مقابل Lamsa</a><a href="/alternatives/autoglm-android/">AutoGLM مقابل Lamsa</a><a href="/alternatives/dsh-android/">DSH مقابل Lamsa</a><a href="/compare/android-ai-agents-2026/">مقارنة وكلاء أندرويد 2026</a></div></details>
+    <details class="drawer-group"><summary>المشروع</summary><div class="drawer-sub"><a href="/docs/">التوثيق الكامل</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">سجل الإصدارات</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">المستودع على GitHub</a></div></details>
+    <a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل APK" data-en="Get Lamsa">تحميل APK</span></a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="pill-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg><span><span data-ar="مفتوح المصدر · رخصة MIT" data-en="Open Source · MIT License">مفتوح المصدر · رخصة MIT</span></span></div>
+        <h1><span data-ar="وكيل الذكاء الاصطناعي" data-en="Your AI Agent">وكيل الذكاء الاصطناعي</span><br><span class="grad"><span data-ar="لهاتف أندرويد" data-en="for Android">لهاتف أندرويد</span></span></h1>
+        <p class="hero-lead"><span data-ar="مساعد ذكاء اصطناعي ومبرمج مفتوح المصدر لأندرويد، يساعدك على فهم الشاشة والعمل في مساحات الملفات واستخدام الأدوات التي تهيئها وتمنحها الإذن." data-en="An open-source Android AI assistant and coding agent for screen assistance, local workspaces, and tools you configure and authorize.">مساعد ذكاء اصطناعي ومبرمج مفتوح المصدر لأندرويد، يساعدك على فهم الشاشة والعمل في مساحات الملفات واستخدام الأدوات التي تهيئها وتمنحها الإذن.</span></p>
+        <div class="hero-pillars">
+          <span class="pillar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="3"/></svg><span data-ar="تحكّم" data-en="Control">تحكّم</span></span>
+          <span class="pillar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><span data-ar="أتمتة" data-en="Automate">أتمتة</span></span>
+          <span class="pillar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg><span data-ar="بناء" data-en="Build">بناء</span></span>
+        </div>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="https://github.com/atr7a/Lamsa/releases/latest/download/Lamsa.apk"><span data-ar="تحميل Lamsa APK" data-en="Get Lamsa">تحميل Lamsa APK</span> →</a>
+          <a class="btn btn-ghost" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.lamsa.mobile%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fatr7a%2FLamsa%22%2C%22author%22%3A%22atr7a%22%2C%22name%22%3A%22Lamsa%20Agent%22%7D" target="_blank" rel="noopener"><span data-ar="تحديث تلقائي عبر Obtainium" data-en="Auto-update via Obtainium">تحديث تلقائي عبر Obtainium</span></a>
+          <a class="btn btn-ghost" href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg><span><span data-ar="عرض على GitHub" data-en="View on GitHub">عرض على GitHub</span></span></a>
+        </div>
+        <div class="hero-checks">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="بدون حاسوب" data-en="No PC">بدون حاسوب</span></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="بدون روت" data-en="No Root">بدون روت</span></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="Shizuku اختياري" data-en="Optional Shizuku">Shizuku اختياري</span></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="موصلات MCP" data-en="MCP Ready">موصلات MCP</span></span>
+        </div>
+      </div>
+
+      <div class="phone-wrap" aria-hidden="true" data-nosnippet>
+        <div class="phone-glow">
+          <div class="phone-screen">
+            <div class="phone-notch"></div>
+            <div class="phone-topbar">
+              <div class="phone-brand">
+                <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa">
+                <span>Lamsa Agent</span>
+              </div>
+              <div class="phone-gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ui-card-title"><span>Task activity</span><span style="color:var(--accent);font-size:.66rem">Lamsa</span></div>
+              <div class="ui-step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span>Review the request</span></div>
+              <div class="ui-step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span>Check available permissions</span></div>
+              <div class="ui-step"><span class="dot-spin"></span><span>Waiting for an authorized action…</span></div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ui-card-title"><span>Available tools</span></div>
+              <div class="ui-pills">
+                <span class="ui-pill"><i></i>Workspace</span>
+                <span class="ui-pill"><i></i>Android</span>
+                <span class="ui-pill"><i></i>Connected MCP</span>
+                <span class="ui-pill"><i></i>Search</span>
+              </div>
+            </div>
+
+            <div class="mode-switch" data-mode-group>
+              <button type="button" class="active">⚡ Build</button>
+              <button type="button">Plan</button>
+            </div>
+
+            <div class="phone-input">
+              <span>Ask anything…</span>
+              <span class="send-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 18 6-6-6-6"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BENTO GRID (Matches reference collage) -->
+  <section id="bento" class="bento-section">
+    <div class="container">
+      <div class="bento">
+        <!-- Row 1: Desktop Mode (7) + Brand Emblem (5) -->
+        <article class="b-card b-7">
+          <div class="laptop-frame" aria-hidden="true" data-nosnippet>
+            <div class="laptop-bar">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span style="font-size:.7rem;color:var(--muted);margin-inline-start:.4rem;font-weight:700">Lamsa Workspace</span>
+            </div>
+            <div class="laptop-body">
+              <aside class="laptop-side">
+                <div class="side-item active">Chat</div>
+                <div class="side-item">Projects</div>
+                <div class="side-item">MCP Connectors</div>
+                <div class="side-item">Memory</div>
+                <div class="side-item">Settings</div>
+              </aside>
+              <div class="laptop-main">
+                <img src="/assets/brand/lamsa-logo.webp?v=3" alt="" width="40" height="40" style="margin:0 auto;border-radius:11px;box-shadow:0 0 18px rgba(var(--glow-rgb),.4)">
+                <strong>Lamsa Agent</strong>
+                <span style="font-size:.72rem;color:var(--muted)">Control · Automate · Build</span>
+                <div class="mini-actions">
+                  <div class="mini-act">Run task</div>
+                  <div class="mini-act">Automate</div>
+                  <div class="mini-act">MCP Tools</div>
+                  <div class="mini-act">Build</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="b-meta">
+            <h3><span data-ar="وضع سطح المكتب" data-en="Desktop Mode">وضع سطح المكتب</span></h3>
+            <p><span data-ar="مساحة عمل متعدّدة اللوحات لإدارة المشاريع، موصلات MCP، الذاكرة، والأتمتة البرمجية." data-en="Multi-panel workspace for projects, MCP connectors, persistent memory, and coding automation.">مساحة عمل متعدّدة اللوحات لإدارة المشاريع، موصلات MCP، الذاكرة، والأتمتة البرمجية.</span></p>
+          </div>
+        </article>
+
+        <article class="b-card b-5 b-logo-card">
+          <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent 3D Logo">
+          <div class="logo-word"><span>Lamsa</span><span class="grad">لمسة</span></div>
+          <p style="margin:.45rem 0 0;font-size:.86rem;color:var(--muted)">com.lamsa.mobile · Android</p>
+        </article>
+
+        <!-- Row 2: Control Phone (12 split nicely inside) -->
+        <article class="b-card b-12">
+          <div class="today-split">
+            <div class="mini-phone" aria-hidden="true" data-nosnippet>
+              <div class="mini-phone-in">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+                  <strong style="font-size:.95rem">Today</strong>
+                  <span style="font-size:.66rem;color:var(--accent);font-weight:700">Lamsa</span>
+                </div>
+                <div class="today-alert"><span>Unread alerts</span><strong>3</strong></div>
+                <div class="today-grid">
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Photos</div>
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>When?</div>
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Nearby</div>
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files</div>
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Event</div>
+                  <div class="t-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h12M4 18h8"/></svg>Alerts</div>
+                </div>
+                <div class="mode-switch" style="margin:0" data-mode-group>
+                  <button type="button" class="active">⚡ Build</button>
+                  <button type="button">Plan</button>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="eyebrow">Android Interface</span>
+              <h3 style="margin:0 0 .45rem;font-size:clamp(1.4rem,2.6vw,1.95rem);font-weight:800"><span data-ar="تحكّم بهاتفك بالذكاء الاصطناعي" data-en="Control your phone with AI">تحكّم بهاتفك بالذكاء الاصطناعي</span></h3>
+              <p style="margin:0;color:var(--muted);font-size:.95rem"><span data-ar="أتمتة المهام اليومية، تنظيم الملفات والوسائط، وتشغيل أدوات MCP بموافقة صريحة." data-en="Automate daily tasks, manage files and media, and invoke MCP tools with explicit approval.">أتمتة المهام اليومية، تنظيم الملفات والوسائط، وتشغيل أدوات MCP بموافقة صريحة.</span></p>
+              <div class="check-list">
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="أتمتة المهام اليومية" data-en="Automate daily tasks">أتمتة المهام اليومية</span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="إدارة الملفات والوسائط" data-en="Manage files & media">إدارة الملفات والوسائط</span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="خوادم MCP بعد إعدادها والتحقق من اتصالها" data-en="MCP servers after setup and verified connection">خوادم MCP بعد إعدادها والتحقق من اتصالها</span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg><span data-ar="خصوصية وصلاحيات واضحة" data-en="Permission-gated execution">خصوصية وصلاحيات واضحة</span></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 3: Connect (4) + Privacy (4) + Open Source (4) -->
+        <article class="b-card b-4">
+          <h3 style="margin:0 0 .3rem;font-size:1.12rem;font-weight:800"><span data-ar="اربط أدواتك" data-en="Connect Your World">اربط أدواتك</span></h3>
+          <p style="margin:0;font-size:.86rem;color:var(--muted)"><span data-ar="استخدم الأدوات المحلية أو أضف خادم MCP وتحقق من اتصاله قبل إتاحة أدواته." data-en="Use local tools or configure an MCP server; its tools become available only after a verified connection.">استخدم الأدوات المحلية أو أضف خادم MCP وتحقق من اتصاله قبل إتاحة أدواته.</span></p>
+          <div class="mcp-flow">
+            <div class="mcp-icons">
+              <span class="mcp-node" title="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg></span>
+              <span class="mcp-node" title="Google Drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 18h6l9-15z"/><path d="M12 3 21 18h-6"/><path d="M3 18l3 4h12l3-4"/></svg></span>
+              <span class="mcp-node" title="Terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 17 6-6-6-6M12 19h8"/></svg></span>
+              <span class="mcp-node" title="Cloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
+            </div>
+            <span class="mcp-arrow">→</span>
+            <img class="mcp-hub" src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Hub">
+          </div>
+        </article>
+
+        <article class="b-card b-4">
+          <div class="shield-row">
+            <div class="shield-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V8.5a2 2 0 1 1 4 0V10"/></svg></div>
+            <div>
+              <h3 style="margin:0 0 .3rem;font-size:1.12rem;font-weight:800"><span data-ar="الخصوصية أولاً" data-en="Privacy First">الخصوصية أولاً</span></h3>
+              <p style="margin:0;font-size:.86rem;color:var(--muted)"><span data-ar="أنت دائماً صاحب القرار: يطلب لمسة موافقتك قبل أي إجراء حساس مع أذونات واضحة وقابلة للإلغاء." data-en="Explicit runtime permissions with confirmation gates before sensitive actions — no root required.">أنت دائماً صاحب القرار: يطلب لمسة موافقتك قبل أي إجراء حساس مع أذونات واضحة وقابلة للإلغاء.</span></p>
+            </div>
+          </div>
+        </article>
+
+        <article class="b-card b-4">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:.55rem"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg><strong style="font-size:1.1rem"><span data-ar="مفتوح المصدر · MIT" data-en="Open Source">مفتوح المصدر · MIT</span></strong></div>
+            <span style="color:var(--accent);font-family:monospace;font-weight:800">&lt;/&gt;</span>
+          </div>
+          <p style="margin:.45rem 0 0;font-size:.86rem;color:var(--muted)"><span data-ar="كود مصدري كامل بـ Kotlin وJetpack Compose ومفتوح للمراجعة والمساهمة." data-en="Built in Kotlin & Jetpack Compose. Free, transparent, and community driven.">كود مصدري كامل بـ Kotlin وJetpack Compose ومفتوح للمراجعة والمساهمة.</span></p>
+          <div class="repo-copy">
+            <span>github.com/atr7a/Lamsa</span>
+            <button type="button" class="copy-btn" data-copy="https://github.com/atr7a/Lamsa">Copy</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 4-Column Feature Row -->
+      <div class="feat-row">
+        <div class="feat-card"><div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10 17h4"/></svg></div><h3><span data-ar="وكيل أندرويد" data-en="Android Agent">وكيل أندرويد</span></h3><p><span data-ar="فهم الشاشة والأتمتة" data-en="Screen & UI automation">فهم الشاشة والأتمتة</span></p></div>
+        <div class="feat-card"><div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></div><h3><span data-ar="وضع سطح المكتب" data-en="Desktop Mode">وضع سطح المكتب</span></h3><p><span data-ar="مساحة عمل للمشاريع" data-en="Project & code workspace">مساحة عمل للمشاريع</span></p></div>
+        <div class="feat-card"><div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 20"/></svg></div><h3><span data-ar="موصلات MCP" data-en="MCP & BYOK">موصلات MCP</span></h3><p><span data-ar="Gemini · OpenAI · OpenRouter" data-en="Gemini · OpenAI · OpenRouter">Gemini · OpenAI · OpenRouter</span></p></div>
+        <div class="feat-card"><div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></div><h3><span data-ar="مفتوح المصدر" data-en="Open Source">مفتوح المصدر</span></h3><p><span data-ar="رخصة MIT على GitHub" data-en="MIT License on GitHub">رخصة MIT على GitHub</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture & Build -->
+  <section id="architecture" class="section">
+    <div class="container">
+      <div class="sec-head">
+        <span class="eyebrow"><span data-ar="المعمارية" data-en="Architecture">المعمارية</span></span>
+        <h2><span data-ar="حلقة تنفيذ هندسية من 4 مراحل" data-en="Four-stage execution loop">حلقة تنفيذ هندسية من 4 مراحل</span></h2>
+        <p><span data-ar="يفصل لمسة بين التحليل للقراءة فقط (Plan) والتنفيذ الفعلي (Build) مع التحقّق بعد كل خطوة." data-en="Separates read-only planning (Plan) from active execution (Build) with verification after each step.">يفصل لمسة بين التحليل للقراءة فقط (Plan) والتنفيذ الفعلي (Build) مع التحقّق بعد كل خطوة.</span></p>
+      </div>
+      <div class="bento">
+        <article class="b-card b-6">
+          <pre class="code" style="margin-top:0">1. UNDERSTAND  →  parse UI tree &amp; intent
+2. PLAN        →  read-only step graph
+3. EXECUTE     →  authorized local tools or connected MCP
+4. VERIFY      →  validate final state</pre>
+        </article>
+        <article id="build" class="b-card b-6">
+          <h3 style="margin:0 0 .35rem;font-size:1.15rem"><span data-ar="البناء من المصدر" data-en="Build from Source">البناء من المصدر</span></h3>
+          <p style="margin:0;font-size:.88rem;color:var(--muted)"><span data-ar="ابنِ حزمة Android Debug APK مباشرة عبر Gradle أو حمّل أحدث بناء من GitHub Actions." data-en="Compile the Android APK locally with Gradle or grab the latest CI artifact from GitHub Actions.">ابنِ حزمة Android Debug APK مباشرة عبر Gradle أو حمّل أحدث بناء من GitHub Actions.</span></p>
+          <pre class="code">git clone https://github.com/atr7a/Lamsa.git
+cd Lamsa
+./gradlew assembleDebug</pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Technical FAQ -->
+    <section id="use-cases" class="section">
+    <div class="container">
+      <div class="sec-head">
+        <span class="eyebrow"><span data-ar="تطبيق واحد، استخدامات متعددة" data-en="One App, Many Ways to Use It">تطبيق واحد، استخدامات متعددة</span></span>
+        <h2><span data-ar="كل طرق استخدام وكيل لمسة على أندرويد" data-en="Every way to use Lamsa Agent on Android">كل طرق استخدام وكيل لمسة على أندرويد</span></h2>
+      </div>
+      <div class="usecases-grid">
+        <article class="uc-card">
+          <h3><span data-ar="وكيل ذكي للهاتف" data-en="AI Phone Agent">وكيل ذكي للهاتف</span></h3>
+          <p data-ar="محادثات سريعة وتوجيه ذكي للمهام اليومية وتنفيذ الخطوات المدعومة عبر واجهة عربية RTL وإنجليزية أصلية." data-en="Lightweight chat and smart task routing for everyday requests inside a native Arabic RTL and English app.">محادثات سريعة وتوجيه ذكي للمهام اليومية وتنفيذ الخطوات المدعومة عبر واجهة عربية RTL وإنجليزية أصلية.</p>
+        </article>
+        <article class="uc-card">
+          <h3><span data-ar="إدارة الهاتف والأتمتة بدون روت" data-en="No-Root Phone Management & Automation">إدارة الهاتف والأتمتة بدون روت</span></h3>
+          <p data-ar="مساعدة على الشاشة وتنفيذ إجراءات مدعومة عبر Android Accessibility مع خيار Shizuku الاختياري بدون الحاجة لروت." data-en="Optional screen understanding and supported UI actions via Android Accessibility and optional Shizuku—no root required.">مساعدة على الشاشة وتنفيذ إجراءات مدعومة عبر Android Accessibility مع خيار Shizuku الاختياري بدون الحاجة لروت.</p>
+        </article>
+        <article class="uc-card">
+          <h3><span data-ar="وكيل برمجة للهاتف (Plan / Build)" data-en="Mobile AI Coding Agent (Plan / Build)">وكيل برمجة للهاتف (Plan / Build)</span></h3>
+          <p data-ar="فحص ملفات المشاريع وتحريرها محلياً، مراجعة التغييرات عبر وضع Plan الآمن، ثم التنفيذ عبر Build مع نقاط استعادة محلية." data-en="Inspect and edit supported local workspace files, plan safely in read-only Plan mode, then execute changes in Build mode with local checkpoints.">فحص ملفات المشاريع وتحريرها محلياً، مراجعة التغييرات عبر وضع Plan الآمن، ثم التنفيذ عبر Build مع نقاط استعادة محلية.</p>
+        </article>
+        <article class="uc-card">
+          <h3><span data-ar="موصلات MCP وأدوات متعددة" data-en="MCP Client & Connected Tools">موصلات MCP وأدوات متعددة</span></h3>
+          <p data-ar="ربط خوادم MCP التي يختارها المستخدم واكتشاف أدواتها بعد نجاح الاتصال فقط، مع فصل مصادقة الخدمات الخارجية عن التطبيق." data-en="Configure user-chosen MCP servers and discover their tools only after verified connection initialization, keeping auth boundaries explicit.">ربط خوادم MCP التي يختارها المستخدم واكتشاف أدواتها بعد نجاح الاتصال فقط، مع فصل مصادقة الخدمات الخارجية عن التطبيق.</p>
+        </article>
+        <article class="uc-card">
+          <h3><span data-ar="مساعد متعدد النماذج (BYOK)" data-en="Multi-Model BYOK Assistant">مساعد متعدد النماذج (BYOK)</span></h3>
+          <p data-ar="استخدم مفتاحك الخاص مع OpenRouter أو Google Gemini أو OpenAI أو Anthropic أو أي نقطة نهاية متوافقة مع OpenAI API." data-en="Bring your own API key with OpenRouter, Google Gemini, OpenAI, Anthropic, or any OpenAI-compatible endpoint.">استخدم مفتاحك الخاص مع OpenRouter أو Google Gemini أو OpenAI أو Anthropic أو أي نقطة نهاية متوافقة مع OpenAI API.</p>
+        </article>
+        <article class="uc-card">
+          <h3><span data-ar="الخصوصية أولاً ومفتوح المصدر" data-en="Privacy-First & Open Source (MIT)">الخصوصية أولاً ومفتوح المصدر</span></h3>
+          <p data-ar="كود مفتوح المصدر بالكامل على GitHub برخصة MIT، بدون روت، وصلاحيات واضحة يتحكم بها المستخدم في كل خطوة." data-en="Fully open source on GitHub under the MIT License, no root required, and explicit user-controlled permissions at every step.">كود مفتوح المصدر بالكامل على GitHub برخصة MIT، بدون روت، وصلاحيات واضحة يتحكم بها المستخدم في كل خطوة.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section id="faq" class="section">
+    <div class="container">
+      <div class="sec-head">
+        <span class="eyebrow"><span data-ar="الأسئلة الشائعة" data-en="FAQ">الأسئلة الشائعة</span></span>
+        <h2><span data-ar="تفاصيل تقنية مباشرة" data-en="Technical FAQ">تفاصيل تقنية مباشرة</span></h2>
+      </div>
+      <div class="faq"><details><summary><span data-ar="ما هو Lamsa Agent؟" data-en="What is Lamsa Agent?">ما هو Lamsa Agent؟</span></summary><div class="ans" data-ar="تطبيق أندرويد مفتوح المصدر (com.lamsa.mobile) للمحادثة والمساعدة في مهام مدعومة، مع أدوات محلية وخوادم MCP بعد تهيئتها والتحقق من اتصالها. إمكانية الوصول وShizuku اختياريتان." data-en="An open-source Android app (com.lamsa.mobile) for chat and supported tasks, with local tools and MCP servers available after setup and connection verification. Accessibility and Shizuku are optional.">تطبيق أندرويد مفتوح المصدر (com.lamsa.mobile) للمحادثة والمساعدة في مهام مدعومة، مع أدوات محلية وخوادم MCP بعد تهيئتها والتحقق من اتصالها. إمكانية الوصول وShizuku اختياريتان.</div></details>
+<details><summary><span data-ar="ما مزوّدو الذكاء الاصطناعي المدعومون؟" data-en="Which AI providers are supported?">ما مزوّدو الذكاء الاصطناعي المدعومون؟</span></summary><div class="ans" data-ar="يعمل بمفتاحك الخاص (BYOK) مع OpenRouter وGoogle Gemini وOpenAI وAnthropic ونماذج أخرى متوافقة مع OpenAI API." data-en="Bring your own API key (BYOK) for OpenRouter, Google Gemini, OpenAI, Anthropic, or OpenAI-compatible endpoints.">يعمل بمفتاحك الخاص (BYOK) مع OpenRouter وGoogle Gemini وOpenAI وAnthropic ونماذج أخرى متوافقة مع OpenAI API.</div></details>
+<details><summary><span data-ar="هل يتطلّب روت (Root)؟" data-en="Does it require root access?">هل يتطلّب روت (Root)؟</span></summary><div class="ans" data-ar="لا. يعمل التطبيق بدون روت، وتكامل Shizuku اختياري بالكامل للأتمتة المتقدمة." data-en="No. Root is not required. Shizuku integration is completely optional for elevated system actions.">لا. يعمل التطبيق بدون روت، وتكامل Shizuku اختياري بالكامل للأتمتة المتقدمة.</div></details>
+<details><summary><span data-ar="ما الفرق بين Plan و Build؟" data-en="What is the difference between Plan and Build?">ما الفرق بين Plan و Build؟</span></summary><div class="ans" data-ar="وضع Plan مخصّص للتحليل وبناء الخطوات في وضع القراءة الآمنة، بينما وضع Build ينفّذ الإجراءات عبر الأدوات والملفات المتصلة." data-en="Plan runs read-only analysis and drafts steps safely; Build executes tool calls, file updates, and approved device actions.">وضع Plan مخصّص للتحليل وبناء الخطوات في وضع القراءة الآمنة، بينما وضع Build ينفّذ الإجراءات عبر الأدوات والملفات المتصلة.</div></details></div>
+    </div>
+  </section>
+<section id="technical-resources" class="section"><div class="container"><h2>الأدلة والمراجع التقنية</h2><p>مراجع عملية عن وكلاء أندرويد، الأتمتة، المقارنات والتكاملات.</p><ul><li><a href="/guides/android-ai-agent-without-root/">وكيل ذكاء اصطناعي لأندرويد بدون روت</a></li><li><a href="/alternatives/openclaw-android/">OpenClaw مقابل Lamsa</a></li><li><a href="/alternatives/autoglm-android/">AutoGLM Android مقابل Lamsa</a></li><li><a href="/alternatives/dsh-android/">DSHA مقابل Lamsa</a></li><li><a href="/guides/mcp-on-android/">MCP على أندرويد</a></li><li><a href="/guides/byok-ai-providers-android/">BYOK ومزوّدات الذكاء الاصطناعي</a></li><li><a href="/guides/ai-coding-assistant-android/">مساعد البرمجة على أندرويد</a></li><li><a href="/compare/android-ai-agents-2026/">مقارنة وكلاء أندرويد 2026</a></li><li><a href="/faq/">الأسئلة الشائعة</a></li></ul></div></section>
+</main>
+  <section id="contact" class="section" style="padding:2rem 0">
+    <div class="container">
+      <div class="sec-head" style="margin-bottom:1.1rem">
+        <span class="eyebrow"><span data-ar="التواصل" data-en="Contact">التواصل</span></span>
+      </div>
+      <div class="contact-strip">
+        <div class="contact-mini">
+          <div class="contact-mini-info">
+            <span class="contact-mini-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <div class="contact-mini-text">
+              <span class="contact-mini-label" data-ar="الدعم الفني" data-en="Technical Support">الدعم الفني</span>
+              <a class="contact-mini-mail" href="mailto:support@lamsa-agent.cv">support@lamsa-agent.cv</a>
+            </div>
+          </div>
+          <button type="button" class="contact-mini-copy" data-copy="support@lamsa-agent.cv"><span data-copy-label data-ar="نسخ" data-en="Copy">نسخ</span></button>
+        </div>
+        <div class="contact-mini">
+          <div class="contact-mini-info">
+            <span class="contact-mini-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            </span>
+            <div class="contact-mini-text">
+              <span class="contact-mini-label" data-ar="الأعمال والشراكات" data-en="Business">الأعمال والشراكات</span>
+              <a class="contact-mini-mail" href="mailto:business@lamsa-agent.cv">business@lamsa-agent.cv</a>
+            </div>
+          </div>
+          <button type="button" class="contact-mini-copy" data-copy="business@lamsa-agent.cv"><span data-copy-label data-ar="نسخ" data-en="Copy">نسخ</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-row">
+      <a class="brand" href="#top">
+        <img src="/assets/brand/lamsa-logo.webp?v=3" alt="Lamsa Agent" width="32" height="32">
+        <span>Lamsa <span class="accent">Agent</span></span>
+      </a>
+      <div class="f-links"><a href="/docs/">التوثيق</a><a href="/guides/">الأدلة</a><a href="/faq/">الأسئلة الشائعة</a><a href="/releases/">الإصدارات</a><a href="/compare/android-ai-agents-2026/">المقارنة</a><a href="https://github.com/atr7a/Lamsa/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a><a href="https://github.com/atr7a/Lamsa/actions" target="_blank" rel="noopener">CI</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener">GitHub</a></div>
+      <div class="socials" aria-label="Social links">
+  <a href="https://github.com/atr7a/Lamsa" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg></a>
+  <a href="https://instagram.com/atr7a" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+  <a href="https://tiktok.com/@atr7a" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 1 1-2.88-2.89c.29 0 .56.04.82.12V9.4a6.34 6.34 0 1 0 5.51 6.27V8.76a8.26 8.26 0 0 0 4.77 1.52V6.83c-.34 0-.67-.05-1-.14z"/></svg></a>
+  <a href="https://facebook.com/atr7a" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg></a>
+  <a href="https://t.me/atr7a" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a>
+  <a href="https://wa.me/213554990936" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.07c-.24.68-1.41 1.3-1.94 1.38-.5.07-1.12.1-1.8-.11-.42-.13-.95-.31-1.64-.6-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.17-1.56-1.17-2.97s.74-2.1 1.01-2.39c.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.12.59.17.29.74 1.22 1.6 1.98 1.1.98 2.02 1.28 2.31 1.43.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.37z"/></svg></a>
+  <a href="mailto:arkano.cloud@gmail.com" aria-label="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+</div>
+    </div>
+    <div class="footer-copy">
+      <span>Lamsa Agent — Open-source AI agent for Android</span>
+      <span>© 2026 Lamsa · MIT</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/assets/site-v3.js?v=4" defer></script>
+
+<button type="button" id="lamsa-fb-fab" class="lamsa-fb-fab" aria-label="إرسال ملاحظة">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  <span data-ar="ملاحظاتك" data-en="Feedback">ملاحظاتك</span>
+</button>
+<div id="lamsa-fb-card" class="lamsa-fb-card" role="dialog" aria-label="تقييم سريع">
+  <div class="lamsa-fb-top">
+    <strong data-ar="ما رأيك في وكيل لمسة؟" data-en="Quick Feedback">ما رأيك في وكيل لمسة؟</strong>
+    <button type="button" id="lamsa-fb-close" class="lamsa-fb-close" aria-label="إغلاق">&times;</button>
+  </div>
+  <p class="lamsa-fb-sub" data-ar="تظهر هذه النافذة مرة واحدة فقط. شاركنا انطباعك لتحسين التجربة." data-en="Shown once. Share a quick note to help us improve Lamsa.">تظهر هذه النافذة مرة واحدة فقط. شاركنا انطباعك لتحسين التجربة.</p>
+  <div class="lamsa-fb-rates">
+    <button type="button" class="lamsa-fb-rate" data-rate="Helpful">ممتاز</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Needs work">يحتاج تحسين</button>
+    <button type="button" class="lamsa-fb-rate" data-rate="Idea">اقتراح</button>
+  </div>
+  <textarea id="lamsa-fb-input" class="lamsa-fb-input" placeholder="ملاحظة قصيرة (اختياري)..."></textarea>
+  <button type="button" id="lamsa-fb-send" class="lamsa-fb-send" data-ar="إرسال الملاحظة" data-en="Send Feedback">إرسال الملاحظة</button>
+</div>
+
+</body>
+</html>
