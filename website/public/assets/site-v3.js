@@ -159,13 +159,3 @@
     x.dr.querySelectorAll(".drawer-group").forEach(function(g){if(g.querySelector('[aria-current="page"]'))g.setAttribute("open","");});
   });
 })();
-
-// Privacy-friendly, cookieless Vercel Web Analytics
-(function(){
-  if(location.protocol === "file:" || document.querySelector('script[src="/_vercel/insights/script.js"]')) return;
-  window.va = window.va || function(){ (window.vaq = window.vaq || []).push(arguments); };
-  var s = document.createElement("script");
-  s.defer = true;
-  s.src = "/_vercel/insights/script.js";
-  document.head.appendChild(s);
-})();
