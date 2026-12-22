@@ -55,7 +55,7 @@ class TelegramVaultSyncWorker(
             val center = DriveSyncCenter(applicationContext.filesDir, gate)
             val receipt = TelegramVaultBackupManager(applicationContext, telegram, center)
                 .createBackup(passphrase)
-            val message = "Synced encrypted Lamsa snapshot to Telegram message ${receipt.messageId} (${receipt.sizeBytes} bytes)."
+            val message = "Synced encrypted Lamsa snapshot and referenced attachments to Telegram message ${receipt.messageId} (${receipt.sizeBytes} bytes)."
             settings.setTelegramLastSyncAtMs(System.currentTimeMillis())
             settings.setTelegramLastSyncStatus(message)
             Result.success()

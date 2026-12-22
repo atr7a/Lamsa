@@ -207,8 +207,8 @@ fun TelegramVaultSection(resumeTick: Int) {
             )
             Text(
                 tr(
-                    "Private Telegram channels are cloud chats, not end-to-end Secret Chats. Lamsa encrypts file contents and app snapshots before upload when encryption is enabled.",
-                    "القنوات الخاصة محادثات سحابية وليست Secret Chats مشفّرة من طرف إلى طرف. تشفّر لمسة محتوى الملفات ونسخ التطبيق قبل الرفع عند تفعيل التشفير.",
+                    "Private Telegram channels are cloud chats, not end-to-end Secret Chats. Lamsa encrypts file contents, app snapshots and backed-up attachments before upload. File names, channel names and captions remain visible to Telegram.",
+                    "القنوات الخاصة محادثات سحابية وليست Secret Chats مشفّرة من طرف إلى طرف. تشفّر لمسة محتوى الملفات ونسخ التطبيق ومرفقاته قبل الرفع. تبقى أسماء الملفات والقنوات والتعليقات ظاهرة لخوادم Telegram.",
                 ),
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,

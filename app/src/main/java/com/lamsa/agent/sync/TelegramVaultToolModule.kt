@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -79,7 +80,10 @@ class TelegramVaultToolModule(
                 properties = mapOf(
                     "message_id" to ToolSchema.number("Telegram message ID from the vault listing."),
                     "path" to ToolSchema.str("Optional exact local destination path. Omit to save under Lamsa Downloads."),
-                    "overwrite" to ToolSchema.str("Set to true only when the user explicitly requests replacing an existing file."),
+                    "overwrite" to buildJsonObject {
+                        put("type", "boolean")
+                        put("description", "Set true only when the user explicitly requests replacing an existing file.")
+                    },
                 ),
                 required = listOf("message_id"),
             ),
@@ -117,7 +121,7 @@ class TelegramVaultToolModule(
                 "telegram_list_files" -> listFiles(args)
                 "telegram_store_file" -> storeFile(args)
                 "telegram_download_file" -> downloadFile(args)
-                "telegram_backup_app", "telegram_sync_now" -> backupApp(name)
+                "telegram_backup_app", "telegram_sync_now" -> backupApp()
                 "telegram_restore_app" -> restoreApp()
                 else -> "ERROR: Unknown Telegram Vault tool '$name'."
             }
@@ -229,11 +233,10 @@ class TelegramVaultToolModule(
         val destination = if (explicitPath != null) resolveAllowedDestination(explicitPath) else {
             File(defaultFolder, safeFileName(fileName)).canonicalFile
         }
-        val overwrite = args["overwrite"]?.jsonPrimitive?.contentOrNull?.equals("true", ignoreCase = true) == true
+        val overwrite = args["overwrite"]?.jsonPrimitive?.booleanOrNull == true
         if (destination.exists() && !overwrite) {
             return "BLOCKED: ${destination.absolutePath} already exists. Choose another path or explicitly request overwrite."
         }
-        val channel = service.selectedStorageChannel()
         val approval = "Download '${fileName}' from Telegram Vault to ${destination.absolutePath}${if (destination.exists()) ", replacing the existing file" else ""}."
         if (!confirm.confirm(if (destination.exists()) RiskCategory.DELETE else RiskCategory.CHANGE, approval)) {
             return "CANCELLED: Telegram file download was not approved."
@@ -268,7 +271,7 @@ class TelegramVaultToolModule(
         }
     }
 
-    private suspend fun backupApp(toolName: String): String {
+    private suspend fun backupApp(): String {
         service.awaitAuthorized()
         val passphrase = AppGraphSettings.passphrase(context)
             ?: return "BLOCKED: Set a Telegram Vault recovery passphrase in Settings before backing up or restoring Lamsa."
@@ -329,6 +332,7 @@ class TelegramVaultToolModule(
     }
 
     private fun resolveAllowedDestination(path: String): File {
+        require(File(path).isAbsolute) { "Destination path must be absolute." }
         val file = File(path).absoluteFile
         val parent = file.parentFile ?: throw IllegalArgumentException("Destination path has no parent folder.")
         val canonicalParent = parent.canonicalFile
