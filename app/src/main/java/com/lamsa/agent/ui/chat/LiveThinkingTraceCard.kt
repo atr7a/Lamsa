@@ -55,7 +55,7 @@ import java.util.Locale
 private const val MAX_PREVIEW_LINES = 8
 
 private sealed class TraceRowItem {
-    data class Note(val index: Int, val text: String) : TraceRowItem()
+    data class Note(val id: String, val text: String) : TraceRowItem()
     data class SingleCall(val call: TraceBeat.Call) : TraceRowItem()
     data class DeviceGroup(val id: String, val calls: List<TraceBeat.Call>) : TraceRowItem()
 }
@@ -92,12 +92,10 @@ fun LiveThinkingTraceCard(
     val c = pu
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var noteExpanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(session.runId) {
         expanded = false
-        noteExpanded = false
     }
     LaunchedEffect(session.completionStatus) {
         if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
@@ -115,7 +113,7 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1f", elapsedSec)
     val doneSec = elapsedSec.toLong()
-    val groupedRows = remember(timelineBeats) { groupTraceBeats(timelineBeats) }
+    val groupedRows = remember(timelineBeats, session.runId) { groupTraceBeats(timelineBeats, session.runId) }
     val activeIntentLabel = remember(uniqueCalls, session.phaseLabel, latestNote) {
         val activeCall = uniqueCalls.lastOrNull { it.status == ToolBadgeStatus.RUNNING }
         when {
@@ -203,9 +201,7 @@ fun LiveThinkingTraceCard(
                 if (groupedRows.isNotEmpty()) {
                     groupedRows.forEach { row ->
                         when (row) {
-                            is TraceRowItem.Note -> TraceNoteRow(row, expanded = noteExpanded) {
-                                noteExpanded = !noteExpanded
-                            }
+                            is TraceRowItem.Note -> TraceNoteRow(row)
                             is TraceRowItem.SingleCall -> TraceStepRow(
                                 call = row.call,
                                 showRawToolOutput = showRawToolOutput,
@@ -486,19 +482,16 @@ private fun TraceStepRow(
 }
 
 @Composable
-private fun TraceNoteRow(
-    note: TraceRowItem.Note,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-) {
+private fun TraceNoteRow(note: TraceRowItem.Note) {
     val c = pu
+    var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
     val long = note.text.length > 140
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
             .background(c.accentSoft.copy(alpha = 0.28f))
-            .clickable(role = Role.Button, enabled = long, onClick = onToggle)
+            .clickable(role = Role.Button, enabled = long, onClick = { expanded = !expanded })
             .padding(horizontal = 9.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -547,7 +540,7 @@ internal fun deduplicateTraceBeats(beats: List<TraceBeat>): List<TraceBeat> {
     return output
 }
 
-private fun groupTraceBeats(beats: List<TraceBeat>): List<TraceRowItem> {
+private fun groupTraceBeats(beats: List<TraceBeat>, runId: Long?): List<TraceRowItem> {
     val output = mutableListOf<TraceRowItem>()
     val pendingDevice = mutableListOf<TraceBeat.Call>()
     var noteIndex = 0
@@ -565,7 +558,7 @@ private fun groupTraceBeats(beats: List<TraceBeat>): List<TraceRowItem> {
         when (beat) {
             is TraceBeat.Note -> {
                 flushDevice()
-                output += TraceRowItem.Note(noteIndex++, beat.text)
+                output += TraceRowItem.Note("${runId ?: 0L}_${noteIndex++}", beat.text)
             }
             is TraceBeat.Call -> {
                 if (isDeviceInspectionCall(beat)) {
