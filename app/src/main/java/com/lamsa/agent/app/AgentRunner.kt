@@ -195,7 +195,6 @@ class AgentRunner(
 
     /** WP-4: the installed SKILL.md skills, for the on-demand catalog in the system prompt. */
     private val skillRoots = listOf(
-        java.io.File(context.filesDir, "lamsa_skills"),
         com.lamsa.agent.skills.GitHubSkillSourceRegistry.vaultDir(context.filesDir),
     )
 
@@ -512,7 +511,10 @@ class AgentRunner(
                 val skillsJob = async(Dispatchers.IO) {
                     if (turnKind == TurnKind.CHAT) return@async emptyList()
                     try {
+                        com.lamsa.agent.skills.GitHubSkillSourceRegistry.migrateLegacySkills(context.filesDir)
                         com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
                         emptyList()
