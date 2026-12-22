@@ -241,7 +241,7 @@ fun DrawerContent(
             Text(tr("New chat", "محادثة جديدة"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
 
-        // Top 2x2 quick grid: Storage · Battery · Projects · Skills (Q40–Q45)
+        // Quick actions: Storage · Battery · Projects
         Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DrawerQuickTile(
@@ -275,22 +275,13 @@ fun DrawerContent(
                     },
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DrawerQuickTile(
-                    icon = "📁",
-                    title = tr("Projects", "المشاريع"),
-                    value = "${projects.size}",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onWorkspace?.invoke() ?: onNewProject() },
-                )
-                DrawerQuickTile(
-                    icon = "✦",
-                    title = tr("Skills", "المهارات"),
-                    value = tr("Library", "المكتبة"),
-                    modifier = Modifier.weight(1f),
-                    onClick = onSkills,
-                )
-            }
+            DrawerQuickTile(
+                icon = "📁",
+                title = tr("Projects", "المشاريع"),
+                value = "${projects.size}",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onWorkspace?.invoke() ?: onNewProject() },
+            )
         }
 
         if (onWorkspace != null) {
