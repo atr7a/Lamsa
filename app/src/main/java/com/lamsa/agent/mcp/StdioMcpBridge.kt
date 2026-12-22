@@ -337,6 +337,7 @@ class LocalMcpHttpBridge(
                                                 t.destructive?.let { put("destructiveHint", it) }
                                             }
                                         }
+                                    }
                                 }),
                             )
                         },
