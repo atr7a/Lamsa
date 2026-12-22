@@ -10,7 +10,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,7 +152,7 @@ class TelegramStorageService(
                 { update ->
                     updatesBus.tryEmit(update)
                     if (update is TdApi.UpdateAuthorizationState && instance == generation.get()) {
-                        handleAuthorizationState(update.authorizationState, dbKey)
+                        handleAuthorizationState(update.authorizationState, dbKey, apiHash)
                     }
                 },
                 { error -> Log.w(TAG, "TDLib update handler error", error) },
@@ -174,10 +173,9 @@ class TelegramStorageService(
         return generated
     }
 
-    private fun handleAuthorizationState(state: TdApi.AuthorizationState, dbKey: ByteArray) {
+    private fun handleAuthorizationState(state: TdApi.AuthorizationState, dbKey: ByteArray, apiHash: String) {
         when (state) {
             is TdApi.AuthorizationStateWaitTdlibParameters -> {
-                val apiHash = scopeHash()
                 val apiId = activeApiId
                 if (apiId <= 0 || apiHash.isNullOrBlank()) {
                     _authState.value = TelegramStorageAuth.Failed("Telegram API credentials are missing.")
@@ -239,8 +237,6 @@ class TelegramStorageService(
             else -> Log.d(TAG, "TDLib auth state: ${state::class.java.simpleName}")
         }
     }
-
-    private suspend fun scopeHash(): String? = settings.telegramApiHash()
 
     suspend fun submitPhoneNumber(phoneNumber: String) {
         val clean = phoneNumber.trim()
@@ -476,7 +472,7 @@ class TelegramStorageService(
         var current = started
         val deadline = System.currentTimeMillis() + DOWNLOAD_TIMEOUT_MS
         while (current.local?.isDownloadingCompleted != true) {
-            if (System.currentTimeMillis() > deadline) throw TimeoutCancellationException("Telegram file download timed out.")
+            if (System.currentTimeMillis() > deadline) throw IllegalStateException("Telegram file download timed out.")
             if (current.local?.isDownloadingActive == false && current.local?.canBeDownloaded == false) {
                 throw IllegalStateException("Telegram cannot download this file in the current session.")
             }
