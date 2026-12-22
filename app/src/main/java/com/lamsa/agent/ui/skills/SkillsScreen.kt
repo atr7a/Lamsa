@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.ByteArrayOutputStream
 
 private data class SkillEntry(
     val icon: ImageVector,
@@ -144,8 +145,20 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                             }
                         } else {
                             val input = resolver.openInputStream(uri) ?: error("Could not open the selected SKILL.md.")
-                            val bytes = input.use { it.readNBytes(256 * 1024 + 1) }
-                            require(bytes.size <= 256 * 1024) { "SKILL.md exceeds the 256 KiB import limit." }
+                            val bytes = ByteArrayOutputStream(4096).use { output ->
+                                input.use { source ->
+                                    val buffer = ByteArray(8 * 1024)
+                                    var total = 0
+                                    while (true) {
+                                        val read = source.read(buffer)
+                                        if (read < 0) break
+                                        total += read
+                                        require(total <= 256 * 1024) { "SKILL.md exceeds the 256 KiB import limit." }
+                                        output.write(buffer, 0, read)
+                                    }
+                                }
+                                output.toByteArray()
+                            }
                             val raw = String(bytes, Charsets.UTF_8)
                             installSkillIntoUnifiedVault(raw).let { result ->
                                 GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir)
