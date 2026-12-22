@@ -89,12 +89,14 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
     }
 
     private suspend fun applyRestoredBundle(bundle: LamsaBackupBundle, apiKeyVault: PortableApiKeyVault?, sourceLabel: String): RestoreOutcome {
+        val settingsApplied = AppGraph.settings.restorePortableSettings(bundle.settings)
         val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
         apiKeyVault?.let { applyApiKeyVault(it) }
         val conversations = restoreConversations(bundle.conversationsJson)
         val skillsComplete = applied == bundle.skills.size
         val complete = skillsComplete && conversations.ok
         val parts = buildList {
+            add("$settingsApplied preference(s) restored (device permissions and security gates unchanged)")
             add("$applied/${bundle.skills.size} skill files written")
             add(conversations.message)
             if (apiKeyVault != null) add("provider keys restored")
@@ -166,6 +168,7 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
             }
         }.getOrDefault(emptyList())
         return LamsaBackupBundle(
+            settings = AppGraph.settings.exportPortableSettings(),
             skills = skillsSnapshot(skillRoot(appFilesRoot)),
             conversationsJson = ConversationBackup.encode(conversations),
         )
@@ -224,14 +227,19 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         val settings = AppGraph.settings
         val keys = mapOf(
             "compatible" to settings.providerKey(AuthMode.COMPATIBLE).first(),
-            "openai" to settings.providerKey(AuthMode.API_KEY).first(),
+            "api_key" to settings.providerKey(AuthMode.API_KEY).first(),
             "claude" to settings.providerKey(AuthMode.CLAUDE).first(),
             "gemini" to settings.providerKey(AuthMode.GEMINI).first(),
+            "grok" to settings.providerKey(AuthMode.GROK).first(),
         ).filterValues { it.isNotBlank() }
-        if (keys.isEmpty()) return null
+        val profileKeys = settings.modelProfiles.first().mapNotNull { profile ->
+            settings.modelProfileKey(profile.id).takeIf { it.isNotBlank() }?.let { profile.id to it }
+        }.toMap()
+        if (keys.isEmpty() && profileKeys.isEmpty()) return null
         return PortableApiKeyVault(
             providerKeys = keys,
             customEndpoints = mapOf("compatible" to settings.compatibleBaseUrl.first()).filterValues { it.isNotBlank() },
+            modelProfileKeys = profileKeys,
         )
     }
 
@@ -246,8 +254,14 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
     private suspend fun applyApiKeyVault(vault: PortableApiKeyVault) {
         val settings = AppGraph.settings
         vault.providerKeys.forEach { (mode, key) ->
-            val auth = runCatching { AuthMode.valueOf(mode.uppercase()) }.getOrNull() ?: return@forEach
+            val auth = when (mode.lowercase()) {
+                "openai" -> AuthMode.API_KEY // Older Lamsa backup label.
+                else -> runCatching { AuthMode.valueOf(mode.uppercase()) }.getOrNull()
+            } ?: return@forEach
             settings.setProviderKey(auth, key)
+        }
+        vault.modelProfileKeys.forEach { (profileId, key) ->
+            com.lamsa.agent.models.ModelProfiles.secretSlot(profileId)?.let { settings.writeSecret(it, key) }
         }
         vault.customEndpoints["compatible"]?.takeIf { it.isNotBlank() }?.let { settings.setCompatibleBaseUrl(it) }
     }
@@ -258,7 +272,7 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
 
         /** What this build's backup actually contains; the UI quotes it verbatim. */
         fun snapshotContents(): String =
-            "installed skills · conversations with their messages · provider API keys (PIN-sealed AES-256-GCM)"
+            "portable preferences · conversations and metadata · skills · provider and model-profile keys · attachment manifests (AES-256-GCM)"
 
         /** Skills live in the same vault root the installer uses. */
         fun skillRoot(appFilesRoot: File): File = GitHubSkillSourceRegistry.vaultDir(appFilesRoot)

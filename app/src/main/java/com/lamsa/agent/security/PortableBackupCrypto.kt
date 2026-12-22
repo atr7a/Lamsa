@@ -49,6 +49,8 @@ data class PortableApiKeyVault(
     val savedAtMs: Long = System.currentTimeMillis(),
     val providerKeys: Map<String, String> = emptyMap(),
     val customEndpoints: Map<String, String> = emptyMap(),
+    /** Per-model API keys remain separate from portable preferences and share this encrypted envelope. */
+    val modelProfileKeys: Map<String, String> = emptyMap(),
 )
 
 /**
