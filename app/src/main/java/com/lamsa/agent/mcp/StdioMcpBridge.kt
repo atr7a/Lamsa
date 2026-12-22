@@ -331,7 +331,18 @@ class LocalMcpHttpBridge(
                                         put("name", t.name)
                                         put("description", t.description)
                                         put("inputSchema", t.inputSchema)
-                                    }
+                                        t.readOnly?.let { putJsonObject("annotations") { put("readOnlyHint", it) } }
+                                        t.destructive?.let { destructive ->
+                                            if (t.readOnly == null) {
+                                                putJsonObject("annotations") { put("destructiveHint", destructive) }
+                                            } else {
+                                                // Both MCP hints belong in one annotations object.
+                                                putJsonObject("annotations") {
+                                                    put("readOnlyHint", t.readOnly)
+                                                    put("destructiveHint", destructive)
+                                                }
+                                            }
+                                        }
                                 }),
                             )
                         },
