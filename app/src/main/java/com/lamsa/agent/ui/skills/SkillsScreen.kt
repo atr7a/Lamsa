@@ -108,16 +108,43 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     }
 
     fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
-        val installed = installer.installMarkdown(rawMarkdown)
+        // Validate all metadata and the safety gate before touching either storage location.
+        val preview = installer.validateAndPreview(rawMarkdown)
+        val vaultSlug = GitHubSkillSourceRegistry.sanitizeSlug(preview.skill.name)
+        val vaultFile = File(
+            File(GitHubSkillSourceRegistry.vaultDir(context.filesDir), vaultSlug),
+            "SKILL.md",
+        )
+        val previousVault = vaultFile.takeIf { it.isFile }?.readText(Charsets.UTF_8)
+
+        // The unified vault is the runtime catalogue's source of truth. Keep its previous
+        // contents so a failure in the primary install cannot leave two disagreeing versions.
         GitHubSkillSourceRegistry.createCustomSkill(
-            slug = installed.skill.name,
-            title = installed.skill.name,
-            description = installed.skill.description,
-            instructions = installed.skill.instructions,
+            slug = vaultSlug,
+            title = preview.skill.name,
+            description = preview.skill.description,
+            instructions = preview.skill.instructions,
             appFilesRoot = context.filesDir,
             sourceRepo = "local-import",
         )
-        return installed
+        return try {
+            installer.installMarkdown(rawMarkdown)
+        } catch (failure: Exception) {
+            runCatching {
+                if (previousVault != null) {
+                    val parent = vaultFile.parentFile ?: error("Missing skill vault directory")
+                    val rollback = File(parent, ".SKILL.md.rollback")
+                    rollback.writeText(previousVault, Charsets.UTF_8)
+                    if (!rollback.renameTo(vaultFile)) {
+                        rollback.copyTo(vaultFile, overwrite = true)
+                        rollback.delete()
+                    }
+                } else {
+                    GitHubSkillSourceRegistry.deleteSkill(vaultSlug, context.filesDir)
+                }
+            }
+            throw failure
+        }
     }
 
     LaunchedEffect(Unit) {

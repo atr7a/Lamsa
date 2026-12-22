@@ -88,6 +88,7 @@ fun DrawerContent(
     onDelete: (Long) -> Unit,
     onSettings: () -> Unit,
     onSkills: () -> Unit = {},
+    onConnectors: (() -> Unit)? = null,
     theme: ThemeMode = ThemeMode.SYSTEM,
     onSetTheme: (ThemeMode) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -368,6 +369,27 @@ fun DrawerContent(
             ) {
                 Text(tr("Routines", "الروتينات"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                 Text("$routinesOn", fontSize = 13.sp, color = c.textSub, style = com.lamsa.agent.ui.theme.MonoStyle)
+            }
+        }
+
+        if (onConnectors != null) {
+            val tool = RoundedCornerShape(14.dp)
+            Row(
+                Modifier
+                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(tool)
+                    .background(c.surface)
+                    .border(1.dp, c.line, tool)
+                    .clickable(role = Role.Button, onClick = onConnectors)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(PuIcons.Link, null, tint = c.accentText, modifier = Modifier.size(17.dp))
+                Text(tr("Connections & MCP", "الموصلات وMCP"), Modifier.weight(1f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(15.dp))
             }
         }
 

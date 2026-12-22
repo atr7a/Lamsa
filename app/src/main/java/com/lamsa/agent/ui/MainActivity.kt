@@ -474,6 +474,7 @@ private fun AppRoot(
     var memoryFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     // Where the digest was opened from (settings or the home tile); back returns there.
     var digestFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
+    var connectorsFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     fun openDigest(from: Screen) {
         digestFrom = from
         screen = Screen.DIGEST
@@ -651,7 +652,7 @@ private fun AppRoot(
     BackHandler(enabled = screen == Screen.SETTINGS) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.USAGE) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.MEMORY) { screen = memoryFrom }
-    BackHandler(enabled = screen == Screen.CONNECTORS) { screen = Screen.SETTINGS }
+    BackHandler(enabled = screen == Screen.CONNECTORS) { screen = connectorsFrom }
     BackHandler(enabled = screen == Screen.DIGEST) { screen = digestFrom }
     BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.NUDGES) { screen = Screen.SETTINGS }
@@ -720,7 +721,10 @@ private fun AppRoot(
                 layout = layout,
                 paneState = chatPaneState,
                 onOpenDigest = { openDigest(Screen.CHAT) },
-                onOpenConnectors = { screen = Screen.CONNECTORS },
+                onOpenConnectors = {
+                    connectorsFrom = Screen.SETTINGS
+                    screen = Screen.CONNECTORS
+                },
                 onOpenProjectSheet = {
                     editingProject = null
                     showNewProject = true
@@ -829,6 +833,11 @@ private fun AppRoot(
                 },
                 onSkills = {
                     screen = Screen.SKILLS
+                    scope.launch { drawerState.close() }
+                },
+                onConnectors = {
+                    connectorsFrom = Screen.CHAT
+                    screen = Screen.CONNECTORS
                     scope.launch { drawerState.close() }
                 },
                 modifier = modifier,
@@ -957,7 +966,7 @@ private fun AppRoot(
                 ConnectorsScreen(
                     connectors = AppGraph.connectors,
                     resumeTick = resumeTick,
-                    onBack = { screen = Screen.SETTINGS },
+                    onBack = { screen = connectorsFrom },
                     modifier = Modifier.widthIn(max = 640.dp),
                 )
             }

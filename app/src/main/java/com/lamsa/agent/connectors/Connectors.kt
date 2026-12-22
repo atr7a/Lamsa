@@ -206,14 +206,15 @@ class Connectors(
         if (tools.isEmpty()) {
             return McpVerification(McpVerificationState.FAILED, 0, null, tr("No tools were discovered", "لم يُكتشف أي أداة"))
         }
+        // Discovery metadata is not permission to execute. Only probe a tool whose server
+        // explicitly declares readOnlyHint=true and whose local risk classifier agrees.
         val probe = tools.firstOrNull { it.tool.readOnly == true && it.risk == null }
-            ?: tools.firstOrNull { it.risk == null }
         if (probe == null) {
             return McpVerification(
                 McpVerificationState.DISCOVERED_ONLY,
                 tools.size,
                 null,
-                tr("Every discovered tool can change data, so no automatic test call was made", "كل الأدوات المكتشفة تعدّل البيانات، لذا لم تُجرَ مكالمة اختبار تلقائية"),
+                tr("No tool explicitly declares read-only behavior; discovery was completed without executing a tool", "لم تعلن أي أداة صراحةً أنها للقراءة فقط؛ اكتمل الاكتشاف دون تنفيذ أي أداة"),
             )
         }
         return try {

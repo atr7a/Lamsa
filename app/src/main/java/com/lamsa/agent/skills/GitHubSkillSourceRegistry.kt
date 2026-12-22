@@ -6,6 +6,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 
 data class GitHubSkillSource(
@@ -491,7 +494,7 @@ object GitHubSkillSourceRegistry {
         val safeSlug = sanitizeSlug(slug)
         val dir = File(vaultDir(appFilesRoot), safeSlug).apply { mkdirs() }
         val file = File(dir, "SKILL.md")
-        file.writeText(rawMarkdown, StandardCharsets.UTF_8)
+        writeUtf8Atomically(file, rawMarkdown)
         return parseSkillFile(safeSlug, file)
     }
 
@@ -708,5 +711,22 @@ object GitHubSkillSourceRegistry {
         val all = curated + generated
         require(all.size >= 100) { "Expected at least 100 skill sources, got ${all.size}" }
         return all
+    }
+}
+
+/** Writes beside the destination then swaps it in, so readers never see a truncated SKILL.md. */
+private fun writeUtf8Atomically(target: File, content: String) {
+    val parent = target.parentFile ?: error("Skill destination has no parent directory.")
+    if (!parent.isDirectory && !parent.mkdirs()) error("Could not create skill directory: ${parent.path}")
+    val temp = File(parent, ".${target.name}.${java.util.UUID.randomUUID()}.tmp")
+    try {
+        temp.writeText(content, StandardCharsets.UTF_8)
+        try {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        if (temp.exists()) temp.delete()
     }
 }
