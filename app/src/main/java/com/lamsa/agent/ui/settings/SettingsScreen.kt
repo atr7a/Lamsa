@@ -475,6 +475,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
 
             SettingsPage.APPEARANCE ->             Column(
