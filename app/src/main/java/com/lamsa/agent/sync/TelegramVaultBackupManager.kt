@@ -55,7 +55,7 @@ class TelegramVaultBackupManager(
                     source = named,
                     remoteName = remoteName,
                     mimeType = ENCRYPTED_MIME,
-                    caption = APP_ATTACHMENT_CAPTION,
+                    caption = "$APP_ATTACHMENT_CAPTION · generation $backupId",
                 )
             } finally {
                 encrypted.delete()

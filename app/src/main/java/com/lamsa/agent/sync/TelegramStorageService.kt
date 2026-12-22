@@ -396,6 +396,13 @@ class TelegramStorageService(
         return results.messages.mapNotNull(::fileEntry).sortedByDescending { it.dateSeconds }
     }
 
+    suspend fun fileByMessageId(messageId: Long): TelegramStorageFile? {
+        val channel = selectedStorageChannel()
+            ?: throw IllegalStateException("Select a private Telegram Vault channel first.")
+        val message = request<TdApi.Message>(TdApi.GetMessage(channel.chatId, messageId))
+        return fileEntry(message)
+    }
+
     private fun fileEntry(message: TdApi.Message): TelegramStorageFile? {
         val body = message.content as? TdApi.MessageDocument ?: return null
         val document = body.document
@@ -660,7 +667,7 @@ class TelegramStorageService(
         const val DEFAULT_CHANNEL_TITLE = "Lamsa Vault"
         const val LEGACY_APP_BACKUP_FILE_NAME = "lamsa-app-backup.enc"
         const val APP_BACKUP_FILE_PREFIX = "lamsa-app-backup-"
-        const val APP_BACKUP_SEARCH_PREFIX = "lamsa-app-backup"
+        const val APP_BACKUP_SEARCH_PREFIX = "LAMSA_APP_BACKUP_V1"
         const val APP_BACKUP_CAPTION = "LAMSA_APP_BACKUP_V1 · encrypted AES-256-GCM"
         private const val TAG = "TelegramStorage"
         private const val CHANNEL_MARKER = "#lamsa-vault"

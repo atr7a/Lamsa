@@ -164,7 +164,6 @@ class TelegramVaultToolModule(
         service.awaitAuthorized()
         val query = args["query"]?.jsonPrimitive?.contentOrNull
         val limit = args["limit"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.coerceIn(1, 100) ?: 50
-        val passphrase = AppGraphSettings.passphrase(context)
         val files = service.listFiles(query = query, limit = 100)
             .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
             .map { entry -> entry to displayName(entry) }
@@ -238,15 +237,19 @@ class TelegramVaultToolModule(
         if (messageId == null && requestedName == null) {
             return "ERROR: Provide message_id or name. Call telegram_list_files to search the cloud vault."
         }
-        val candidates = service.listFiles(query = requestedName, limit = 100)
-            .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
         val entry = if (messageId != null) {
-            candidates.firstOrNull { it.messageId == messageId }
-                ?: service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
+            service.fileByMessageId(messageId)
         } else {
-            candidates.firstOrNull { displayName(it).equals(requestedName, ignoreCase = true) }
-                ?: candidates.firstOrNull { displayName(it).contains(requestedName!!, ignoreCase = true) }
+            service.listFiles(query = requestedName, limit = 100)
+                .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
+                .firstOrNull { displayName(it).equals(requestedName, ignoreCase = true) }
+                ?: service.listFiles(query = requestedName, limit = 100)
+                    .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
+                    .firstOrNull { displayName(it).contains(requestedName!!, ignoreCase = true) }
         } ?: return "ERROR: No matching document was found in the selected Telegram Vault channel."
+        if (entry.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX)) {
+            return "BLOCKED: This file is an internal Lamsa backup component. Restore the full app snapshot instead."
+        }
 
         val passphrase = AppGraphSettings.passphrase(context)
         val legacyMetadata = decodeMetadata(entry, passphrase)
@@ -293,7 +296,7 @@ class TelegramVaultToolModule(
         service.awaitAuthorized()
         val messageId = args["message_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
             ?: return "ERROR: message_id is required; search with telegram_list_files first."
-        val entry = service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
+        val entry = service.fileByMessageId(messageId)
             ?: return "ERROR: No document with message_id=$messageId was found in the selected Telegram Vault channel."
         if (entry.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) ||
             entry.fileName.startsWith(TelegramStorageService.APP_BACKUP_FILE_PREFIX) ||

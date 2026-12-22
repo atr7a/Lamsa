@@ -120,7 +120,7 @@ fun TelegramVaultSection(resumeTick: Int) {
     suspend fun refresh() {
         if (auth == TelegramStorageAuth.Ready) {
             channels = service.listOwnedPrivateChannels()
-            files = runCatching { service.listFiles(limit = 30) }.getOrDefault(emptyList())
+            files = runCatching { service.listFiles(limit = 50).filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }.take(30) }.getOrDefault(emptyList())
             accountName = runCatching { service.currentAccount().displayName }.getOrDefault("")
         }
         apiHashConfigured = !settings.telegramApiHash().isNullOrBlank()
@@ -504,7 +504,7 @@ fun TelegramVaultSection(resumeTick: Int) {
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Recent cloud files", "أحدث الملفات السحابية"), Modifier.weight(1f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                            TextButton(onClick = { runBusy { files = service.listFiles(limit = 30); tr("File list refreshed.", "تم تحديث قائمة الملفات.") } }, enabled = !busy) {
+                            TextButton(onClick = { runBusy { files = service.listFiles(limit = 50).filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }.take(30); tr("File list refreshed.", "تم تحديث قائمة الملفات.") } }, enabled = !busy) {
                                 Text(tr("Refresh", "تحديث"), fontSize = 11.sp)
                             }
                         }
