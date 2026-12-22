@@ -1853,7 +1853,7 @@ private fun SettingsHub(
                     Text(tr("Account and runtime overview", "ملخص الحساب والنموذج الحالي"), fontSize = 11.5.sp, color = pu.textSub)
                 }
             }
-            DividerLine()
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pu.line))
             OverviewValueRow(tr("Account", "الحساب"), accountLine)
             OverviewValueRow(tr("Active model", "النموذج النشط"), modelLine)
             if (connectorsLine.isNotBlank()) OverviewValueRow(tr("Connections", "الاتصالات"), connectorsLine)
