@@ -436,6 +436,37 @@ class TelegramStorageService(
         return TelegramStorageReceipt(channel.chatId, final.id, remoteName, entry.sizeBytes, final.date)
     }
 
+    /** Creates a new file or replaces the same named vault object; used by idempotent app attachment backups. */
+    suspend fun upsertFile(
+        source: File,
+        remoteName: String,
+        mimeType: String,
+        caption: String,
+    ): TelegramStorageReceipt {
+        awaitAuthorized()
+        require(source.isFile && source.canRead()) { "The selected local file is not readable." }
+        val channel = selectedStorageChannel()
+            ?: throw IllegalStateException("Select or create a private Lamsa Vault channel in Settings first.")
+        val existing = listFiles(remoteName, 100).firstOrNull { it.fileName == remoteName }
+        if (existing == null) return uploadFile(source, remoteName, mimeType, caption)
+        val edited = request<TdApi.Message>(
+            TdApi.EditMessageMedia(
+                channel.chatId,
+                existing.messageId,
+                null,
+                TdApi.InputMessageDocument(
+                    TdApi.InputFileLocal(source.absolutePath),
+                    null,
+                    true,
+                    TdApi.FormattedText(caption.take(MAX_CAPTION_CHARS), emptyArray()),
+                ),
+            ),
+        )
+        val entry = fileEntry(edited)
+            ?: throw IllegalStateException("Telegram did not return the updated document.")
+        return TelegramStorageReceipt(channel.chatId, edited.id, remoteName, entry.sizeBytes, edited.date)
+    }
+
     suspend fun saveEncryptedAppBackup(payload: ByteArray): TelegramStorageReceipt = withContext(Dispatchers.IO) {
         val temp = File(appContext.cacheDir, "lamsa-app-backup.enc")
         try {
