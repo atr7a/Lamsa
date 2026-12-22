@@ -83,14 +83,6 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         return restoreEncryptedSnapshot(bytes, passphrase, "Google Drive (${file.modifiedTime})")
     }
 
-    /** Shared encrypted snapshot used by Google Drive and Telegram Vault. */
-    suspend fun buildEncryptedSnapshot(passphrase: String): ByteArray {
-        val bundle = buildSnapshot()
-        val vault = currentApiKeyVault()
-        val encrypted = auto.buildEncryptedPayload(bundle, passphrase, vault)
-        return encrypted.toByteArray(Charsets.UTF_8)
-    }
-
     /** Decrypt and validate before applying any local data. Partial restore is reported as partial. */
     suspend fun restoreEncryptedSnapshot(payload: ByteArray, passphrase: String, sourceLabel: String): RestoreOutcome {
         val decrypted = auto.decryptPayload(String(payload, Charsets.UTF_8), passphrase)

@@ -53,6 +53,7 @@ import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.security.PortableBackupCrypto
 import com.lamsa.agent.sync.DriveSyncCenter
+import com.lamsa.agent.sync.TelegramVaultBackupManager
 import com.lamsa.agent.sync.TelegramStorageAuth
 import com.lamsa.agent.sync.TelegramStorageChannel
 import com.lamsa.agent.sync.TelegramStorageFile

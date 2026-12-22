@@ -387,7 +387,7 @@ fun DrawerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(PuIcons.Link, null, tint = c.accentText, modifier = Modifier.size(17.dp))
+                Icon(PuIcons.Folder, null, tint = c.accentText, modifier = Modifier.size(17.dp))
                 Text(tr("Connections & MCP", "الموصلات وMCP"), Modifier.weight(1f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                 Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(15.dp))
             }

@@ -10,7 +10,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -210,17 +209,6 @@ class TelegramStorageService(
                     }
                 }
             }
-            is TdApi.AuthorizationStateWaitEncryptionKey -> {
-                val active = client ?: run { dbKey.fill(0); return }
-                active.send(TdApi.CheckDatabaseEncryptionKey(dbKey)) { result ->
-                    try {
-                        if (result is TdApi.Error) _authState.value = TelegramStorageAuth.Failed(result.message)
-                        else parametersReady = true
-                    } finally {
-                        dbKey.fill(0)
-                    }
-                }
-            }
             is TdApi.AuthorizationStateWaitPhoneNumber ->
                 _authState.value = TelegramStorageAuth.WaitingForPhone
             is TdApi.AuthorizationStateWaitCode ->
@@ -381,7 +369,7 @@ class TelegramStorageService(
         val channel = selectedStorageChannel()
             ?: throw IllegalStateException("Select or create a private Lamsa Vault channel in Settings first.")
         val q = query?.trim().orEmpty()
-        val results = request<TdApi.Messages>(
+        val results = request<TdApi.FoundChatMessages>(
             TdApi.SearchChatMessages(
                 channel.chatId,
                 null,

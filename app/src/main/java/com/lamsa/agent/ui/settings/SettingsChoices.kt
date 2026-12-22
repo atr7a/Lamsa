@@ -85,6 +85,8 @@ fun extendedCapabilityTitle(cap: ExtendedCapability): String = when (cap) {
     ExtendedCapability.DOCUMENT_FORMATS -> tr("Universal Documents (PDF/DOCX/XLSX)", "المستندات الشاملة (PDF/DOCX/XLSX)")
     ExtendedCapability.AUTO_SYNC -> tr("Encrypted Auto-Sync", "المزامنة المشفرة التلقائية")
     ExtendedCapability.NETWORK_VPN -> tr("DNS VPN (Network)", "شبكة VPN لنظام أسماء النطاقات (الشبكة)")
+    ExtendedCapability.TELEGRAM_STORAGE -> tr("Telegram Vault", "خزنة Telegram")
+    ExtendedCapability.TELEGRAM_AUTO_SYNC -> tr("Telegram automatic backup", "النسخ التلقائي إلى Telegram")
 }
 
 fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) {

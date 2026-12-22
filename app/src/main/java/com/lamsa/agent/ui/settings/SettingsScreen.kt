@@ -1952,7 +1952,6 @@ private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
 }
 
 @Composable
-@Composable
 private fun OverviewValueRow(label: String, value: String) {
     Row(
         Modifier.fillMaxWidth(),
