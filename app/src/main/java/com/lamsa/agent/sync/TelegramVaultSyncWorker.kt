@@ -26,8 +26,7 @@ class TelegramVaultSyncWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        if (!::AppGraph.isInitialized) return Result.retry()
-        val settings = AppGraph.settings
+        val settings = runCatching { AppGraph.settings }.getOrNull() ?: return Result.retry()
         if (!settings.telegramAutoSyncEnabled.first()) return Result.success()
 
         val wifiOnly = settings.telegramSyncWifiOnly.first()
@@ -82,7 +81,7 @@ class TelegramVaultSyncWorker(
 
         fun schedule(context: Context, periodHours: Int, wifiOnly: Boolean) {
             val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                 .build()
             val request = PeriodicWorkRequestBuilder<TelegramVaultSyncWorker>(
                 periodHours.coerceIn(1, 168).toLong(),

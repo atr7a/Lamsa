@@ -409,6 +409,8 @@ class SettingsStore internal constructor(
     val telegramSyncWifiOnly: Flow<Boolean> = store.data.map { it[TELEGRAM_WIFI_ONLY] ?: false }
     val telegramFileEncryptionEnabled: Flow<Boolean> = store.data.map { it[TELEGRAM_FILE_ENCRYPTION] ?: true }
     val telegramSyncPeriodHours: Flow<Int> = store.data.map { (it[TELEGRAM_SYNC_PERIOD] ?: 24).coerceIn(1, 168) }
+    val telegramLastSyncAtMs: Flow<Long> = store.data.map { it[TELEGRAM_LAST_SYNC_AT] ?: 0L }
+    val telegramLastSyncStatus: Flow<String> = store.data.map { it[TELEGRAM_LAST_SYNC_STATUS] ?: "Never synced" }
 
     suspend fun setTelegramApiId(value: Int) {
         store.edit { if (value > 0) it[TELEGRAM_API_ID] = value else it.remove(TELEGRAM_API_ID) }
@@ -427,6 +429,12 @@ class SettingsStore internal constructor(
     }
     suspend fun setTelegramSyncPeriodHours(value: Int) {
         store.edit { it[TELEGRAM_SYNC_PERIOD] = value.coerceIn(1, 168) }
+    }
+    suspend fun setTelegramLastSyncAtMs(value: Long) {
+        store.edit { it[TELEGRAM_LAST_SYNC_AT] = value.coerceAtLeast(0L) }
+    }
+    suspend fun setTelegramLastSyncStatus(value: String) {
+        store.edit { it[TELEGRAM_LAST_SYNC_STATUS] = value.take(400) }
     }
     suspend fun telegramApiHash(): String? = readSecret(KEY_TELEGRAM_API_HASH)
     suspend fun telegramDatabaseKey(): String? = readSecret(KEY_TELEGRAM_DATABASE_KEY)
@@ -813,6 +821,8 @@ class SettingsStore internal constructor(
         private val TELEGRAM_WIFI_ONLY = booleanPreferencesKey("telegram_wifi_only")
         private val TELEGRAM_FILE_ENCRYPTION = booleanPreferencesKey("telegram_file_encryption")
         private val TELEGRAM_SYNC_PERIOD = intPreferencesKey("telegram_sync_period_hours")
+        private val TELEGRAM_LAST_SYNC_AT = longPreferencesKey("telegram_last_sync_at_ms")
+        private val TELEGRAM_LAST_SYNC_STATUS = stringPreferencesKey("telegram_last_sync_status")
         private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =

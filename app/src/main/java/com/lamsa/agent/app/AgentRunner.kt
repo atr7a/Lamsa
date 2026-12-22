@@ -664,20 +664,29 @@ class AgentRunner(
                 accessTokenProvider = { AppGraph.connectors.google.accessToken() },
                 gate = capabilityGate,
             )
-            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules + driveModule)
+            val runGate = RoutingUserGate(overlay.gate, chatGate) { overlay.active }.let { gate ->
+                // Nobody may be watching a routine: say a question is waiting, and give up after a while.
+                if (source != Source.ROUTINE) {
+                    gate
+                } else {
+                    TimedUserGate(gate, TimedUserGate.ROUTINE_TIMEOUT_MS)
+                }
+            }
+            val telegramModule = com.lamsa.agent.sync.TelegramVaultToolModule(
+                service = AppGraph.telegramStorage,
+                backupCenter = com.lamsa.agent.sync.DriveSyncCenter(context.filesDir, capabilityGate),
+                appContext = context,
+                capabilityGate = capabilityGate,
+                confirm = runGate,
+            )
+            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(
+                sovereignModules + driveModule + telegramModule,
+            )
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
                     LiveDeviceController,
-                    RoutingUserGate(overlay.gate, chatGate) { overlay.active }.let { gate ->
-                        // Nobody may be watching a routine: say a question is waiting, and give up after a while.
-                        if (source != Source.ROUTINE) {
-                            gate
-                        } else {
-                            // The waiting card is announced by announceCards (with Approve / Deny where allowed).
-                            TimedUserGate(gate, TimedUserGate.ROUTINE_TIMEOUT_MS)
-                        }
-                    },
+                    runGate,
                     if (Environment.isExternalStorageManager()) {
                         FileTools(Environment.getExternalStorageDirectory(), AndroidExifReader())
                     } else {
@@ -701,7 +710,7 @@ class AgentRunner(
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
                     capabilityEnforcer = capabilityEnforcer,
-                    extraModules = sovereignModules + driveModule,
+                    extraModules = sovereignModules + driveModule + telegramModule,
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
                     agentMode = { AppGraph.agentMode.value },
