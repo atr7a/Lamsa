@@ -195,14 +195,20 @@ object AppGraph {
                 settings.telegramAutoSyncEnabled,
                 settings.telegramSyncWifiOnly,
                 settings.telegramSyncPeriodHours,
-            ) { enabled, wifiOnly, hours -> Triple(enabled, wifiOnly, hours) }
-                .collectLatest { (enabled, wifiOnly, hours) ->
-                    if (enabled) {
-                        com.lamsa.agent.sync.TelegramVaultScheduler.schedule(app, hours, wifiOnly)
-                    } else {
-                        com.lamsa.agent.sync.TelegramVaultScheduler.cancel(app)
-                    }
+                settings.enabledExtendedCapabilities,
+            ) { enabled, wifiOnly, hours, capabilities ->
+                Triple(
+                    enabled && com.lamsa.agent.policy.ExtendedCapability.TELEGRAM_AUTO_SYNC in capabilities,
+                    wifiOnly,
+                    hours,
+                )
+            }.collectLatest { (enabled, wifiOnly, hours) ->
+                if (enabled) {
+                    com.lamsa.agent.sync.TelegramVaultScheduler.schedule(app, hours, wifiOnly)
+                } else {
+                    com.lamsa.agent.sync.TelegramVaultScheduler.cancel(app)
                 }
+            }
         }
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()
