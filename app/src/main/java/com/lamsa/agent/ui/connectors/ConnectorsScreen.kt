@@ -168,6 +168,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     var googleDialog by remember { mutableStateOf(false) }
     var serverDialog by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf("") }
+    var connectorQuery by remember { mutableStateOf("") }
+    val normalizedConnectorQuery = connectorQuery.trim().lowercase()
+    fun matchesConnector(vararg values: String?): Boolean =
+        normalizedConnectorQuery.isBlank() || values.filterNotNull().any { it.lowercase().contains(normalizedConnectorQuery) }
 
     fun describe(e: Exception): String = when {
         e is McpException && e.status == 401 -> tr("Sign-in needed")
@@ -259,7 +263,42 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 color = c.textSub,
             )
 
-            SectionLabel(tr("On your phone", "على هاتفك"))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(c.surface)
+                    .border(1.dp, c.line, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                androidx.compose.material3.Icon(PuIcons.Search, contentDescription = null, tint = c.textSub, modifier = Modifier.size(17.dp))
+                BasicTextField(
+                    value = connectorQuery,
+                    onValueChange = { connectorQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 13.5.sp, color = c.text),
+                    cursorBrush = SolidColor(c.accent),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (connectorQuery.isEmpty()) Text(tr("Search connectors, services and MCP tools…", "ابحث عن الموصلات والخدمات وأدوات MCP…"), fontSize = 12.5.sp, color = c.textSub)
+                        inner()
+                    },
+                )
+                if (connectorQuery.isNotBlank()) {
+                    Text(
+                        tr("Clear", "مسح"),
+                        Modifier.clickable(role = Role.Button) { connectorQuery = "" }.padding(4.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.accentText,
+                    )
+                }
+            }
+
+            if (matchesConnector("phone", "permissions", "accessibility", "الهاتف", "الأذونات", "إمكانية الوصول")) SectionLabel(tr("On your phone", "على هاتفك"))
+            if (matchesConnector("phone", "permissions", "accessibility", "الهاتف", "الأذونات", "إمكانية الوصول")) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 sources.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -267,10 +306,11 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     }
                 }
             }
+            }
 
-            SectionLabel(tr("Accounts", "الحسابات"), top = 8)
-            Card {
-                AccountRow(
+            if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) SectionLabel(tr("Accounts", "الحسابات"), top = 8)
+            if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) Card {
+                if (matchesConnector("google", "drive", "حسابات", "جوجل", "درايف")) AccountRow(
                     letter = "G",
                     brandKey = "google",
                     title = "Google",
@@ -279,7 +319,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     primary = google?.connected != true,
                     first = true,
                 ) { googleDialog = true }
-                for (preset in McpPreset.entries) {
+                for (preset in McpPreset.entries.filter { matchesConnector(it.title, it.subtitle, it.key, "mcp", "موصل") }) {
                     val server = servers.firstOrNull { it.preset == preset.key }
                     val presetUrl = preset.url
                     AccountRow(
@@ -311,11 +351,14 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
 
             // Real Google Drive, once the Google account session is live: the small encrypted app
             // backup and an honest browser over the user's ordinary Drive files.
-            GoogleDriveSection(connected = google?.connected == true)
+            if (matchesConnector("google", "drive", "backup", "sync", "جوجل", "درايف", "نسخ احتياطي", "مزامنة")) GoogleDriveSection(connected = google?.connected == true)
 
-            val nativeTools = MassiveMcpCatalog.entries.filter { it.transport == McpTransportKind.LOCAL_KOTLIN }
-            SectionLabel(tr("Built into Lamsa", "مدمجة داخل لمسة"), top = 8)
-            Card {
+            val nativeTools = MassiveMcpCatalog.entries.filter {
+                it.transport == McpTransportKind.LOCAL_KOTLIN &&
+                    matchesConnector(it.name, it.description, it.id, "built in", "مدمجة")
+            }
+            if (nativeTools.isNotEmpty()) SectionLabel(tr("Built into Lamsa", "مدمجة داخل لمسة"), top = 8)
+            if (nativeTools.isNotEmpty()) Card {
                 nativeTools.forEachIndexed { i, entry ->
                     AccountRow(
                         letter = entry.icon,
@@ -342,10 +385,9 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                         else -> 4
                     }
                 })
-            val mcpCatalog = if (selectedMcpFilter == null) {
-                mcpCatalogAll
-            } else {
-                mcpCatalogAll.filter { it.category == selectedMcpFilter }
+            val mcpCatalog = mcpCatalogAll.filter { entry ->
+                (selectedMcpFilter == null || entry.category == selectedMcpFilter) &&
+                    matchesConnector(entry.name, entry.description, entry.id, entry.sourceRepository, entry.endpointUrl)
             }
             val filterOptions = listOf(
                 null to tr("All", "الكل"),
@@ -429,8 +471,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
-            val custom = servers.filter { it.preset == null }
+            if (matchesConnector("add your own", "custom server", "إضافة خادم", "mcp")) SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
+            val custom = servers.filter { it.preset == null && matchesConnector(it.name, it.url, it.id) }
             if (custom.isNotEmpty()) {
                 Card {
                     custom.forEachIndexed { i, s ->

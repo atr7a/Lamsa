@@ -89,6 +89,8 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     var urlInput by remember { mutableStateOf("") }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var previewSkill by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var skillQuery by remember { mutableStateOf("") }
+    var skillScope by remember { mutableStateOf("all") }
 
     fun refreshSkills() {
         customSkills = installer.listInstalled()
@@ -275,6 +277,44 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             lineHeight = 19.sp,
         )
 
+        OutlinedTextField(
+            value = skillQuery,
+            onValueChange = { skillQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(PuIcons.Search, contentDescription = null, tint = LamsaNeonColors.NeonLavender) },
+            placeholder = { Text(if (ar) "ابحث عن مهارة أو أداة أو مجال" else "Search skills, tools or domains") },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = LamsaNeonColors.TextPrimary,
+                unfocusedTextColor = LamsaNeonColors.TextPrimary,
+                focusedBorderColor = LamsaNeonColors.NeonLavender,
+                unfocusedBorderColor = LamsaNeonColors.GlassBorder,
+                cursorColor = LamsaNeonColors.NeonLavender,
+            ),
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "all" to if (ar) "الكل" else "All",
+                "installed" to if (ar) "المثبتة" else "Installed",
+                "builtin" to if (ar) "المدمجة" else "Built-in",
+            ).forEach { (key, label) ->
+                val selected = skillScope == key
+                val chip = RoundedCornerShape(999.dp)
+                Box(
+                    Modifier
+                        .clip(chip)
+                        .background(if (selected) LamsaNeonColors.NeonViolet.copy(alpha = 0.24f) else LamsaNeonColors.GlassCard)
+                        .border(1.dp, if (selected) LamsaNeonColors.NeonLavender else LamsaNeonColors.GlassBorder, chip)
+                        .clickable { skillScope = key }
+                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                ) {
+                    Text(label, color = if (selected) LamsaNeonColors.NeonLavender else LamsaNeonColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val btnShape = RoundedCornerShape(14.dp)
             Box(
@@ -307,14 +347,34 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             Text(banner, color = LamsaNeonColors.NeonLavender, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
 
-        if (customSkills.isNotEmpty()) {
+        val normalizedQuery = skillQuery.trim().lowercase()
+        val filteredCustomSkills = customSkills.filter { skill ->
+            skillScope != "builtin" && (
+                normalizedQuery.isBlank() ||
+                    skill.name.lowercase().contains(normalizedQuery) ||
+                    skill.description.lowercase().contains(normalizedQuery) ||
+                    skill.instructions.lowercase().contains(normalizedQuery)
+                )
+        }
+        val filteredBuiltInSkills = skills.filter { skill ->
+            skillScope != "installed" && (
+                normalizedQuery.isBlank() ||
+                    skill.titleEn.lowercase().contains(normalizedQuery) ||
+                    skill.titleAr.contains(normalizedQuery) ||
+                    skill.detailEn.lowercase().contains(normalizedQuery) ||
+                    skill.detailAr.contains(normalizedQuery) ||
+                    skill.toolsBadge.lowercase().contains(normalizedQuery)
+                )
+        }
+
+        if (filteredCustomSkills.isNotEmpty()) {
             Text(
-                text = if (ar) "المهارات المثبّتة (${customSkills.size})" else "Installed Skills (${customSkills.size})",
+                text = if (ar) "المهارات المثبّتة (${filteredCustomSkills.size})" else "Installed Skills (${filteredCustomSkills.size})",
                 color = LamsaNeonColors.NeonLavender,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            customSkills.forEach { custom ->
+            filteredCustomSkills.forEach { custom ->
                 val shape = RoundedCornerShape(18.dp)
                 Row(
                     Modifier
@@ -367,7 +427,16 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             fontWeight = FontWeight.SemiBold,
         )
 
-        skills.forEach { skill ->
+        if (filteredCustomSkills.isEmpty() && filteredBuiltInSkills.isEmpty()) {
+            Text(
+                if (ar) "لا توجد مهارات تطابق البحث" else "No skills match this search",
+                color = LamsaNeonColors.TextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 18.dp),
+            )
+        }
+
+        filteredBuiltInSkills.forEach { skill ->
             val shape = RoundedCornerShape(18.dp)
             Row(
                 Modifier
