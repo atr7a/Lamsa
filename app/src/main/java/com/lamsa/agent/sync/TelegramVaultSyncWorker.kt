@@ -35,7 +35,7 @@ class TelegramVaultSyncWorker(
             return Result.retry()
         }
         val gate = settings.capabilityGateSnapshot()
-        if (!gate.isExtendedEnabled(ExtendedCapability.AUTO_SYNC)) {
+        if (!gate.isExtendedEnabled(ExtendedCapability.TELEGRAM_AUTO_SYNC)) {
             settings.setTelegramLastSyncStatus("Automatic sync is disabled in Lamsa capabilities.")
             return Result.failure()
         }

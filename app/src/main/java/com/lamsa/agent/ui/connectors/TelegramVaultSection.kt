@@ -446,7 +446,7 @@ fun TelegramVaultSection(resumeTick: Int) {
                             onChange = { enabled ->
                                 scope.launch {
                                     settings.setTelegramAutoSyncEnabled(enabled)
-                                    settings.setExtendedCapabilityEnabled(ExtendedCapability.AUTO_SYNC, enabled)
+                                    settings.setExtendedCapabilityEnabled(ExtendedCapability.TELEGRAM_AUTO_SYNC, enabled)
                                     if (!enabled) TelegramVaultScheduler.cancel(context)
                                 }
                             },
@@ -580,7 +580,7 @@ fun TelegramVaultSection(resumeTick: Int) {
                     runBusy {
                         service.logout(clearCredentials = true)
                         settings.setTelegramAutoSyncEnabled(false)
-                        settings.setExtendedCapabilityEnabled(ExtendedCapability.AUTO_SYNC, false)
+                        settings.setExtendedCapabilityEnabled(ExtendedCapability.TELEGRAM_AUTO_SYNC, false)
                         settings.setExtendedCapabilityEnabled(ExtendedCapability.TELEGRAM_STORAGE, false)
                         TelegramVaultScheduler.cancel(context)
                         apiHashConfigured = false

@@ -353,6 +353,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             // backup and an honest browser over the user's ordinary Drive files.
             if (matchesConnector("google", "drive", "backup", "sync", "جوجل", "درايف", "نسخ احتياطي", "مزامنة")) GoogleDriveSection(connected = google?.connected == true)
 
+            if (matchesConnector("telegram", "vault", "cloud storage", "تليغرام", "تلغرام", "تيليغرام", "تخزين سحابي", "خزنة")) {
+                TelegramVaultSection(resumeTick = resumeTick)
+            }
+
             val nativeTools = MassiveMcpCatalog.entries.filter {
                 it.transport == McpTransportKind.LOCAL_KOTLIN &&
                     matchesConnector(it.name, it.description, it.id, "built in", "مدمجة")

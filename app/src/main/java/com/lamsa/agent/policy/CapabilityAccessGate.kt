@@ -14,6 +14,7 @@ enum class ExtendedCapability(val preferenceKey: String) {
     AUTO_SYNC("auto_sync"),
     NETWORK_VPN("network_vpn"),
     TELEGRAM_STORAGE("telegram_storage"),
+    TELEGRAM_AUTO_SYNC("telegram_auto_sync"),
 }
 
 sealed interface CapabilityGateResult {
