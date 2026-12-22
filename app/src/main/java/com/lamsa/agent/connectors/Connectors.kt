@@ -113,7 +113,7 @@ class Connectors(
     suspend fun removeServer(serverId: String) {
         store.updateServers { list -> list.filterNot { it.id == serverId } }
         registry.forget(serverId)?.close()
-        stdioBridges.remove(serverId)?.stop()
+        stdioBridges.remove(serverId)?.close()
     }
 
     /**
@@ -134,7 +134,7 @@ class Connectors(
             stdioBridges[added.first.id] = bridge
             return added
         } catch (e: Throwable) {
-            bridge.stop()
+            bridge.close()
             throw e
         }
     }
