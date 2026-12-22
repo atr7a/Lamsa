@@ -108,7 +108,6 @@ fun LiveThinkingTraceCard(
     val timerText = String.format(Locale.US, "%.1f", elapsedSec)
     val doneSec = elapsedSec.toLong()
     val groupedRows = remember(uniqueCalls) { groupTraceCalls(uniqueCalls) }
-    val stepCount = if (uniqueCalls.isNotEmpty()) uniqueCalls.size else steps.size
     val activeIntentLabel = remember(uniqueCalls, session.phaseLabel) {
         val lastCall = uniqueCalls.lastOrNull()
         when {
@@ -119,11 +118,9 @@ fun LiveThinkingTraceCard(
         }
     }
 
+    // Keep the live header focused on the current activity. A tool-call count is
+    // not the same thing as a user-visible task-step count, so do not present it as one.
     val headerLabel = when {
-        session.isActive && stepCount > 0 -> tr(
-            "$activeIntentLabel · $stepCount steps · ${timerText}s",
-            "$activeIntentLabel · $stepCount خطوات · ${timerText}ث",
-        )
         session.isActive -> tr(
             "$activeIntentLabel · ${timerText}s",
             "$activeIntentLabel · ${timerText}ث",
