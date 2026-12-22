@@ -273,13 +273,12 @@ class TelegramVaultToolModule(
         val passphrase = AppGraphSettings.passphrase(context)
             ?: return "BLOCKED: Set a Telegram Vault recovery passphrase in Settings before backing up or restoring Lamsa."
         val channel = service.selectedStorageChannel()
-            ?: return "BLOCKED: Select or create a private Telegram Vault channel in Settings first."
-        if (!confirm.confirm(RiskCategory.CHANGE, "Upload an encrypted Lamsa app snapshot to '${channel.title}' in Telegram.")) {
+            ?: return "BLOCKED: Select or create a private Telegram Vault channel first."
+        if (!confirm.confirm(RiskCategory.CHANGE, "Upload an encrypted Lamsa snapshot and its referenced attachments to '${channel.title}' in Telegram.")) {
             return "CANCELLED: Lamsa backup upload was not approved."
         }
-        val payload = backupCenter.buildEncryptedSnapshot(passphrase)
-        val receipt = service.saveEncryptedAppBackup(payload)
-        return "OK: Encrypted Lamsa snapshot saved to Telegram Vault. Message ID ${receipt.messageId}; ${receipt.sizeBytes} bytes."
+        val receipt = TelegramVaultBackupManager(context, service, backupCenter).createBackup(passphrase)
+        return "OK: Encrypted Lamsa snapshot and referenced attachments saved to Telegram Vault. Snapshot message ID ${receipt.messageId}; ${receipt.sizeBytes} bytes."
     }
 
     private suspend fun restoreApp(): String {
@@ -290,13 +289,14 @@ class TelegramVaultToolModule(
             ?: return "ERROR: No Lamsa app snapshot was found in the selected Telegram Vault channel."
         if (!confirm.confirm(
                 RiskCategory.SECURITY,
-                "Restore Lamsa data from Telegram snapshot message ${file.messageId}. Conversations and installed skills may be imported.",
+                "Restore Lamsa app data and referenced attachments from Telegram snapshot message ${file.messageId}.",
             )
         ) return "CANCELLED: Lamsa restore was not approved."
         val temp = File(context.cacheDir, "lamsa-restore-${UUID.randomUUID()}.enc")
         return try {
             service.downloadTo(file, temp)
-            val restored = backupCenter.restoreEncryptedSnapshot(temp.readBytes(), passphrase, "Telegram Vault")
+            val restored = TelegramVaultBackupManager(context, service, backupCenter)
+                .restoreBackup(temp.readBytes(), passphrase)
             if (restored.ok) "OK: ${restored.message}" else "PARTIAL/FAILED: ${restored.message}"
         } finally {
             temp.delete()

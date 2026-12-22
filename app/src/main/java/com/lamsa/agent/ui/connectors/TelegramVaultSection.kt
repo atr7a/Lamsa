@@ -487,7 +487,7 @@ fun TelegramVaultSection(resumeTick: Int) {
                                         val passphrase = settings.telegramVaultPassphrase()
                                             ?: throw IllegalStateException("Set a recovery passphrase first.")
                                         val center = DriveSyncCenter(context.filesDir, settings.capabilityGateSnapshot())
-                                        val receipt = service.saveEncryptedAppBackup(center.buildEncryptedSnapshot(passphrase))
+                                        val receipt = TelegramVaultBackupManager(context, service, center).createBackup(passphrase)
                                         settings.setTelegramLastSyncAtMs(System.currentTimeMillis())
                                         settings.setTelegramLastSyncStatus("Manual Telegram backup complete · message ${receipt.messageId}")
                                         tr("Encrypted app backup saved to Telegram Vault.", "تم حفظ نسخة التطبيق المشفّرة في خزنة Telegram.")
@@ -554,8 +554,11 @@ fun TelegramVaultSection(resumeTick: Int) {
                         val temp = File(context.cacheDir, "lamsa-ui-restore-${System.currentTimeMillis()}.enc")
                         try {
                             service.downloadTo(latest, temp)
-                            val outcome = DriveSyncCenter(context.filesDir, settings.capabilityGateSnapshot())
-                                .restoreEncryptedSnapshot(temp.readBytes(), passphrase, "Telegram Vault")
+                            val outcome = TelegramVaultBackupManager(
+                                context,
+                                service,
+                                DriveSyncCenter(context.filesDir, settings.capabilityGateSnapshot()),
+                            ).restoreBackup(temp.readBytes(), passphrase)
                             settings.setTelegramLastSyncStatus(outcome.message)
                             if (outcome.ok) "OK: ${outcome.message}" else "PARTIAL/FAILED: ${outcome.message}"
                         } finally {
