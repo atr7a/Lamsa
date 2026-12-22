@@ -556,8 +556,9 @@ class SettingsStore internal constructor(
         if (name.startsWith("api_key") || name.startsWith("compat_key_")) return false
         if (name in PORTABLE_EXCLUDED_SETTINGS) return false
         return name in PORTABLE_INCLUDED_SETTINGS ||
-            name.startsWith("model_") ||
-            name.startsWith("compatible_model_")
+            name.startsWith("compatible_model_") ||
+            name.startsWith("auto_model_") ||
+            name.startsWith("auto_light_model_")
     }
 
 
@@ -935,6 +936,11 @@ class SettingsStore internal constructor(
             "ollama_keep_alive",
             "inference_temperature",
             "inference_max_tokens",
+            "model",
+            "model_claude",
+            "model_grok",
+            "model_gemini",
+            "model_compatible",
             "model_profiles",
         )
         private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")

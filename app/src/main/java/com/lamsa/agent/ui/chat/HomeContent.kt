@@ -110,14 +110,25 @@ fun HomeContent(
                 Text(tr("Today", "اليوم"), fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, color = c.text)
             }
 
+            latest?.let { conversation ->
+                ContinueConversationCard(
+                    conversation = conversation,
+                    now = now,
+                    zone = zone,
+                    onClick = { onContinue(conversation.id) },
+                )
+            }
+
             val nudges = remember(nudgeLog, now) { NudgeLog.active(nudgeLog, now) }
             if (nudges.isNotEmpty()) NudgeCards(nudges, now, onNudgeAction, onNudgeClose)
 
             if (tiles.isNotEmpty()) {
+                Text(tr("From your phone", "من هاتفك"), Modifier.padding(horizontal = 4.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
                 if (wide) TodayTilesWide(tiles, tileActions) else TodayTiles(tiles, tileActions)
             }
 
             if (wide) {
+                Text(tr("Quick actions", "إجراءات سريعة"), Modifier.padding(horizontal = 4.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (qa in QUICK_ACTIONS) QuickTile(qa, Modifier.weight(1f).fillMaxHeight(), label = qa.short) { onQuickAction(qa) }
                 }
@@ -132,32 +143,51 @@ fun HomeContent(
                 }
             }
 
-            if (latest != null) {
-                Column {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clickable(role = Role.Button) { onContinue(latest.id) }
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(androidx.compose.ui.text.SpanStyle(color = c.textSub)) { append(tr("Continue · ", "متابعة · ")) }
-                                append(latest.title.ifBlank { tr("New chat", "محادثة جديدة") })
-                            },
-                            Modifier.weight(1f),
-                            fontSize = 14.sp,
-                            color = c.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(relativeDay(latest.updatedAt, now, zone), style = MonoStyle, fontSize = 12.5.sp, color = c.textSub)
-                    }
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueConversationCard(
+    conversation: Conversation,
+    now: Long,
+    zone: ZoneId,
+    onClick: () -> Unit,
+) {
+    val c = pu
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .clickable(role = Role.Button, onClickLabel = tr("Continue your latest conversation", "متابعة آخر محادثة"), onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(c.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(PuIcons.Lines, contentDescription = null, tint = c.accentText, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(tr("Continue where you left off", "تابع من حيث توقفت"), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = c.textSub)
+            Text(
+                conversation.title.ifBlank { tr("New conversation", "محادثة جديدة") },
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(relativeDay(conversation.updatedAt, now, zone), style = MonoStyle, fontSize = 10.5.sp, color = c.textSub)
+            Text(tr("Open ›", "فتح ›"), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
         }
     }
 }

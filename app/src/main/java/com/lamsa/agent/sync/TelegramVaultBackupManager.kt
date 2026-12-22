@@ -5,6 +5,9 @@ import com.lamsa.agent.security.PortableBackupCrypto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -24,11 +27,18 @@ class TelegramVaultBackupManager(
 
     suspend fun createBackup(passphrase: String): TelegramStorageReceipt {
         val attachments = center.referencedAttachmentFiles()
+        require(attachments.size <= MAX_ATTACHMENTS_PER_BACKUP) {
+            "This snapshot references ${attachments.size} attachment files; the current Telegram restore format supports at most $MAX_ATTACHMENTS_PER_BACKUP."
+        }
+        val remoteNames = attachments.map { attachmentRemoteName(it.name) }
+        require(remoteNames.distinct().size == remoteNames.size) {
+            "Two local attachments resolve to the same Telegram filename. The backup was not uploaded."
+        }
         val cache = File(appContext.cacheDir, "lamsa-telegram-backup").apply { mkdirs() }
 
         // Upload/replace every media object first. If any object fails, no new app snapshot is committed.
-        for (source in attachments) {
-            val remoteName = attachmentRemoteName(source.name)
+        for ((index, source) in attachments.withIndex()) {
+            val remoteName = remoteNames[index]
             val encrypted = File(cache, "${UUID.randomUUID()}.enc")
             val named = File(cache, remoteName)
             try {
@@ -98,14 +108,26 @@ class TelegramVaultBackupManager(
                         continue
                     }
                     withContext(Dispatchers.IO) {
-                        val staged = File(attachmentRoot, ".$name.restore")
-                        plainFile.copyTo(staged, overwrite = true)
-                        if (destination.exists() && !destination.delete()) {
-                            staged.delete()
-                            throw IllegalStateException("Cannot replace existing attachment '$name'.")
-                        }
-                        if (!staged.renameTo(destination)) {
-                            staged.copyTo(destination, overwrite = true)
+                        // Stage beside the destination then atomically replace it. Never delete
+                        // the current attachment before a replacement is fully written.
+                        val staged = File(attachmentRoot, ".$name.${UUID.randomUUID()}.restore")
+                        try {
+                            plainFile.copyTo(staged, overwrite = true)
+                            try {
+                                Files.move(
+                                    staged.toPath(),
+                                    destination.toPath(),
+                                    StandardCopyOption.ATOMIC_MOVE,
+                                    StandardCopyOption.REPLACE_EXISTING,
+                                )
+                            } catch (_: AtomicMoveNotSupportedException) {
+                                Files.move(
+                                    staged.toPath(),
+                                    destination.toPath(),
+                                    StandardCopyOption.REPLACE_EXISTING,
+                                )
+                            }
+                        } finally {
                             staged.delete()
                         }
                     }
@@ -118,7 +140,7 @@ class TelegramVaultBackupManager(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            return RestoreOutcome(false, "Telegram attachment restore failed: ${e.message ?: e.javaClass.simpleName}. Conversations were not imported.", 0)
+            return RestoreOutcome(false, "Telegram attachment restore stopped: ${e.message ?: e.javaClass.simpleName}. Conversations were not imported; attachment files completed before the error may already have been restored.", 0)
         } finally {
             stage.deleteRecursively()
         }

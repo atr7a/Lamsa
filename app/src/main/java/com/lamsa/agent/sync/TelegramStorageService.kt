@@ -179,6 +179,7 @@ class TelegramStorageService(
             is TdApi.AuthorizationStateWaitTdlibParameters -> {
                 val apiId = activeApiId
                 if (apiId <= 0 || apiHash.isNullOrBlank()) {
+                    dbKey.fill(0)
                     _authState.value = TelegramStorageAuth.Failed("Telegram API credentials are missing.")
                     return
                 }
@@ -198,9 +199,10 @@ class TelegramStorageService(
                     systemVersion = "Android ${Build.VERSION.RELEASE}"
                     applicationVersion = com.lamsa.agent.BuildConfig.VERSION_NAME
                 }
-                val active = client ?: return
+                val active = client ?: run { dbKey.fill(0); return }
                 active.send(parameters) { result ->
                     if (result is TdApi.Error) {
+                        dbKey.fill(0)
                         Log.w(TAG, "TDLib parameters rejected: ${result.code}")
                         _authState.value = TelegramStorageAuth.Failed(result.message)
                     } else {
@@ -209,10 +211,14 @@ class TelegramStorageService(
                 }
             }
             is TdApi.AuthorizationStateWaitEncryptionKey -> {
-                val active = client ?: return
+                val active = client ?: run { dbKey.fill(0); return }
                 active.send(TdApi.CheckDatabaseEncryptionKey(dbKey)) { result ->
-                    if (result is TdApi.Error) _authState.value = TelegramStorageAuth.Failed(result.message)
-                    else parametersReady = true
+                    try {
+                        if (result is TdApi.Error) _authState.value = TelegramStorageAuth.Failed(result.message)
+                        else parametersReady = true
+                    } finally {
+                        dbKey.fill(0)
+                    }
                 }
             }
             is TdApi.AuthorizationStateWaitPhoneNumber ->
@@ -227,10 +233,14 @@ class TelegramStorageService(
                 _authState.value = TelegramStorageAuth.WaitingForEmailCode(state.codeInfo.emailAddressPattern?.takeIf { it.isNotBlank() })
             is TdApi.AuthorizationStateWaitOtherDeviceConfirmation ->
                 _authState.value = TelegramStorageAuth.WaitingForQrScan(state.link)
-            is TdApi.AuthorizationStateReady -> _authState.value = TelegramStorageAuth.Ready
+            is TdApi.AuthorizationStateReady -> {
+                dbKey.fill(0)
+                _authState.value = TelegramStorageAuth.Ready
+            }
             is TdApi.AuthorizationStateLoggingOut,
             is TdApi.AuthorizationStateClosing -> _authState.value = TelegramStorageAuth.Initializing
             is TdApi.AuthorizationStateClosed -> {
+                dbKey.fill(0)
                 parametersReady = false
                 client = null
                 _authState.value = TelegramStorageAuth.Closed
@@ -537,6 +547,9 @@ class TelegramStorageService(
             if (active != null) {
                 runCatching { request<TdApi.Ok>(TdApi.LogOut()) }
                 runCatching { request<TdApi.Ok>(TdApi.Close()) }
+                kotlinx.coroutines.withTimeoutOrNull(CLOSE_WAIT_MS) {
+                    authState.first { it == TelegramStorageAuth.Closed }
+                }
             }
             client = null
             activeApiId = 0
@@ -547,6 +560,8 @@ class TelegramStorageService(
                 settings.setTelegramApiHash(null)
                 settings.setTelegramDatabaseKey(null)
                 settings.setTelegramStorageChatId(0L)
+                // TDLib has closed; remove its encrypted session/cache files as part of disconnect.
+                File(appContext.filesDir, "telegram").deleteRecursively()
             }
         }
     }
@@ -650,5 +665,6 @@ class TelegramStorageService(
         private const val DOWNLOAD_TIMEOUT_MS = 30L * 60L * 1_000L
         private const val DOWNLOAD_POLL_MS = 700L
         private const val DOWNLOAD_PRIORITY = 32
+        private const val CLOSE_WAIT_MS = 5_000L
     }
 }

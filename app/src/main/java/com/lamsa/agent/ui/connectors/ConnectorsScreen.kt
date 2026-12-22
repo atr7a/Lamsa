@@ -353,7 +353,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             // backup and an honest browser over the user's ordinary Drive files.
             if (matchesConnector("google", "drive", "backup", "sync", "جوجل", "درايف", "نسخ احتياطي", "مزامنة")) GoogleDriveSection(connected = google?.connected == true)
 
-            if (matchesConnector("telegram", "vault", "cloud storage", "تليغرام", "تلغرام", "تيليغرام", "تخزين سحابي", "خزنة")) {
+            if (matchesConnector("telegram", "vault", "cloud storage", "backup", "restore", "sync", "file", "تليغرام", "تلغرام", "تيليغرام", "تخزين سحابي", "خزنة", "نسخ", "استعادة", "مزامنة", "ملفات")) {
                 TelegramVaultSection(resumeTick = resumeTick)
             }
 

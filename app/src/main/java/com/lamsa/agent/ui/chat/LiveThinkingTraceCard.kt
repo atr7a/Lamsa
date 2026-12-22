@@ -63,7 +63,7 @@ private sealed class TraceRowItem {
 /**
  * Compact collapsible live thinking indicator:
  * - Default collapsed single line (e.g. "Inspecting device · 3 steps · 4.1s" -> "Done · 4s").
- * - No Stop button inside the card (Stop stays in composer).
+ * - Stop stays in the composer; the trace card is a read-only inspection surface.
  * - Deduplicates calls by `callId` and groups consecutive device-inspection calls.
  * - Tapping a step reveals 3 layers only: concise app-derived summary, mono command,
  *   and first 8 output lines with "More" (or full raw output when [showRawToolOutput] is true).
@@ -174,13 +174,6 @@ fun LiveThinkingTraceCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (session.isActive) {
-                TraceActionPill(
-                    label = tr("Stop", "إيقاف"),
-                    onClick = onStop,
-                    modifier = Modifier.testTag("live_thinking_stop"),
-                )
-            }
             Icon(
                 if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
                 contentDescription = if (expanded) tr("Collapse trace", "طي سجل التنفيذ") else tr("Expand trace", "فتح سجل التنفيذ"),
@@ -713,6 +706,13 @@ internal fun toolActivityLabel(rawName: String): String {
         "web_search" to ("Search web" to "البحث على الويب"),
         "search_files" to ("Find files" to "العثور على ملفات"),
         "list_dir" to ("List folder" to "عرض محتويات المجلد"),
+        "telegram_vault_status" to ("Check Telegram Vault" to "فحص خزنة تيليغرام"),
+        "telegram_list_files" to ("Find cloud files" to "البحث عن ملفات سحابية"),
+        "telegram_store_file" to ("Upload cloud file" to "رفع ملف إلى السحابة"),
+        "telegram_download_file" to ("Download cloud file" to "تنزيل ملف من السحابة"),
+        "telegram_backup_app" to ("Back up Lamsa" to "نسخ لمسة احتياطياً"),
+        "telegram_sync_now" to ("Sync Telegram Vault" to "مزامنة خزنة تيليغرام"),
+        "telegram_restore_app" to ("Restore Lamsa" to "استعادة لمسة"),
     )
     val label = labels[name] ?: ("Agent action" to "إجراء الوكيل")
     return tr(label.first, label.second)
