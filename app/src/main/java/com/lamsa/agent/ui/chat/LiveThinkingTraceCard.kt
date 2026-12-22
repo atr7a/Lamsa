@@ -708,6 +708,7 @@ internal fun toolActivityLabel(rawName: String): String {
         "list_dir" to ("List folder" to "عرض محتويات المجلد"),
         "telegram_vault_status" to ("Check Telegram Vault" to "فحص خزنة تيليغرام"),
         "telegram_list_files" to ("Find cloud files" to "البحث عن ملفات سحابية"),
+        "telegram_delete_file" to ("Delete cloud file" to "حذف ملف سحابي"),
         "telegram_store_file" to ("Upload cloud file" to "رفع ملف إلى السحابة"),
         "telegram_download_file" to ("Download cloud file" to "تنزيل ملف من السحابة"),
         "telegram_backup_app" to ("Back up Lamsa" to "نسخ لمسة احتياطياً"),

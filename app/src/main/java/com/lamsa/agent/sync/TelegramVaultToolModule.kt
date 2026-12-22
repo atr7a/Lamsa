@@ -63,6 +63,16 @@ class TelegramVaultToolModule(
             ),
         ),
         ToolSpec(
+            name = "telegram_delete_file",
+            description = "Delete one user-uploaded document from Telegram Vault by message_id. This is destructive and always requires user confirmation. Internal Lamsa backup media is protected from individual deletion.",
+            parameters = ToolSchema.obj(
+                properties = mapOf(
+                    "message_id" to ToolSchema.number("Message ID from telegram_list_files."),
+                ),
+                required = listOf("message_id"),
+            ),
+        ),
+        ToolSpec(
             name = "telegram_store_file",
             description = "Upload a local file to the selected private Telegram Vault channel. Provide its exact absolute local path. File content is encrypted by default before leaving the phone.",
             parameters = ToolSchema.obj(
@@ -75,17 +85,17 @@ class TelegramVaultToolModule(
         ),
         ToolSpec(
             name = "telegram_download_file",
-            description = "Download a document from Telegram Vault to a local folder. Use the message_id returned by telegram_list_files. Encrypted Lamsa files are authenticated and decrypted before being saved.",
+            description = "Download a document from Telegram Vault to a local folder. Identify it by message_id or by filename/name from the vault listing. Encrypted Lamsa files are authenticated and decrypted before being saved.",
             parameters = ToolSchema.obj(
                 properties = mapOf(
-                    "message_id" to ToolSchema.number("Telegram message ID from the vault listing."),
+                    "message_id" to ToolSchema.number("Telegram message ID from the vault listing, when known."),
+                    "name" to ToolSchema.str("Exact or distinctive filename to find in the selected vault."),
                     "path" to ToolSchema.str("Optional exact local destination path. Omit to save under Lamsa Downloads."),
                     "overwrite" to buildJsonObject {
                         put("type", "boolean")
                         put("description", "Set true only when the user explicitly requests replacing an existing file.")
                     },
                 ),
-                required = listOf("message_id"),
             ),
         ),
         ToolSpec(
@@ -121,6 +131,7 @@ class TelegramVaultToolModule(
                 "telegram_list_files" -> listFiles(args)
                 "telegram_store_file" -> storeFile(args)
                 "telegram_download_file" -> downloadFile(args)
+                "telegram_delete_file" -> deleteFile(args)
                 "telegram_backup_app", "telegram_sync_now" -> backupApp()
                 "telegram_restore_app" -> restoreApp()
                 else -> "ERROR: Unknown Telegram Vault tool '$name'."
@@ -154,7 +165,8 @@ class TelegramVaultToolModule(
         val query = args["query"]?.jsonPrimitive?.contentOrNull
         val limit = args["limit"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.coerceIn(1, 100) ?: 50
         val passphrase = AppGraphSettings.passphrase(context)
-        val files = service.listFiles(limit = 100)
+        val files = service.listFiles(query = query, limit = 100)
+            .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
             .map { entry -> entry to displayName(entry) }
             .filter { (_, label) -> query.isNullOrBlank() || label.contains(query, ignoreCase = true) }
             .take(limit)
@@ -222,9 +234,20 @@ class TelegramVaultToolModule(
     private suspend fun downloadFile(args: JsonObject): String {
         service.awaitAuthorized()
         val messageId = args["message_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
-            ?: return "ERROR: message_id is required; call telegram_list_files first."
-        val entry = service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
-            ?: return "ERROR: No document with message_id=$messageId was found in the selected vault channel."
+        val requestedName = args["name"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+        if (messageId == null && requestedName == null) {
+            return "ERROR: Provide message_id or name. Call telegram_list_files to search the cloud vault."
+        }
+        val candidates = service.listFiles(query = requestedName, limit = 100)
+            .filterNot { it.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) }
+        val entry = if (messageId != null) {
+            candidates.firstOrNull { it.messageId == messageId }
+                ?: service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
+        } else {
+            candidates.firstOrNull { displayName(it).equals(requestedName, ignoreCase = true) }
+                ?: candidates.firstOrNull { displayName(it).contains(requestedName!!, ignoreCase = true) }
+        } ?: return "ERROR: No matching document was found in the selected Telegram Vault channel."
+
         val passphrase = AppGraphSettings.passphrase(context)
         val legacyMetadata = decodeMetadata(entry, passphrase)
         val fileName = legacyMetadata?.get("name")?.jsonPrimitive?.contentOrNull ?: originalRemoteName(entry.fileName)
@@ -250,12 +273,7 @@ class TelegramVaultToolModule(
             if (encrypted) {
                 if (passphrase.isNullOrBlank()) return "BLOCKED: A recovery passphrase is required to decrypt this file."
                 val decryptedName = withContext(Dispatchers.IO) {
-                    if (entry.caption.startsWith(FILE_MARKER)) {
-                        // Compatibility with the early in-branch encrypted-caption format.
-                        PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
-                    } else {
-                        PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
-                    }
+                    PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
                 }
                 if (!decryptedName.equals(fileName, ignoreCase = false)) {
                     return "ERROR: The decrypted filename does not match the Telegram file record."
@@ -269,6 +287,27 @@ class TelegramVaultToolModule(
             tempRemote.delete()
             tempPlain.delete()
         }
+    }
+
+    private suspend fun deleteFile(args: JsonObject): String {
+        service.awaitAuthorized()
+        val messageId = args["message_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+            ?: return "ERROR: message_id is required; search with telegram_list_files first."
+        val entry = service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
+            ?: return "ERROR: No document with message_id=$messageId was found in the selected Telegram Vault channel."
+        if (entry.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) ||
+            entry.fileName.startsWith(TelegramStorageService.APP_BACKUP_FILE_PREFIX) ||
+            entry.fileName == TelegramStorageService.LEGACY_APP_BACKUP_FILE_NAME
+        ) {
+            return "BLOCKED: Lamsa-managed backup objects cannot be deleted one by one. Use the backup retention manager instead."
+        }
+        if (!confirm.confirm(
+                RiskCategory.DELETE,
+                "Delete '${displayName(entry)}' (Telegram message ${entry.messageId}) from the selected private vault channel. This cannot be undone.",
+            )
+        ) return "CANCELLED: Cloud file deletion was not approved."
+        service.deleteFile(entry)
+        return "OK: Deleted '${displayName(entry)}' from Telegram Vault."
     }
 
     private suspend fun backupApp(): String {
@@ -306,7 +345,14 @@ class TelegramVaultToolModule(
         }
     }
 
-    private fun displayName(entry: TelegramStorageFile): String = originalRemoteName(entry.fileName)
+    private fun displayName(entry: TelegramStorageFile): String = when {
+        entry.fileName.startsWith(TelegramStorageService.APP_BACKUP_FILE_PREFIX) ||
+            entry.fileName == TelegramStorageService.LEGACY_APP_BACKUP_FILE_NAME ->
+            "Lamsa app backup"
+        entry.fileName.startsWith(TelegramVaultBackupManager.APP_ATTACHMENT_PREFIX) ->
+            "Lamsa internal backup media"
+        else -> originalRemoteName(entry.fileName)
+    }
 
     private fun originalRemoteName(remoteName: String): String {
         if (remoteName.startsWith(ENCRYPTED_PREFIX) && remoteName.endsWith(ENCRYPTED_EXTENSION)) {

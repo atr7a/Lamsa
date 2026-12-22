@@ -504,6 +504,21 @@ class TelegramStorageService(
             }
             .maxByOrNull { it.dateSeconds }
 
+    /** Deletes one selected-channel document after the caller's explicit user confirmation. */
+    suspend fun deleteFile(file: TelegramStorageFile) {
+        awaitAuthorized()
+        val channel = selectedStorageChannel()
+            ?: throw IllegalStateException("Select a private Telegram Vault channel first.")
+        require(file.chatId == channel.chatId) {
+            "The requested message is not in the selected Telegram Vault channel."
+        }
+        val current = request<TdApi.Message>(TdApi.GetMessage(file.chatId, file.messageId))
+        require(current.content is TdApi.MessageDocument) {
+            "The requested Telegram message is not a document."
+        }
+        request<TdApi.Ok>(TdApi.DeleteMessages(channel.chatId, longArrayOf(file.messageId), true))
+    }
+
     suspend fun downloadTo(file: TelegramStorageFile, destination: File): File = withContext(Dispatchers.IO) {
         awaitAuthorized()
         val message = request<TdApi.Message>(TdApi.GetMessage(file.chatId, file.messageId))

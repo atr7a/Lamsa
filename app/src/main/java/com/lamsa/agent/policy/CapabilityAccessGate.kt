@@ -176,6 +176,7 @@ class ZeroPlaceboCapabilityEnforcer(
             "create_document" to ExtendedCapability.DOCUMENT_FORMATS,
             "telegram_vault_status" to ExtendedCapability.TELEGRAM_STORAGE,
             "telegram_list_files" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_delete_file" to ExtendedCapability.TELEGRAM_STORAGE,
             "telegram_store_file" to ExtendedCapability.TELEGRAM_STORAGE,
             "telegram_download_file" to ExtendedCapability.TELEGRAM_STORAGE,
             "telegram_backup_app" to ExtendedCapability.TELEGRAM_STORAGE,
