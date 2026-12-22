@@ -151,7 +151,7 @@ class TelegramVaultToolModule(
         val limit = args["limit"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.coerceIn(1, 100) ?: 50
         val passphrase = AppGraphSettings.passphrase(context)
         val files = service.listFiles(limit = 100)
-            .map { entry -> entry to displayName(entry, passphrase) }
+            .map { entry -> entry to displayName(entry) }
             .filter { (_, label) -> query.isNullOrBlank() || label.contains(query, ignoreCase = true) }
             .take(limit)
         if (files.isEmpty()) return "OK: No matching files were found in the selected Telegram Vault channel."
@@ -179,29 +179,37 @@ class TelegramVaultToolModule(
         if (encrypt && passphrase.isNullOrBlank()) {
             return "BLOCKED: File encryption is enabled, but no Telegram Vault recovery passphrase is configured in Settings."
         }
-        val captionText = args["caption"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val captionText = args["caption"]?.jsonPrimitive?.contentOrNull.orEmpty().take(160)
+        val safeRemoteName = safeFileName(source.name)
+        val remoteName = if (encrypt) "lamsa_${safeRemoteName}.lamsaenc" else safeRemoteName
         val temp = File(context.cacheDir, "lamsa-telegram-${UUID.randomUUID()}.enc")
         return try {
-            val uploadSource: File
-            val remoteCaption: String
-            if (encrypt) {
-                PortableBackupCrypto.encryptFile(source, temp, passphrase!!)
-                val metadata = buildJsonObject {
-                    put("name", source.name)
-                    put("mime", URLConnection.guessContentTypeFromName(source.name) ?: "application/octet-stream")
-                    put("bytes", source.length())
-                    put("caption", captionText.take(160))
-                }.toString()
-                remoteCaption = FILE_MARKER + PortableBackupCrypto.encryptText(metadata, passphrase)
-                uploadSource = temp
+            val uploadSource = if (encrypt) {
+                withContext(Dispatchers.IO) {
+                    PortableBackupCrypto.encryptFile(source, temp, passphrase!!)
+                }
+                temp
             } else {
-                uploadSource = source
-                remoteCaption = captionText.take(900)
+                source
             }
             val mime = if (encrypt) "application/vnd.lamsa.encrypted" else
                 URLConnection.guessContentTypeFromName(source.name) ?: "application/octet-stream"
-            val receipt = service.uploadFile(uploadSource, uploadSource.name, mime, remoteCaption)
-            "OK: Stored '${source.name}' in Telegram Vault. Message ID ${receipt.messageId}; ${receipt.sizeBytes} bytes uploaded; ${if (encrypt) "AES-256-GCM encrypted" else "uploaded without file-content encryption"}."
+            val remoteCaption = if (captionText.isBlank()) {
+                if (encrypt) "LAMSA_FILE_ENCRYPTED_V1 · encrypted content" else ""
+            } else {
+                captionText + if (encrypt) " · LAMSA_FILE_ENCRYPTED_V1" else ""
+            }
+            val uploadPath = if (uploadSource.name == remoteName) uploadSource else {
+                val named = File(context.cacheDir, remoteName)
+                withContext(Dispatchers.IO) { uploadSource.copyTo(named, overwrite = true) }
+                named
+            }
+            try {
+                val receipt = service.uploadFile(uploadPath, remoteName, mime, remoteCaption)
+                "OK: Stored '${source.name}' in Telegram Vault. Message ID ${receipt.messageId}; ${receipt.sizeBytes} bytes uploaded; ${if (encrypt) "AES-256-GCM encrypted" else "uploaded without file-content encryption"}. The file name and caption remain visible in Telegram."
+            } finally {
+                if (uploadPath != source) uploadPath.delete()
+            }
         } finally {
             temp.delete()
         }
@@ -214,8 +222,8 @@ class TelegramVaultToolModule(
         val entry = service.listFiles(limit = 100).firstOrNull { it.messageId == messageId }
             ?: return "ERROR: No document with message_id=$messageId was found in the selected vault channel."
         val passphrase = AppGraphSettings.passphrase(context)
-        val metadata = decodeMetadata(entry, passphrase)
-        val fileName = metadata?.get("name")?.jsonPrimitive?.contentOrNull ?: entry.fileName
+        val legacyMetadata = decodeMetadata(entry, passphrase)
+        val fileName = legacyMetadata?.get("name")?.jsonPrimitive?.contentOrNull ?: originalRemoteName(entry.fileName)
         val explicitPath = args["path"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val defaultFolder = downloadDirectory()
         val destination = if (explicitPath != null) resolveAllowedDestination(explicitPath) else {
@@ -235,12 +243,19 @@ class TelegramVaultToolModule(
         val tempPlain = File(context.cacheDir, "lamsa-telegram-plain-${UUID.randomUUID()}.tmp")
         return try {
             service.downloadTo(entry, tempRemote)
-            val encrypted = entry.caption.startsWith(FILE_MARKER)
+            val encrypted = entry.fileName.endsWith(ENCRYPTED_EXTENSION) || entry.caption.startsWith(FILE_MARKER)
             if (encrypted) {
                 if (passphrase.isNullOrBlank()) return "BLOCKED: A recovery passphrase is required to decrypt this file."
-                val decryptedName = PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
+                val decryptedName = withContext(Dispatchers.IO) {
+                    if (entry.caption.startsWith(FILE_MARKER)) {
+                        // Compatibility with the early in-branch encrypted-caption format.
+                        PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
+                    } else {
+                        PortableBackupCrypto.decryptFile(tempRemote, tempPlain, passphrase)
+                    }
+                }
                 if (!decryptedName.equals(fileName, ignoreCase = false)) {
-                    return "ERROR: The encrypted file metadata did not match the Telegram record."
+                    return "ERROR: The decrypted filename does not match the Telegram file record."
                 }
                 copyIntoDestination(tempPlain, destination, overwrite)
             } else {
@@ -288,9 +303,13 @@ class TelegramVaultToolModule(
         }
     }
 
-    private suspend fun displayName(entry: TelegramStorageFile, passphrase: String?): String {
-        val metadata = decodeMetadata(entry, passphrase)
-        return metadata?.get("name")?.jsonPrimitive?.contentOrNull ?: entry.fileName
+    private fun displayName(entry: TelegramStorageFile): String = originalRemoteName(entry.fileName)
+
+    private fun originalRemoteName(remoteName: String): String {
+        if (remoteName.startsWith(ENCRYPTED_PREFIX) && remoteName.endsWith(ENCRYPTED_EXTENSION)) {
+            return remoteName.removePrefix(ENCRYPTED_PREFIX).removeSuffix(ENCRYPTED_EXTENSION)
+        }
+        return remoteName
     }
 
     private fun decodeMetadata(entry: TelegramStorageFile, passphrase: String?): JsonObject? {
@@ -378,5 +397,7 @@ class TelegramVaultToolModule(
 
     companion object {
         private const val FILE_MARKER = "LAMSA_FILE_V1:"
+        private const val ENCRYPTED_PREFIX = "lamsa_"
+        private const val ENCRYPTED_EXTENSION = ".lamsaenc"
     }
 }

@@ -185,12 +185,14 @@ object PortableBackupCrypto {
         require(iterations >= MIN_ITERATIONS) { "PBKDF2 iterations must be at least $MIN_ITERATIONS." }
         val salt = ByteArray(SALT_BYTES).also { rng.nextBytes(it) }
         val iv = ByteArray(IV_BYTES).also { rng.nextBytes(it) }
-        val key = deriveKey(passphrase.toCharArray(), salt, iterations)
-        val parent = output.parentFile ?: error("Output file has no parent directory.")
-        if (!parent.isDirectory && !parent.mkdirs()) error("Cannot create output directory.")
+        val passphraseChars = passphrase.toCharArray()
+        var key: ByteArray? = null
         try {
+            key = deriveKey(passphraseChars, salt, iterations)
+            val parent = output.parentFile ?: error("Output file has no parent directory.")
+            if (!parent.isDirectory && !parent.mkdirs()) error("Cannot create output directory.")
             val cipher = Cipher.getInstance(PortableBackupEnvelope.CIPHER_ALGO).apply {
-                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key!!, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
                 updateAAD(FILE_AAD)
             }
             DataOutputStream(BufferedOutputStream(FileOutputStream(output))).use { header ->
@@ -211,7 +213,8 @@ object PortableBackupCrypto {
             output.delete()
             throw PortableBackupCryptoException("File encryption failed.", e)
         } finally {
-            key.fill(0)
+            key?.fill(0)
+            passphraseChars.fill('\u0000')
         }
     }
 
@@ -222,6 +225,7 @@ object PortableBackupCrypto {
         val parent = output.parentFile ?: error("Output file has no parent directory.")
         if (!parent.isDirectory && !parent.mkdirs()) error("Cannot create output directory.")
         val header = DataInputStream(BufferedInputStream(FileInputStream(input)))
+        val passphraseChars = passphrase.toCharArray()
         var derivedKey: ByteArray? = null
         try {
             val magic = ByteArray(FILE_MAGIC.size)
@@ -235,7 +239,7 @@ object PortableBackupCrypto {
             }
             val salt = ByteArray(SALT_BYTES).also { header.readFully(it) }
             val iv = ByteArray(IV_BYTES).also { header.readFully(it) }
-            val key = deriveKey(passphrase.toCharArray(), salt, iterations)
+            val key = deriveKey(passphraseChars, salt, iterations)
             derivedKey = key
             val cipher = Cipher.getInstance(PortableBackupEnvelope.CIPHER_ALGO).apply {
                 init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
@@ -261,6 +265,7 @@ object PortableBackupCrypto {
             throw PortableBackupCryptoException("File decryption failed: wrong passphrase or damaged file.", e)
         } finally {
             derivedKey?.fill(0)
+            passphraseChars.fill('\u0000')
         }
     }
 

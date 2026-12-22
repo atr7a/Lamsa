@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -420,7 +421,17 @@ class TelegramStorageService(
         val pending = request<TdApi.Message>(
             TdApi.SendMessage(channel.chatId, null, null, null, null, content),
         )
-        val final = awaitSendCompletion(pending.id)
+        val final = try {
+            awaitSendCompletion(pending.id)
+        } catch (cancelled: CancellationException) {
+            // Do not leave an abandoned half-uploaded document in the user's private channel.
+            withContext(NonCancellable) {
+                runCatching {
+                    request<TdApi.Ok>(TdApi.DeleteMessages(channel.chatId, longArrayOf(pending.id), true))
+                }
+            }
+            throw cancelled
+        }
         val entry = fileEntry(final) ?: throw IllegalStateException("Telegram confirmed the upload, but the sent message did not contain a document.")
         return TelegramStorageReceipt(channel.chatId, final.id, remoteName, entry.sizeBytes, final.date)
     }
@@ -510,22 +521,44 @@ class TelegramStorageService(
     }
 
     suspend fun awaitAuthorized(timeoutMs: Long = AUTH_TIMEOUT_MS) {
-        if (_authState.value == TelegramStorageAuth.Ready) return
-        val current = client
-        if (current == null) startSavedCredentials()
-        try {
-            withTimeout(timeoutMs) { authState.first { it == TelegramStorageAuth.Ready } }
-        } catch (e: TimeoutCancellationException) {
-            val state = _authState.value
-            val reason = when (state) {
-                TelegramStorageAuth.NotConfigured -> "Configure Telegram API ID and API hash first."
-                TelegramStorageAuth.WaitingForPhone -> "Telegram is waiting for your phone number."
-                is TelegramStorageAuth.WaitingForCode -> "Telegram is waiting for the login code."
-                is TelegramStorageAuth.WaitingForPassword -> "Telegram is waiting for your two-step password."
-                is TelegramStorageAuth.Failed -> state.message
-                else -> "Telegram is not signed in yet."
+        when (val initial = _authState.value) {
+            TelegramStorageAuth.Ready -> return
+            TelegramStorageAuth.NotConfigured ->
+                throw IllegalStateException("Configure Telegram API ID and API hash first.")
+            TelegramStorageAuth.Closed -> startSavedCredentials()
+            else -> Unit
+        }
+
+        val state = try {
+            withTimeout(timeoutMs) {
+                authState.first { it == TelegramStorageAuth.Ready || it != TelegramStorageAuth.Initializing }
             }
-            throw IllegalStateException(reason, e)
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            throw IllegalStateException("Telegram is still initializing. Retry after the connection state changes.", e)
+        }
+
+        when (state) {
+            TelegramStorageAuth.Ready -> Unit
+            TelegramStorageAuth.NotConfigured ->
+                throw IllegalStateException("Configure Telegram API ID and API hash first.")
+            TelegramStorageAuth.WaitingForPhone ->
+                throw IllegalStateException("Telegram needs a phone number. Finish sign-in in Connectors › Telegram Vault.")
+            is TelegramStorageAuth.WaitingForCode ->
+                throw IllegalStateException("Telegram is waiting for the login code sent to ${state.phoneNumber}. Finish sign-in in Connectors.")
+            is TelegramStorageAuth.WaitingForPassword ->
+                throw IllegalStateException("Telegram is waiting for the two-step verification password. Finish sign-in in Connectors.")
+            TelegramStorageAuth.WaitingForEmailAddress ->
+                throw IllegalStateException("Telegram is waiting for the recovery email address. Finish sign-in in Connectors.")
+            is TelegramStorageAuth.WaitingForEmailCode ->
+                throw IllegalStateException("Telegram is waiting for the recovery email code. Finish sign-in in Connectors.")
+            is TelegramStorageAuth.WaitingForQrScan ->
+                throw IllegalStateException("Telegram is waiting for QR login confirmation. Finish sign-in in Connectors.")
+            is TelegramStorageAuth.Failed ->
+                throw IllegalStateException("Telegram connection failed: ${state.message}")
+            TelegramStorageAuth.Closed ->
+                throw IllegalStateException("Telegram session is closed. Reconnect it in Connectors.")
+            TelegramStorageAuth.Initializing ->
+                throw IllegalStateException("Telegram is still initializing.")
         }
     }
 
@@ -557,7 +590,7 @@ class TelegramStorageService(
         return withTimeout(REQUEST_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
                 active.send(function) { result ->
-                    if (continuation.isCancelled) return@send
+                    if (continuation.isActive) {
                     if (result is TdApi.Error) {
                         continuation.resumeWithException(
                             IllegalStateException("Telegram request failed (${result.code}): ${result.message}"),
@@ -565,6 +598,7 @@ class TelegramStorageService(
                     } else {
                         @Suppress("UNCHECKED_CAST")
                         continuation.resume(result as T)
+                    }
                     }
                 }
             }
