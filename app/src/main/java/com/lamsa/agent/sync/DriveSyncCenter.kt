@@ -3,6 +3,7 @@ package com.lamsa.agent.sync
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.chat.AttachmentsColumn
+import com.lamsa.agent.chat.AttachmentFiles
 import com.lamsa.agent.connectors.AppDataBackupFile
 import com.lamsa.agent.connectors.DriveAppDataBackup
 import com.lamsa.agent.connectors.GoogleDriveBackupAndMcp
@@ -168,6 +169,54 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
             skills = skillsSnapshot(skillRoot(appFilesRoot)),
             conversationsJson = ConversationBackup.encode(conversations),
         )
+    }
+
+    /**
+     * Actual binary attachments referenced by saved chat messages. App backup providers upload these
+     * as separate encrypted objects so large media never has to be base64-expanded into the JSON snapshot.
+     * A missing local attachment is reported instead of silently creating an incomplete backup.
+     */
+    suspend fun referencedAttachmentFiles(): List<File> = withContext(Dispatchers.IO) {
+        val names = linkedSetOf<String>()
+        val conversations = AppGraph.chats.conversations().first()
+        for (conversation in conversations) {
+            for (message in AppGraph.chats.messages(conversation.id).first()) {
+                message.attachments.mapNotNullTo(names) { attachment ->
+                    attachment.file?.let { File(it).name.takeIf(String::isNotBlank) }
+                }
+            }
+        }
+        val root = File(appFilesRoot, AttachmentFiles.DIR).canonicalFile
+        names.sorted().map { name ->
+            require(name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) {
+                "Backup contains an unsafe attachment filename."
+            }
+            val file = File(root, name).canonicalFile
+            require(file.parentFile == root && file.isFile && file.canRead()) {
+                "Referenced attachment '$name' is missing or unreadable; the app snapshot was not uploaded."
+            }
+            file
+        }
+    }
+
+    /** Attachment names that the exact encrypted snapshot references, for verified pre-restore media fetch. */
+    fun attachmentNamesFromEncryptedSnapshot(payload: ByteArray, passphrase: String): Set<String> {
+        val decrypted = auto.decryptPayload(String(payload, Charsets.UTF_8), passphrase)
+        val bundle = decrypted.bundle ?: throw IllegalArgumentException(decrypted.message)
+        validateBundle(bundle)?.let { throw IllegalArgumentException(it) }
+        val decoded = ConversationBackup.decode(bundle.conversationsJson)
+        val conversations = decoded.conversations
+            ?: throw IllegalArgumentException("Cannot inspect attachments: ${decoded.unsupportedReason}")
+        return conversations.asSequence()
+            .flatMap { it.messages.asSequence() }
+            .flatMap { message -> AttachmentsColumn.decode(message.attachmentsJson).asSequence() }
+            .mapNotNull { attachment -> attachment.file?.let { File(it).name.takeIf(String::isNotBlank) } }
+            .onEach { name ->
+                require(name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) {
+                    "Backup contains an unsafe attachment filename."
+                }
+            }
+            .toSet()
     }
 
     /** Builds the PIN-sealed vault from the real provider keys, the same way the Seal Vault screen does. */
