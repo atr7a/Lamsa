@@ -67,6 +67,8 @@ class WorkingCapabilitiesModel(
         val GROUPS: List<Pair<String, List<ExtendedCapability>>> = listOf(
             "Cloud & sync" to listOf(
                 ExtendedCapability.GOOGLE_DRIVE_MCP,
+            ),
+            "Telegram Vault" to listOf(
                 ExtendedCapability.TELEGRAM_STORAGE,
                 ExtendedCapability.TELEGRAM_AUTO_SYNC,
             ),
