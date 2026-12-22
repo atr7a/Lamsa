@@ -363,6 +363,51 @@ object GitHubSkillSourceRegistry {
      * Import a real local SKILL.md file into the vault. Requires genuine frontmatter (must start
      * with `---`), a resolvable name, and a clean unsafe-content scan. Size-capped like downloads.
      */
+    /**
+     * One-time, non-destructive migration from the former lamsa_skills directory into the unified vault.
+     * Existing vault entries always win; a legacy directory is removed only after byte-for-byte verification
+     * and only when SKILL.md is its sole file.
+     */
+    fun migrateLegacySkills(appFilesRoot: File): Int {
+        val legacyRoot = File(appFilesRoot, "lamsa_skills")
+        if (!legacyRoot.isDirectory) return 0
+        var migrated = 0
+        val vault = vaultDir(appFilesRoot)
+        for (directory in legacyRoot.listFiles()?.filter { it.isDirectory }.orEmpty()) {
+            val source = File(directory, "SKILL.md")
+            if (!source.isFile) continue
+            val original = runCatching { source.readText(StandardCharsets.UTF_8) }.getOrNull() ?: continue
+            val raw = original.trim()
+            if (raw.isEmpty() || raw.toByteArray(StandardCharsets.UTF_8).size > MAX_SKILL_BYTES) continue
+            val name = frontmatterField(raw, "name")
+                ?: frontmatterField(raw, "title")
+                ?: directory.name
+            val destination = File(File(vault, sanitizeSlug(name)), "SKILL.md")
+            if (destination.exists()) {
+                val normalized = if (raw.endsWith("\n")) raw else "$raw\n"
+                if (runCatching { destination.readText(StandardCharsets.UTF_8) == normalized }.getOrDefault(false) &&
+                    directory.listFiles()?.let { files -> files.size == 1 && files[0] == source } == true
+                ) {
+                    if (directory.deleteRecursively()) migrated++
+                }
+                continue
+            }
+
+            val installed = runCatching {
+                importSkillMarkdown(raw, directory.name, appFilesRoot)
+            }.getOrNull() ?: continue
+            val normalized = if (raw.endsWith("\n")) raw else "$raw\n"
+            val verified = runCatching {
+                installed.file.isFile && installed.file.readText(StandardCharsets.UTF_8) == normalized
+            }.getOrDefault(false)
+            val onlySkillFile = directory.listFiles()?.let { files ->
+                files.size == 1 && files[0] == source
+            } == true
+            if (verified && onlySkillFile && directory.deleteRecursively()) migrated++
+        }
+        return migrated
+    }
+
     fun importSkillFromFile(file: File, appFilesRoot: File): InstalledVaultSkill {
         require(file.isFile) { "File not found: ${file.name}" }
         require(file.length() in 1..MAX_SKILL_BYTES.toLong()) {
