@@ -364,9 +364,9 @@ object GitHubSkillSourceRegistry {
      * with `---`), a resolvable name, and a clean unsafe-content scan. Size-capped like downloads.
      */
     fun importSkillFromFile(file: File, appFilesRoot: File): InstalledVaultSkill {
-        require(file.isFile) { "File not found: \${file.name}" }
+        require(file.isFile) { "File not found: ${file.name}" }
         require(file.length() in 1..MAX_SKILL_BYTES.toLong()) {
-            "Skill file is too large (\${file.length()} bytes; limit $MAX_SKILL_BYTES)."
+            "Skill file is too large (${file.length()} bytes; limit $MAX_SKILL_BYTES)."
         }
         return importSkillMarkdown(
             rawMarkdown = file.readText(StandardCharsets.UTF_8),
@@ -377,9 +377,9 @@ object GitHubSkillSourceRegistry {
 
     /** Imports one ZIP containing exactly one SKILL.md without extracting untrusted paths to disk. */
     fun importSkillArchive(file: File, appFilesRoot: File): InstalledVaultSkill {
-        require(file.isFile) { "Archive not found: \${file.name}" }
+        require(file.isFile) { "Archive not found: ${file.name}" }
         require(file.length() in 1..MAX_SKILL_ARCHIVE_BYTES) {
-            "Skill archive is too large (\${file.length()} bytes; limit $MAX_SKILL_ARCHIVE_BYTES)."
+            "Skill archive is too large (${file.length()} bytes; limit $MAX_SKILL_ARCHIVE_BYTES)."
         }
 
         var skillBytes: ByteArray? = null
@@ -402,7 +402,7 @@ object GitHubSkillSourceRegistry {
                         !normalized.contains('\u0000') &&
                         !Regex("^[A-Za-z]:").containsMatchIn(normalized) &&
                         segments.none { it == ".." || it == "." },
-                ) { "Unsafe path in skill archive: \${entry.name}" }
+                ) { "Unsafe path in skill archive: ${entry.name}" }
 
                 val isSkillFile = !entry.isDirectory &&
                     normalized.substringAfterLast('/').equals("SKILL.md", ignoreCase = true)
