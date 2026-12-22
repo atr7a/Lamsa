@@ -1,0 +1,157 @@
+package com.lamsa.agent.sync
+
+import android.content.Context
+import com.lamsa.agent.security.PortableBackupCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+
+/**
+ * A portable Lamsa snapshot plus its binary attachment objects.
+ *
+ * The snapshot JSON keeps the chat rows and Attachment metadata. Media bytes are separate streaming
+ * AES-GCM objects in Telegram so the app never base64-expands up to 256 MB of attachments in memory.
+ * The metadata document is uploaded last; it is the commit marker for this backup generation.
+ */
+class TelegramVaultBackupManager(
+    context: Context,
+    private val service: TelegramStorageService,
+    private val center: DriveSyncCenter,
+) {
+    private val appContext = context.applicationContext
+
+    suspend fun createBackup(passphrase: String): TelegramStorageReceipt {
+        val attachments = center.referencedAttachmentFiles()
+        val cache = File(appContext.cacheDir, "lamsa-telegram-backup").apply { mkdirs() }
+
+        // Upload/replace every media object first. If any object fails, no new app snapshot is committed.
+        for (source in attachments) {
+            val remoteName = attachmentRemoteName(source.name)
+            val encrypted = File(cache, "${UUID.randomUUID()}.enc")
+            val named = File(cache, remoteName)
+            try {
+                withContext(Dispatchers.IO) {
+                    PortableBackupCrypto.encryptFile(source, encrypted, passphrase)
+                    encrypted.copyTo(named, overwrite = true)
+                }
+                service.upsertFile(
+                    source = named,
+                    remoteName = remoteName,
+                    mimeType = ENCRYPTED_MIME,
+                    caption = APP_ATTACHMENT_CAPTION,
+                )
+            } finally {
+                encrypted.delete()
+                named.delete()
+            }
+        }
+
+        // Uploading the small app manifest last prevents a new manifest from referencing a
+        // media object that did not finish uploading.
+        val snapshot = center.buildEncryptedSnapshot(passphrase)
+        return service.saveEncryptedAppBackup(snapshot)
+    }
+
+    suspend fun restoreBackup(payload: ByteArray, passphrase: String): RestoreOutcome {
+        val names = center.attachmentNamesFromEncryptedSnapshot(payload, passphrase)
+        if (names.size > MAX_ATTACHMENTS_PER_BACKUP) {
+            return RestoreOutcome(false, "Telegram snapshot references ${names.size} attachments; the safe restore limit is $MAX_ATTACHMENTS_PER_BACKUP per generation.", 0)
+        }
+        val remote = service.listFiles(APP_ATTACHMENT_PREFIX, 100)
+            .filter { it.fileName.startsWith(APP_ATTACHMENT_PREFIX) && it.fileName.endsWith(ENCRYPTED_EXTENSION) }
+            .associateBy { it.fileName }
+
+        val missing = names.filter { attachmentRemoteName(it) !in remote }
+        if (missing.isNotEmpty()) {
+            return RestoreOutcome(
+                false,
+                "Telegram backup is incomplete: ${missing.size} attachment file(s) are missing (${missing.take(5).joinToString()}). No conversations were restored.",
+                0,
+            )
+        }
+
+        val attachmentRoot = File(appContext.filesDir, com.lamsa.agent.chat.AttachmentFiles.DIR).canonicalFile
+        if (!attachmentRoot.isDirectory && !attachmentRoot.mkdirs()) {
+            return RestoreOutcome(false, "Cannot create the local attachments directory.", 0)
+        }
+        val stage = File(appContext.cacheDir, "lamsa-telegram-restore-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            for (name in names) {
+                val entry = remote.getValue(attachmentRemoteName(name))
+                val encryptedFile = File(stage, "${UUID.randomUUID()}.enc")
+                val plainFile = File(stage, "${UUID.randomUUID()}.restore")
+                try {
+                    service.downloadTo(entry, encryptedFile)
+                    val decryptedName = withContext(Dispatchers.IO) {
+                        PortableBackupCrypto.decryptFile(encryptedFile, plainFile, passphrase)
+                    }
+                    if (decryptedName != name) {
+                        return RestoreOutcome(false, "Attachment filename mismatch while restoring '$name'. No conversations were restored.", 0)
+                    }
+                    val destination = File(attachmentRoot, name).canonicalFile
+                    require(destination.parentFile == attachmentRoot && destination.name == name) {
+                        "Unsafe attachment restore path."
+                    }
+                    if (destination.isFile && sha256(destination) == sha256(plainFile)) {
+                        continue
+                    }
+                    withContext(Dispatchers.IO) {
+                        val staged = File(attachmentRoot, ".$name.restore")
+                        plainFile.copyTo(staged, overwrite = true)
+                        if (destination.exists() && !destination.delete()) {
+                            staged.delete()
+                            throw IllegalStateException("Cannot replace existing attachment '$name'.")
+                        }
+                        if (!staged.renameTo(destination)) {
+                            staged.copyTo(destination, overwrite = true)
+                            staged.delete()
+                        }
+                    }
+                } finally {
+                    encryptedFile.delete()
+                    plainFile.delete()
+                }
+            }
+            return center.restoreEncryptedSnapshot(payload, passphrase, "Telegram Vault")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return RestoreOutcome(false, "Telegram attachment restore failed: ${e.message ?: e.javaClass.simpleName}. Conversations were not imported.", 0)
+        } finally {
+            stage.deleteRecursively()
+        }
+    }
+
+    private fun attachmentRemoteName(originalName: String): String =
+        APP_ATTACHMENT_PREFIX + safeName(originalName) + ENCRYPTED_EXTENSION
+
+    private fun safeName(value: String): String = value
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .replace(Regex("[\\u0000-\\u001F]"), "_")
+        .take(170)
+        .ifBlank { "attachment" }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    companion object {
+        const val APP_ATTACHMENT_PREFIX = "lamsa_app_attachment_"
+        private const val ENCRYPTED_EXTENSION = ".lamsaenc"
+        private const val ENCRYPTED_MIME = "application/vnd.lamsa.encrypted"
+        private const val APP_ATTACHMENT_CAPTION = "LAMSA_APP_ATTACHMENT_V1 · encrypted media"
+        private const val MAX_ATTACHMENTS_PER_BACKUP = 100
+    }
+}
