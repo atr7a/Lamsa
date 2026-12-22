@@ -28,6 +28,7 @@ youtubedl = "0.18.1"
 commonsCompress = "1.27.1"
 xz = "1.10"
 junrar = "7.5.5"
+tdlib = "1.8.56"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -57,6 +58,7 @@ sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
+tdlib = { module = "com.github.tdlibx:td", version.ref = "tdlib" }
 window = { module = "androidx.window:window", version.ref = "window" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }

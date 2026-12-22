@@ -402,6 +402,39 @@ class SettingsStore internal constructor(
     /** Auto-sync target: "NONE", "GOOGLE_DRIVE", or "GITHUB_GIST". */
     val autoSyncTarget: Flow<String> = store.data.map { it[AUTO_SYNC_TARGET] ?: "NONE" }
 
+    /** Telegram direct-account storage configuration. API hash, DB key and recovery passphrase are encrypted separately. */
+    val telegramApiId: Flow<Int> = store.data.map { it[TELEGRAM_API_ID] ?: 0 }
+    val telegramStorageChatId: Flow<Long> = store.data.map { it[TELEGRAM_STORAGE_CHAT_ID] ?: 0L }
+    val telegramAutoSyncEnabled: Flow<Boolean> = store.data.map { it[TELEGRAM_AUTO_SYNC] ?: false }
+    val telegramSyncWifiOnly: Flow<Boolean> = store.data.map { it[TELEGRAM_WIFI_ONLY] ?: false }
+    val telegramFileEncryptionEnabled: Flow<Boolean> = store.data.map { it[TELEGRAM_FILE_ENCRYPTION] ?: true }
+    val telegramSyncPeriodHours: Flow<Int> = store.data.map { (it[TELEGRAM_SYNC_PERIOD] ?: 24).coerceIn(1, 168) }
+
+    suspend fun setTelegramApiId(value: Int) {
+        store.edit { if (value > 0) it[TELEGRAM_API_ID] = value else it.remove(TELEGRAM_API_ID) }
+    }
+    suspend fun setTelegramStorageChatId(value: Long) {
+        store.edit { if (value > 0L) it[TELEGRAM_STORAGE_CHAT_ID] = value else it.remove(TELEGRAM_STORAGE_CHAT_ID) }
+    }
+    suspend fun setTelegramAutoSyncEnabled(value: Boolean) {
+        store.edit { it[TELEGRAM_AUTO_SYNC] = value }
+    }
+    suspend fun setTelegramSyncWifiOnly(value: Boolean) {
+        store.edit { it[TELEGRAM_WIFI_ONLY] = value }
+    }
+    suspend fun setTelegramFileEncryptionEnabled(value: Boolean) {
+        store.edit { it[TELEGRAM_FILE_ENCRYPTION] = value }
+    }
+    suspend fun setTelegramSyncPeriodHours(value: Int) {
+        store.edit { it[TELEGRAM_SYNC_PERIOD] = value.coerceIn(1, 168) }
+    }
+    suspend fun telegramApiHash(): String? = readSecret(KEY_TELEGRAM_API_HASH)
+    suspend fun telegramDatabaseKey(): String? = readSecret(KEY_TELEGRAM_DATABASE_KEY)
+    suspend fun telegramVaultPassphrase(): String? = readSecret(KEY_TELEGRAM_VAULT_PASSPHRASE)
+    suspend fun setTelegramApiHash(value: String?) = writeSecret(KEY_TELEGRAM_API_HASH, value?.trim()?.takeIf { it.isNotEmpty() })
+    suspend fun setTelegramDatabaseKey(value: String?) = writeSecret(KEY_TELEGRAM_DATABASE_KEY, value?.trim()?.takeIf { it.isNotEmpty() })
+    suspend fun setTelegramVaultPassphrase(value: String?) = writeSecret(KEY_TELEGRAM_VAULT_PASSPHRASE, value?.takeIf { it.isNotBlank() })
+
     suspend fun setAutoSyncTarget(target: String) {
         store.edit { it[AUTO_SYNC_TARGET] = target }
     }
@@ -683,6 +716,9 @@ class SettingsStore internal constructor(
         /** The one client id per install of earlier builds; becomes a registration when next read. */
         const val KEY_PLAN_CLIENT = "chatgpt_plan_client"
         const val KEY_PLAN_HOST = "chatgpt_plan_host"
+        const val KEY_TELEGRAM_API_HASH = "telegram_api_hash"
+        const val KEY_TELEGRAM_DATABASE_KEY = "telegram_tdlib_database_key"
+        const val KEY_TELEGRAM_VAULT_PASSPHRASE = "telegram_vault_passphrase"
 
         private val AUTONOMY_AUTO_CORE_TOOLS = listOf(
             ToolCapability.FILE_WORKBENCH,
@@ -771,6 +807,12 @@ class SettingsStore internal constructor(
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
         private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
+        private val TELEGRAM_API_ID = intPreferencesKey("telegram_api_id")
+        private val TELEGRAM_STORAGE_CHAT_ID = longPreferencesKey("telegram_storage_chat_id")
+        private val TELEGRAM_AUTO_SYNC = booleanPreferencesKey("telegram_auto_sync")
+        private val TELEGRAM_WIFI_ONLY = booleanPreferencesKey("telegram_wifi_only")
+        private val TELEGRAM_FILE_ENCRYPTION = booleanPreferencesKey("telegram_file_encryption")
+        private val TELEGRAM_SYNC_PERIOD = intPreferencesKey("telegram_sync_period_hours")
         private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
