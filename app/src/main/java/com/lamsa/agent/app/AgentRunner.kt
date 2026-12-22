@@ -430,6 +430,7 @@ class AgentRunner(
         runId: Long,
     ) {
         st.runJob = currentCoroutineContext()[Job]
+        val runPreparationStartedNanos = System.nanoTime()
         // Read once: getters in this very large method trip a D8 register bug (VerifyError on device).
         val msg = RunMessages()
 
@@ -754,6 +755,8 @@ class AgentRunner(
             // Captured before the run: a mode switch mid-run must not change how its end is treated.
             val startMode = AppGraph.agentMode.value
             var traceStarted = false
+            val preparationMs = (System.nanoTime() - runPreparationStartedNanos) / 1_000_000L
+            Log.i(TAG, "timing run=$runId prepare=${preparationMs}ms mode=${turnKind.name.lowercase()}")
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 if (event == AgentEvent.DeviceUse) {
                     if (!runGeneration.dispatch(runId) { st.deviceUsed = true }) return@collect
