@@ -477,41 +477,31 @@ class TelegramStorageService(
         return TelegramStorageReceipt(channel.chatId, edited.id, remoteName, entry.sizeBytes, edited.date)
     }
 
-    suspend fun saveEncryptedAppBackup(payload: ByteArray): TelegramStorageReceipt = withContext(Dispatchers.IO) {
-        val temp = File(appContext.cacheDir, "lamsa-app-backup.enc")
+    /**
+     * Uploads a new immutable backup manifest. Older manifest messages remain untouched until the
+     * user explicitly prunes them, so a failed upload cannot corrupt the last good backup.
+     */
+    suspend fun saveEncryptedAppBackup(payload: ByteArray, backupId: String): TelegramStorageReceipt = withContext(Dispatchers.IO) {
+        require(backupId.matches(Regex("^[a-f0-9-]{32,36}$", RegexOption.IGNORE_CASE))) {
+            "Invalid backup generation ID."
+        }
+        val remoteName = APP_BACKUP_FILE_PREFIX + backupId + ".enc"
+        val temp = File(appContext.cacheDir, "lamsa-app-backup-$backupId.enc")
         try {
             temp.writeBytes(payload)
-            val current = listFiles(APP_BACKUP_FILE_NAME, 10).firstOrNull { it.fileName == APP_BACKUP_FILE_NAME }
-            if (current == null) {
-                uploadFile(temp, APP_BACKUP_FILE_NAME, "application/octet-stream", APP_BACKUP_CAPTION)
-            } else {
-                val channel = selectedStorageChannel()
-                    ?: throw IllegalStateException("Select or create a private Lamsa Vault channel first.")
-                val edited = request<TdApi.Message>(
-                    TdApi.EditMessageMedia(
-                        channel.chatId,
-                        current.messageId,
-                        null,
-                        TdApi.InputMessageDocument(
-                            TdApi.InputFileLocal(temp.absolutePath),
-                            null,
-                            true,
-                            TdApi.FormattedText(APP_BACKUP_CAPTION, emptyArray()),
-                        ),
-                    ),
-                )
-                val entry = fileEntry(edited)
-                    ?: throw IllegalStateException("Telegram did not return the updated backup document.")
-                TelegramStorageReceipt(channel.chatId, edited.id, APP_BACKUP_FILE_NAME, entry.sizeBytes, edited.date)
-            }
+            uploadFile(temp, remoteName, "application/octet-stream", "$APP_BACKUP_CAPTION · $backupId")
         } finally {
             temp.delete()
         }
     }
 
+    /** Finds the latest versioned manifest, with fallback to the original pre-generation filename. */
     suspend fun latestEncryptedAppBackup(): TelegramStorageFile? =
-        listFiles(APP_BACKUP_FILE_NAME, 20)
-            .filter { it.fileName == APP_BACKUP_FILE_NAME }
+        listFiles(APP_BACKUP_SEARCH_PREFIX, 100)
+            .filter {
+                it.fileName == LEGACY_APP_BACKUP_FILE_NAME ||
+                    (it.fileName.startsWith(APP_BACKUP_FILE_PREFIX) && it.fileName.endsWith(".enc"))
+            }
             .maxByOrNull { it.dateSeconds }
 
     suspend fun downloadTo(file: TelegramStorageFile, destination: File): File = withContext(Dispatchers.IO) {
@@ -653,7 +643,9 @@ class TelegramStorageService(
 
     companion object {
         const val DEFAULT_CHANNEL_TITLE = "Lamsa Vault"
-        const val APP_BACKUP_FILE_NAME = "lamsa-app-backup.enc"
+        const val LEGACY_APP_BACKUP_FILE_NAME = "lamsa-app-backup.enc"
+        const val APP_BACKUP_FILE_PREFIX = "lamsa-app-backup-"
+        const val APP_BACKUP_SEARCH_PREFIX = "lamsa-app-backup"
         const val APP_BACKUP_CAPTION = "LAMSA_APP_BACKUP_V1 · encrypted AES-256-GCM"
         private const val TAG = "TelegramStorage"
         private const val CHANNEL_MARKER = "#lamsa-vault"

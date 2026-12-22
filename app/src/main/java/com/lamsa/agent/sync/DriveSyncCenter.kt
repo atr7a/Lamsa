@@ -4,6 +4,7 @@ import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.chat.AttachmentsColumn
 import com.lamsa.agent.chat.AttachmentFiles
+import com.lamsa.agent.chat.AttachmentFiles
 import com.lamsa.agent.connectors.AppDataBackupFile
 import com.lamsa.agent.connectors.DriveAppDataBackup
 import com.lamsa.agent.connectors.GoogleDriveBackupAndMcp
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 /**
  * The single wiring point between Lamsa and the already-real Google Drive stack. One Google session
@@ -21,6 +23,16 @@ import java.io.File
  * ([buildSnapshot] / [restoreLatest]) and browsing the user's ordinary Drive files ([drive]).
  * Nothing here invents a success: every outcome comes from the real Drive call or the real crypto.
  */
+data class LamsaBackupSnapshotPlan(
+    val bundle: LamsaBackupBundle,
+    val attachmentFiles: List<File>,
+)
+
+data class BackupAttachmentManifest(
+    val backupId: String,
+    val names: Set<String>,
+)
+
 class DriveSyncCenter(private val appFilesRoot: File, private val gate: CapabilityAccessGate) {
 
     val drive = GoogleDriveBackupAndMcp(
@@ -144,73 +156,97 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
      * puts the real chats back. The PIN-sealed API-key vault is sealed over this bundle by
      * [AutoSyncManager.buildEncryptedPayload] at sync time.
      */
-    suspend fun buildSnapshot(): LamsaBackupBundle {
-        val conversations = runCatching {
-            AppGraph.chats.conversations().first().map { conversation ->
-                ConversationBackup.BackupConversation(
-                    id = conversation.id,
-                    title = conversation.title,
-                    updatedAt = conversation.updatedAt,
-                    thirdPartySeen = AppGraph.chats.thirdPartySeen(conversation.id),
-                    providerMode = conversation.providerMode,
-                    modelId = conversation.modelId,
-                    messages = AppGraph.chats.messages(conversation.id).first().map { message ->
-                        ConversationBackup.BackupMessage(
-                            id = message.id,
-                            role = message.role.name,
-                            text = message.text,
-                            steps = message.steps.map { it.text },
-                            createdAt = message.createdAt,
-                            attachmentsJson = AttachmentsColumn.encode(message.attachments),
-                        )
-                    },
-                )
+    /**
+     * Captures conversation rows and the exact binary files they reference in one repository pass.
+     * Telegram uses this plan so a chat changed mid-upload cannot make the manifest refer to another
+     * file generation. Missing media is fatal instead of silently producing an incomplete backup.
+     */
+    suspend fun buildSnapshotWithAttachments(): LamsaBackupSnapshotPlan = withContext(Dispatchers.IO) {
+        val root = File(appFilesRoot, AttachmentFiles.DIR).canonicalFile
+        val attachmentFiles = linkedMapOf<String, File>()
+        val conversations = AppGraph.chats.conversations().first().map { conversation ->
+            val messages = AppGraph.chats.messages(conversation.id).first()
+            messages.forEach { message ->
+                for (attachment in message.attachments) {
+                    if (attachment.file == null) continue
+                    val file = AttachmentFiles.resolve(attachment, root)
+                        ?: throw IllegalStateException("A chat attachment has an unsafe stored path.")
+                    require(file.parentFile == root && file.isFile && file.canRead()) {
+                        "Referenced attachment '${file.name}' is missing or unreadable; the backup was not created."
+                    }
+                    attachmentFiles.putIfAbsent(file.name, file)
+                }
             }
-        }.getOrDefault(emptyList())
+            ConversationBackup.BackupConversation(
+                id = conversation.id,
+                title = conversation.title,
+                updatedAt = conversation.updatedAt,
+                thirdPartySeen = AppGraph.chats.thirdPartySeen(conversation.id),
+                providerMode = conversation.providerMode,
+                modelId = conversation.modelId,
+                messages = messages.map { message ->
+                    ConversationBackup.BackupMessage(
+                        id = message.id,
+                        role = message.role.name,
+                        text = message.text,
+                        steps = message.steps.map { it.text },
+                        createdAt = message.createdAt,
+                        attachmentsJson = AttachmentsColumn.encode(message.attachments),
+                    )
+                },
+            )
+        }
+        val bundle = LamsaBackupBundle(
+            backupId = UUID.randomUUID().toString(),
+            settings = AppGraph.settings.exportPortableSettings(),
+            skills = skillsSnapshot(skillRoot(appFilesRoot)),
+            conversationsJson = ConversationBackup.encode(conversations),
+        )
+        LamsaBackupSnapshotPlan(bundle = bundle, attachmentFiles = attachmentFiles.values.toList())
+    }
+
+    /**
+     * Ordinary snapshot builder for providers that store a single JSON envelope. It still records a
+     * portable backup ID, but it does not claim the binary attachment files were separately uploaded.
+     */
+    suspend fun buildSnapshot(): LamsaBackupBundle {
+        val conversations = AppGraph.chats.conversations().first().map { conversation ->
+            ConversationBackup.BackupConversation(
+                id = conversation.id,
+                title = conversation.title,
+                updatedAt = conversation.updatedAt,
+                thirdPartySeen = AppGraph.chats.thirdPartySeen(conversation.id),
+                providerMode = conversation.providerMode,
+                modelId = conversation.modelId,
+                messages = AppGraph.chats.messages(conversation.id).first().map { message ->
+                    ConversationBackup.BackupMessage(
+                        id = message.id,
+                        role = message.role.name,
+                        text = message.text,
+                        steps = message.steps.map { it.text },
+                        createdAt = message.createdAt,
+                        attachmentsJson = AttachmentsColumn.encode(message.attachments),
+                    )
+                },
+            )
+        }
         return LamsaBackupBundle(
+            backupId = UUID.randomUUID().toString(),
             settings = AppGraph.settings.exportPortableSettings(),
             skills = skillsSnapshot(skillRoot(appFilesRoot)),
             conversationsJson = ConversationBackup.encode(conversations),
         )
     }
 
-    /**
-     * Actual binary attachments referenced by saved chat messages. App backup providers upload these
-     * as separate encrypted objects so large media never has to be base64-expanded into the JSON snapshot.
-     * A missing local attachment is reported instead of silently creating an incomplete backup.
-     */
-    suspend fun referencedAttachmentFiles(): List<File> = withContext(Dispatchers.IO) {
-        val names = linkedSetOf<String>()
-        val conversations = AppGraph.chats.conversations().first()
-        for (conversation in conversations) {
-            for (message in AppGraph.chats.messages(conversation.id).first()) {
-                message.attachments.mapNotNullTo(names) { attachment ->
-                    attachment.file?.let { File(it).name.takeIf(String::isNotBlank) }
-                }
-            }
-        }
-        val root = File(appFilesRoot, AttachmentFiles.DIR).canonicalFile
-        names.sorted().map { name ->
-            require(name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) {
-                "Backup contains an unsafe attachment filename."
-            }
-            val file = File(root, name).canonicalFile
-            require(file.parentFile == root && file.isFile && file.canRead()) {
-                "Referenced attachment '$name' is missing or unreadable; the app snapshot was not uploaded."
-            }
-            file
-        }
-    }
-
-    /** Attachment names that the exact encrypted snapshot references, for verified pre-restore media fetch. */
-    fun attachmentNamesFromEncryptedSnapshot(payload: ByteArray, passphrase: String): Set<String> {
+    /** Names and generation identity read from the same authenticated encrypted manifest. */
+    fun attachmentManifestFromEncryptedSnapshot(payload: ByteArray, passphrase: String): BackupAttachmentManifest {
         val decrypted = auto.decryptPayload(String(payload, Charsets.UTF_8), passphrase)
         val bundle = decrypted.bundle ?: throw IllegalArgumentException(decrypted.message)
         validateBundle(bundle)?.let { throw IllegalArgumentException(it) }
         val decoded = ConversationBackup.decode(bundle.conversationsJson)
         val conversations = decoded.conversations
             ?: throw IllegalArgumentException("Cannot inspect attachments: ${decoded.unsupportedReason}")
-        return conversations.asSequence()
+        val names = conversations.asSequence()
             .flatMap { it.messages.asSequence() }
             .flatMap { message -> AttachmentsColumn.decode(message.attachmentsJson).asSequence() }
             .mapNotNull { attachment -> attachment.file?.let { File(it).name.takeIf(String::isNotBlank) } }
@@ -220,7 +256,22 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
                 }
             }
             .toSet()
+        return BackupAttachmentManifest(bundle.backupId, names)
     }
+
+    /** Retained for existing callers that only need the set of local attachment names. */
+    fun attachmentNamesFromEncryptedSnapshot(payload: ByteArray, passphrase: String): Set<String> =
+        attachmentManifestFromEncryptedSnapshot(payload, passphrase).names
+
+    /** Shared JSON encryption operation; the supplied bundle is not reread or rebuilt. */
+    suspend fun buildEncryptedSnapshot(bundle: LamsaBackupBundle, passphrase: String): ByteArray {
+        val vault = currentApiKeyVault()
+        val encrypted = auto.buildEncryptedPayload(bundle, passphrase, vault)
+        return encrypted.toByteArray(Charsets.UTF_8)
+    }
+
+    suspend fun buildEncryptedSnapshot(passphrase: String): ByteArray =
+        buildEncryptedSnapshot(buildSnapshot(), passphrase)
 
     /** Builds the PIN-sealed vault from the real provider keys, the same way the Seal Vault screen does. */
     suspend fun currentApiKeyVault(): PortableApiKeyVault? {

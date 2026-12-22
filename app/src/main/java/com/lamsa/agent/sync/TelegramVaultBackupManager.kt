@@ -26,17 +26,22 @@ class TelegramVaultBackupManager(
     private val appContext = context.applicationContext
 
     suspend fun createBackup(passphrase: String): TelegramStorageReceipt {
-        val attachments = center.referencedAttachmentFiles()
+        // Bundle and files are captured from one message snapshot to prevent race conditions.
+        val plan = center.buildSnapshotWithAttachments()
+        val bundle = plan.bundle
+        val attachments = plan.attachmentFiles
         require(attachments.size <= MAX_ATTACHMENTS_PER_BACKUP) {
             "This snapshot references ${attachments.size} attachment files; the current Telegram restore format supports at most $MAX_ATTACHMENTS_PER_BACKUP."
         }
-        val remoteNames = attachments.map { attachmentRemoteName(it.name) }
+        val backupId = bundle.backupId
+        require(backupId.isNotBlank()) { "Snapshot generation ID is missing." }
+        val remoteNames = attachments.map { attachmentRemoteName(backupId, it.name) }
         require(remoteNames.distinct().size == remoteNames.size) {
             "Two local attachments resolve to the same Telegram filename. The backup was not uploaded."
         }
         val cache = File(appContext.cacheDir, "lamsa-telegram-backup").apply { mkdirs() }
 
-        // Upload/replace every media object first. If any object fails, no new app snapshot is committed.
+        // This generation has unique remote names. Previous successful generations are never overwritten.
         for ((index, source) in attachments.withIndex()) {
             val remoteName = remoteNames[index]
             val encrypted = File(cache, "${UUID.randomUUID()}.enc")
@@ -46,7 +51,7 @@ class TelegramVaultBackupManager(
                     PortableBackupCrypto.encryptFile(source, encrypted, passphrase)
                     encrypted.copyTo(named, overwrite = true)
                 }
-                service.upsertFile(
+                service.uploadFile(
                     source = named,
                     remoteName = remoteName,
                     mimeType = ENCRYPTED_MIME,
@@ -58,22 +63,26 @@ class TelegramVaultBackupManager(
             }
         }
 
-        // Uploading the small app manifest last prevents a new manifest from referencing a
-        // media object that did not finish uploading.
-        val snapshot = center.buildEncryptedSnapshot(passphrase)
-        return service.saveEncryptedAppBackup(snapshot)
+        // The manifest is uploaded last and names this generation's attachment objects.
+        val encryptedSnapshot = center.buildEncryptedSnapshot(bundle, passphrase)
+        return service.saveEncryptedAppBackup(encryptedSnapshot, backupId)
     }
 
     suspend fun restoreBackup(payload: ByteArray, passphrase: String): RestoreOutcome {
-        val names = center.attachmentNamesFromEncryptedSnapshot(payload, passphrase)
+        val manifest = center.attachmentManifestFromEncryptedSnapshot(payload, passphrase)
+        val names = manifest.names
         if (names.size > MAX_ATTACHMENTS_PER_BACKUP) {
             return RestoreOutcome(false, "Telegram snapshot references ${names.size} attachments; the safe restore limit is $MAX_ATTACHMENTS_PER_BACKUP per generation.", 0)
         }
-        val remote = service.listFiles(APP_ATTACHMENT_PREFIX, 100)
-            .filter { it.fileName.startsWith(APP_ATTACHMENT_PREFIX) && it.fileName.endsWith(ENCRYPTED_EXTENSION) }
+        if (names.isNotEmpty() && manifest.backupId.isBlank()) {
+            return RestoreOutcome(false, "This older Telegram backup has attachment references but no generation ID; binary attachments cannot be safely matched.", 0)
+        }
+        val remotePrefix = attachmentRemotePrefix(manifest.backupId)
+        val remote = if (names.isEmpty()) emptyMap() else service.listFiles(remotePrefix, 100)
+            .filter { it.fileName.startsWith(remotePrefix) && it.fileName.endsWith(ENCRYPTED_EXTENSION) }
             .associateBy { it.fileName }
 
-        val missing = names.filter { attachmentRemoteName(it) !in remote }
+        val missing = names.filter { attachmentRemoteName(manifest.backupId, it) !in remote }
         if (missing.isNotEmpty()) {
             return RestoreOutcome(
                 false,
@@ -89,7 +98,7 @@ class TelegramVaultBackupManager(
         val stage = File(appContext.cacheDir, "lamsa-telegram-restore-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             for (name in names) {
-                val entry = remote.getValue(attachmentRemoteName(name))
+                val entry = remote.getValue(attachmentRemoteName(manifest.backupId, name))
                 val encryptedFile = File(stage, "${UUID.randomUUID()}.enc")
                 val plainFile = File(stage, "${UUID.randomUUID()}.restore")
                 try {
@@ -146,8 +155,11 @@ class TelegramVaultBackupManager(
         }
     }
 
-    private fun attachmentRemoteName(originalName: String): String =
-        APP_ATTACHMENT_PREFIX + safeName(originalName) + ENCRYPTED_EXTENSION
+    private fun attachmentRemotePrefix(backupId: String): String =
+        APP_ATTACHMENT_PREFIX + backupId + "_"
+
+    private fun attachmentRemoteName(backupId: String, originalName: String): String =
+        attachmentRemotePrefix(backupId) + safeName(originalName) + ENCRYPTED_EXTENSION
 
     private fun safeName(value: String): String = value
         .substringAfterLast('/')
