@@ -332,10 +332,13 @@ class LocalMcpHttpBridge(
                                         put("description", t.description)
                                         put("inputSchema", t.inputSchema)
                                         if (t.readOnly != null || t.destructive != null) {
-                                            putJsonObject("annotations") {
-                                                t.readOnly?.let { put("readOnlyHint", it) }
-                                                t.destructive?.let { put("destructiveHint", it) }
-                                            }
+                                            put(
+                                                "annotations",
+                                                buildJsonObject {
+                                                    t.readOnly?.let { put("readOnlyHint", it) }
+                                                    t.destructive?.let { put("destructiveHint", it) }
+                                                },
+                                            )
                                         }
                                     }
                                 }),
