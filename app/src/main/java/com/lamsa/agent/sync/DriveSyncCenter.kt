@@ -68,35 +68,54 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
         val file = files.firstOrNull()
             ?: return RestoreOutcome(false, "No Lamsa backup exists in the private Drive space yet.", 0)
         val bytes = appData.downloadBackup(file.id)
-        val result = auto.decryptPayload(String(bytes, Charsets.UTF_8), passphrase)
-        val bundle = result.bundle ?: return RestoreOutcome(false, result.message, 0)
-        validateBundle(bundle)?.let { return RestoreOutcome(false, it, 0) }
-        val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
-        result.apiKeyVault?.let { vault -> applyApiKeyVault(vault) }
-        val conversationPart = restoreConversations(bundle.conversationsJson)
-        val vaultNote = if (result.apiKeyVault != null) " Provider keys were reapplied." else ""
-        return RestoreOutcome(
-            ok = true,
-            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and " +
-                "$conversationPart from the backup of ${file.modifiedTime}.$vaultNote",
-            skillsApplied = applied,
-        )
+        return restoreEncryptedSnapshot(bytes, passphrase, "Google Drive (${file.modifiedTime})")
     }
 
+    /** Shared encrypted snapshot used by Google Drive and Telegram Vault. */
+    suspend fun buildEncryptedSnapshot(passphrase: String): ByteArray {
+        val bundle = buildSnapshot()
+        val vault = currentApiKeyVault()
+        val encrypted = auto.buildEncryptedPayload(bundle, passphrase, vault)
+        return encrypted.toByteArray(Charsets.UTF_8)
+    }
+
+    /** Decrypt and validate before applying any local data. Partial restore is reported as partial. */
+    suspend fun restoreEncryptedSnapshot(payload: ByteArray, passphrase: String, sourceLabel: String): RestoreOutcome {
+        val decrypted = auto.decryptPayload(String(payload, Charsets.UTF_8), passphrase)
+        val bundle = decrypted.bundle ?: return RestoreOutcome(false, "$sourceLabel: ${decrypted.message}", 0)
+        validateBundle(bundle)?.let { return RestoreOutcome(false, "$sourceLabel: $it", 0) }
+        return applyRestoredBundle(bundle, decrypted.apiKeyVault, sourceLabel)
+    }
+
+    private suspend fun applyRestoredBundle(bundle: LamsaBackupBundle, apiKeyVault: PortableApiKeyVault?, sourceLabel: String): RestoreOutcome {
+        val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
+        apiKeyVault?.let { applyApiKeyVault(it) }
+        val conversations = restoreConversations(bundle.conversationsJson)
+        val skillsComplete = applied == bundle.skills.size
+        val complete = skillsComplete && conversations.ok
+        val parts = buildList {
+            add("$applied/${bundle.skills.size} skill files written")
+            add(conversations.message)
+            if (apiKeyVault != null) add("provider keys restored")
+            if (!skillsComplete) add("some skill files could not be written")
+        }
+        return RestoreOutcome(complete, "$sourceLabel: ${parts.joinToString(" · ")}", applied)
+    }
     /**
      * The conversations payload of a backup, imported for real and then verified: the numbers in the
      * returned sentence are counted back from the chat store, so the message can only say "restored"
      * when the rows are actually there.
      */
-    private suspend fun restoreConversations(conversationsJson: String): String {
+    private data class ConversationRestoreResult(val ok: Boolean, val message: String)
+
+    private suspend fun restoreConversations(conversationsJson: String): ConversationRestoreResult {
         val decoded = ConversationBackup.decode(conversationsJson)
         val conversations = decoded.conversations
-            ?: return "conversations not restored (${decoded.unsupportedReason})"
-        if (conversations.isEmpty()) return "0 conversations (the backup held none)"
+            ?: return ConversationRestoreResult(false, "conversations not restored (${decoded.unsupportedReason})")
+        if (conversations.isEmpty()) return ConversationRestoreResult(true, "0 conversations (the backup held none)")
         val report = AppGraph.chats.importRestored(ConversationBackup.toRestored(conversations))
         val summary = ConversationBackup.importSummary(report, decoded.legacy)
-        if (report.failed) return summary
-        // Verify against the store before claiming success.
+        if (report.failed) return ConversationRestoreResult(false, summary)
         val storedIds = AppGraph.chats.conversations().first().map { it.id }.toSet()
         val verifiedConversations = conversations.count { it.id in storedIds }
         var verifiedMessages = 0
@@ -105,7 +124,12 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
                 verifiedMessages += AppGraph.chats.messages(conversation.id).first().size
             }
         }
-        return "$summary — verified: $verifiedConversations conversation(s) and $verifiedMessages message(s) present"
+        val expectedMessages = conversations.sumOf { it.messages.size }
+        val ok = verifiedConversations == conversations.size && verifiedMessages == expectedMessages
+        return ConversationRestoreResult(
+            ok,
+            "$summary — verified: $verifiedConversations/${conversations.size} conversations, $verifiedMessages/$expectedMessages messages",
+        )
     }
 
     /** The backup that really exists in the private space right now, or null (nothing / not reachable). */
@@ -166,15 +190,7 @@ class DriveSyncCenter(private val appFilesRoot: File, private val gate: Capabili
     suspend fun restoreLatest(passphrase: String): RestoreOutcome {
         val result = auto.restoreLatestFromGoogleDrive(passphrase)
         val bundle = result.bundle ?: return RestoreOutcome(false, result.message, 0)
-        val applied = withContext(Dispatchers.IO) { applySkills(skillRoot(appFilesRoot), bundle.skills) }
-        result.apiKeyVault?.let { vault -> applyApiKeyVault(vault) }
-        val conversationPart = restoreConversations(bundle.conversationsJson)
-        val vaultNote = if (result.apiKeyVault != null) " Provider keys were reapplied." else ""
-        return RestoreOutcome(
-            ok = true,
-            message = "Restored ${bundle.skills.size} skill(s) ($applied written) and $conversationPart.$vaultNote",
-            skillsApplied = applied,
-        )
+        return applyRestoredBundle(bundle, result.apiKeyVault, "Google Drive")
     }
 
     /** Provider keys back into the encrypted store; the compatible endpoint when it is present. */
