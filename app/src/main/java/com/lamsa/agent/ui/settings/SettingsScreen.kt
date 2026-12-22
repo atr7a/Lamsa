@@ -307,6 +307,9 @@ fun SettingsScreen(
             null -> SettingsHub(
                 onOpen = { page = it },
                 scrollState = hubScroll,
+                accountLine = account.summary,
+                modelLine = modelDisplayName(model),
+                connectorsLine = connectorsSummary,
             )
             SettingsPage.MODELS ->             Column(
                 Modifier
@@ -1802,6 +1805,9 @@ internal enum class SettingsPage(val titleEn: String) {
 private fun SettingsHub(
     onOpen: (SettingsPage) -> Unit,
     scrollState: androidx.compose.foundation.ScrollState,
+    accountLine: String,
+    modelLine: String,
+    connectorsLine: String,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
@@ -1825,6 +1831,33 @@ private fun SettingsHub(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        val overviewShape = RoundedCornerShape(17.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(overviewShape)
+                .background(pu.surface)
+                .border(1.dp, pu.line, overviewShape)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(pu.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(PuIcons.Gear, contentDescription = null, tint = pu.accentText, modifier = Modifier.size(18.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(tr("Lamsa configuration", "إعدادات لمسة"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+                    Text(tr("Account and runtime overview", "ملخص الحساب والنموذج الحالي"), fontSize = 11.5.sp, color = pu.textSub)
+                }
+            }
+            DividerLine()
+            OverviewValueRow(tr("Account", "الحساب"), accountLine)
+            OverviewValueRow(tr("Active model", "النموذج النشط"), modelLine)
+            if (connectorsLine.isNotBlank()) OverviewValueRow(tr("Connections", "الاتصالات"), connectorsLine)
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -1919,6 +1952,18 @@ private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
 }
 
 @Composable
+@Composable
+private fun OverviewValueRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(label, Modifier.width(84.dp), fontSize = 11.5.sp, color = pu.textSub)
+        Text(value.ifBlank { tr("Not configured", "غير مهيأ") }, Modifier.weight(1f), fontSize = 12.sp, color = pu.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
     val c = pu
     val icon = when (page) {
