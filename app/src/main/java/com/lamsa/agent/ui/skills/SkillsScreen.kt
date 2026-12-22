@@ -1,7 +1,6 @@
 package com.lamsa.agent.ui.skills
 
 import android.net.Uri
-import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -76,13 +75,8 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     val scope = rememberCoroutineScope()
     val ar = Lang.arabic
 
-    val primarySkillsDir = remember { File(context.filesDir, "lamsa_skills").apply { mkdirs() } }
-    val mirrorSkillsDir = remember {
-        runCatching {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Lamsa/skills")
-        }.getOrNull()
-    }
-    val installer = remember { SkillInstaller(primarySkillsDir, mirrorSkillsDir, AppGraph.http) }
+    val primarySkillsDir = remember { GitHubSkillSourceRegistry.vaultDir(context.filesDir) }
+    val installer = remember { SkillInstaller(primarySkillsDir, visibleMirrorRoot = null, http = AppGraph.http) }
 
     var customSkills by remember { mutableStateOf<List<LoadedSkill>>(emptyList()) }
     var showUrlDialog by remember { mutableStateOf(false) }
@@ -93,60 +87,23 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     var skillScope by remember { mutableStateOf("all") }
 
     fun refreshSkills() {
+        runCatching { GitHubSkillSourceRegistry.migrateLegacySkills(context.filesDir) }
         customSkills = installer.listInstalled()
-        val vaultSlugs = GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).map { it.slug }.toSet()
-        customSkills.filterNot { it.name in vaultSlugs }.forEach { skill ->
-            runCatching {
-                GitHubSkillSourceRegistry.createCustomSkill(
-                    slug = skill.name,
-                    title = skill.name,
-                    description = skill.description,
-                    instructions = skill.instructions,
-                    appFilesRoot = context.filesDir,
-                    sourceRepo = "legacy-local-import",
-                )
-            }
-        }
     }
 
     fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
-        // Validate all metadata and the safety gate before touching either storage location.
+        // Validate before writing; the registry's vault is the single runtime source of truth.
         val preview = installer.validateAndPreview(rawMarkdown)
-        val vaultSlug = GitHubSkillSourceRegistry.sanitizeSlug(preview.skill.name)
-        val vaultFile = File(
-            File(GitHubSkillSourceRegistry.vaultDir(context.filesDir), vaultSlug),
-            "SKILL.md",
-        )
-        val previousVault = vaultFile.takeIf { it.isFile }?.readText(Charsets.UTF_8)
-
-        // The unified vault is the runtime catalogue's source of truth. Keep its previous
-        // contents so a failure in the primary install cannot leave two disagreeing versions.
-        GitHubSkillSourceRegistry.createCustomSkill(
-            slug = vaultSlug,
-            title = preview.skill.name,
-            description = preview.skill.description,
-            instructions = preview.skill.instructions,
+        val installed = GitHubSkillSourceRegistry.importSkillMarkdown(
+            rawMarkdown = rawMarkdown,
+            slugHint = preview.skill.name,
             appFilesRoot = context.filesDir,
-            sourceRepo = "local-import",
         )
-        return try {
-            installer.installMarkdown(rawMarkdown)
-        } catch (failure: Exception) {
-            runCatching {
-                if (previousVault != null) {
-                    val parent = vaultFile.parentFile ?: error("Missing skill vault directory")
-                    val rollback = File(parent, ".SKILL.md.rollback")
-                    rollback.writeText(previousVault, Charsets.UTF_8)
-                    if (!rollback.renameTo(vaultFile)) {
-                        rollback.copyTo(vaultFile, overwrite = true)
-                        rollback.delete()
-                    }
-                } else {
-                    GitHubSkillSourceRegistry.deleteSkill(vaultSlug, context.filesDir)
-                }
-            }
-            throw failure
-        }
+        return SkillInstaller.InstallResult(
+            skill = preview.skill.copy(sourcePath = installed.file.path),
+            primaryPath = installed.file.path,
+            mirrorPath = null,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -159,9 +116,44 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             scope.launch {
                 val msg = withContext(Dispatchers.IO) {
                     runCatching {
-                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
-                        val res = installSkillIntoUnifiedVault(raw)
-                        if (ar) "تم تثبيت المهارة «${res.skill.name}» بنجاح" else "Installed skill '${res.skill.name}'"
+                        val resolver = context.contentResolver
+                        val displayName = uri.lastPathSegment.orEmpty()
+                        val mime = resolver.getType(uri).orEmpty()
+                        val isZip = mime.equals("application/zip", ignoreCase = true) ||
+                            displayName.endsWith(".zip", ignoreCase = true)
+                        val imported = if (isZip) {
+                            val temporary = File(context.cacheDir, "skill-import-${java.util.UUID.randomUUID()}.zip")
+                            try {
+                                val input = resolver.openInputStream(uri) ?: error("Could not open the selected archive.")
+                                input.use { source ->
+                                    temporary.outputStream().buffered().use { destination ->
+                                        val buffer = ByteArray(8 * 1024)
+                                        var total = 0L
+                                        while (true) {
+                                            val read = source.read(buffer)
+                                            if (read < 0) break
+                                            total += read
+                                            require(total <= 4L * 1024L * 1024L) { "Skill ZIP exceeds the 4 MiB import limit." }
+                                            destination.write(buffer, 0, read)
+                                        }
+                                    }
+                                }
+                                GitHubSkillSourceRegistry.importSkillArchive(temporary, context.filesDir)
+                            } finally {
+                                temporary.delete()
+                            }
+                        } else {
+                            val input = resolver.openInputStream(uri) ?: error("Could not open the selected SKILL.md.")
+                            val bytes = input.use { it.readNBytes(256 * 1024 + 1) }
+                            require(bytes.size <= 256 * 1024) { "SKILL.md exceeds the 256 KiB import limit." }
+                            val raw = String(bytes, Charsets.UTF_8)
+                            installSkillIntoUnifiedVault(raw).let { result ->
+                                GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir)
+                                    .firstOrNull { it.file.path == result.primaryPath }
+                                    ?: error("The imported skill could not be verified in the vault.")
+                            }
+                        }
+                        if (ar) "تم تثبيت المهارة «${imported.title}» بنجاح" else "Installed skill '${imported.title}'"
                     }.getOrElse { e ->
                         if (ar) "فشل استيراد المهارة: ${e.message}" else "Import failed: ${e.message}"
                     }
@@ -323,7 +315,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     .clip(btnShape)
                     .background(LamsaNeonColors.NeonViolet.copy(alpha = 0.22f))
                     .border(1.dp, LamsaNeonColors.NeonLavender.copy(alpha = 0.55f), btnShape)
-                    .clickable { filePicker.launch(arrayOf("text/*", "application/octet-stream")) }
+                    .clickable { filePicker.launch(arrayOf("text/*", "application/zip", "application/octet-stream")) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -409,7 +401,6 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     }
                     TextButton(
                         onClick = {
-                            installer.deleteSkill(custom.name)
                             GitHubSkillSourceRegistry.deleteSkill(custom.name, context.filesDir)
                             refreshSkills()
                         },
