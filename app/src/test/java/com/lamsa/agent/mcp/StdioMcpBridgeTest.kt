@@ -22,7 +22,7 @@ class StdioMcpBridgeTest {
           case "${'$'}line" in
             *notifications/*) : ;;
             *initialize*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"t","version":"1"}}}\n' "${'$'}id" ;;
-            *tools/list*) printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"echo","description":"Echoes the text back","inputSchema":{"type":"object"}}]}}\n' "${'$'}id" ;;
+            *tools/list*) printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"echo","description":"Echoes the text back","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}}]}}\n' "${'$'}id" ;;
             *tools/call*) printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"hello from local mcp"}],"isError":false}}\n' "${'$'}id" ;;
           esac
         done
@@ -50,6 +50,8 @@ class StdioMcpBridgeTest {
             val client = McpClient(OkHttpClient(), bridge.url)
             val tools = client.listTools()
             assertEquals(listOf("echo"), tools.map { it.name })
+            // Safety annotations must survive the stdio -> HTTP bridge -> MCP client round trip.
+            assertEquals(true, tools.single().readOnly)
             val call = client.callTool("echo", buildJsonObject { put("text", "hi") })
             assertEquals("hello from local mcp", call.text)
             assertEquals(false, call.isError)
