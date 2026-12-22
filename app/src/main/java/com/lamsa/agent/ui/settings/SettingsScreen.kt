@@ -253,7 +253,6 @@ fun SettingsScreen(
     LaunchedEffect(resumeTick, shizukuEnabled) {
         shizukuConnected = withContext(Dispatchers.IO) { shizukuExecutor.isAvailable() }
     }
-    var skillsDialog by remember { mutableStateOf(false) }
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
@@ -478,23 +477,6 @@ fun SettingsScreen(
             }
 
 
-            Section(tr("Sync & Skills", "المزامنة والمهارات"))
-            Group {
-                val installedSkillsCount = remember(skillsDialog) {
-                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
-                }
-                // The real catalog size (bundled + curated GitHub sources), never a hard-coded number.
-                val catalogSkillsCount = remember(skillsDialog) {
-                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.search("").size
-                }
-                SubRow(
-                    tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
-                    // Piecewise so the numbers stay real in both languages (tr matches whole strings).
-                    "$installedSkillsCount " + tr("installed") + " · $catalogSkillsCount " + tr("built-in & GitHub skills"),
-                    onClick = { skillsDialog = true },
-                )
-            }
-            }
             SettingsPage.APPEARANCE ->             Column(
                 Modifier
                     .weight(1f)
@@ -969,172 +951,7 @@ fun SettingsScreen(
             ) { v -> scope.launch { settings.setScreenContent(v) } }
         }
     }
-    if (skillsDialog) {
-        var query by remember { mutableStateOf("") }
-        var skillUrl by remember { mutableStateOf("") }
-        var installMsg by remember { mutableStateOf<String?>(null) }
-        var installedTick by remember { mutableStateOf(0) }
-        var expandedSlug by remember { mutableStateOf<String?>(null) }
-        val filtered = remember(query) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.search(query).take(12) }
-        val installedSkills = remember(installedTick) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir) }
-        AlertDialog(
-            onDismissRequest = { skillsDialog = false },
-            containerColor = c.surface,
-            shape = RoundedCornerShape(22.dp),
-            title = {
-                Text(
-                    tr("Skills Vault") + " · ${installedSkills.size} " + tr("installed") +
-                        " · ${com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.size} " + tr("available"),
-                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompatibleField(query, { query = it }, tr("Search anthropics/skills, pdf, kotlin…", "ابحث في anthropics/skills أو pdf…"), secret = false)
-                    CompatibleField(
-                        skillUrl,
-                        { skillUrl = it; installMsg = null },
-                        tr("GitHub link to a SKILL.md or a repo", "رابط GitHub لمهارة أو مستودع"),
-                        secret = false,
-                    )
-                    Text(
-                        tr("Install from link", "ثبّت من الرابط"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.accentText,
-                        modifier = Modifier.clickable(role = Role.Button, enabled = skillUrl.isNotBlank()) {
-                            scope.launch {
-                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installFromUserUrl(
-                                    skillUrl,
-                                    context.filesDir,
-                                    http,
-                                )
-                                installMsg = outcome.message
-                                if (outcome.ok) {
-                                    skillUrl = ""
-                                    installedTick++
-                                }
-                            }
-                        },
-                    )
-                    installMsg?.let { Text(it, fontSize = 12.sp, color = c.accentText) }
-                    Column(
-                        Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (installedSkills.isNotEmpty()) {
-                            Text(
-                                tr("Installed", "مثبتة"),
-                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
-                            )
-                            for (inst in installedSkills) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(c.bg)
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("/${inst.slug} · ${inst.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-                                        Text(inst.description, fontSize = 11.5.sp, color = c.textSub, maxLines = 1)
-                                    }
-                                    Text(
-                                        tr("Update", "تحديث"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.accentText,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            val source = com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.firstOrNull { it.slug == inst.slug }
-                                            if (source == null) {
-                                                installMsg = "/${inst.slug} has no remote source to update from; it stays as installed."
-                                            } else scope.launch {
-                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.updateSkill(source, context.filesDir, http)
-                                                installMsg = outcome.message
-                                                if (outcome.updated) installedTick++
-                                            }
-                                        },
-                                    )
-                                    Text(
-                                        tr("Uninstall", "إزالة"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.danger,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            val removed = com.lamsa.agent.skills.GitHubSkillSourceRegistry.deleteSkill(inst.slug, context.filesDir)
-                                            installMsg = if (removed) "Uninstalled /${inst.slug}." else "Could not uninstall /${inst.slug}."
-                                            if (removed) installedTick++
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        val installedSlugs = installedSkills.map { it.slug }.toSet()
-                        for (src in filtered.filterNot { it.slug in installedSlugs }) {
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(c.bg)
-                                    .clickable(role = Role.Button) {
-                                        expandedSlug = if (expandedSlug == src.slug) null else src.slug
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("/${src.slug} · ${src.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-                                        Text("${src.repo} — ${src.summary}", fontSize = 11.5.sp, color = c.textSub, maxLines = 2)
-                                    }
-                                    Text(
-                                        tr("Install", "تثبيت"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.accentText,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            scope.launch {
-                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
-                                                installMsg = outcome.message
-                                                if (outcome.ok) installedTick++
-                                            }
-                                        },
-                                    )
-                                }
-                                if (expandedSlug == src.slug) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        tr("Category", "التصنيف") + ": ${src.category} · ${tr("Source", "المصدر")}: ${src.repo} (${src.branch}) · ${src.skillPath}",
-                                        fontSize = 11.sp,
-                                        color = c.textSub,
-                                    )
-                                    if (src.keywords.isNotEmpty()) {
-                                        Text(
-                                            tr("Keywords", "الكلمات المفتاحية") + ": ${src.keywords.joinToString(", ")}",
-                                            fontSize = 11.sp,
-                                            color = c.textSub,
-                                        )
-                                    }
-                                    Text(
-                                        tr(
-                                            "Install fetches the real SKILL.md, verifies its structure and rejects unsafe content before anything is written.",
-                                            "التثبيت يجلب SKILL.md الحقيقي ويتحقق من بنيته ويرفض المحتوى الخطِر قبل كتابة أي شيء.",
-                                        ),
-                                        fontSize = 11.sp,
-                                        color = c.textSub,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { skillsDialog = false }) { Text(tr("Done", "تم"), color = c.text) }
-            },
-        )
-    }
+
     shorten?.let { (days, count) ->
         AlertDialog(
             onDismissRequest = { shorten = null },
