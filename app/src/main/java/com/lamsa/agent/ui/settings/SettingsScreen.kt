@@ -1963,6 +1963,7 @@ private fun OverviewValueRow(label: String, value: String) {
     }
 }
 
+@Composable
 private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
     val c = pu
     val icon = when (page) {
