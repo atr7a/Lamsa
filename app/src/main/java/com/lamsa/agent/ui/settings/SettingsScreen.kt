@@ -6,6 +6,7 @@ import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +46,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.chat.ChatExportImport
 import com.lamsa.agent.models.ModelProfile
 import com.lamsa.agent.models.ModelProfiles
 import com.lamsa.agent.policy.PermissionMode
@@ -226,6 +228,7 @@ fun SettingsScreen(
     var profilesOpen by rememberSaveable { mutableStateOf(false) }
     val modelProfiles by settings.modelProfiles.collectAsState(emptyList())
     var exporting by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val modelAuto by settings.modelAuto.collectAsState(true)
     val retention by settings.retentionDays.collectAsState(0)
@@ -236,6 +239,49 @@ fun SettingsScreen(
     val speed by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
     val summaryMinute by settings.summaryMinute.collectAsState(SettingsStore.DEFAULT_SUMMARY_MINUTE)
     val quiet by settings.quietHours.collectAsState(QuietHours())
+    val importChatsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    val parsed = withContext(Dispatchers.IO) {
+                        val name = context.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "chat-export"
+                        val stream = context.contentResolver.openInputStream(uri)
+                            ?: error("The selected export file could not be opened.")
+                        stream.use { ChatExportImport.parse(name, it) }
+                    }
+                    val report = AppGraph.chats.importRestored(parsed.conversations)
+                    val message = if (report.failed) {
+                        tr("Import failed: ${report.reason ?: "repository rejected the import"}.", "فشل الاستيراد: ${report.reason ?: "تعذّر حفظ المحادثات"}.")
+                    } else {
+                        tr(
+                            "Imported ${report.conversations} conversations and ${report.messages} messages from ${parsed.format}; skipped ${report.skippedConversations} existing chats.",
+                            "تم استيراد ${report.conversations} محادثة و${report.messages} رسالة من ${parsed.format}، وتُركت ${report.skippedConversations} محادثات موجودة دون تغيير.",
+                        )
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        tr("Couldn't import this export: ${e.message ?: e.javaClass.simpleName}", "تعذّر استيراد هذا الملف: ${e.message ?: e.javaClass.simpleName}"),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
     val unfolded by settings.unfoldedLayout.collectAsState(UnfoldedLayout.SIDE_BY_SIDE)
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
@@ -532,6 +578,35 @@ fun SettingsScreen(
                     Text(tr("Export chats", "تصدير المحادثات"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
                     Text(if (exporting) tr("Saving…", "جارٍ الحفظ…") else "JSON ›", fontSize = 13.5.sp, color = c.textSub)
                 }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable(role = Role.Button, enabled = !importing) {
+                            importChatsPicker.launch(
+                                arrayOf("application/json", "application/zip", "text/plain", "application/octet-stream"),
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(tr("Import chats from file", "استيراد محادثات من ملف"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
+                    Text(
+                        if (importing) tr("Importing…", "جارٍ الاستيراد…") else "JSON · ZIP · TXT ›",
+                        fontSize = 13.5.sp,
+                        color = c.textSub,
+                    )
+                }
+                Text(
+                    tr(
+                        "Imports only the file you choose. It stays on this device; existing chats are not overwritten.",
+                        "يستورد الملف الذي تختاره فقط. تبقى بياناته على هذا الجهاز ولا يستبدل المحادثات الموجودة.",
+                    ),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    fontSize = 11.5.sp,
+                    color = c.textSub,
+                )
+                RowDivider(false)
                 RowDivider(false)
                 Row(
                     Modifier
