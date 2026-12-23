@@ -3,6 +3,8 @@
 ## 0.2.9 (check-only candidate)
 
 - Keep Telegram storage capabilities represented in the same Settings group as cloud backup.
+- Add local, user-selected chat imports for ChatGPT, Claude, DeepSeek, Meta Messenger/Instagram, Telegram Desktop, WhatsApp TXT, and Lamsa JSON/ZIP exports.
+- Keep imported conversation data on-device; reject unknown formats and preserve existing chats instead of overwriting them.
 - Verify device actions against a freshly read accessibility snapshot; report unconfirmed actions rather than claiming success when no visible effect is detected.
 - Remove the duplicate legacy Live Thinking trace renderer.
 - Preserve MCP read-only and destructive annotations through the local stdio-to-HTTP bridge.
