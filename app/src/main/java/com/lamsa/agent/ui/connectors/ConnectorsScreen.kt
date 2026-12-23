@@ -74,9 +74,6 @@ import com.lamsa.agent.connectors.GoogleNativeAuth
 import com.lamsa.agent.connectors.GoogleOAuth
 import com.lamsa.agent.connectors.verificationLabel
 import com.lamsa.agent.mcp.McpException
-import com.lamsa.agent.mcp.MassiveMcpCatalog
-import com.lamsa.agent.mcp.McpCatalogCategory
-import com.lamsa.agent.mcp.McpTransportKind
 import com.lamsa.agent.mcp.McpPreset
 import com.lamsa.agent.mcp.McpServer
 import com.lamsa.agent.ui.theme.BrandIconBadge
@@ -168,6 +165,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     var googleDialog by remember { mutableStateOf(false) }
     var serverDialog by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf("") }
+    var connectorQuery by remember { mutableStateOf("") }
+    val normalizedConnectorQuery = connectorQuery.trim().lowercase()
+    fun matchesConnector(vararg values: String?): Boolean =
+        normalizedConnectorQuery.isBlank() || values.filterNotNull().any { it.lowercase().contains(normalizedConnectorQuery) }
 
     fun describe(e: Exception): String = when {
         e is McpException && e.status == 401 -> tr("Sign-in needed")
@@ -259,7 +260,42 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 color = c.textSub,
             )
 
-            SectionLabel(tr("On your phone", "على هاتفك"))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(c.surface)
+                    .border(1.dp, c.line, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                androidx.compose.material3.Icon(PuIcons.Search, contentDescription = null, tint = c.textSub, modifier = Modifier.size(17.dp))
+                BasicTextField(
+                    value = connectorQuery,
+                    onValueChange = { connectorQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 13.5.sp, color = c.text),
+                    cursorBrush = SolidColor(c.accent),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (connectorQuery.isEmpty()) Text(tr("Search connectors, services and MCP tools…", "ابحث عن الموصلات والخدمات وأدوات MCP…"), fontSize = 12.5.sp, color = c.textSub)
+                        inner()
+                    },
+                )
+                if (connectorQuery.isNotBlank()) {
+                    Text(
+                        tr("Clear", "مسح"),
+                        Modifier.clickable(role = Role.Button) { connectorQuery = "" }.padding(4.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.accentText,
+                    )
+                }
+            }
+
+            if (matchesConnector("phone", "permissions", "accessibility", "الهاتف", "الأذونات", "إمكانية الوصول")) SectionLabel(tr("On your phone", "على هاتفك"))
+            if (matchesConnector("phone", "permissions", "accessibility", "الهاتف", "الأذونات", "إمكانية الوصول")) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 sources.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -267,10 +303,11 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     }
                 }
             }
+            }
 
-            SectionLabel(tr("Accounts", "الحسابات"), top = 8)
-            Card {
-                AccountRow(
+            if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) SectionLabel(tr("Accounts", "الحسابات"), top = 8)
+            if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) Card {
+                if (matchesConnector("google", "drive", "حسابات", "جوجل", "درايف")) AccountRow(
                     letter = "G",
                     brandKey = "google",
                     title = "Google",
@@ -279,158 +316,32 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     primary = google?.connected != true,
                     first = true,
                 ) { googleDialog = true }
-                for (preset in McpPreset.entries) {
-                    val server = servers.firstOrNull { it.preset == preset.key }
-                    val presetUrl = preset.url
+                for (preset in McpPreset.entries.filter { matchesConnector(it.title, it.subtitle, it.key, "mcp", "موصل") }) {
+                    val server = servers.firstOrNull { it.preset == preset.key } ?: continue
                     AccountRow(
                         letter = preset.title.take(1),
                         brandKey = preset.key,
                         title = preset.title,
-                        sub = when {
-                            presetUrl == null -> tr("Coming soon")
-                            server != null -> status[server.id]?.let { "${preset.subtitle} · $it" } ?: preset.subtitle
-                            else -> preset.subtitle
-                        },
-                        button = when {
-                            presetUrl == null -> tr("Coming soon")
-                            server != null -> tr("Manage")
-                            else -> tr("Connect")
-                        },
-                        primary = server == null && presetUrl != null,
-                        enabled = presetUrl != null,
-                        loading = busy == preset.key,
-                        dim = presetUrl == null,
+                        sub = status[server.id] ?: tr("Checking tools/list…", "جارٍ فحص tools/list…"),
+                        button = tr("Manage"),
+                        primary = false,
+                        loading = busy == server.id,
                     ) {
-                        when {
-                            server != null -> serverDialog = server.id
-                            presetUrl != null -> act(preset.key) { add(presetUrl, preset.key) }
-                        }
+                        serverDialog = server.id
                     }
                 }
             }
 
             // Real Google Drive, once the Google account session is live: the small encrypted app
             // backup and an honest browser over the user's ordinary Drive files.
-            GoogleDriveSection(connected = google?.connected == true)
+            if (matchesConnector("google", "drive", "backup", "sync", "جوجل", "درايف", "نسخ احتياطي", "مزامنة")) GoogleDriveSection(connected = google?.connected == true)
 
-            val nativeTools = MassiveMcpCatalog.entries.filter { it.transport == McpTransportKind.LOCAL_KOTLIN }
-            SectionLabel(tr("Built into Lamsa", "مدمجة داخل لمسة"), top = 8)
-            Card {
-                nativeTools.forEachIndexed { i, entry ->
-                    AccountRow(
-                        letter = entry.icon,
-                        brandKey = entry.id,
-                        title = entry.name,
-                        sub = entry.description,
-                        button = tr("Built-in", "مدمجة"),
-                        primary = false,
-                        first = i == 0,
-                        enabled = false,
-                    ) {}
-                }
+            if (matchesConnector("telegram", "vault", "cloud storage", "backup", "restore", "sync", "file", "تليغرام", "تلغرام", "تيليغرام", "تخزين سحابي", "خزنة", "نسخ", "استعادة", "مزامنة", "ملفات")) {
+                TelegramVaultSection(resumeTick = resumeTick)
             }
 
-            var selectedMcpFilter by remember { mutableStateOf<McpCatalogCategory?>(null) }
-            val mcpCatalogAll = MassiveMcpCatalog.entries
-                .filter { it.transport != McpTransportKind.LOCAL_KOTLIN }
-                .sortedWith(compareBy<com.lamsa.agent.mcp.McpCatalogEntry> { it.selfHostedOnly }.thenBy {
-                    when (it.category) {
-                        McpCatalogCategory.DEVELOPER -> 0
-                        McpCatalogCategory.DATA_SCIENCE -> 1
-                        McpCatalogCategory.PRODUCTIVITY -> 2
-                        McpCatalogCategory.DOCS_RESEARCH -> 3
-                        else -> 4
-                    }
-                })
-            val mcpCatalog = if (selectedMcpFilter == null) {
-                mcpCatalogAll
-            } else {
-                mcpCatalogAll.filter { it.category == selectedMcpFilter }
-            }
-            val filterOptions = listOf(
-                null to tr("All", "الكل"),
-                McpCatalogCategory.DEVELOPER to tr("Developer & Git", "المطورون وGit"),
-                McpCatalogCategory.DATA_SCIENCE to tr("Data & DB", "البيانات والقواعد"),
-                McpCatalogCategory.PRODUCTIVITY to tr("Productivity", "الإنتاجية"),
-                McpCatalogCategory.DOCS_RESEARCH to tr("Docs & Search", "الوثائق والبحث"),
-                McpCatalogCategory.WEB_BROWSER to tr("Web & Scraping", "الويب"),
-            )
-            SectionLabel(tr("Open-source MCP catalogue", "كتالوج MCP مفتوح المصدر"), top = 8)
-            Text(
-                tr(
-                    "Hosted endpoints are tested when you connect. Open-source server projects without a hosted endpoint are source recipes: host them with Streamable HTTP or SSE first. This Android client does not launch stdio processes.",
-                    "تُختبر الخوادم المستضافة عند الاتصال. المشاريع التي لا تملك عنواناً مستضافاً هي مصادر مفتوحة تحتاج إلى استضافة عبر HTTP أو SSE أولاً. هذا الإصدار من التطبيق لا يشغّل عمليات stdio محلياً.",
-                ),
-                Modifier.padding(horizontal = 4.dp),
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-                color = c.textSub,
-            )
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                filterOptions.forEach { (cat, label) ->
-                    val active = selectedMcpFilter == cat
-                    val chipShape = RoundedCornerShape(14.dp)
-                    Box(
-                        Modifier
-                            .clip(chipShape)
-                            .background(if (active) c.accent.copy(alpha = 0.22f) else c.surface)
-                            .border(1.dp, if (active) c.accent else c.lineSoft, chipShape)
-                            .clickable(role = Role.Button) { selectedMcpFilter = cat }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 12.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) c.accentText else c.textSub,
-                        )
-                    }
-                }
-            }
-            Card {
-                mcpCatalog.forEachIndexed { i, entry ->
-                    val connected = entry.endpointUrl?.let { address -> servers.firstOrNull { it.url == address } }
-                    val actionKey = "catalog:" + entry.id
-                    AccountRow(
-                        letter = entry.icon,
-                        brandKey = entry.id,
-                        title = entry.name,
-                        sub = when {
-                            entry.selfHostedOnly -> tr(
-                                "Open-source project · requires a hosted HTTP endpoint",
-                                "مشروع مفتوح المصدر · يحتاج خادماً مستضافاً عبر HTTP",
-                            )
-                            connected != null -> status[connected.id] ?: tr("Added · test tools", "أضيف · اختبر الأدوات")
-                            entry.requiresAuth -> tr("Hosted endpoint · sign-in or credentials may be required", "خادم مستضاف · قد يحتاج إلى تسجيل الدخول أو بيانات اعتماد")
-                            else -> tr("Hosted endpoint · connection is tested on add", "خادم مستضاف · يُختبر الاتصال عند الإضافة")
-                        },
-                        button = when {
-                            connected != null -> tr("Manage", "إدارة")
-                            entry.selfHostedOnly -> tr("Source", "المصدر")
-                            else -> tr("Connect", "اتصال")
-                        },
-                        primary = connected == null && !entry.selfHostedOnly,
-                        first = i == 0,
-                        loading = busy == actionKey,
-                    ) {
-                        when {
-                            connected != null -> serverDialog = connected.id
-                            entry.canConnectFromApp -> act(actionKey) {
-                                add(entry.endpointUrl!!, null)
-                            }
-                            entry.sourceRepository != null -> openBrowser(context, entry.sourceRepository)
-                        }
-                    }
-                }
-            }
-
-            SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
-            val custom = servers.filter { it.preset == null }
+            if (matchesConnector("add your own", "custom server", "إضافة خادم", "mcp")) SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
+            val custom = servers.filter { it.preset == null && matchesConnector(it.name, it.url, it.id) }
             if (custom.isNotEmpty()) {
                 Card {
                     custom.forEachIndexed { i, s ->

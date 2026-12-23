@@ -1054,8 +1054,21 @@ class ToolExecutor(
         return ScreenRead(tree, seenInterruptions).also { lastRead = it }.screen
     }
 
-    private suspend fun settled(head: String, afterTool: String? = null, baseline: CompressedScreen? = null): ToolResult =
-        screenResult(head, refresh(afterTool, baseline))
+    private suspend fun settled(head: String, afterTool: String? = null, baseline: CompressedScreen? = null): ToolResult {
+        val fresh = refresh(afterTool, baseline)
+        val requiresVisibleEffect = afterTool in VERIFY_EFFECT_TOOLS && baseline != null
+        val unchanged = requiresVisibleEffect &&
+            ScreenJournal.fingerprint(fresh) == ScreenJournal.fingerprint(baseline!!)
+        val verifiedHead = if (head == "OK" && unchanged) {
+            tr(
+                "UNCONFIRMED: the action was accepted, but no visible screen change was detected. The screen was re-read; do not repeat the action automatically.",
+                "غير مؤكد: قُبل الإجراء، لكن لم يُرصد تغيير مرئي في الشاشة. أُعيدت قراءة الشاشة؛ لا تكرر الإجراء تلقائياً.",
+            )
+        } else {
+            head
+        }
+        return screenResult(verifiedHead, fresh)
+    }
 
     private suspend fun screenResult(head: String, screen: CompressedScreen): ToolResult {
         val prefix = if (head.isEmpty()) "# Screen\n" else "$head\n\n# Screen\n"
@@ -1175,6 +1188,12 @@ class ToolExecutor(
 
         private const val PROTECTED_RETRY_MS = 400L
         private const val CAPTURE_FAILED = "Screen capture failed. Call get_screen to check again before acting."
+
+        /** Actions whose success must be checked against the freshly read accessibility tree. */
+        private val VERIFY_EFFECT_TOOLS = setOf(
+            "tap", "long_press", "type_text", "scroll", "swipe", "pinch",
+            "rotate", "two_finger_swipe", "press_key", "open_app", "open_uri",
+        )
 
         /** In place of the screen of an app that blocks screen capture. */
         const val PROTECTED =

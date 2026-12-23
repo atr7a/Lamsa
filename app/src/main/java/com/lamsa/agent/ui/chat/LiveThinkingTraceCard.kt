@@ -55,6 +55,7 @@ import java.util.Locale
 private const val MAX_PREVIEW_LINES = 8
 
 private sealed class TraceRowItem {
+    data class Note(val id: String, val text: String) : TraceRowItem()
     data class SingleCall(val call: TraceBeat.Call) : TraceRowItem()
     data class DeviceGroup(val id: String, val calls: List<TraceBeat.Call>) : TraceRowItem()
 }
@@ -62,7 +63,7 @@ private sealed class TraceRowItem {
 /**
  * Compact collapsible live thinking indicator:
  * - Default collapsed single line (e.g. "Inspecting device · 3 steps · 4.1s" -> "Done · 4s").
- * - No Stop button inside the card (Stop stays in composer).
+ * - Stop stays in the composer; the trace card is a read-only inspection surface.
  * - Deduplicates calls by `callId` and groups consecutive device-inspection calls.
  * - Tapping a step reveals 3 layers only: concise app-derived summary, mono command,
  *   and first 8 output lines with "More" (or full raw output when [showRawToolOutput] is true).
@@ -82,15 +83,20 @@ fun LiveThinkingTraceCard(
             .map { it.text.trim() }
             .lastOrNull { it.isNotBlank() }
     }
+    // Keep thought notes and tool calls in the order the agent emitted them. Tool-call status
+    // updates replace the original row in place; they never create a second timeline entry.
+    val timelineBeats = remember(session.traceBeats) { deduplicateTraceBeats(session.traceBeats) }
     val hasContent = session.isActive || uniqueCalls.isNotEmpty() || latestNote != null || steps.isNotEmpty()
     if (!hasContent) return
 
     val c = pu
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var noteExpanded by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+    LaunchedEffect(session.runId) {
+        expanded = false
+    }
     LaunchedEffect(session.completionStatus) {
         if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
         if (session.completionStatus == RunCompletionStatus.FAILED) expanded = true
@@ -107,23 +113,21 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1f", elapsedSec)
     val doneSec = elapsedSec.toLong()
-    val groupedRows = remember(uniqueCalls) { groupTraceCalls(uniqueCalls) }
-    val stepCount = if (uniqueCalls.isNotEmpty()) uniqueCalls.size else steps.size
-    val activeIntentLabel = remember(uniqueCalls, session.phaseLabel) {
-        val lastCall = uniqueCalls.lastOrNull()
+    val groupedRows = remember(timelineBeats, session.runId) { groupTraceBeats(timelineBeats, session.runId) }
+    val activeIntentLabel = remember(uniqueCalls, session.phaseLabel, latestNote) {
+        val activeCall = uniqueCalls.lastOrNull { it.status == ToolBadgeStatus.RUNNING }
         when {
-            lastCall != null && isDeviceInspectionCall(lastCall) -> tr("Inspecting device", "فحص الجهاز")
-            lastCall != null -> toolActivityLabel(lastCall.tool)
+            activeCall != null && isDeviceInspectionCall(activeCall) -> tr("Inspecting device", "فحص الجهاز")
+            activeCall != null -> toolActivityLabel(activeCall.tool)
             session.phaseLabel.isNotBlank() -> session.phaseLabel
+            !latestNote.isNullOrBlank() -> latestNote.take(56)
             else -> tr("Working", "جارٍ العمل")
         }
     }
 
+    // Keep the live header focused on the current activity. A tool-call count is
+    // not the same thing as a user-visible task-step count, so do not present it as one.
     val headerLabel = when {
-        session.isActive && stepCount > 0 -> tr(
-            "$activeIntentLabel · $stepCount steps · ${timerText}s",
-            "$activeIntentLabel · $stepCount خطوات · ${timerText}ث",
-        )
         session.isActive -> tr(
             "$activeIntentLabel · ${timerText}s",
             "$activeIntentLabel · ${timerText}ث",
@@ -172,7 +176,7 @@ fun LiveThinkingTraceCard(
             )
             Icon(
                 if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                contentDescription = if (expanded) tr("Collapse steps", "طي الخطوات") else tr("Expand steps", "فتح الخطوات"),
+                contentDescription = if (expanded) tr("Collapse trace", "طي سجل التنفيذ") else tr("Expand trace", "فتح سجل التنفيذ"),
                 tint = c.textSub,
                 modifier = Modifier.size(15.dp),
             )
@@ -187,43 +191,20 @@ fun LiveThinkingTraceCard(
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
 
-                // Single thinking note line, expands once on tap.
-                if (latestNote != null) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button) { noteExpanded = !noteExpanded }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = latestNote,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = c.textSub,
-                            maxLines = if (noteExpanded) Int.MAX_VALUE else 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
                 if (groupedRows.isNotEmpty()) {
                     groupedRows.forEach { row ->
                         when (row) {
-                            is TraceRowItem.SingleCall -> {
-                                TraceStepRow(
-                                    call = row.call,
-                                    showRawToolOutput = showRawToolOutput,
-                                    onCopy = { text -> copyToClipboard(context, text) },
-                                )
-                            }
-                            is TraceRowItem.DeviceGroup -> {
-                                DeviceGroupRow(
-                                    group = row,
-                                    showRawToolOutput = showRawToolOutput,
-                                    onCopy = { text -> copyToClipboard(context, text) },
-                                )
-                            }
+                            is TraceRowItem.Note -> TraceNoteRow(row)
+                            is TraceRowItem.SingleCall -> TraceStepRow(
+                                call = row.call,
+                                showRawToolOutput = showRawToolOutput,
+                                onCopy = { text -> copyToClipboard(context, text) },
+                            )
+                            is TraceRowItem.DeviceGroup -> DeviceGroupRow(
+                                group = row,
+                                showRawToolOutput = showRawToolOutput,
+                                onCopy = { text -> copyToClipboard(context, text) },
+                            )
                         }
                     }
                 } else if (steps.isNotEmpty()) {
@@ -493,6 +474,99 @@ private fun TraceStepRow(
     }
 }
 
+@Composable
+private fun TraceNoteRow(note: TraceRowItem.Note) {
+    val c = pu
+    var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
+    val long = note.text.length > 140
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(c.accentSoft.copy(alpha = 0.28f))
+            .clickable(role = Role.Button, enabled = long, onClick = { expanded = !expanded })
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.padding(top = 5.dp).size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.accentText),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = note.text,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = c.text2,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (long) {
+                Text(
+                    text = if (expanded) tr("Show less", "عرض أقل") else tr("Expand note", "توسيع الملاحظة"),
+                    fontSize = 10.5.sp,
+                    color = c.accentText,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+internal fun deduplicateTraceBeats(beats: List<TraceBeat>): List<TraceBeat> {
+    val output = mutableListOf<TraceBeat>()
+    val callPositions = HashMap<String, Int>()
+    beats.forEach { beat ->
+        when (beat) {
+            is TraceBeat.Note -> if (beat.text.isNotBlank()) output += beat
+            is TraceBeat.Call -> {
+                val position = callPositions[beat.id]
+                if (position == null) {
+                    callPositions[beat.id] = output.size
+                    output += beat
+                } else {
+                    output[position] = beat
+                }
+            }
+        }
+    }
+    return output
+}
+
+private fun groupTraceBeats(beats: List<TraceBeat>, runId: Long?): List<TraceRowItem> {
+    val output = mutableListOf<TraceRowItem>()
+    val pendingDevice = mutableListOf<TraceBeat.Call>()
+    var noteIndex = 0
+
+    fun flushDevice() {
+        if (pendingDevice.size >= 2) {
+            output += TraceRowItem.DeviceGroup("dev_${pendingDevice.first().id}", pendingDevice.toList())
+        } else if (pendingDevice.size == 1) {
+            output += TraceRowItem.SingleCall(pendingDevice.first())
+        }
+        pendingDevice.clear()
+    }
+
+    beats.forEach { beat ->
+        when (beat) {
+            is TraceBeat.Note -> {
+                flushDevice()
+                output += TraceRowItem.Note("${runId ?: 0L}_${noteIndex++}", beat.text)
+            }
+            is TraceBeat.Call -> {
+                if (isDeviceInspectionCall(beat)) {
+                    pendingDevice += beat
+                } else {
+                    flushDevice()
+                    output += TraceRowItem.SingleCall(beat)
+                }
+            }
+        }
+    }
+    flushDevice()
+    return output
+}
+
 internal fun deduplicateCalls(beats: List<TraceBeat>): List<TraceBeat.Call> {
     val ordered = LinkedHashMap<String, TraceBeat.Call>()
     beats.forEach { beat ->
@@ -632,6 +706,14 @@ internal fun toolActivityLabel(rawName: String): String {
         "web_search" to ("Search web" to "البحث على الويب"),
         "search_files" to ("Find files" to "العثور على ملفات"),
         "list_dir" to ("List folder" to "عرض محتويات المجلد"),
+        "telegram_vault_status" to ("Check Telegram Vault" to "فحص خزنة تيليغرام"),
+        "telegram_list_files" to ("Find cloud files" to "البحث عن ملفات سحابية"),
+        "telegram_delete_file" to ("Delete cloud file" to "حذف ملف سحابي"),
+        "telegram_store_file" to ("Upload cloud file" to "رفع ملف إلى السحابة"),
+        "telegram_download_file" to ("Download cloud file" to "تنزيل ملف من السحابة"),
+        "telegram_backup_app" to ("Back up Lamsa" to "نسخ لمسة احتياطياً"),
+        "telegram_sync_now" to ("Sync Telegram Vault" to "مزامنة خزنة تيليغرام"),
+        "telegram_restore_app" to ("Restore Lamsa" to "استعادة لمسة"),
     )
     val label = labels[name] ?: ("Agent action" to "إجراء الوكيل")
     return tr(label.first, label.second)

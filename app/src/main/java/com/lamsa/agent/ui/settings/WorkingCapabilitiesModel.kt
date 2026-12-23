@@ -68,6 +68,10 @@ class WorkingCapabilitiesModel(
             "Cloud & sync" to listOf(
                 ExtendedCapability.GOOGLE_DRIVE_MCP,
             ),
+            "Telegram Vault" to listOf(
+                ExtendedCapability.TELEGRAM_STORAGE,
+                ExtendedCapability.TELEGRAM_AUTO_SYNC,
+            ),
             "Content & documents" to listOf(
                 ExtendedCapability.DOCUMENT_FORMATS,
                 ExtendedCapability.MEDIA_DOWNLOAD,

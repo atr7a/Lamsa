@@ -34,6 +34,7 @@ enum class AutoSyncTarget {
 @Serializable
 data class LamsaBackupBundle(
     val formatVersion: Int = 1,
+    val backupId: String = "",
     val exportedAtMs: Long = System.currentTimeMillis(),
     val settings: Map<String, String> = emptyMap(),
     val skills: Map<String, String> = emptyMap(),

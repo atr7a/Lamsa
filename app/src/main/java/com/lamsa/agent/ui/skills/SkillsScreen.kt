@@ -1,7 +1,6 @@
 package com.lamsa.agent.ui.skills
 
 import android.net.Uri
-import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -58,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.ByteArrayOutputStream
 
 private data class SkillEntry(
     val icon: ImageVector,
@@ -76,48 +76,35 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
     val scope = rememberCoroutineScope()
     val ar = Lang.arabic
 
-    val primarySkillsDir = remember { File(context.filesDir, "lamsa_skills").apply { mkdirs() } }
-    val mirrorSkillsDir = remember {
-        runCatching {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Lamsa/skills")
-        }.getOrNull()
-    }
-    val installer = remember { SkillInstaller(primarySkillsDir, mirrorSkillsDir, AppGraph.http) }
+    val primarySkillsDir = remember { GitHubSkillSourceRegistry.vaultDir(context.filesDir) }
+    val installer = remember { SkillInstaller(primarySkillsDir, visibleMirrorRoot = null, http = AppGraph.http) }
 
     var customSkills by remember { mutableStateOf<List<LoadedSkill>>(emptyList()) }
     var showUrlDialog by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var previewSkill by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var skillQuery by remember { mutableStateOf("") }
+    var skillScope by remember { mutableStateOf("all") }
 
     fun refreshSkills() {
+        runCatching { GitHubSkillSourceRegistry.migrateLegacySkills(context.filesDir) }
         customSkills = installer.listInstalled()
-        val vaultSlugs = GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).map { it.slug }.toSet()
-        customSkills.filterNot { it.name in vaultSlugs }.forEach { skill ->
-            runCatching {
-                GitHubSkillSourceRegistry.createCustomSkill(
-                    slug = skill.name,
-                    title = skill.name,
-                    description = skill.description,
-                    instructions = skill.instructions,
-                    appFilesRoot = context.filesDir,
-                    sourceRepo = "legacy-local-import",
-                )
-            }
-        }
     }
 
     fun installSkillIntoUnifiedVault(rawMarkdown: String): SkillInstaller.InstallResult {
-        val installed = installer.installMarkdown(rawMarkdown)
-        GitHubSkillSourceRegistry.createCustomSkill(
-            slug = installed.skill.name,
-            title = installed.skill.name,
-            description = installed.skill.description,
-            instructions = installed.skill.instructions,
+        // Validate before writing; the registry's vault is the single runtime source of truth.
+        val preview = installer.validateAndPreview(rawMarkdown)
+        val installed = GitHubSkillSourceRegistry.importSkillMarkdown(
+            rawMarkdown = rawMarkdown,
+            slugHint = preview.skill.name,
             appFilesRoot = context.filesDir,
-            sourceRepo = "local-import",
         )
-        return installed
+        return SkillInstaller.InstallResult(
+            skill = preview.skill.copy(sourcePath = installed.file.path),
+            primaryPath = installed.file.path,
+            mirrorPath = null,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -130,9 +117,56 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             scope.launch {
                 val msg = withContext(Dispatchers.IO) {
                     runCatching {
-                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
-                        val res = installSkillIntoUnifiedVault(raw)
-                        if (ar) "تم تثبيت المهارة «${res.skill.name}» بنجاح" else "Installed skill '${res.skill.name}'"
+                        val resolver = context.contentResolver
+                        val displayName = uri.lastPathSegment.orEmpty()
+                        val mime = resolver.getType(uri).orEmpty()
+                        val isZip = mime.equals("application/zip", ignoreCase = true) ||
+                            displayName.endsWith(".zip", ignoreCase = true)
+                        val imported = if (isZip) {
+                            val temporary = File(context.cacheDir, "skill-import-${java.util.UUID.randomUUID()}.zip")
+                            try {
+                                val input = resolver.openInputStream(uri) ?: error("Could not open the selected archive.")
+                                input.use { source ->
+                                    temporary.outputStream().buffered().use { destination ->
+                                        val buffer = ByteArray(8 * 1024)
+                                        var total = 0L
+                                        while (true) {
+                                            val read = source.read(buffer)
+                                            if (read < 0) break
+                                            total += read
+                                            require(total <= 4L * 1024L * 1024L) { "Skill ZIP exceeds the 4 MiB import limit." }
+                                            destination.write(buffer, 0, read)
+                                        }
+                                    }
+                                }
+                                GitHubSkillSourceRegistry.importSkillArchive(temporary, context.filesDir)
+                            } finally {
+                                temporary.delete()
+                            }
+                        } else {
+                            val input = resolver.openInputStream(uri) ?: error("Could not open the selected SKILL.md.")
+                            val bytes = ByteArrayOutputStream(4096).use { output ->
+                                input.use { source ->
+                                    val buffer = ByteArray(8 * 1024)
+                                    var total = 0
+                                    while (true) {
+                                        val read = source.read(buffer)
+                                        if (read < 0) break
+                                        total += read
+                                        require(total <= 256 * 1024) { "SKILL.md exceeds the 256 KiB import limit." }
+                                        output.write(buffer, 0, read)
+                                    }
+                                }
+                                output.toByteArray()
+                            }
+                            val raw = String(bytes, Charsets.UTF_8)
+                            installSkillIntoUnifiedVault(raw).let { result ->
+                                GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir)
+                                    .firstOrNull { it.file.path == result.primaryPath }
+                                    ?: error("The imported skill could not be verified in the vault.")
+                            }
+                        }
+                        if (ar) "تم تثبيت المهارة «${imported.title}» بنجاح" else "Installed skill '${imported.title}'"
                     }.getOrElse { e ->
                         if (ar) "فشل استيراد المهارة: ${e.message}" else "Import failed: ${e.message}"
                     }
@@ -248,6 +282,44 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             lineHeight = 19.sp,
         )
 
+        OutlinedTextField(
+            value = skillQuery,
+            onValueChange = { skillQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(PuIcons.Search, contentDescription = null, tint = LamsaNeonColors.NeonLavender) },
+            placeholder = { Text(if (ar) "ابحث عن مهارة أو أداة أو مجال" else "Search skills, tools or domains") },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = LamsaNeonColors.TextPrimary,
+                unfocusedTextColor = LamsaNeonColors.TextPrimary,
+                focusedBorderColor = LamsaNeonColors.NeonLavender,
+                unfocusedBorderColor = LamsaNeonColors.GlassBorder,
+                cursorColor = LamsaNeonColors.NeonLavender,
+            ),
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "all" to if (ar) "الكل" else "All",
+                "installed" to if (ar) "المثبتة" else "Installed",
+                "builtin" to if (ar) "المدمجة" else "Built-in",
+            ).forEach { (key, label) ->
+                val selected = skillScope == key
+                val chip = RoundedCornerShape(999.dp)
+                Box(
+                    Modifier
+                        .clip(chip)
+                        .background(if (selected) LamsaNeonColors.NeonViolet.copy(alpha = 0.24f) else LamsaNeonColors.GlassCard)
+                        .border(1.dp, if (selected) LamsaNeonColors.NeonLavender else LamsaNeonColors.GlassBorder, chip)
+                        .clickable { skillScope = key }
+                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                ) {
+                    Text(label, color = if (selected) LamsaNeonColors.NeonLavender else LamsaNeonColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val btnShape = RoundedCornerShape(14.dp)
             Box(
@@ -256,7 +328,7 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     .clip(btnShape)
                     .background(LamsaNeonColors.NeonViolet.copy(alpha = 0.22f))
                     .border(1.dp, LamsaNeonColors.NeonLavender.copy(alpha = 0.55f), btnShape)
-                    .clickable { filePicker.launch(arrayOf("text/*", "application/octet-stream")) }
+                    .clickable { filePicker.launch(arrayOf("text/*", "application/zip", "application/octet-stream")) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -280,14 +352,34 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             Text(banner, color = LamsaNeonColors.NeonLavender, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
 
-        if (customSkills.isNotEmpty()) {
+        val normalizedQuery = skillQuery.trim().lowercase()
+        val filteredCustomSkills = customSkills.filter { skill ->
+            skillScope != "builtin" && (
+                normalizedQuery.isBlank() ||
+                    skill.name.lowercase().contains(normalizedQuery) ||
+                    skill.description.lowercase().contains(normalizedQuery) ||
+                    skill.instructions.lowercase().contains(normalizedQuery)
+                )
+        }
+        val filteredBuiltInSkills = skills.filter { skill ->
+            skillScope != "installed" && (
+                normalizedQuery.isBlank() ||
+                    skill.titleEn.lowercase().contains(normalizedQuery) ||
+                    skill.titleAr.contains(normalizedQuery) ||
+                    skill.detailEn.lowercase().contains(normalizedQuery) ||
+                    skill.detailAr.contains(normalizedQuery) ||
+                    skill.toolsBadge.lowercase().contains(normalizedQuery)
+                )
+        }
+
+        if (filteredCustomSkills.isNotEmpty()) {
             Text(
-                text = if (ar) "المهارات المثبّتة (${customSkills.size})" else "Installed Skills (${customSkills.size})",
+                text = if (ar) "المهارات المثبّتة (${filteredCustomSkills.size})" else "Installed Skills (${filteredCustomSkills.size})",
                 color = LamsaNeonColors.NeonLavender,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            customSkills.forEach { custom ->
+            filteredCustomSkills.forEach { custom ->
                 val shape = RoundedCornerShape(18.dp)
                 Row(
                     Modifier
@@ -322,7 +414,6 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                     }
                     TextButton(
                         onClick = {
-                            installer.deleteSkill(custom.name)
                             GitHubSkillSourceRegistry.deleteSkill(custom.name, context.filesDir)
                             refreshSkills()
                         },
@@ -340,7 +431,16 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
             fontWeight = FontWeight.SemiBold,
         )
 
-        skills.forEach { skill ->
+        if (filteredCustomSkills.isEmpty() && filteredBuiltInSkills.isEmpty()) {
+            Text(
+                if (ar) "لا توجد مهارات تطابق البحث" else "No skills match this search",
+                color = LamsaNeonColors.TextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 18.dp),
+            )
+        }
+
+        filteredBuiltInSkills.forEach { skill ->
             val shape = RoundedCornerShape(18.dp)
             Row(
                 Modifier

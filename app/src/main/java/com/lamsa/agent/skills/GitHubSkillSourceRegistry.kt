@@ -6,7 +6,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
 
 data class GitHubSkillSource(
     val slug: String,
@@ -82,6 +87,9 @@ data class SkillUpdateOutcome(
 object GitHubSkillSourceRegistry {
     const val INTERNAL_VAULT_RELATIVE_PATH = ".lamsa_internal/skills_vault"
     private const val MAX_SKILL_BYTES = 256 * 1024
+    private const val MAX_SKILL_ARCHIVE_BYTES = 4L * 1024L * 1024L
+    private const val MAX_SKILL_ARCHIVE_UNCOMPRESSED = 2L * 1024L * 1024L
+    private const val MAX_SKILL_ARCHIVE_ENTRIES = 512
 
     private val CATEGORY_COLORS: Map<String, Long> = mapOf(
         "Official" to 0xFF7C3AEDL,
@@ -355,22 +363,150 @@ object GitHubSkillSourceRegistry {
      * Import a real local SKILL.md file into the vault. Requires genuine frontmatter (must start
      * with `---`), a resolvable name, and a clean unsafe-content scan. Size-capped like downloads.
      */
+    /**
+     * One-time, non-destructive migration from the former lamsa_skills directory into the unified vault.
+     * Existing vault entries always win; a legacy directory is removed only after byte-for-byte verification
+     * and only when SKILL.md is its sole file.
+     */
+    fun migrateLegacySkills(appFilesRoot: File): Int {
+        val legacyRoot = File(appFilesRoot, "lamsa_skills")
+        if (!legacyRoot.isDirectory) return 0
+        var migrated = 0
+        val vault = vaultDir(appFilesRoot)
+        for (directory in legacyRoot.listFiles()?.filter { it.isDirectory }.orEmpty()) {
+            val source = File(directory, "SKILL.md")
+            if (!source.isFile) continue
+            val original = runCatching { source.readText(StandardCharsets.UTF_8) }.getOrNull() ?: continue
+            val raw = original.trim()
+            if (raw.isEmpty() || raw.toByteArray(StandardCharsets.UTF_8).size > MAX_SKILL_BYTES) continue
+            val name = frontmatterField(raw, "name")
+                ?: frontmatterField(raw, "title")
+                ?: directory.name
+            val destination = File(File(vault, sanitizeSlug(name)), "SKILL.md")
+            if (destination.exists()) {
+                val normalized = if (raw.endsWith("\n")) raw else "$raw\n"
+                if (runCatching { destination.readText(StandardCharsets.UTF_8) == normalized }.getOrDefault(false) &&
+                    directory.listFiles()?.let { files -> files.size == 1 && files[0] == source } == true
+                ) {
+                    if (directory.deleteRecursively()) migrated++
+                }
+                continue
+            }
+
+            val installed = runCatching {
+                importSkillMarkdown(raw, directory.name, appFilesRoot)
+            }.getOrNull() ?: continue
+            val normalized = if (raw.endsWith("\n")) raw else "$raw\n"
+            val verified = runCatching {
+                installed.file.isFile && installed.file.readText(StandardCharsets.UTF_8) == normalized
+            }.getOrDefault(false)
+            val onlySkillFile = directory.listFiles()?.let { files ->
+                files.size == 1 && files[0] == source
+            } == true
+            if (verified && onlySkillFile && directory.deleteRecursively()) migrated++
+        }
+        return migrated
+    }
+
     fun importSkillFromFile(file: File, appFilesRoot: File): InstalledVaultSkill {
         require(file.isFile) { "File not found: ${file.name}" }
-        require(file.length() in 1..MAX_SKILL_BYTES.toLong() * 4) {
-            "Skill file is too large (${file.length()} bytes; limit ${MAX_SKILL_BYTES * 4})."
+        require(file.length() in 1..MAX_SKILL_BYTES.toLong()) {
+            "Skill file is too large (${file.length()} bytes; limit $MAX_SKILL_BYTES)."
         }
-        val text = file.readText(StandardCharsets.UTF_8).trim()
-        require(text.startsWith("---")) {
-            "Skill rejected: ${file.name} has no SKILL.md frontmatter (must start with ---)."
+        return importSkillMarkdown(
+            rawMarkdown = file.readText(StandardCharsets.UTF_8),
+            slugHint = file.nameWithoutExtension,
+            appFilesRoot = appFilesRoot,
+        )
+    }
+
+    /** Imports one ZIP containing exactly one SKILL.md without extracting untrusted paths to disk. */
+    fun importSkillArchive(file: File, appFilesRoot: File): InstalledVaultSkill {
+        require(file.isFile) { "Archive not found: ${file.name}" }
+        require(file.length() in 1..MAX_SKILL_ARCHIVE_BYTES) {
+            "Skill archive is too large (${file.length()} bytes; limit $MAX_SKILL_ARCHIVE_BYTES)."
         }
-        val name = frontmatterField(text, "name")
-            ?: frontmatterField(text, "title")
-            ?: file.nameWithoutExtension
+
+        var skillBytes: ByteArray? = null
+        var skillEntry: String? = null
+        var totalBytes = 0L
+        ZipInputStream(file.inputStream().buffered()).use { zip ->
+            var entryCount = 0
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entryCount++
+                require(entryCount <= MAX_SKILL_ARCHIVE_ENTRIES) {
+                    "Skill archive contains too many entries."
+                }
+
+                val normalized = entry.name.replace('\\', '/')
+                val segments = normalized.split('/')
+                require(
+                    normalized.isNotBlank() &&
+                        !normalized.startsWith('/') &&
+                        !normalized.contains('\u0000') &&
+                        !Regex("^[A-Za-z]:").containsMatchIn(normalized) &&
+                        segments.none { it == ".." || it == "." },
+                ) { "Unsafe path in skill archive: ${entry.name}" }
+
+                val isSkillFile = !entry.isDirectory &&
+                    normalized.substringAfterLast('/').equals("SKILL.md", ignoreCase = true)
+                require(!isSkillFile || skillBytes == null) {
+                    "Skill archive must contain exactly one SKILL.md file."
+                }
+
+                val output = if (isSkillFile) ByteArrayOutputStream(4096) else null
+                val buffer = ByteArray(8 * 1024)
+                var entryBytes = 0L
+                while (true) {
+                    val read = zip.read(buffer)
+                    if (read < 0) break
+                    entryBytes += read
+                    totalBytes += read
+                    require(entryBytes <= MAX_SKILL_BYTES.toLong()) {
+                        "An archive entry exceeds the $MAX_SKILL_BYTES byte safety limit."
+                    }
+                    require(totalBytes <= MAX_SKILL_ARCHIVE_UNCOMPRESSED) {
+                        "Skill archive expands beyond the safety limit."
+                    }
+                    output?.write(buffer, 0, read)
+                }
+                if (isSkillFile) {
+                    skillBytes = output?.toByteArray()
+                    skillEntry = normalized
+                }
+                zip.closeEntry()
+            }
+        }
+
+        val bytes = skillBytes ?: error("Archive does not contain a SKILL.md file.")
+        val entry = requireNotNull(skillEntry)
+        val hint = entry.substringBeforeLast('/', "").substringAfterLast('/').ifBlank {
+            file.nameWithoutExtension
+        }
+        return importSkillMarkdown(String(bytes, StandardCharsets.UTF_8), hint, appFilesRoot)
+    }
+
+    /** Shared validation path for local files, ZIP imports and future content providers. */
+    fun importSkillMarkdown(
+        rawMarkdown: String,
+        slugHint: String,
+        appFilesRoot: File,
+    ): InstalledVaultSkill {
+        val raw = rawMarkdown.trim()
+        require(raw.isNotEmpty() && raw.toByteArray(StandardCharsets.UTF_8).size <= MAX_SKILL_BYTES) {
+            "SKILL.md is empty or exceeds the $MAX_SKILL_BYTES byte safety limit."
+        }
+        require(raw.startsWith("---") && raw.indexOf("\n---", startIndex = 3) > 3) {
+            "Skill rejected: SKILL.md requires valid frontmatter."
+        }
+        val name = frontmatterField(raw, "name")
+            ?: frontmatterField(raw, "title")
+            ?: slugHint
         require(name.isNotBlank()) { "Skill rejected: frontmatter has no usable name." }
-        val raw = if (text.endsWith("\n")) text else "$text\n"
         unsafeSkillReason(raw)?.let { require(false) { "Skill rejected: $it" } }
-        return saveRawSkill(slug = sanitizeSlug(name), rawMarkdown = raw, appFilesRoot = appFilesRoot)
+        val normalized = if (raw.endsWith("\n")) raw else "$raw\n"
+        return saveRawSkill(slug = sanitizeSlug(name), rawMarkdown = normalized, appFilesRoot = appFilesRoot)
     }
 
     private suspend fun resolveSourceContent(
@@ -491,7 +627,7 @@ object GitHubSkillSourceRegistry {
         val safeSlug = sanitizeSlug(slug)
         val dir = File(vaultDir(appFilesRoot), safeSlug).apply { mkdirs() }
         val file = File(dir, "SKILL.md")
-        file.writeText(rawMarkdown, StandardCharsets.UTF_8)
+        writeUtf8Atomically(file, rawMarkdown)
         return parseSkillFile(safeSlug, file)
     }
 
@@ -708,5 +844,22 @@ object GitHubSkillSourceRegistry {
         val all = curated + generated
         require(all.size >= 100) { "Expected at least 100 skill sources, got ${all.size}" }
         return all
+    }
+}
+
+/** Writes beside the destination then swaps it in, so readers never see a truncated SKILL.md. */
+private fun writeUtf8Atomically(target: File, content: String) {
+    val parent = target.parentFile ?: error("Skill destination has no parent directory.")
+    if (!parent.isDirectory && !parent.mkdirs()) error("Could not create skill directory: ${parent.path}")
+    val temp = File(parent, ".${target.name}.${java.util.UUID.randomUUID()}.tmp")
+    try {
+        temp.writeText(content, StandardCharsets.UTF_8)
+        try {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        if (temp.exists()) temp.delete()
     }
 }

@@ -402,6 +402,47 @@ class SettingsStore internal constructor(
     /** Auto-sync target: "NONE", "GOOGLE_DRIVE", or "GITHUB_GIST". */
     val autoSyncTarget: Flow<String> = store.data.map { it[AUTO_SYNC_TARGET] ?: "NONE" }
 
+    /** Telegram direct-account storage configuration. API hash, DB key and recovery passphrase are encrypted separately. */
+    val telegramApiId: Flow<Int> = store.data.map { it[TELEGRAM_API_ID] ?: 0 }
+    val telegramStorageChatId: Flow<Long> = store.data.map { it[TELEGRAM_STORAGE_CHAT_ID] ?: 0L }
+    val telegramAutoSyncEnabled: Flow<Boolean> = store.data.map { it[TELEGRAM_AUTO_SYNC] ?: false }
+    val telegramSyncWifiOnly: Flow<Boolean> = store.data.map { it[TELEGRAM_WIFI_ONLY] ?: false }
+    val telegramFileEncryptionEnabled: Flow<Boolean> = store.data.map { it[TELEGRAM_FILE_ENCRYPTION] ?: true }
+    val telegramSyncPeriodHours: Flow<Int> = store.data.map { (it[TELEGRAM_SYNC_PERIOD] ?: 24).coerceIn(1, 168) }
+    val telegramLastSyncAtMs: Flow<Long> = store.data.map { it[TELEGRAM_LAST_SYNC_AT] ?: 0L }
+    val telegramLastSyncStatus: Flow<String> = store.data.map { it[TELEGRAM_LAST_SYNC_STATUS] ?: "Never synced" }
+
+    suspend fun setTelegramApiId(value: Int) {
+        store.edit { if (value > 0) it[TELEGRAM_API_ID] = value else it.remove(TELEGRAM_API_ID) }
+    }
+    suspend fun setTelegramStorageChatId(value: Long) {
+        store.edit { if (value > 0L) it[TELEGRAM_STORAGE_CHAT_ID] = value else it.remove(TELEGRAM_STORAGE_CHAT_ID) }
+    }
+    suspend fun setTelegramAutoSyncEnabled(value: Boolean) {
+        store.edit { it[TELEGRAM_AUTO_SYNC] = value }
+    }
+    suspend fun setTelegramSyncWifiOnly(value: Boolean) {
+        store.edit { it[TELEGRAM_WIFI_ONLY] = value }
+    }
+    suspend fun setTelegramFileEncryptionEnabled(value: Boolean) {
+        store.edit { it[TELEGRAM_FILE_ENCRYPTION] = value }
+    }
+    suspend fun setTelegramSyncPeriodHours(value: Int) {
+        store.edit { it[TELEGRAM_SYNC_PERIOD] = value.coerceIn(1, 168) }
+    }
+    suspend fun setTelegramLastSyncAtMs(value: Long) {
+        store.edit { it[TELEGRAM_LAST_SYNC_AT] = value.coerceAtLeast(0L) }
+    }
+    suspend fun setTelegramLastSyncStatus(value: String) {
+        store.edit { it[TELEGRAM_LAST_SYNC_STATUS] = value.take(400) }
+    }
+    suspend fun telegramApiHash(): String? = readSecret(KEY_TELEGRAM_API_HASH)
+    suspend fun telegramDatabaseKey(): String? = readSecret(KEY_TELEGRAM_DATABASE_KEY)
+    suspend fun telegramVaultPassphrase(): String? = readSecret(KEY_TELEGRAM_VAULT_PASSPHRASE)
+    suspend fun setTelegramApiHash(value: String?) = writeSecret(KEY_TELEGRAM_API_HASH, value?.trim()?.takeIf { it.isNotEmpty() })
+    suspend fun setTelegramDatabaseKey(value: String?) = writeSecret(KEY_TELEGRAM_DATABASE_KEY, value?.trim()?.takeIf { it.isNotEmpty() })
+    suspend fun setTelegramVaultPassphrase(value: String?) = writeSecret(KEY_TELEGRAM_VAULT_PASSPHRASE, value?.takeIf { it.isNotBlank() })
+
     suspend fun setAutoSyncTarget(target: String) {
         store.edit { it[AUTO_SYNC_TARGET] = target }
     }
@@ -461,6 +502,65 @@ class SettingsStore internal constructor(
             store.edit { it[secretKey(key)] = sealed }
         }
     }
+
+    /**
+     * Portable user preferences only. Secrets, account sessions, local paths, access grants,
+     * confirmation policy and auto-sync switches stay device-local and are never copied from a backup.
+     * Each value carries its primitive type so dynamic model-selection keys can be restored safely.
+     */
+    suspend fun exportPortableSettings(): Map<String, String> {
+        val prefs = store.data.first()
+        return prefs.asMap().mapNotNull { (key, value) ->
+            if (!isPortableSetting(key.name)) return@mapNotNull null
+            val encoded = when (value) {
+                is String -> "s:$value"
+                is Boolean -> "b:$value"
+                is Int -> "i:$value"
+                is Long -> "l:$value"
+                is Float -> "f:$value"
+                else -> null
+            } ?: return@mapNotNull null
+            key.name to encoded
+        }.toMap()
+    }
+
+    /**
+     * Applies only the strict portable allow-list. Unknown types/keys are ignored; security gates,
+     * API keys, device paths, Telegram identity/channel settings and background-sync grants remain local.
+     */
+    suspend fun restorePortableSettings(snapshot: Map<String, String>): Int {
+        var restored = 0
+        store.edit { prefs ->
+            snapshot.forEach { (name, encoded) ->
+                if (!isPortableSetting(name) || encoded.length < 2 || encoded[1] != ':') return@forEach
+                val raw = encoded.substring(2)
+                val applied = runCatching {
+                    when (encoded[0]) {
+                        's' -> { prefs[stringPreferencesKey(name)] = raw; true }
+                        'b' -> raw.toBooleanStrictOrNull()?.let { prefs[booleanPreferencesKey(name)] = it; true } ?: false
+                        'i' -> raw.toIntOrNull()?.let { prefs[intPreferencesKey(name)] = it; true } ?: false
+                        'l' -> raw.toLongOrNull()?.let { prefs[longPreferencesKey(name)] = it; true } ?: false
+                        'f' -> raw.toFloatOrNull()?.takeIf { it.isFinite() }?.let { prefs[floatPreferencesKey(name)] = it; true } ?: false
+                        else -> false
+                    }
+                }.getOrDefault(false)
+                if (applied) restored++
+            }
+        }
+        return restored
+    }
+
+    private fun isPortableSetting(name: String): Boolean {
+        if (name.startsWith("secret_") || name.startsWith("tool_") || name.startsWith("ext_")) return false
+        if (name.startsWith("telegram_") || name.startsWith("plan_") || name.startsWith("auto_sync")) return false
+        if (name.startsWith("api_key") || name.startsWith("compat_key_")) return false
+        if (name in PORTABLE_EXCLUDED_SETTINGS) return false
+        return name in PORTABLE_INCLUDED_SETTINGS ||
+            name.startsWith("compatible_model_") ||
+            name.startsWith("auto_model_") ||
+            name.startsWith("auto_light_model_")
+    }
+
 
     /**
      * Deletes the stored values of sign-ins the app no longer has, so no unused credentials stay on the device. They
@@ -683,6 +783,9 @@ class SettingsStore internal constructor(
         /** The one client id per install of earlier builds; becomes a registration when next read. */
         const val KEY_PLAN_CLIENT = "chatgpt_plan_client"
         const val KEY_PLAN_HOST = "chatgpt_plan_host"
+        const val KEY_TELEGRAM_API_HASH = "telegram_api_hash"
+        const val KEY_TELEGRAM_DATABASE_KEY = "telegram_tdlib_database_key"
+        const val KEY_TELEGRAM_VAULT_PASSPHRASE = "telegram_vault_passphrase"
 
         private val AUTONOMY_AUTO_CORE_TOOLS = listOf(
             ToolCapability.FILE_WORKBENCH,
@@ -771,6 +874,75 @@ class SettingsStore internal constructor(
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
         private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
+        private val TELEGRAM_API_ID = intPreferencesKey("telegram_api_id")
+        private val TELEGRAM_STORAGE_CHAT_ID = longPreferencesKey("telegram_storage_chat_id")
+        private val TELEGRAM_AUTO_SYNC = booleanPreferencesKey("telegram_auto_sync")
+        private val TELEGRAM_WIFI_ONLY = booleanPreferencesKey("telegram_wifi_only")
+        private val TELEGRAM_FILE_ENCRYPTION = booleanPreferencesKey("telegram_file_encryption")
+        private val TELEGRAM_SYNC_PERIOD = intPreferencesKey("telegram_sync_period_hours")
+        private val TELEGRAM_LAST_SYNC_AT = longPreferencesKey("telegram_last_sync_at_ms")
+        private val TELEGRAM_LAST_SYNC_STATUS = stringPreferencesKey("telegram_last_sync_status")
+
+        private val PORTABLE_EXCLUDED_SETTINGS = setOf(
+            "active_workspace",
+            "confirm_send",
+            "risk_judge",
+            "screen_content",
+            "autonomy_level",
+            "notifications_asked",
+            "plan_welcome_shown",
+            "plan_paused_until",
+            "telegram_api_id",
+            "telegram_storage_chat_id",
+            "telegram_auto_sync",
+            "telegram_wifi_only",
+            "telegram_file_encryption",
+            "telegram_sync_period_hours",
+            "telegram_last_sync_at_ms",
+            "telegram_last_sync_status",
+            "auto_sync_target",
+            "api_key",
+        )
+        private val PORTABLE_INCLUDED_SETTINGS = setOf(
+            "auth_mode",
+            "compatible_base_url",
+            "compatible_providers",
+            "fast_mode",
+            "reasoning_effort",
+            "theme_mode",
+            "web_search",
+            "show_raw_tool_output",
+            "routine_light_model",
+            "helper_model",
+            "memory_enabled",
+            "auto_remember",
+            "call_name",
+            "polite",
+            "answer_length",
+            "about_me",
+            "retention_days",
+            "understand_notifications",
+            "assist_action",
+            "control_speed",
+            "summary_minute",
+            "quiet_on",
+            "quiet_start",
+            "quiet_end",
+            "font_size",
+            "unfolded_layout",
+            "voice_language",
+            "read_aloud",
+            "ollama_num_ctx",
+            "ollama_keep_alive",
+            "inference_temperature",
+            "inference_max_tokens",
+            "model",
+            "model_claude",
+            "model_grok",
+            "model_gemini",
+            "model_compatible",
+            "model_profiles",
+        )
         private val YT_DLP_VERSION = stringPreferencesKey("yt_dlp_version")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =

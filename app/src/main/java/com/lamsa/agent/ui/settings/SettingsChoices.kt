@@ -85,6 +85,8 @@ fun extendedCapabilityTitle(cap: ExtendedCapability): String = when (cap) {
     ExtendedCapability.DOCUMENT_FORMATS -> tr("Universal Documents (PDF/DOCX/XLSX)", "المستندات الشاملة (PDF/DOCX/XLSX)")
     ExtendedCapability.AUTO_SYNC -> tr("Encrypted Auto-Sync", "المزامنة المشفرة التلقائية")
     ExtendedCapability.NETWORK_VPN -> tr("DNS VPN (Network)", "شبكة VPN لنظام أسماء النطاقات (الشبكة)")
+    ExtendedCapability.TELEGRAM_STORAGE -> tr("Telegram Vault", "خزنة Telegram")
+    ExtendedCapability.TELEGRAM_AUTO_SYNC -> tr("Telegram automatic backup", "النسخ التلقائي إلى Telegram")
 }
 
 fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) {
@@ -94,4 +96,6 @@ fun extendedCapabilityDescription(cap: ExtendedCapability): String = when (cap) 
     ExtendedCapability.DOCUMENT_FORMATS -> tr("Create and read PDF, DOCX, XLSX, CSV, JSON, Markdown, HTML, TXT, and ZIP.", "إنشاء وقراءة ملفات PDF وDOCX وXLSX وCSV وJSON وMarkdown وHTML وZIP.")
     ExtendedCapability.AUTO_SYNC -> tr("Automatically sync AES-256-GCM encrypted backups and API key vaults across reinstalls.", "مزامنة النسخ الاحتياطية وخزنة المفاتيح بتشفير AES-256-GCM.")
     ExtendedCapability.NETWORK_VPN -> tr("Local DNS VPN with DoH resolution and ad-block; no traffic proxy, deny-by-default.", "شبكة VPN محلية لأسماء النطاقات مع DoH وحظر الإعلانات؛ دون وكيل حركة، محظورة افتراضيًا.")
+    ExtendedCapability.TELEGRAM_STORAGE -> tr("Store encrypted Lamsa backups in your selected Telegram Vault channel.", "تخزين نسخ Lamsa المشفرة في قناة خزنة Telegram المحددة.")
+    ExtendedCapability.TELEGRAM_AUTO_SYNC -> tr("Back up Lamsa data to Telegram automatically when enabled.", "نسخ بيانات Lamsa احتياطياً إلى Telegram تلقائياً عند التفعيل.")
 }

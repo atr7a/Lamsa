@@ -3,11 +3,7 @@ package com.lamsa.agent.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -99,58 +95,3 @@ fun ThinkingToggleButton(
     }
 }
 
-@Composable
-fun LiveThinkingTraceCard(
-    state: ThinkingUiState,
-    onToggleExpand: () -> Unit,
-    arabic: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    if (!state.thinkingEnabled || (state.thoughtLines.isEmpty() && !state.isStreamingThoughts)) return
-    val shape = RoundedCornerShape(18.dp)
-    val secs = String.format(java.util.Locale.US, "%.1fs", state.elapsedMs / 1000.0)
-    val header = when {
-        state.isStreamingThoughts && arabic -> "✦ جاري التفكير والتحليل..."
-        state.isStreamingThoughts -> "✦ Thinking..."
-        arabic -> "✦ خطوات التفكير ($secs)"
-        else -> "✦ Thought process ($secs)"
-    }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(LamsaNeonColors.GlassCard)
-            .border(1.dp, LamsaNeonColors.NeonViolet.copy(alpha = 0.45f), shape)
-            .clickable(onClick = onToggleExpand)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = header,
-                color = LamsaNeonColors.NeonLavender,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = if (state.expanded) "▲" else "▼",
-                color = LamsaNeonColors.TextSecondary,
-                fontSize = 11.sp,
-            )
-        }
-        if (state.expanded) {
-            state.thoughtLines.forEachIndexed { idx, line ->
-                Text(
-                    text = "${idx + 1}. $line",
-                    color = LamsaNeonColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                )
-            }
-        }
-    }
-}

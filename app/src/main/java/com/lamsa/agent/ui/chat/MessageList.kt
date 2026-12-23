@@ -813,9 +813,8 @@ private fun LiveAnswer(
                 showRawToolOutput = showRawToolOutput,
             )
         }
-        if (searches > 0) SearchLine(searches)
         if (streaming.isNotBlank()) MarkdownText(ToolCallLeakSanitizer.stripLeakedCalls(Markdown.withoutOpenLink(streaming)), Modifier.fillMaxWidth(), color = pu.text2)
-        if (streaming.isBlank() && !sessionState.isActive) ThinkingDots(tr("Thinking", "يكتب…"))
+        if (streaming.isBlank() && sessionState.isActive) ThinkingDots(tr("Thinking", "يفكر…"))
     }
 }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.9 (check-only candidate)
+
+- Keep Telegram storage capabilities represented in the same Settings group as cloud backup.
+- Add local, user-selected chat imports for ChatGPT, Claude, DeepSeek, Meta Messenger/Instagram, Telegram Desktop, WhatsApp TXT, and Lamsa JSON/ZIP exports.
+- Keep imported conversation data on-device; reject unknown formats and preserve existing chats instead of overwriting them.
+- Verify device actions against a freshly read accessibility snapshot; report unconfirmed actions rather than claiming success when no visible effect is detected.
+- Remove the duplicate legacy Live Thinking trace renderer.
+- Preserve MCP read-only and destructive annotations through the local stdio-to-HTTP bridge.
+- Show configured MCP connections rather than decorative connector catalogue entries.
+- Consolidate skill storage in the internal vault, migrate eligible legacy skills without deleting unrelated files, and support bounded ZIP imports with path-traversal rejection.
+- Remove skill management shortcuts from Settings and the drawer so management stays in the Skills tab.
+- Record agent run preparation time alongside the existing step timing metrics.
+
 Official signed builds and full release notes are published on [GitHub Releases](https://github.com/atr7a/Lamsa/releases).
 
 ## 0.2.x

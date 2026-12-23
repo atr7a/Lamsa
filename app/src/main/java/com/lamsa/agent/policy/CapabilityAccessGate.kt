@@ -13,6 +13,8 @@ enum class ExtendedCapability(val preferenceKey: String) {
     DOCUMENT_FORMATS("document_formats"),
     AUTO_SYNC("auto_sync"),
     NETWORK_VPN("network_vpn"),
+    TELEGRAM_STORAGE("telegram_storage"),
+    TELEGRAM_AUTO_SYNC("telegram_auto_sync"),
 }
 
 sealed interface CapabilityGateResult {
@@ -172,6 +174,14 @@ class ZeroPlaceboCapabilityEnforcer(
             "gdrive_write_file" to ExtendedCapability.GOOGLE_DRIVE_MCP,
             "read_document" to ExtendedCapability.DOCUMENT_FORMATS,
             "create_document" to ExtendedCapability.DOCUMENT_FORMATS,
+            "telegram_vault_status" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_list_files" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_delete_file" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_store_file" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_download_file" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_backup_app" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_restore_app" to ExtendedCapability.TELEGRAM_STORAGE,
+            "telegram_sync_now" to ExtendedCapability.TELEGRAM_STORAGE,
         )
 
         fun governedToolNames(): Set<String> = CORE_TOOL_MAP.keys + EXTENDED_TOOL_MAP.keys

@@ -63,6 +63,10 @@ object AppGraph {
     lateinit var connectors: Connectors
         private set
 
+    /** TDLib-backed private-channel storage for user files and encrypted Lamsa backups. */
+    lateinit var telegramStorage: com.lamsa.agent.sync.TelegramStorageService
+        private set
+
     /** User memories and app tips, in chat.db. */
     lateinit var memories: SqliteMemoryStore
         private set
@@ -181,6 +185,31 @@ object AppGraph {
             log = { android.util.Log.w("Connectors", it) },
             nativeGoogleTokens = { scopes -> com.lamsa.agent.connectors.GoogleNativeAuth.silentToken(app, scopes) },
         )
+        telegramStorage = com.lamsa.agent.sync.TelegramStorageService(app, settings)
+        scope.launch {
+            runCatching { telegramStorage.startSavedCredentials() }
+                .onFailure { android.util.Log.w("AppGraph", "Telegram vault session could not resume", it) }
+        }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                settings.telegramAutoSyncEnabled,
+                settings.telegramSyncWifiOnly,
+                settings.telegramSyncPeriodHours,
+                settings.enabledExtendedCapabilities,
+            ) { enabled, wifiOnly, hours, capabilities ->
+                Triple(
+                    enabled && com.lamsa.agent.policy.ExtendedCapability.TELEGRAM_AUTO_SYNC in capabilities,
+                    wifiOnly,
+                    hours,
+                )
+            }.collectLatest { (enabled, wifiOnly, hours) ->
+                if (enabled) {
+                    com.lamsa.agent.sync.TelegramVaultScheduler.schedule(app, hours, wifiOnly)
+                } else {
+                    com.lamsa.agent.sync.TelegramVaultScheduler.cancel(app)
+                }
+            }
+        }
         auditLog = AuditLog(File(app.filesDir, "lamsa_audit.jsonl"))
         networkAllowlist = NetworkAllowlist()
         projectRegistry = com.lamsa.agent.workspace.ProjectRegistry(

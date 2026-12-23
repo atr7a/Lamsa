@@ -6,6 +6,7 @@ import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +46,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import com.lamsa.agent.app.AppGraph
+import com.lamsa.agent.chat.ChatExportImport
 import com.lamsa.agent.models.ModelProfile
 import com.lamsa.agent.models.ModelProfiles
 import com.lamsa.agent.policy.PermissionMode
@@ -226,6 +228,7 @@ fun SettingsScreen(
     var profilesOpen by rememberSaveable { mutableStateOf(false) }
     val modelProfiles by settings.modelProfiles.collectAsState(emptyList())
     var exporting by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val modelAuto by settings.modelAuto.collectAsState(true)
     val retention by settings.retentionDays.collectAsState(0)
@@ -236,6 +239,49 @@ fun SettingsScreen(
     val speed by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
     val summaryMinute by settings.summaryMinute.collectAsState(SettingsStore.DEFAULT_SUMMARY_MINUTE)
     val quiet by settings.quietHours.collectAsState(QuietHours())
+    val importChatsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    val parsed = withContext(Dispatchers.IO) {
+                        val name = context.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "chat-export"
+                        val stream = context.contentResolver.openInputStream(uri)
+                            ?: error("The selected export file could not be opened.")
+                        stream.use { ChatExportImport.parse(name, it) }
+                    }
+                    val report = AppGraph.chats.importRestored(parsed.conversations)
+                    val message = if (report.failed) {
+                        tr("Import failed: ${report.reason ?: "repository rejected the import"}.", "فشل الاستيراد: ${report.reason ?: "تعذّر حفظ المحادثات"}.")
+                    } else {
+                        tr(
+                            "Imported ${report.conversations} conversations and ${report.messages} messages from ${parsed.format}; skipped ${report.skippedConversations} existing chats.",
+                            "تم استيراد ${report.conversations} محادثة و${report.messages} رسالة من ${parsed.format}، وتُركت ${report.skippedConversations} محادثات موجودة دون تغيير.",
+                        )
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        tr("Couldn't import this export: ${e.message ?: e.javaClass.simpleName}", "تعذّر استيراد هذا الملف: ${e.message ?: e.javaClass.simpleName}"),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
     val unfolded by settings.unfoldedLayout.collectAsState(UnfoldedLayout.SIDE_BY_SIDE)
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
@@ -253,7 +299,6 @@ fun SettingsScreen(
     LaunchedEffect(resumeTick, shizukuEnabled) {
         shizukuConnected = withContext(Dispatchers.IO) { shizukuExecutor.isAvailable() }
     }
-    var skillsDialog by remember { mutableStateOf(false) }
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
@@ -307,6 +352,9 @@ fun SettingsScreen(
             null -> SettingsHub(
                 onOpen = { page = it },
                 scrollState = hubScroll,
+                accountLine = account.summary,
+                modelLine = modelDisplayName(model),
+                connectorsLine = connectorsSummary,
             )
             SettingsPage.MODELS ->             Column(
                 Modifier
@@ -473,25 +521,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
 
-            Section(tr("Sync & Skills", "المزامنة والمهارات"))
-            Group {
-                val installedSkillsCount = remember(skillsDialog) {
-                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir).size
-                }
-                // The real catalog size (bundled + curated GitHub sources), never a hard-coded number.
-                val catalogSkillsCount = remember(skillsDialog) {
-                    com.lamsa.agent.skills.GitHubSkillSourceRegistry.search("").size
-                }
-                SubRow(
-                    tr("Skills Vault & GitHub Sources", "خزنة المهارات ومصادر GitHub"),
-                    // Piecewise so the numbers stay real in both languages (tr matches whole strings).
-                    "$installedSkillsCount " + tr("installed") + " · $catalogSkillsCount " + tr("built-in & GitHub skills"),
-                    onClick = { skillsDialog = true },
-                )
-            }
-            }
             SettingsPage.APPEARANCE ->             Column(
                 Modifier
                     .weight(1f)
@@ -546,6 +578,35 @@ fun SettingsScreen(
                     Text(tr("Export chats", "تصدير المحادثات"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
                     Text(if (exporting) tr("Saving…", "جارٍ الحفظ…") else "JSON ›", fontSize = 13.5.sp, color = c.textSub)
                 }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable(role = Role.Button, enabled = !importing) {
+                            importChatsPicker.launch(
+                                arrayOf("application/json", "application/zip", "text/plain", "application/octet-stream"),
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(tr("Import chats from file", "استيراد محادثات من ملف"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
+                    Text(
+                        if (importing) tr("Importing…", "جارٍ الاستيراد…") else "JSON · ZIP · TXT ›",
+                        fontSize = 13.5.sp,
+                        color = c.textSub,
+                    )
+                }
+                Text(
+                    tr(
+                        "Imports only the file you choose. It stays on this device; existing chats are not overwritten.",
+                        "يستورد الملف الذي تختاره فقط. تبقى بياناته على هذا الجهاز ولا يستبدل المحادثات الموجودة.",
+                    ),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    fontSize = 11.5.sp,
+                    color = c.textSub,
+                )
+                RowDivider(false)
                 RowDivider(false)
                 Row(
                     Modifier
@@ -966,172 +1027,7 @@ fun SettingsScreen(
             ) { v -> scope.launch { settings.setScreenContent(v) } }
         }
     }
-    if (skillsDialog) {
-        var query by remember { mutableStateOf("") }
-        var skillUrl by remember { mutableStateOf("") }
-        var installMsg by remember { mutableStateOf<String?>(null) }
-        var installedTick by remember { mutableStateOf(0) }
-        var expandedSlug by remember { mutableStateOf<String?>(null) }
-        val filtered = remember(query) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.search(query).take(12) }
-        val installedSkills = remember(installedTick) { com.lamsa.agent.skills.GitHubSkillSourceRegistry.listInstalledSkills(context.filesDir) }
-        AlertDialog(
-            onDismissRequest = { skillsDialog = false },
-            containerColor = c.surface,
-            shape = RoundedCornerShape(22.dp),
-            title = {
-                Text(
-                    tr("Skills Vault") + " · ${installedSkills.size} " + tr("installed") +
-                        " · ${com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.size} " + tr("available"),
-                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompatibleField(query, { query = it }, tr("Search anthropics/skills, pdf, kotlin…", "ابحث في anthropics/skills أو pdf…"), secret = false)
-                    CompatibleField(
-                        skillUrl,
-                        { skillUrl = it; installMsg = null },
-                        tr("GitHub link to a SKILL.md or a repo", "رابط GitHub لمهارة أو مستودع"),
-                        secret = false,
-                    )
-                    Text(
-                        tr("Install from link", "ثبّت من الرابط"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.accentText,
-                        modifier = Modifier.clickable(role = Role.Button, enabled = skillUrl.isNotBlank()) {
-                            scope.launch {
-                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installFromUserUrl(
-                                    skillUrl,
-                                    context.filesDir,
-                                    http,
-                                )
-                                installMsg = outcome.message
-                                if (outcome.ok) {
-                                    skillUrl = ""
-                                    installedTick++
-                                }
-                            }
-                        },
-                    )
-                    installMsg?.let { Text(it, fontSize = 12.sp, color = c.accentText) }
-                    Column(
-                        Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (installedSkills.isNotEmpty()) {
-                            Text(
-                                tr("Installed", "مثبتة"),
-                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
-                            )
-                            for (inst in installedSkills) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(c.bg)
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("/${inst.slug} · ${inst.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-                                        Text(inst.description, fontSize = 11.5.sp, color = c.textSub, maxLines = 1)
-                                    }
-                                    Text(
-                                        tr("Update", "تحديث"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.accentText,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            val source = com.lamsa.agent.skills.GitHubSkillSourceRegistry.SOURCES.firstOrNull { it.slug == inst.slug }
-                                            if (source == null) {
-                                                installMsg = "/${inst.slug} has no remote source to update from; it stays as installed."
-                                            } else scope.launch {
-                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.updateSkill(source, context.filesDir, http)
-                                                installMsg = outcome.message
-                                                if (outcome.updated) installedTick++
-                                            }
-                                        },
-                                    )
-                                    Text(
-                                        tr("Uninstall", "إزالة"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.danger,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            val removed = com.lamsa.agent.skills.GitHubSkillSourceRegistry.deleteSkill(inst.slug, context.filesDir)
-                                            installMsg = if (removed) "Uninstalled /${inst.slug}." else "Could not uninstall /${inst.slug}."
-                                            if (removed) installedTick++
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        val installedSlugs = installedSkills.map { it.slug }.toSet()
-                        for (src in filtered.filterNot { it.slug in installedSlugs }) {
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(c.bg)
-                                    .clickable(role = Role.Button) {
-                                        expandedSlug = if (expandedSlug == src.slug) null else src.slug
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("/${src.slug} · ${src.title}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-                                        Text("${src.repo} — ${src.summary}", fontSize = 11.5.sp, color = c.textSub, maxLines = 2)
-                                    }
-                                    Text(
-                                        tr("Install", "تثبيت"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.accentText,
-                                        modifier = Modifier.clickable(role = Role.Button) {
-                                            scope.launch {
-                                                val outcome = com.lamsa.agent.skills.GitHubSkillSourceRegistry.installSkill(src, context.filesDir, http)
-                                                installMsg = outcome.message
-                                                if (outcome.ok) installedTick++
-                                            }
-                                        },
-                                    )
-                                }
-                                if (expandedSlug == src.slug) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        tr("Category", "التصنيف") + ": ${src.category} · ${tr("Source", "المصدر")}: ${src.repo} (${src.branch}) · ${src.skillPath}",
-                                        fontSize = 11.sp,
-                                        color = c.textSub,
-                                    )
-                                    if (src.keywords.isNotEmpty()) {
-                                        Text(
-                                            tr("Keywords", "الكلمات المفتاحية") + ": ${src.keywords.joinToString(", ")}",
-                                            fontSize = 11.sp,
-                                            color = c.textSub,
-                                        )
-                                    }
-                                    Text(
-                                        tr(
-                                            "Install fetches the real SKILL.md, verifies its structure and rejects unsafe content before anything is written.",
-                                            "التثبيت يجلب SKILL.md الحقيقي ويتحقق من بنيته ويرفض المحتوى الخطِر قبل كتابة أي شيء.",
-                                        ),
-                                        fontSize = 11.sp,
-                                        color = c.textSub,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { skillsDialog = false }) { Text(tr("Done", "تم"), color = c.text) }
-            },
-        )
-    }
+
     shorten?.let { (days, count) ->
         AlertDialog(
             onDismissRequest = { shorten = null },
@@ -1802,26 +1698,161 @@ internal enum class SettingsPage(val titleEn: String) {
 private fun SettingsHub(
     onOpen: (SettingsPage) -> Unit,
     scrollState: androidx.compose.foundation.ScrollState,
+    accountLine: String,
+    modelLine: String,
+    connectorsLine: String,
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
-        tr("Intelligence") to listOf(SettingsPage.MODELS, SettingsPage.MEMORY),
-        tr("Device") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS),
-        tr("App") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED),
+        tr("Intelligence", "الذكاء") to listOf(SettingsPage.MODELS, SettingsPage.MEMORY),
+        tr("Device", "الجهاز") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS),
+        tr("App", "التطبيق") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED),
     )
+    val needle = query.trim().lowercase()
+    val visibleGroups = groups.mapNotNull { (title, pages) ->
+        val matches = pages.filter { page ->
+            val search = (page.titleEn + " " + settingsPageSummary(page) + " " + settingsPageKeywords(page)).lowercase()
+            needle.isBlank() || search.contains(needle)
+        }
+        if (matches.isEmpty()) null else title to matches
+    }
+
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        for ((groupTitle, groupPages) in groups) {
-            Section(groupTitle)
-            Group {
-                groupPages.forEachIndexed { i, p ->
-                    HubCard(p, first = i == 0, onClick = { onOpen(p) })
+        val overviewShape = RoundedCornerShape(17.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(overviewShape)
+                .background(pu.surface)
+                .border(1.dp, pu.line, overviewShape)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(pu.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(PuIcons.Gear, contentDescription = null, tint = pu.accentText, modifier = Modifier.size(18.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(tr("Lamsa configuration", "إعدادات لمسة"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+                    Text(tr("Account and runtime overview", "ملخص الحساب والنموذج الحالي"), fontSize = 11.5.sp, color = pu.textSub)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pu.line))
+            OverviewValueRow(tr("Account", "الحساب"), accountLine)
+            OverviewValueRow(tr("Active model", "النموذج النشط"), modelLine)
+            if (connectorsLine.isNotBlank()) OverviewValueRow(tr("Connections", "الاتصالات"), connectorsLine)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(15.dp))
+                .background(pu.surface)
+                .border(1.dp, pu.line, RoundedCornerShape(15.dp))
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Icon(PuIcons.Search, contentDescription = null, tint = pu.textSub, modifier = Modifier.size(17.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = pu.text),
+                cursorBrush = SolidColor(pu.accent),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text(tr("Search settings, tools, privacy…", "ابحث في الإعدادات والأدوات والخصوصية…"), fontSize = 13.5.sp, color = pu.textSub)
+                    }
+                    inner()
+                },
+            )
+            if (query.isNotBlank()) {
+                Text(
+                    tr("Clear", "مسح"),
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { query = "" }
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pu.accentText,
+                )
+            }
+        }
+        Text(
+            tr("Every control is grouped by what it changes. Search by feature or purpose.", "كل إعداد مصنّف حسب وظيفته. ابحث باسم الميزة أو الغرض منها."),
+            Modifier.padding(horizontal = 3.dp),
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = pu.textSub,
+        )
+        if (visibleGroups.isEmpty()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(pu.surface)
+                    .border(1.dp, pu.line, RoundedCornerShape(14.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(tr("No matching settings", "لا توجد إعدادات مطابقة"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+                Text(tr("Try a shorter term such as model, memory, privacy or phone.", "جرّب كلمة أقصر مثل النموذج أو الذاكرة أو الخصوصية أو الهاتف."), fontSize = 12.5.sp, color = pu.textSub)
+            }
+        } else {
+            for ((groupTitle, groupPages) in visibleGroups) {
+                Section(groupTitle)
+                Group {
+                    groupPages.forEachIndexed { i, page ->
+                        HubCard(page, first = i == 0, onClick = { onOpen(page) })
+                    }
                 }
             }
         }
+    }
+}
+
+private fun settingsPageSummary(page: SettingsPage): String = when (page) {
+    SettingsPage.MODELS -> tr("Models, providers, reasoning, web search and response style", "النماذج ومزوّدو الخدمة والتفكير والبحث وأسلوب الرد")
+    SettingsPage.MEMORY -> tr("Saved context, personalization and conversation retention", "السياق المحفوظ والتخصيص والاحتفاظ بالمحادثات")
+    SettingsPage.PHONE -> tr("Permissions, accessibility and safe device actions", "الأذونات وإمكانية الوصول وتنفيذ إجراءات الهاتف بأمان")
+    SettingsPage.NOTIFY -> tr("Daily briefings, alerts, quiet hours and routines", "الملخصات اليومية والتنبيهات وساعات الهدوء والروتينات")
+    SettingsPage.CONNECTORS -> tr("Google accounts, MCP servers and connected tools", "حسابات Google وخوادم MCP والأدوات المتصلة")
+    SettingsPage.APPEARANCE -> tr("Theme, language, typography, voice and layout", "السمة واللغة والخط والصوت وتخطيط الشاشة")
+    SettingsPage.PRIVACY -> tr("Data shared with models, exports and deletion", "البيانات التي تشارك مع النماذج والتصدير والحذف")
+    SettingsPage.ADVANCED -> tr("Autonomy, capabilities, execution policy and diagnostics", "الاستقلالية والقدرات وسياسة التنفيذ والتشخيص")
+}
+
+private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
+    SettingsPage.MODELS -> "ai model provider api key token openai gemini claude grok reasoning temperature"
+    SettingsPage.MEMORY -> "memory history remember personalization context forget retention"
+    SettingsPage.PHONE -> "phone accessibility permission shizuku control device automation"
+    SettingsPage.NOTIFY -> "notification reminder routine schedule quiet summary digest"
+    SettingsPage.CONNECTORS -> "connector mcp server google drive telegram sync cloud integration"
+    SettingsPage.APPEARANCE -> "theme color dark light arabic english language font rtl voice"
+    SettingsPage.PRIVACY -> "privacy data export delete erase screen content"
+    SettingsPage.ADVANCED -> "advanced autonomy tools capability permissions risk execution developer"
+}
+
+@Composable
+private fun OverviewValueRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(label, Modifier.width(84.dp), fontSize = 11.5.sp, color = pu.textSub)
+        Text(value.ifBlank { tr("Not configured", "غير مهيأ") }, Modifier.weight(1f), fontSize = 12.sp, color = pu.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1854,8 +1885,9 @@ private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
             Icon(icon, null, tint = c.accentText, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(tr(page.titleEn), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(tr(page.titleEn), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(settingsPageSummary(page), fontSize = 11.5.sp, lineHeight = 15.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(6.dp))
         Icon(PuIcons.ChevronRight, null, tint = c.textSub, modifier = Modifier.size(16.dp))

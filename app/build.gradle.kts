@@ -15,8 +15,8 @@ android {
         applicationId = "com.lamsa.mobile"
         minSdk = 30
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.2.8"
+        versionCode = 19
+        versionName = "0.2.9"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.junrar)
+    implementation(libs.tdlib)
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core:1.6.1")

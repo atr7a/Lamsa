@@ -4,6 +4,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.nio.charset.StandardCharsets
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
@@ -40,6 +49,8 @@ data class PortableApiKeyVault(
     val savedAtMs: Long = System.currentTimeMillis(),
     val providerKeys: Map<String, String> = emptyMap(),
     val customEndpoints: Map<String, String> = emptyMap(),
+    /** Per-model API keys remain separate from portable preferences and share this encrypted envelope. */
+    val modelProfileKeys: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -64,6 +75,11 @@ object PortableBackupCrypto {
     }
 
     private val rng = SecureRandom()
+    private val FILE_MAGIC = "LAMSAENC".toByteArray(StandardCharsets.US_ASCII)
+    private const val FILE_VERSION = 1
+    private const val MAX_FILE_ITERATIONS = 2_000_000
+    private const val MAX_FILE_NAME_BYTES = 4_096
+    private val FILE_AAD = "lamsa-file-envelope-v1".toByteArray(StandardCharsets.UTF_8)
 
     fun encrypt(
         plaintext: ByteArray,
@@ -156,6 +172,102 @@ object PortableBackupCrypto {
             String(decrypt(envelopeJson, chars), StandardCharsets.UTF_8)
         } finally {
             chars.fill('\u0000')
+        }
+    }
+
+    /**
+     * Streaming file envelope for Telegram/Drive file storage. Unlike [encrypt], this never
+     * reads a multi-gigabyte file into RAM. The original filename is encrypted with the content.
+     *
+     * Binary format: magic(8), version(1), PBKDF2 rounds(4), salt(16), IV(12), AES-GCM ciphertext.
+     */
+    fun encryptFile(input: File, output: File, passphrase: String, iterations: Int = PortableBackupEnvelope.DEFAULT_ITERATIONS) {
+        require(input.isFile && input.canRead()) { "Source file is not readable." }
+        require(passphrase.length >= MIN_PASSPHRASE_LENGTH) { "Passphrase or PIN must be at least $MIN_PASSPHRASE_LENGTH characters." }
+        require(iterations >= MIN_ITERATIONS) { "PBKDF2 iterations must be at least $MIN_ITERATIONS." }
+        val salt = ByteArray(SALT_BYTES).also { rng.nextBytes(it) }
+        val iv = ByteArray(IV_BYTES).also { rng.nextBytes(it) }
+        val passphraseChars = passphrase.toCharArray()
+        var key: ByteArray? = null
+        try {
+            key = deriveKey(passphraseChars, salt, iterations)
+            val parent = output.parentFile ?: error("Output file has no parent directory.")
+            if (!parent.isDirectory && !parent.mkdirs()) error("Cannot create output directory.")
+            val cipher = Cipher.getInstance(PortableBackupEnvelope.CIPHER_ALGO).apply {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key!!, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+                updateAAD(FILE_AAD)
+            }
+            DataOutputStream(BufferedOutputStream(FileOutputStream(output))).use { header ->
+                header.write(FILE_MAGIC)
+                header.writeByte(FILE_VERSION)
+                header.writeInt(iterations)
+                header.write(salt)
+                header.write(iv)
+                CipherOutputStream(header, cipher).use { encrypted ->
+                    val name = input.name.toByteArray(StandardCharsets.UTF_8)
+                    val nameSize = name.size
+                    DataOutputStream(encrypted).writeInt(nameSize)
+                    encrypted.write(name)
+                    FileInputStream(input).use { source -> source.copyTo(encrypted, DEFAULT_BUFFER_SIZE) }
+                }
+            }
+        } catch (e: Exception) {
+            output.delete()
+            throw PortableBackupCryptoException("File encryption failed.", e)
+        } finally {
+            key?.fill(0)
+            passphraseChars.fill('\u0000')
+        }
+    }
+
+    /** Decrypts a streaming Lamsa file envelope and returns its authenticated original filename. */
+    fun decryptFile(input: File, output: File, passphrase: String): String {
+        require(input.isFile && input.canRead()) { "Encrypted source file is not readable." }
+        require(passphrase.length >= MIN_PASSPHRASE_LENGTH) { "Invalid passphrase or PIN." }
+        val parent = output.parentFile ?: error("Output file has no parent directory.")
+        if (!parent.isDirectory && !parent.mkdirs()) error("Cannot create output directory.")
+        val header = DataInputStream(BufferedInputStream(FileInputStream(input)))
+        val passphraseChars = passphrase.toCharArray()
+        var derivedKey: ByteArray? = null
+        try {
+            val magic = ByteArray(FILE_MAGIC.size)
+            header.readFully(magic)
+            if (!magic.contentEquals(FILE_MAGIC)) throw PortableBackupCryptoException("File is not a Lamsa encrypted file.")
+            val version = header.readUnsignedByte()
+            if (version != FILE_VERSION) throw PortableBackupCryptoException("Unsupported encrypted file version: $version")
+            val iterations = header.readInt()
+            if (iterations < MIN_ITERATIONS || iterations > MAX_FILE_ITERATIONS) {
+                throw PortableBackupCryptoException("Refusing unsafe PBKDF2 iteration count.")
+            }
+            val salt = ByteArray(SALT_BYTES).also { header.readFully(it) }
+            val iv = ByteArray(IV_BYTES).also { header.readFully(it) }
+            val key = deriveKey(passphraseChars, salt, iterations)
+            derivedKey = key
+            val cipher = Cipher.getInstance(PortableBackupEnvelope.CIPHER_ALGO).apply {
+                init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+                updateAAD(FILE_AAD)
+            }
+            CipherInputStream(header, cipher).use { decrypted ->
+                val metadata = DataInputStream(decrypted)
+                val nameLength = metadata.readInt()
+                if (nameLength !in 1..MAX_FILE_NAME_BYTES) throw PortableBackupCryptoException("Invalid encrypted filename metadata.")
+                val nameBytes = ByteArray(nameLength).also { metadata.readFully(it) }
+                val originalName = String(nameBytes, StandardCharsets.UTF_8)
+                    .substringAfterLast('/').substringAfterLast('\\')
+                    .takeIf { it.isNotBlank() && it != "." && it != ".." }
+                    ?: "restored-file"
+                FileOutputStream(output).use { target -> decrypted.copyTo(target, DEFAULT_BUFFER_SIZE) }
+                return originalName
+            }
+        } catch (e: PortableBackupCryptoException) {
+            output.delete()
+            throw e
+        } catch (e: Exception) {
+            output.delete()
+            throw PortableBackupCryptoException("File decryption failed: wrong passphrase or damaged file.", e)
+        } finally {
+            derivedKey?.fill(0)
+            passphraseChars.fill('\u0000')
         }
     }
 

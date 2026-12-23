@@ -195,7 +195,6 @@ class AgentRunner(
 
     /** WP-4: the installed SKILL.md skills, for the on-demand catalog in the system prompt. */
     private val skillRoots = listOf(
-        java.io.File(context.filesDir, "lamsa_skills"),
         com.lamsa.agent.skills.GitHubSkillSourceRegistry.vaultDir(context.filesDir),
     )
 
@@ -431,6 +430,7 @@ class AgentRunner(
         runId: Long,
     ) {
         st.runJob = currentCoroutineContext()[Job]
+        val runPreparationStartedNanos = System.nanoTime()
         // Read once: getters in this very large method trip a D8 register bug (VerifyError on device).
         val msg = RunMessages()
 
@@ -512,7 +512,10 @@ class AgentRunner(
                 val skillsJob = async(Dispatchers.IO) {
                     if (turnKind == TurnKind.CHAT) return@async emptyList()
                     try {
+                        com.lamsa.agent.skills.GitHubSkillSourceRegistry.migrateLegacySkills(context.filesDir)
                         com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.w(TAG, "skill catalog unavailable: ${e.javaClass.simpleName}")
                         emptyList()
@@ -664,20 +667,29 @@ class AgentRunner(
                 accessTokenProvider = { AppGraph.connectors.google.accessToken() },
                 gate = capabilityGate,
             )
-            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(sovereignModules + driveModule)
+            val runGate = RoutingUserGate(overlay.gate, chatGate) { overlay.active }.let { gate ->
+                // Nobody may be watching a routine: say a question is waiting, and give up after a while.
+                if (source != Source.ROUTINE) {
+                    gate
+                } else {
+                    TimedUserGate(gate, TimedUserGate.ROUTINE_TIMEOUT_MS)
+                }
+            }
+            val telegramModule = com.lamsa.agent.sync.TelegramVaultToolModule(
+                service = AppGraph.telegramStorage,
+                backupCenter = com.lamsa.agent.sync.DriveSyncCenter(context.filesDir, capabilityGate),
+                appContext = context,
+                capabilityGate = capabilityGate,
+                confirm = runGate,
+            )
+            val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(
+                sovereignModules + driveModule + telegramModule,
+            )
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
                     LiveDeviceController,
-                    RoutingUserGate(overlay.gate, chatGate) { overlay.active }.let { gate ->
-                        // Nobody may be watching a routine: say a question is waiting, and give up after a while.
-                        if (source != Source.ROUTINE) {
-                            gate
-                        } else {
-                            // The waiting card is announced by announceCards (with Approve / Deny where allowed).
-                            TimedUserGate(gate, TimedUserGate.ROUTINE_TIMEOUT_MS)
-                        }
-                    },
+                    runGate,
                     if (Environment.isExternalStorageManager()) {
                         FileTools(Environment.getExternalStorageDirectory(), AndroidExifReader())
                     } else {
@@ -701,7 +713,7 @@ class AgentRunner(
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
                     capabilityEnforcer = capabilityEnforcer,
-                    extraModules = sovereignModules + driveModule,
+                    extraModules = sovereignModules + driveModule + telegramModule,
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
                     agentMode = { AppGraph.agentMode.value },
@@ -743,6 +755,8 @@ class AgentRunner(
             // Captured before the run: a mode switch mid-run must not change how its end is treated.
             val startMode = AppGraph.agentMode.value
             var traceStarted = false
+            val preparationMs = (System.nanoTime() - runPreparationStartedNanos) / 1_000_000L
+            Log.i(TAG, "timing run=$runId prepare=${preparationMs}ms mode=${turnKind.name.lowercase()}")
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 if (event == AgentEvent.DeviceUse) {
                     if (!runGeneration.dispatch(runId) { st.deviceUsed = true }) return@collect
