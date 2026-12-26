@@ -149,5 +149,5 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.sqlite.jdbc)
     // Real org.json for JVM unit tests; android.jar only ships throwing stubs.
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
 }
