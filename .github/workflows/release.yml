@@ -161,7 +161,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
 
@@ -320,7 +320,7 @@ jobs:
           sha256sum Lamsa.apk > Lamsa.apk.sha256
 
       - name: Upload signed Release APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lamsa-release-${{ env.TAG }}
           path: |
