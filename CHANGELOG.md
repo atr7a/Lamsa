@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Fix the crash when opening Telegram storage in release builds (R8 was removing TDLib's native bindings).
+- Redesigned live execution panel: a collapsed row that opens into an icon timeline of thoughts and actions.
+- Redesigned sidebar with stat tiles and shortcuts; choose which sections it shows.
+- Control Lamsa from your own Telegram bot, paired to one chat; confirmations stay on the phone.
+- New status-bar icon.
+
 ## 0.2.9 (check-only candidate)
 
 - Keep Telegram storage capabilities represented in the same Settings group as cloud backup.

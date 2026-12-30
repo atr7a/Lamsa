@@ -4,6 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,12 +58,6 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 private const val MAX_PREVIEW_LINES = 8
-
-private sealed class TraceRowItem {
-    data class Note(val id: String, val text: String) : TraceRowItem()
-    data class SingleCall(val call: TraceBeat.Call) : TraceRowItem()
-    data class DeviceGroup(val id: String, val calls: List<TraceBeat.Call>) : TraceRowItem()
-}
 
 /**
  * Compact collapsible live thinking indicator:
@@ -113,7 +112,6 @@ fun LiveThinkingTraceCard(
     val elapsedSec = session.elapsedMs(nowMs) / 1000.0
     val timerText = String.format(Locale.US, "%.1f", elapsedSec)
     val doneSec = elapsedSec.toLong()
-    val groupedRows = remember(timelineBeats, session.runId) { groupTraceBeats(timelineBeats, session.runId) }
     val activeIntentLabel = remember(uniqueCalls, session.phaseLabel, latestNote) {
         val activeCall = uniqueCalls.lastOrNull { it.status == ToolBadgeStatus.RUNNING }
         when {
@@ -137,23 +135,33 @@ fun LiveThinkingTraceCard(
         else -> tr("Done · ${doneSec}s", "تم · ${doneSec}ث")
     }
 
-    val shape = RoundedCornerShape(12.dp)
+    val liveLine = remember(timelineBeats) {
+        when (val last = timelineBeats.lastOrNull()) {
+            is TraceBeat.Note -> last.text.replace('\n', ' ').trim()
+            is TraceBeat.Call -> last.detailRef?.command?.replace('\n', ' ')?.trim().orEmpty()
+                .ifBlank { toolActivityLabel(last.tool) }
+            null -> ""
+        }
+    }
+    val usedKinds = remember(uniqueCalls) { uniqueCalls.map { traceIcon(it) }.distinct().take(4) }
+
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.surface.copy(alpha = 0.72f))
-            .border(1.dp, c.lineSoft, shape),
+            .background(c.surface.copy(alpha = 0.6f))
+            .border(1.dp, if (session.isActive) c.accentBorder else c.lineSoft, shape),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp)
+                .heightIn(min = 46.dp)
                 .testTag("live_thinking_header")
                 .clickable(role = Role.Button) { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             if (session.isActive) {
                 AgentDot()
@@ -165,15 +173,22 @@ fun LiveThinkingTraceCard(
                 }
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
             }
-            Text(
-                text = headerLabel,
-                modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = c.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = headerLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (session.isActive && !expanded && liveLine.isNotBlank()) {
+                    Text(liveLine, fontSize = 11.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            usedKinds.forEach { kind ->
+                Icon(kind, contentDescription = null, tint = c.accentText, modifier = Modifier.size(13.dp))
+            }
             Icon(
                 if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown,
                 contentDescription = if (expanded) tr("Collapse trace", "طي سجل التنفيذ") else tr("Expand trace", "فتح سجل التنفيذ"),
@@ -183,58 +198,33 @@ fun LiveThinkingTraceCard(
         }
 
         AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
-
-                if (groupedRows.isNotEmpty()) {
-                    groupedRows.forEach { row ->
-                        when (row) {
-                            is TraceRowItem.Note -> TraceNoteRow(row)
-                            is TraceRowItem.SingleCall -> TraceStepRow(
-                                call = row.call,
-                                showRawToolOutput = showRawToolOutput,
-                                onCopy = { text -> copyToClipboard(context, text) },
-                            )
-                            is TraceRowItem.DeviceGroup -> DeviceGroupRow(
-                                group = row,
-                                showRawToolOutput = showRawToolOutput,
-                                onCopy = { text -> copyToClipboard(context, text) },
-                            )
+                Spacer(Modifier.height(6.dp))
+                if (timelineBeats.isNotEmpty()) {
+                    timelineBeats.forEachIndexed { index, beat ->
+                        val last = index == timelineBeats.lastIndex
+                        when (beat) {
+                            is TraceBeat.Note -> TimelineNode(PuIcons.Sparkle, c.textSub, last) {
+                                TraceNoteRow("${session.runId ?: 0L}_$index", beat.text)
+                            }
+                            is TraceBeat.Call -> {
+                                val bad = beat.status == ToolBadgeStatus.FAILED || beat.status == ToolBadgeStatus.BLOCKED
+                                TimelineNode(traceIcon(beat), if (bad) c.danger else c.accentText, last) {
+                                    TraceStepRow(
+                                        call = beat,
+                                        showRawToolOutput = showRawToolOutput,
+                                        onCopy = { text -> copyToClipboard(context, text) },
+                                    )
+                                }
+                            }
                         }
                     }
-                } else if (steps.isNotEmpty()) {
-                    steps.takeLast(12).forEach { step ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = step.text,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 12.5.sp,
-                                color = c.text2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = when (step.state) {
-                                    StepState.RUNNING -> tr("Running", "جارٍ")
-                                    StepState.SUCCESS -> tr("Done", "نجح")
-                                    StepState.FAILED -> tr("Failed", "فشل")
-                                    StepState.CANCELLED -> tr("Cancelled", "أُلغي")
-                                    StepState.DECLINED -> tr("Declined", "رُفض")
-                                    StepState.WARNING -> tr("Warning", "تنبيه")
-                                    StepState.PENDING -> tr("Pending", "بالانتظار")
-                                },
-                                fontSize = 11.sp,
-                                color = if (step.state == StepState.FAILED) c.danger else c.textSub,
-                            )
+                } else {
+                    steps.takeLast(20).forEachIndexed { index, step ->
+                        val bad = step.state == StepState.FAILED
+                        TimelineNode(PuIcons.Step, if (bad) c.danger else c.accentText, index == steps.takeLast(20).lastIndex) {
+                            Text(step.text, Modifier.padding(vertical = 5.dp), fontSize = 12.5.sp, color = c.text2)
                         }
                     }
                 }
@@ -243,80 +233,37 @@ fun LiveThinkingTraceCard(
     }
 }
 
+/** One entry of the timeline: a round icon on a thin rail, with the step's content beside it. */
 @Composable
-private fun DeviceGroupRow(
-    group: TraceRowItem.DeviceGroup,
-    showRawToolOutput: Boolean,
-    onCopy: (String) -> Unit,
-) {
+private fun TimelineNode(icon: ImageVector, tint: Color, last: Boolean, content: @Composable () -> Unit) {
     val c = pu
-    var groupOpen by rememberSaveable(group.id) { mutableStateOf(false) }
-    val totalMs = group.calls.sumOf { it.ms }
-    val anyRunning = group.calls.any { it.status == ToolBadgeStatus.RUNNING }
-    val anyFailed = group.calls.any { it.status == ToolBadgeStatus.FAILED || it.status == ToolBadgeStatus.BLOCKED }
-    val badgeText = when {
-        anyRunning -> tr("Running", "جارٍ")
-        anyFailed -> tr("Failed", "فشل")
-        totalMs > 0L -> "${totalMs}ms"
-        else -> tr("Done", "نجح")
-    }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(c.bg.copy(alpha = 0.4f))
-            .border(1.dp, c.lineSoft, RoundedCornerShape(8.dp)),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button) { groupOpen = !groupOpen }
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = tr(
-                    "Device inspection (${group.calls.size})",
-                    "فحص الجهاز (${group.calls.size})",
-                ),
-                modifier = Modifier.weight(1f),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = badgeText,
-                style = MonoStyle,
-                fontSize = 11.sp,
-                color = if (anyFailed) c.danger else c.textSub,
-            )
-            Icon(
-                if (groupOpen) PuIcons.ChevronUp else PuIcons.ChevronDown,
-                contentDescription = null,
-                tint = c.textSub,
-                modifier = Modifier.size(14.dp),
-            )
-        }
-        AnimatedVisibility(visible = groupOpen, enter = expandVertically(), exit = shrinkVertically()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Column(Modifier.width(26.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(c.sunken)
+                    .border(1.dp, c.lineSoft, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-                group.calls.forEach { call ->
-                    TraceStepRow(
-                        call = call,
-                        showRawToolOutput = showRawToolOutput,
-                        onCopy = onCopy,
-                    )
-                }
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
             }
+            if (!last) Box(Modifier.width(1.dp).weight(1f).background(c.line))
         }
+        Box(Modifier.weight(1f).padding(start = 6.dp, bottom = 6.dp)) { content() }
+    }
+}
+
+private fun traceIcon(call: TraceBeat.Call): ImageVector {
+    val name = call.tool.substringAfterLast("__").lowercase(Locale.ROOT)
+    return when {
+        name.startsWith("terminal") || call.detailRef?.kind == ExecutionKind.TERMINAL -> PuIcons.Terminal
+        name.startsWith("web") || "search" in name -> PuIcons.Search
+        name.startsWith("telegram") -> PuIcons.Send
+        name.startsWith("git") || name.startsWith("workspace") || name.startsWith("artifact") -> PuIcons.Project
+        "file" in name || "dir" in name -> PuIcons.File
+        "memory" in name || "remember" in name -> PuIcons.BookmarkPin
+        "tap" in name || "swipe" in name || "screen" in name || isDeviceInspectionCall(call) -> PuIcons.Phone
+        "mcp__" in call.tool -> PuIcons.Network
+        else -> PuIcons.Bolt
     }
 }
 
@@ -475,40 +422,31 @@ private fun TraceStepRow(
 }
 
 @Composable
-private fun TraceNoteRow(note: TraceRowItem.Note) {
+private fun TraceNoteRow(id: String, text: String) {
     val c = pu
-    var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
-    val long = note.text.length > 140
-    Row(
+    var expanded by rememberSaveable(id) { mutableStateOf(false) }
+    val long = text.length > 140
+    Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
-            .background(c.accentSoft.copy(alpha = 0.28f))
             .clickable(role = Role.Button, enabled = long, onClick = { expanded = !expanded })
-            .padding(horizontal = 9.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
-        Box(
-            Modifier.padding(top = 5.dp).size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.accentText),
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            color = c.text2,
+            maxLines = if (expanded) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis,
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (long) {
             Text(
-                text = note.text,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = c.text2,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis,
+                text = if (expanded) tr("Show less", "عرض أقل") else tr("Show more", "عرض المزيد"),
+                fontSize = 10.5.sp,
+                color = c.accentText,
+                fontWeight = FontWeight.Medium,
             )
-            if (long) {
-                Text(
-                    text = if (expanded) tr("Show less", "عرض أقل") else tr("Expand note", "توسيع الملاحظة"),
-                    fontSize = 10.5.sp,
-                    color = c.accentText,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
         }
     }
 }
@@ -533,40 +471,6 @@ internal fun deduplicateTraceBeats(beats: List<TraceBeat>): List<TraceBeat> {
     return output
 }
 
-private fun groupTraceBeats(beats: List<TraceBeat>, runId: Long?): List<TraceRowItem> {
-    val output = mutableListOf<TraceRowItem>()
-    val pendingDevice = mutableListOf<TraceBeat.Call>()
-    var noteIndex = 0
-
-    fun flushDevice() {
-        if (pendingDevice.size >= 2) {
-            output += TraceRowItem.DeviceGroup("dev_${pendingDevice.first().id}", pendingDevice.toList())
-        } else if (pendingDevice.size == 1) {
-            output += TraceRowItem.SingleCall(pendingDevice.first())
-        }
-        pendingDevice.clear()
-    }
-
-    beats.forEach { beat ->
-        when (beat) {
-            is TraceBeat.Note -> {
-                flushDevice()
-                output += TraceRowItem.Note("${runId ?: 0L}_${noteIndex++}", beat.text)
-            }
-            is TraceBeat.Call -> {
-                if (isDeviceInspectionCall(beat)) {
-                    pendingDevice += beat
-                } else {
-                    flushDevice()
-                    output += TraceRowItem.SingleCall(beat)
-                }
-            }
-        }
-    }
-    flushDevice()
-    return output
-}
-
 internal fun deduplicateCalls(beats: List<TraceBeat>): List<TraceBeat.Call> {
     val ordered = LinkedHashMap<String, TraceBeat.Call>()
     beats.forEach { beat ->
@@ -575,34 +479,6 @@ internal fun deduplicateCalls(beats: List<TraceBeat>): List<TraceBeat.Call> {
         }
     }
     return ordered.values.toList()
-}
-
-private fun groupTraceCalls(calls: List<TraceBeat.Call>): List<TraceRowItem> {
-    val out = mutableListOf<TraceRowItem>()
-    val pendingDevice = mutableListOf<TraceBeat.Call>()
-
-    fun flushDevice() {
-        if (pendingDevice.size >= 2) {
-            out += TraceRowItem.DeviceGroup(
-                id = "dev_${pendingDevice.first().id}",
-                calls = pendingDevice.toList(),
-            )
-        } else if (pendingDevice.size == 1) {
-            out += TraceRowItem.SingleCall(pendingDevice.first())
-        }
-        pendingDevice.clear()
-    }
-
-    calls.forEach { call ->
-        if (isDeviceInspectionCall(call)) {
-            pendingDevice += call
-        } else {
-            flushDevice()
-            out += TraceRowItem.SingleCall(call)
-        }
-    }
-    flushDevice()
-    return out
 }
 
 internal fun isDeviceInspectionCall(call: TraceBeat.Call): Boolean {

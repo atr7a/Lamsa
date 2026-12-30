@@ -95,17 +95,20 @@ import java.util.concurrent.atomic.AtomicBoolean
  * ROUTINE is a routine that fired by itself: like CARD, it sends only after the confirm card unless the user turned
  */
 enum class Source {
-    APP, ASSIST, CARD, ROUTINE;
+    APP, ASSIST, CARD, ROUTINE,
+
+    /** A message the paired owner sent through their Telegram bot: never skips a send confirmation. */
+    REMOTE;
 
     /** Who started a run with [text], for writes confirmed on a card (ConfirmGate). */
     fun trigger(text: String, suggested: Boolean = false): RunTrigger = if (suggested) RunTrigger.Other else when (this) {
         APP -> RunTrigger.Typed
         CARD -> RunTrigger.CardButton(text)
-        ASSIST, ROUTINE -> RunTrigger.Other
+        ASSIST, ROUTINE, REMOTE -> RunTrigger.Other
     }
 
     /** The attachments a message from this source may carry: none for a card button or a routine. */
-    fun allowed(attachments: List<Attachment>): List<Attachment> = if (this == CARD || this == ROUTINE) emptyList() else attachments
+    fun allowed(attachments: List<Attachment>): List<Attachment> = if (this == CARD || this == ROUTINE || this == REMOTE) emptyList() else attachments
 
     /**
      * Whether the user message itself carries text the user did not write: a routine quoting a notification or
@@ -123,7 +126,7 @@ enum class Source {
 
     /** Whether the model's user_authorized may skip the SEND confirmation in a run from this source. */
     fun trustsUserAuthorized(routine: RoutineRun?): Boolean = when (this) {
-        CARD -> false
+        CARD, REMOTE -> false
         ROUTINE -> routine?.trustSend == true
         APP, ASSIST -> true
     }

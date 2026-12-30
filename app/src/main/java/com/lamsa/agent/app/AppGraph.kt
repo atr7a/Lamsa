@@ -190,6 +190,12 @@ object AppGraph {
             runCatching { telegramStorage.startSavedCredentials() }
                 .onFailure { android.util.Log.w("AppGraph", "Telegram vault session could not resume", it) }
         }
+        // Reconnect the Telegram remote if the user left it on. Android may refuse a start from the background.
+        scope.launch {
+            runCatching {
+                if (com.lamsa.agent.remote.TelegramRemoteStore.enabled(app)) com.lamsa.agent.remote.TelegramRemoteService.start(app)
+            }.onFailure { android.util.Log.w("AppGraph", "Telegram remote could not resume", it) }
+        }
         scope.launch {
             kotlinx.coroutines.flow.combine(
                 settings.telegramAutoSyncEnabled,

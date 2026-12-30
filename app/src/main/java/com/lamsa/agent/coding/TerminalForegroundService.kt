@@ -67,7 +67,7 @@ class TerminalForegroundService : Service() {
         )
         val safeSummary = LiveTerminalSession.redactSecrets(commandSummary).take(120)
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(com.lamsa.agent.R.drawable.ic_stat_lamsa)
             .setContentTitle("Lamsa Terminal ($sessionId)")
             .setContentText(safeSummary)
             .setOngoing(true)

@@ -340,6 +340,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 TelegramVaultSection(resumeTick = resumeTick)
             }
 
+            if (matchesConnector("telegram", "bot", "remote", "control", "تليغرام", "تلغرام", "تيليغرام", "بوت", "تحكم", "عن بعد")) {
+                TelegramRemoteSection()
+            }
+
             if (matchesConnector("add your own", "custom server", "إضافة خادم", "mcp")) SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
             val custom = servers.filter { it.preset == null && matchesConnector(it.name, it.url, it.id) }
             if (custom.isNotEmpty()) {

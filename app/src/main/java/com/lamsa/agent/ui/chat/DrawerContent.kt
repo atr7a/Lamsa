@@ -1,5 +1,6 @@
 package com.lamsa.agent.ui.chat
 
+import androidx.compose.material3.Switch
 import com.lamsa.agent.i18n.Lang
 import com.lamsa.agent.i18n.tr
 import android.content.Intent
@@ -116,6 +117,9 @@ fun DrawerContent(
 ) {
     val c = pu
     val context = LocalContext.current
+    val layoutPrefs = remember { context.getSharedPreferences("drawer_layout", android.content.Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(layoutPrefs.getStringSet("hidden", emptySet()).orEmpty().toSet()) }
+    var customizing by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<Conversation?>(null) }
@@ -179,6 +183,8 @@ fun DrawerContent(
                 Text(stringResource(R.string.brand_full_name), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
                 Text(stringResource(R.string.drawer_workspace_caption), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, color = c.accent)
             }
+            DrawerRoundButton(PuIcons.Gear, tr("Customize sidebar", "تخصيص الشريط الجانبي")) { customizing = true }
+            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
                     .size(38.dp)
@@ -241,81 +247,82 @@ fun DrawerContent(
             Text(tr("New chat", "محادثة جديدة"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
 
-        // Quick actions: Storage · Battery · Projects
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DrawerQuickTile(
-                    icon = "💾",
-                    title = tr("Storage", "التخزين"),
-                    value = storageText,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val prompt = tr(
-                            "Inspect phone storage usage by category (images, videos, files, apps) and show what can be safely cleaned.",
-                            "افحص استهلاك التخزين في الهاتف حسب الفئات (صور، فيديو، ملفات، تطبيقات) واعرض ما يمكن تنظيفه بأمان.",
-                        )
-                        if (onQuickPrompt != null) onQuickPrompt(prompt) else {
-                            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }
-                    },
-                )
-                DrawerQuickTile(
-                    icon = "🔋",
-                    title = tr("Battery", "البطارية"),
-                    value = batteryText,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val prompt = tr(
-                            "Check battery status and background apps consuming power, and suggest battery-saving steps.",
-                            "افحص حالة البطارية والتطبيقات التي تستهلك الطاقة في الخلفية واقترح خطوات لتوفير البطارية.",
-                        )
-                        if (onQuickPrompt != null) onQuickPrompt(prompt) else {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }
-                    },
-                )
-            }
-            DrawerQuickTile(
-                icon = "📁",
-                title = tr("Projects", "المشاريع"),
-                value = "${projects.size}",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onWorkspace?.invoke() ?: onNewProject() },
-            )
-        }
-
-        if (onWorkspace != null) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val navItems = listOfNotNull(
-                    onWorkspace?.let { tr("Project Explorer", "مستكشف المشاريع") to it },
-                    onTerminal?.let { tr("Terminal", "الطرفية") to it },
-                    onDiffReview?.let { tr("Diff Review", "مراجعة التعديلات") to it },
-                    onTaskQueue?.let { tr("Task Queue", "قائمة المهام") to it },
-                    onArtifacts?.let { tr("Build Artifacts", "مخرجات البناء") to it },
-                    onAuditLog?.let { tr("Audit Log", "سجل التدقيق") to it },
-                )
-                navItems.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        pair.forEach { (label, action) ->
-                            Text(
-                                label,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = c.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(c.sunken)
-                                    .border(1.dp, c.line, RoundedCornerShape(10.dp))
-                                    .clickable(role = Role.Button, onClick = action)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                            )
-                        }
+        if ("device" !in hidden) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DrawerStatTile(PuIcons.Folder, tr("Free space", "المساحة الحرة"), storageText, Modifier.weight(1f)) {
+                    val prompt = tr(
+                        "Inspect phone storage usage by category (images, videos, files, apps) and show what can be safely cleaned.",
+                        "افحص استهلاك التخزين في الهاتف حسب الفئات (صور، فيديو، ملفات، تطبيقات) واعرض ما يمكن تنظيفه بأمان.",
+                    )
+                    if (onQuickPrompt != null) onQuickPrompt(prompt) else {
+                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+                DrawerStatTile(PuIcons.Bolt, tr("Battery", "البطارية"), batteryText, Modifier.weight(1f)) {
+                    val prompt = tr(
+                        "Check battery status and background apps consuming power, and suggest battery-saving steps.",
+                        "افحص حالة البطارية والتطبيقات التي تستهلك الطاقة في الخلفية واقترح خطوات لتوفير البطارية.",
+                    )
+                    if (onQuickPrompt != null) onQuickPrompt(prompt) else {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
             }
+        }
+
+        val shortcuts = buildList {
+            if ("projects" !in hidden) add(Triple(PuIcons.Project, tr("Projects", "المشاريع")) { onWorkspace?.invoke() ?: onNewProject() })
+            if ("routines" !in hidden && onRoutines != null) add(Triple(PuIcons.Calendar, tr("Routines", "الروتينات") + if (routinesOn > 0) " · $routinesOn" else "", onRoutines))
+            if ("connectors" !in hidden && onConnectors != null) add(Triple(PuIcons.Network, tr("Connections", "الموصلات"), onConnectors))
+            if ("developer" !in hidden) {
+                onTerminal?.let { add(Triple(PuIcons.Terminal, tr("Terminal", "الطرفية"), it)) }
+                onDiffReview?.let { add(Triple(PuIcons.Lines, tr("Changes", "التعديلات"), it)) }
+                onTaskQueue?.let { add(Triple(PuIcons.Check, tr("Tasks", "المهام"), it)) }
+                onArtifacts?.let { add(Triple(PuIcons.File, tr("Outputs", "المخرجات"), it)) }
+                onAuditLog?.let { add(Triple(PuIcons.Shield, tr("Audit log", "السجل"), it)) }
+            }
+        }
+        shortcuts.chunked(3).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                row.forEach { (icon, label, action) -> DrawerShortcut(icon, label, Modifier.weight(1f), action) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+
+        if (customizing) {
+            AlertDialog(
+                onDismissRequest = { customizing = false },
+                confirmButton = { TextButton(onClick = { customizing = false }) { Text(tr("Done", "تم")) } },
+                title = { Text(tr("Customize sidebar", "تخصيص الشريط الجانبي")) },
+                text = {
+                    Column {
+                        listOf(
+                            "device" to tr("Storage and battery", "التخزين والبطارية"),
+                            "projects" to tr("Projects", "المشاريع"),
+                            "routines" to tr("Routines", "الروتينات"),
+                            "connectors" to tr("Connections", "الموصلات"),
+                            "developer" to tr("Developer tools", "أدوات المطور"),
+                        ).forEach { (key, label) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, Modifier.weight(1f))
+                                Switch(
+                                    checked = key !in hidden,
+                                    onCheckedChange = { on ->
+                                        hidden = if (on) hidden - key else hidden + key
+                                        layoutPrefs.edit().putStringSet("hidden", hidden).apply()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
         }
 
         activeBinding?.let { binding ->
@@ -386,7 +393,7 @@ fun DrawerContent(
 
         if (groups.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
-                ProjectsSection(
+                if ("projects" !in hidden) ProjectsSection(
                     projects = projects,
                     conversations = conversations,
                     current = current,
@@ -416,7 +423,7 @@ fun DrawerContent(
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                item(key = "projects") {
+                if ("projects" !in hidden) item(key = "projects") {
                     ProjectsSection(
                         projects = projects,
                         conversations = conversations,
@@ -1018,28 +1025,45 @@ fun DeleteDialog(title: String, body: String, confirm: String, onConfirm: () -> 
 }
 
 @Composable
-private fun DrawerQuickTile(
-    icon: String,
+private fun DrawerStatTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     value: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val c = pu
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape).background(c.surface).border(1.dp, c.line, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = c.accentText, modifier = Modifier.size(18.dp))
+        Column {
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1)
+            Text(title, fontSize = 10.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun DrawerShortcut(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = pu
     val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.line, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.clip(shape).background(c.sunken).border(1.dp, c.lineSoft, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(icon, fontSize = 14.sp)
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(value, fontSize = 12.sp, style = MonoStyle, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, null, tint = c.accentText, modifier = Modifier.size(17.dp))
+        Text(label, fontSize = 11.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
