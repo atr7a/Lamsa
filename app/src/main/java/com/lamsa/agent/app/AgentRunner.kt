@@ -302,6 +302,9 @@ class AgentRunner(
             return false
         }
         val files = source.allowed(attachments)
+        if (source == Source.APP && AgentMode.PLAN == AppGraph.agentMode.value && PlanCommands.isExecute(text)) {
+            AppGraph.agentMode.value = AgentMode.BUILD
+        }
         val turnKind = if (source == Source.APP) TurnRouter.route(text, files.isNotEmpty()) else TurnKind.WORK
         var runId = 0L
         var overlay: OverlaySession? = null
@@ -351,6 +354,23 @@ class AgentRunner(
         }
         launched.start()
         return true
+    }
+
+    /**
+     * A plain conversational answer with no tools, for chats that live outside the app (the Telegram bot).
+     * It does not take the run slot, so it answers while a task is running. Null when no model is set up.
+     */
+    suspend fun chatReply(history: List<com.lamsa.agent.model.InputItem>, instructions: String, client: okhttp3.OkHttpClient): String? {
+        val backend = resolveBackend() ?: return null
+        val options = ModelOptions(
+            settings.model.first(),
+            settings.fastMode.first(),
+            "low",
+            webSearch = settings.webSearch.first(),
+            temperature = settings.inferenceTemperature.first(),
+            maxTokens = settings.inferenceMaxTokens.first(),
+        )
+        return backend.client(options, client).next(instructions, history, emptyList()).text
     }
 
     fun stop() {
@@ -516,7 +536,8 @@ class AgentRunner(
                     if (turnKind == TurnKind.CHAT) return@async emptyList()
                     try {
                         com.lamsa.agent.skills.GitHubSkillSourceRegistry.migrateLegacySkills(context.filesDir)
-                        com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots)
+                        val off = com.lamsa.agent.skills.SkillSwitches.off(context)
+                        com.lamsa.agent.skills.SkillLoader.mergedCatalog(skillRoots).filter { it.name.lowercase() !in off }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -527,7 +548,8 @@ class AgentRunner(
                 val connJob = async(Dispatchers.IO) {
                     if (turnKind == TurnKind.CHAT) return@async null
                     try {
-                        connectors?.forRun()
+                        // A slow or dead MCP server must not hold up the reply.
+                        kotlinx.coroutines.withTimeoutOrNull(CONNECTOR_WAIT_MS) { connectors?.forRun() }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -597,6 +619,9 @@ class AgentRunner(
             modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
             if (activeWorkspace != null) {
                 com.lamsa.agent.workspace.WorkspaceRegistry.promptBlock(activeWorkspace)?.let { instructions += "\n\n$it" }
+            }
+            if (turnKind == TurnKind.WORK && AppGraph.agentMode.value == AgentMode.PLAN) {
+                instructions += "\n\n" + AgentPrompt.PLAN_MODE
             }
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
@@ -685,8 +710,15 @@ class AgentRunner(
                 capabilityGate = capabilityGate,
                 confirm = runGate,
             )
+            val extensionsModule = com.lamsa.agent.tools.ExtensionsModule(
+                context = context,
+                http = http,
+                connectors = connectors,
+                gate = runGate,
+                canInstall = source != Source.ROUTINE && !suggested,
+            )
             val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(
-                sovereignModules + driveModule + telegramModule,
+                sovereignModules + driveModule + telegramModule + extensionsModule,
             )
             val loop = AgentLoop(
                 model,
@@ -716,7 +748,7 @@ class AgentRunner(
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
                     capabilityEnforcer = capabilityEnforcer,
-                    extraModules = sovereignModules + driveModule + telegramModule,
+                    extraModules = sovereignModules + driveModule + telegramModule + extensionsModule,
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
                     agentMode = { AppGraph.agentMode.value },
@@ -1302,6 +1334,8 @@ class AgentRunner(
     }
 
     private companion object {
+        private const val CONNECTOR_WAIT_MS = 6_000L
+
         const val TAG = "PhoneUse"
         const val PROGRESS_FIRST_MS = 2_500L
         const val PROGRESS_EVERY_MS = 1_000L

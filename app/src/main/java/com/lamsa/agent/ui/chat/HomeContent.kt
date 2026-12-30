@@ -37,6 +37,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import java.time.Instant
 import com.lamsa.agent.chat.Conversation
 import com.lamsa.agent.proactive.NudgeAction
 import com.lamsa.agent.proactive.NudgeLog
@@ -60,12 +77,12 @@ data class QuickAction(
 )
 
 val QUICK_ACTIONS get() = listOf(
-    QuickAction(tr("Find nearby", "ابحث عن مكان قريب"), tr("Find a pharmacy that's open nearby", "ابحث عن صيدلية مفتوحة بالقرب مني"), { PuIcons.Pin }, accent = true, short = tr("Nearby", "بالقرب")),
-    QuickAction(tr("When to go?", "متى أخرج؟"), tr("I'm meeting at Gangnam Station at 7. When should I leave?", "لدي موعد الساعة السابعة في محطة جانغنام. متى ينبغي أن أخرج؟"), { PuIcons.Route }, short = tr("Directions", "الاتجاهات")),
-    QuickAction(tr("Find photos", "ابحث عن صور"), tr("Sort today's photos into folders by date", "رتّب صور اليوم في مجلدات حسب التاريخ"), { PuIcons.Photo }, short = tr("Photos", "الصور")),
-    QuickAction(tr("Sum up alerts", "لخّص التنبيهات"), tr("Summarize my unread notifications", "لخّص إشعاراتي غير المقروءة"), { PuIcons.Lines }, short = tr("Alerts", "التنبيهات")),
-    QuickAction(tr("Add event", "أضف موعداً"), tr("Add a dentist appointment tomorrow at 3 PM", "أضف موعداً لدى طبيب الأسنان غداً الساعة الثالثة مساءً"), { PuIcons.Calendar }, short = tr("Events", "المواعيد")),
-    QuickAction(tr("Tidy files", "رتّب الملفات"), tr("Tidy up my Downloads folder", "رتّب مجلد التنزيلات"), { PuIcons.Folder }, short = tr("Files", "الملفات")),
+    QuickAction(tr("Research something", "ابحث وحلّل"), tr("Search the web, open the best sources and give me a clear summary about: ", "ابحث في الويب وافتح أفضل المصادر ولخّص لي بوضوح عن: "), { PuIcons.Search }, accent = true, short = tr("Research", "بحث")),
+    QuickAction(tr("Plan a task", "خطّط لمهمة"), tr("Make a step-by-step plan first, then wait for me: ", "ضع خطة بالخطوات أولاً ثم انتظرني: "), { PuIcons.Route }, short = tr("Plan", "خطة")),
+    QuickAction(tr("Use my phone", "نفّذ في هاتفي"), tr("Open the app and do this for me: ", "افتح التطبيق ونفّذ هذا عني: "), { PuIcons.Phone }, short = tr("Phone", "الهاتف")),
+    QuickAction(tr("Sum up alerts", "لخّص إشعاراتي"), tr("Summarize my unread notifications", "لخّص إشعاراتي غير المقروءة"), { PuIcons.Lines }, short = tr("Alerts", "التنبيهات")),
+    QuickAction(tr("Add an appointment", "أضف موعداً"), tr("Add an appointment to my calendar: ", "أضف موعداً إلى تقويمي: "), { PuIcons.Calendar }, short = tr("Events", "المواعيد")),
+    QuickAction(tr("Tidy my files", "رتّب ملفاتي"), tr("Tidy up my Downloads folder", "رتّب مجلد التنزيلات"), { PuIcons.Folder }, short = tr("Files", "الملفات")),
 )
 
 /** From this width the home takes board UnfoldedHome's layout (the unfolded two-pane chat column). */
@@ -105,10 +122,7 @@ fun HomeContent(
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 22.dp),
         ) {
-            Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(homeDateLine(now, zone), style = MonoStyle, fontSize = 12.5.sp, color = c.textSub)
-                Text(tr("Today", "اليوم"), fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, color = c.text)
-            }
+            HomeHero(now, zone)
 
             latest?.let { conversation ->
                 ContinueConversationCard(
@@ -133,16 +147,85 @@ fun HomeContent(
                     for (qa in QUICK_ACTIONS) QuickTile(qa, Modifier.weight(1f).fillMaxHeight(), label = qa.short) { onQuickAction(qa) }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Try it now", "جرّب الآن"), Modifier.padding(horizontal = 4.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
-                    for (row in QUICK_ACTIONS.chunked(3)) {
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (qa in row) QuickTile(qa, Modifier.weight(1f).fillMaxHeight()) { onQuickAction(qa) }
-                        }
-                    }
-                }
+                SuggestionList(onQuickAction)
             }
 
+        }
+    }
+}
+
+/** The greeting over a soft glow of the brand accent. */
+@Composable
+private fun HomeHero(now: Long, zone: ZoneId) {
+    val c = pu
+    val hour = remember(now, zone) { Instant.ofEpochMilli(now).atZone(zone).hour }
+    val greeting = when (hour) {
+        in 5..11 -> tr("Good morning", "صباح الخير")
+        in 12..17 -> tr("Good afternoon", "مساء الخير")
+        else -> tr("Good evening", "مساء النور")
+    }
+    val pulse = rememberInfiniteTransition(label = "orb")
+    val breath by pulse.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse),
+        label = "breath",
+    )
+    Column(
+        Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(84.dp)
+                    .graphicsLayer { scaleX = breath; scaleY = breath }
+                    .background(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.35f), Color.Transparent)), CircleShape),
+            )
+            Box(Modifier.size(46.dp).clip(CircleShape).background(c.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(PuIcons.Sparkle, contentDescription = null, tint = c.accent, modifier = Modifier.size(24.dp))
+            }
+        }
+        Text(greeting, fontSize = 27.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, color = c.text)
+        Text(tr("What should I do for you?", "ماذا أنجز لك؟"), fontSize = 15.sp, color = c.textSub)
+        Text(homeDateLine(now, zone), style = MonoStyle, fontSize = 11.sp, color = c.textSub)
+    }
+}
+
+/** One quiet list instead of a grid of boxes; rows arrive one after the other. */
+@Composable
+private fun SuggestionList(onQuickAction: (QuickAction) -> Unit) {
+    val c = pu
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val actions = QUICK_ACTIONS
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val entering = remember { !shown }
+    LaunchedEffect(Unit) { shown = true }
+    Column {
+        actions.forEachIndexed { index, qa ->
+            val progress = remember { Animatable(if (entering) 0f else 1f) }
+            LaunchedEffect(Unit) {
+                if (progress.value < 1f) progress.animateTo(1f, tween(durationMillis = 260, delayMillis = index * 45))
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = progress.value
+                        translationY = (1f - progress.value) * 18.dp.toPx()
+                    }
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClickLabel = tr("Put an example in the input", "إدراج مثال في حقل الكتابة")) { onQuickAction(qa) }
+                    .padding(horizontal = 6.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                Icon(qa.icon(), contentDescription = null, tint = if (qa.accent) c.accent else c.textSub, modifier = Modifier.size(20.dp))
+                Text(qa.label, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Icon(PuIcons.ChevronRight, contentDescription = null, tint = c.textSub.copy(alpha = 0.5f), modifier = Modifier.size(14.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f })
+            }
+            if (index < actions.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 39.dp).height(1.dp).background(c.lineSoft))
         }
     }
 }

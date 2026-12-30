@@ -45,8 +45,15 @@ object AgentPrompt {
     const val MEMORY_HEADER = "Memories (saved about the user, most relevant to this message first):"
 
     /** WP-4: the installed-skill catalog header; entries follow, one per line. */
+    /** Appended while the composer is on "plan". */
+    const val PLAN_MODE =
+        "PLAN MODE. Do the research now with your reading tools: search, open pages, read files and inspect. " +
+            "Do not change anything. Never write code or tool syntax in place of calling a tool, and never say " +
+            "something was done. Then finish with a short plan in the user's language: the goal, what you found " +
+            "(only what you actually read), numbered steps, and open questions. The user presses Execute to run it."
+
     const val SKILL_CATALOG_HEADER =
-        "Installed skills (use one when its description matches the task; ask for it by name or use its slash command):"
+        "Installed skills (when a description matches the task, call skill_load with its name and follow it):"
 
     val INSTRUCTIONS: String = """
         You are Lamsa, the user's everyday AI assistant on their phone. You chat, answer questions, explain, write, plan and give advice, and you can also operate the phone (apps, screen, files) with tools when a request needs it.

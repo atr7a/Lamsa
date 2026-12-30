@@ -132,14 +132,13 @@ fun LiveThinkingTraceCard(
         )
         session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${doneSec}s", "أُوقف · ${doneSec}ث")
         session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${doneSec}s", "فشل · ${doneSec}ث")
-        else -> tr("Done · ${doneSec}s", "تم · ${doneSec}ث")
+        else -> traceSummary(uniqueCalls) ?: tr("Thought for ${doneSec}s", "فكّرت ${doneSec}ث")
     }
 
     val liveLine = remember(timelineBeats) {
         when (val last = timelineBeats.lastOrNull()) {
             is TraceBeat.Note -> last.text.replace('\n', ' ').trim()
-            is TraceBeat.Call -> last.detailRef?.command?.replace('\n', ' ')?.trim().orEmpty()
-                .ifBlank { toolActivityLabel(last.tool) }
+            is TraceBeat.Call -> listOfNotNull(traceSentence(last), traceDetail(last)).joinToString(" · ")
             null -> ""
         }
     }
@@ -205,7 +204,7 @@ fun LiveThinkingTraceCard(
                     timelineBeats.forEachIndexed { index, beat ->
                         val last = index == timelineBeats.lastIndex
                         when (beat) {
-                            is TraceBeat.Note -> TimelineNode(PuIcons.Sparkle, c.textSub, last) {
+                            is TraceBeat.Note -> TimelineNode(null, c.textSub, last) {
                                 TraceNoteRow("${session.runId ?: 0L}_$index", beat.text)
                             }
                             is TraceBeat.Call -> {
@@ -235,7 +234,7 @@ fun LiveThinkingTraceCard(
 
 /** One entry of the timeline: a round icon on a thin rail, with the step's content beside it. */
 @Composable
-private fun TimelineNode(icon: ImageVector, tint: Color, last: Boolean, content: @Composable () -> Unit) {
+private fun TimelineNode(icon: ImageVector?, tint: Color, last: Boolean, content: @Composable () -> Unit) {
     val c = pu
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.width(26.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -244,7 +243,11 @@ private fun TimelineNode(icon: ImageVector, tint: Color, last: Boolean, content:
                     .border(1.dp, c.lineSoft, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                } else {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(tint))
+                }
             }
             if (!last) Box(Modifier.width(1.dp).weight(1f).background(c.line))
         }
@@ -288,17 +291,15 @@ private fun TraceStepRow(
             }
         }.trim()
     }
-    val actionTitle = remember(call.tool, commandText) {
-        arabicStepVerb(call.tool, commandText)
-    }
+    val actionTitle = remember(call.tool, commandText) { traceSentence(call) }
+    val detailLine = remember(call) { traceDetail(call) }
     val metricOrStatus = when {
         call.status == ToolBadgeStatus.RUNNING -> tr("Running", "جارٍ")
         call.status == ToolBadgeStatus.FAILED -> tr("Failed", "فشل")
         call.status == ToolBadgeStatus.BLOCKED -> tr("Blocked", "محظور")
         call.status == ToolBadgeStatus.CANCELLED -> tr("Cancelled", "أُلغي")
         call.status == ToolBadgeStatus.DECLINED -> tr("Declined", "رُفض")
-        call.ms > 0L -> "${call.ms}ms"
-        else -> tr("Done", "نجح")
+        else -> ""
     }
     val summarySentence = remember(call.tool, commandText, rawStreams, call.status, detail?.exitCode) {
         deriveStepSummary(call, commandText, rawStreams)
@@ -317,14 +318,19 @@ private fun TraceStepRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = actionTitle,
-                modifier = Modifier.weight(1f),
-                fontSize = 12.5.sp,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = actionTitle,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                detailLine?.let {
+                    Text(it, fontSize = 12.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Text(
                 text = metricOrStatus,
                 style = MonoStyle,
@@ -334,6 +340,12 @@ private fun TraceStepRow(
                     ToolBadgeStatus.SUCCEEDED -> c.textSub
                     else -> c.textSub
                 },
+            )
+            Icon(
+                if (open) PuIcons.ChevronUp else PuIcons.ChevronDown,
+                contentDescription = null,
+                tint = c.textSub,
+                modifier = Modifier.size(13.dp),
             )
         }
 

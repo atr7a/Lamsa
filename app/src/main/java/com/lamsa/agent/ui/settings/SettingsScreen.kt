@@ -1789,13 +1789,6 @@ private fun SettingsHub(
                 )
             }
         }
-        Text(
-            tr("Every control is grouped by what it changes. Search by feature or purpose.", "كل إعداد مصنّف حسب وظيفته. ابحث باسم الميزة أو الغرض منها."),
-            Modifier.padding(horizontal = 3.dp),
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = pu.textSub,
-        )
         if (visibleGroups.isEmpty()) {
             Column(
                 Modifier

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.rememberCoroutineScope
 import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.app.QuietHours
+import com.lamsa.agent.proactive.Heartbeat
 import com.lamsa.agent.proactive.NudgeKind
 import kotlinx.coroutines.launch
 import com.lamsa.agent.proactive.NudgeLog
@@ -141,6 +142,7 @@ fun NudgeSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     onClose = { closeHint() },
                 )
             }
+            HeartbeatCard()
             Group {
                 NudgeKind.entries.forEachIndexed { i, kind ->
                     val briefing = kind == NudgeKind.BRIEFING
@@ -306,4 +308,47 @@ private fun Choices(title: String, options: List<String>, selected: Int, onDismi
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close"), color = c.text) } },
     )
+}
+
+/** The model-driven watch: Lamsa looks over what is new and writes first when it matters. */
+@Composable
+private fun HeartbeatCard() {
+    val c = pu
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(Heartbeat.enabled(context)) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxWidth().background(c.accentSoft, shape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Lamsa writes first", "لمسة تراسلك أولاً"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.text)
+            PuSwitch(
+                on,
+                { value ->
+                    on = value
+                    Heartbeat.setEnabled(context, value)
+                },
+                tr("Lamsa writes first", "لمسة تراسلك أولاً"),
+            )
+        }
+        Text(
+            tr(
+                "Every hour it reviews new notifications and your next day's calendar with your model, and tells you only what needs you: a changed flight or appointment, an important message, something forgotten. Also sent to your Telegram bot if linked. Uses your model's credits.",
+                "كل ساعة تراجع الإشعارات الجديدة ومواعيد الغد بنموذجك، وتخبرك فقط بما يحتاجك: رحلة أو موعد تغيّر، رسالة مهمة، أمر نسيته. وترسله إلى بوت تيليغرام إن ربطته. تستهلك من رصيد النموذج.",
+            ),
+            fontSize = 12.5.sp,
+            lineHeight = 19.sp,
+            color = c.textSub,
+        )
+        if (on) {
+            Text(
+                tr("Check now", "افحص الآن"),
+                Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { Heartbeat.checkNow(context) }.padding(vertical = 4.dp),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.accentText,
+            )
+        }
+    }
 }

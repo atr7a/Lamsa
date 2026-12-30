@@ -54,10 +54,11 @@ import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.app.ModelProviders
 import com.lamsa.agent.app.SettingsStore
 import com.lamsa.agent.i18n.tr
+import com.lamsa.agent.ui.theme.BrandIconBadge
+import androidx.compose.foundation.selection.selectable
 import com.lamsa.agent.ui.theme.ButtonKind
 import com.lamsa.agent.ui.theme.PlexSans
 import com.lamsa.agent.ui.theme.PuButton
-import com.lamsa.agent.ui.theme.Segmented
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -165,18 +166,7 @@ internal fun AccountCard(
                 onAccountChanged()
             }
         }
-        // OpenAI on the first row, the other providers (each with its own API key) on the second.
-        Segmented(
-            listOf(AuthMode.CHATGPT to tr("ChatGPT subscription", "اشتراك ChatGPT"), AuthMode.API_KEY to tr("OpenAI API key", "مفتاح OpenAI API")),
-            account.mode,
-            choose,
-        )
-        Segmented(
-            listOf(AuthMode.CLAUDE, AuthMode.GROK, AuthMode.GEMINI).map { it to ModelProviders.label(it) } +
-                (AuthMode.COMPATIBLE to tr("Other", "أخرى")),
-            account.mode,
-            choose,
-        )
+        ProviderCards(account.mode, choose)
         when (account.mode) {
             AuthMode.CHATGPT -> {
                 if (loginJob != null) {
@@ -675,5 +665,44 @@ private fun UsageSummary(onOpenUsage: () -> Unit) {
     ) {
         Text(tr("Usage", "الاستخدام"), Modifier.weight(1f), fontSize = 14.sp, color = c.text)
         Text("›", fontSize = 13.5.sp, color = c.textSub)
+    }
+}
+
+/** One card per provider, three to a row, the active one outlined. */
+@Composable
+private fun ProviderCards(selected: AuthMode, onChoose: (AuthMode) -> Unit) {
+    val c = pu
+    val providers = listOf(
+        Triple(AuthMode.CHATGPT, "openai", "ChatGPT" to tr("Subscription", "اشتراك")),
+        Triple(AuthMode.API_KEY, "openai", "OpenAI" to tr("API key", "مفتاح API")),
+        Triple(AuthMode.CLAUDE, "claude", "Claude" to "Anthropic"),
+        Triple(AuthMode.GEMINI, "gemini", "Gemini" to "Google"),
+        Triple(AuthMode.GROK, "grok", "Grok" to "xAI"),
+        Triple(AuthMode.COMPATIBLE, "compatible", tr("Other", "أخرى") to tr("Your server", "خادمك")),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        providers.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (mode, brand, names) ->
+                    val on = mode == selected
+                    val shape = RoundedCornerShape(16.dp)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(shape)
+                            .background(if (on) c.accentSoft else c.bg)
+                            .border(if (on) 1.5.dp else 1.dp, if (on) c.accent else c.line, shape)
+                            .selectable(selected = on, role = Role.RadioButton) { onChoose(mode) }
+                            .padding(vertical = 12.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        BrandIconBadge(brand, names.first.take(1), size = 38.dp)
+                        Text(names.first, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+                        Text(names.second, fontSize = 10.5.sp, color = c.textSub, maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 }

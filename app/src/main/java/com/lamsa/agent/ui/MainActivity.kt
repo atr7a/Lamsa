@@ -54,10 +54,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +91,8 @@ import com.lamsa.agent.ui.chat.appendSpeech
 import com.lamsa.agent.ui.chat.rememberAttachActions
 import com.lamsa.agent.ui.chat.rememberConversationDraft
 import com.lamsa.agent.ui.chat.DrawerContent
+import com.lamsa.agent.ui.home.PushDrawer
+import com.lamsa.agent.ui.home.rememberPushDrawerState
 import com.lamsa.agent.ui.skills.SkillsScreen
 import com.lamsa.agent.ui.chat.ModelChoices
 import com.lamsa.agent.ui.chat.ModelSheet
@@ -648,7 +646,7 @@ private fun AppRoot(
         )
     }
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerState = rememberPushDrawerState()
     BackHandler(enabled = screen == Screen.SETTINGS) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.USAGE) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.MEMORY) { screen = memoryFrom }
@@ -755,7 +753,7 @@ private fun AppRoot(
         // Back closes the drawer only where the drawer exists; unfolding with it open just closes it.
         BackHandler(enabled = screen == Screen.CHAT && hasDrawer && drawerState.isOpen) { scope.launch { drawerState.close() } }
         LaunchedEffect(hasDrawer) {
-            if (!hasDrawer && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
+            if (!hasDrawer && drawerState.isOpen) drawerState.snapClosed()
         }
 
 
@@ -1031,21 +1029,12 @@ private fun AppRoot(
             Screen.CHAT -> {
                 val card = resultCard
                 @Composable
-                fun withDrawer(content: @Composable () -> Unit) = ModalNavigationDrawer(
-                    drawerState = drawerState,
-                    gesturesEnabled = drawerState.isOpen,
-                    scrimColor = c.scrim,
-                    drawerContent = {
-                        ModalDrawerSheet(
-                            drawerState = drawerState,
-                            modifier = Modifier.width(318.dp),
-                            drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                            drawerContainerColor = c.surface,
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                        ) {
-                            drawer(Modifier.fillMaxWidth())
-                        }
-                    },
+                fun withDrawer(content: @Composable () -> Unit) = PushDrawer(
+                    state = drawerState,
+                    scrim = c.scrim,
+                    sheetColor = c.surface,
+                    pageColor = c.bg,
+                    drawer = { drawer(Modifier.fillMaxWidth()) },
                     content = content,
                 )
                 when {

@@ -2,6 +2,7 @@ package com.lamsa.agent.ui.chat
 
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.i18n.tr
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -115,7 +116,7 @@ fun Composer(
             .padding(5.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            ModeSelector()
+            ModeSelector(conversationId, running)
             AnimatedContent(
             targetState = listening,
             transitionSpec = {
@@ -169,7 +170,7 @@ fun Composer(
  * [AgentMode.PLAN] runs read-only at the executor layer; [AgentMode.BUILD] executes the saved plan.
  */
 @Composable
-private fun ModeSelector() {
+private fun ModeSelector(conversationId: Long?, running: Boolean) {
     val mode by AppGraph.agentMode.collectAsState(AgentMode.BUILD)
     val c = pu
     Row(
@@ -181,7 +182,7 @@ private fun ModeSelector() {
         ModeChip(
             selected = mode == AgentMode.PLAN,
             icon = PuIcons.Route,
-            label = tr("PLAN", "\uc9c0\uc2dc"),
+            label = tr("Plan", "تخطيط"),
             contentDescription = tr("Plan mode: read-only research and planning", "وضع التخطيط: بحث وتخطيط للقراءة فقط"),
             onClick = { AppGraph.agentMode.value = AgentMode.PLAN },
             selectedColor = c.accent,
@@ -190,12 +191,29 @@ private fun ModeSelector() {
         ModeChip(
             selected = mode == AgentMode.BUILD,
             icon = PuIcons.Bolt,
-            label = tr("BUILD", "\uc2e4\ud589"),
+            label = tr("Build", "تنفيذ"),
             contentDescription = tr("Build mode: executes with tools", "وضع التنفيذ: ينفذ المهام باستخدام الأدوات"),
             onClick = { AppGraph.agentMode.value = AgentMode.BUILD },
             selectedColor = c.primary,
             unselectedColor = c.bg,
         )
+        // A plan was written in this conversation: one tap leaves plan mode and runs it.
+        if (mode == AgentMode.PLAN && conversationId != null && !running) {
+            Spacer(Modifier.weight(1f))
+            val command = tr("Execute the plan above", "نفّذ الخطة أعلاه")
+            ModeChip(
+                selected = true,
+                icon = PuIcons.Check,
+                label = tr("Execute plan", "نفّذ الخطة"),
+                contentDescription = tr("Execute the plan", "تنفيذ الخطة"),
+                onClick = {
+                    AppGraph.agentMode.value = AgentMode.BUILD
+                    AppGraph.runner.send(conversationId, command, com.lamsa.agent.app.Source.APP)
+                },
+                selectedColor = c.primary,
+                unselectedColor = c.bg,
+            )
+        }
     }
 }
 

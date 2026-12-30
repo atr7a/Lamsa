@@ -348,7 +348,7 @@ class ToolExecutor(
         capabilityResolver?.let { resolver ->
             resolver.checkTool(call.name)?.let { denial -> return ToolResult(denial, null, null, null) }
         }
-        if (agentMode() == com.lamsa.agent.app.AgentMode.PLAN && call.name !in PLAN_READ_ONLY) {
+        if (agentMode() == com.lamsa.agent.app.AgentMode.PLAN && !planAllows(call.name)) {
             return ToolResult(tr("BLOCKED: plan mode is read-only — switch to Build to run this action"), null, null, null)
         }
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
@@ -1182,9 +1182,32 @@ class ToolExecutor(
 
         /** U3: tools allowed while the agent is in Plan mode (look, read, search — nothing that acts). */
         val PLAN_READ_ONLY = setOf(
-            "get_screen", "screenshot", "wait", "device_context", "read_file", "list_dir", "list_files",
-            "search_files", "search_code", "file_tree", "app_inspect",
+            // Looking and navigating.
+            "get_screen", "screenshot", "wait", "scroll", "open_app", "open_uri", "press_key", "list_apps",
+            "device_context", "device_status", "battery_status", "get_location", "get_weather", "next_alarm",
+            "inspect_app_activities", "search_installed_apps", "app_inspect",
+            // Reading files, projects and code.
+            "read_file", "list_dir", "list_files", "search_files", "search_code", "file_tree", "file_info",
+            "read_document", "file_workbench_regex_search", "file_workbench_duplicates",
+            "workspace_list", "workspace_read", "workspace_search", "workspace_projects",
+            "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown", "git_status", "git_diff",
+            // The user's own data, read only.
+            "recall", "search_conversations", "calendar_list", "gmail_search", "drive_search",
+            "gdrive_list_files", "gdrive_read_file", "sms_search", "find_contact", "notifications_recent",
+            "photos_find", "videos_find",
+            // Talking, planning and ending the run.
+            "ask_user", "update_plan", "show_card", "finish", "skill_load", "delegate",
         )
+
+        private val READ_WORDS = setOf("get", "list", "search", "read", "fetch", "find", "query", "describe", "view")
+
+        /** Whether plan mode lets [tool] run: the list above, and connector tools whose name says they only read. */
+        fun planAllows(tool: String): Boolean {
+            if (tool in PLAN_READ_ONLY) return true
+            if (!tool.startsWith("mcp__")) return false
+            val words = tool.substringAfterLast("__").lowercase().split('_', '-')
+            return words.firstOrNull() in READ_WORDS
+        }
 
         private const val PROTECTED_RETRY_MS = 400L
         private const val CAPTURE_FAILED = "Screen capture failed. Call get_screen to check again before acting."

@@ -412,6 +412,17 @@ fun SkillsScreen(onBack: () -> Unit, onChoose: (String) -> Boolean, modifier: Mo
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    var on by remember(custom.name) {
+                        mutableStateOf(custom.name.lowercase() !in com.lamsa.agent.skills.SkillSwitches.off(context))
+                    }
+                    com.lamsa.agent.ui.theme.PuSwitch(
+                        on,
+                        { value ->
+                            on = value
+                            com.lamsa.agent.skills.SkillSwitches.set(context, custom.name, value)
+                        },
+                        custom.name,
+                    )
                     TextButton(
                         onClick = {
                             GitHubSkillSourceRegistry.deleteSkill(custom.name, context.filesDir)

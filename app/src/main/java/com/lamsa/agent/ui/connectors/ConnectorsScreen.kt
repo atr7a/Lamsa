@@ -163,6 +163,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     var mcpJsonOpen by remember { mutableStateOf(false) }
     var mcpJsonDraft by remember { mutableStateOf("") }
     var googleDialog by remember { mutableStateOf(false) }
+    var shortcutDialog by remember { mutableStateOf<McpShortcut?>(null) }
     var serverDialog by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf("") }
     var connectorQuery by remember { mutableStateOf("") }
@@ -205,8 +206,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
         }
     }
 
-    suspend fun add(address: String, preset: String?) {
-        val (server, count) = connectors.addServer(address, null, preset)
+    suspend fun add(address: String, preset: String?, name: String? = null) {
+        val (server, count) = connectors.addServer(address, null, preset, name)
         if (count >= 0) {
             status[server.id] = verificationLabel(connectors.verifyServer(server.id))
         } else {
@@ -305,6 +306,22 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             }
             }
 
+            val shortcuts = MCP_SHORTCUTS.filter { matchesConnector(it.title, it.key, "mcp", "موصل") }
+            if (shortcuts.isNotEmpty()) {
+                SectionLabel(tr("One-tap connect", "ربط بضغطة"), top = 8)
+                McpGrid(shortcuts, servers, busy) { shortcut ->
+                    val server = shortcut.serverIn(servers)
+                    if (server != null) serverDialog = server.id else shortcutDialog = shortcut
+                }
+                Text(
+                    tr("Or send any skill or MCP link in chat and approve; the agent sets it up.", "أو أرسل رابط أي مهارة أو MCP في المحادثة ووافق، والوكيل يربطه."),
+                    Modifier.padding(horizontal = 4.dp),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = c.textSub,
+                )
+            }
+
             if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) SectionLabel(tr("Accounts", "الحسابات"), top = 8)
             if (matchesConnector("accounts", "google", "drive", "حسابات", "جوجل", "درايف", "mcp", "connectors", "موصلات")) Card {
                 if (matchesConnector("google", "drive", "حسابات", "جوجل", "درايف")) AccountRow(
@@ -342,6 +359,9 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
 
             if (matchesConnector("telegram", "bot", "remote", "control", "تليغرام", "تلغرام", "تيليغرام", "بوت", "تحكم", "عن بعد")) {
                 TelegramRemoteSection()
+            }
+            if (matchesConnector("whatsapp", "remote", "control", "واتساب", "وتساب", "تحكم", "عن بعد")) {
+                WhatsAppRemoteSection()
             }
 
             if (matchesConnector("add your own", "custom server", "إضافة خادم", "mcp")) SectionLabel(tr("Add your own", "إضافة خادمك"), top = 8)
@@ -435,6 +455,22 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             onDismiss = { googleDialog = false },
         )
     }
+    shortcutDialog?.let { shortcut ->
+        AlertDialog(
+            onDismissRequest = { shortcutDialog = null },
+            containerColor = c.surface,
+            title = { Text(tr("Connect ${shortcut.title}?", "ربط ${shortcut.title}؟"), color = c.text) },
+            text = { Text(tr("Its tools become available in chat. If it asks you to sign in, the browser opens.", "تصبح أدواته متاحة في المحادثة. إذا طلب تسجيل الدخول يفتح المتصفح."), color = c.text2) },
+            confirmButton = {
+                TextButton(onClick = {
+                    shortcutDialog = null
+                    act(shortcut.key) { add(shortcut.url, shortcut.preset, shortcut.key) }
+                }) { Text(tr("Approve", "موافق"), color = c.accentText) }
+            },
+            dismissButton = { TextButton(onClick = { shortcutDialog = null }) { Text(tr("Cancel"), color = c.textSub) } },
+        )
+    }
+
     if (mcpJsonOpen) {
         McpJsonDialog(
             draft = mcpJsonDraft,

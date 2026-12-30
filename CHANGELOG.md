@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Lamsa writes first (opt-in): an hourly check of new notifications and the next day's calendar, sent as a notification and to your Telegram bot.
+- Plan mode now researches without changing anything, and "execute" switches back and runs the plan.
+- The Telegram bot chats back; tasks run only when you press Run or send /do. WhatsApp remote through a second number.
+- Send a skill or MCP link in chat and approve to add it. Installed skills are now actually loaded, and can be switched off.
+- One-tap MCP grid with official service marks; provider cards in settings.
+- New home screen, new side list that follows your finger, and a plainer activity panel.
+
 ## 0.3.0
 
 - Fix the crash when opening Telegram storage in release builds (R8 was removing TDLib's native bindings).

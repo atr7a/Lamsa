@@ -67,6 +67,7 @@ class PhoneUseNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn?.let { com.lamsa.agent.remote.WhatsAppRemote.onNotification(applicationContext, it) }
         val n = sbn?.let { stored(it) } ?: return
         com.lamsa.agent.routine.RoutineEngine.onNotification(n.packageName, n.title, n.text, n.postedAt)
         com.lamsa.agent.proactive.ProactiveSystem.onPhoneEvent(applicationContext)

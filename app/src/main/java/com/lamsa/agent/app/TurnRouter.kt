@@ -9,7 +9,7 @@ enum class TurnKind {
 
 object TurnRouter {
     private val actionWords = Regex(
-        """(?<![\p{L}\p{N}_])(?:نفّذ|نفذ|ابحث|ابنِ|ابني|عدّل|عدل|أنشئ|انشئ|افتح|شغّل|شغل|احذف|ثبّت|ثبت|نزّل|نزل|حلّل|حلل|اكتب|اقرأ|رتّب|رتب|build|search|find|edit|modify|create|install|run|execute|open|delete|write|read|fix|debug|deploy)(?![\p{L}\p{N}_])""",
+        """(?<![\p{L}\p{N}_])(?:نفّذ|نفذ|ابحث|ابنِ|ابني|عدّل|عدل|أنشئ|انشئ|افتح|شغّل|شغل|احذف|ثبّت|ثبت|اربط|أضف|اضف|connect|add|نزّل|نزل|حلّل|حلل|اكتب|اقرأ|رتّب|رتب|build|search|find|edit|modify|create|install|run|execute|open|delete|write|read|fix|debug|deploy)(?![\p{L}\p{N}_])""",
         RegexOption.IGNORE_CASE,
     )
     private val projectWords = Regex(
