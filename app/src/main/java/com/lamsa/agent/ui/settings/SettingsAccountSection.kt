@@ -470,7 +470,7 @@ private fun CompatibleServerFields(
     val ollamaNumCtx by settings.ollamaNumCtx.collectAsState(8192)
     val ollamaKeepAlive by settings.ollamaKeepAlive.collectAsState("10m")
     val infTemp by settings.inferenceTemperature.collectAsState(0.2f)
-    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(4096)
+    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(16_000)
     var numCtxText by rememberSaveable(ollamaNumCtx) { mutableStateOf(ollamaNumCtx.toString()) }
     var keepAliveText by rememberSaveable(ollamaKeepAlive) { mutableStateOf(ollamaKeepAlive) }
     var tempText by rememberSaveable(infTemp) { mutableStateOf(infTemp.toString()) }

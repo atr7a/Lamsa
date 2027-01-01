@@ -90,11 +90,12 @@ fun LiveThinkingTraceCard(
 
     val c = pu
     val context = LocalContext.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(session.isActive) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    LaunchedEffect(session.runId) {
-        expanded = false
+    // Open while the agent works so the steps are visible as they happen; folds away once the answer is in.
+    LaunchedEffect(session.runId, session.isActive) {
+        if (session.isActive) expanded = true
     }
     LaunchedEffect(session.completionStatus) {
         if (session.completionStatus == RunCompletionStatus.SUCCEEDED) expanded = false
@@ -144,21 +145,15 @@ fun LiveThinkingTraceCard(
     }
     val usedKinds = remember(uniqueCalls) { uniqueCalls.map { traceIcon(it) }.distinct().take(4) }
 
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface.copy(alpha = 0.6f))
-            .border(1.dp, if (session.isActive) c.accentBorder else c.lineSoft, shape),
-    ) {
+    // No card around the trace: the steps read as part of the reply.
+    Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 46.dp)
                 .testTag("live_thinking_header")
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 2.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
@@ -198,7 +193,6 @@ fun LiveThinkingTraceCard(
 
         AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
                 Spacer(Modifier.height(6.dp))
                 if (timelineBeats.isNotEmpty()) {
                     timelineBeats.forEachIndexed { index, beat ->
@@ -360,13 +354,15 @@ private fun TraceStepRow(
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // Layer 1: App-derived concise result sentence.
-                    Text(
-                        text = summarySentence,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = c.text2,
-                    )
+                    // Layer 1: App-derived concise result sentence, only when there is something to say.
+                    if (summarySentence.isNotBlank()) {
+                        Text(
+                            text = summarySentence,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = c.text2,
+                        )
+                    }
 
                     // Layer 2: Small monospace real command (when present).
                     if (commandText.isNotBlank()) {
@@ -569,7 +565,7 @@ internal fun deriveStepSummary(call: TraceBeat.Call, command: String, rawOutput:
     }
     return when (call.status) {
         ToolBadgeStatus.RUNNING -> tr("Running…", "قيد التنفيذ…")
-        ToolBadgeStatus.SUCCEEDED -> tr("Completed.", "تم التنفيذ.")
+        ToolBadgeStatus.SUCCEEDED -> ""
         else -> tr("Did not succeed.", "لم تكتمل الخطوة.")
     }
 }
@@ -603,7 +599,8 @@ internal fun toolActivityLabel(rawName: String): String {
         "telegram_sync_now" to ("Sync Telegram Vault" to "مزامنة خزنة تيليغرام"),
         "telegram_restore_app" to ("Restore Lamsa" to "استعادة لمسة"),
     )
-    val label = labels[name] ?: ("Agent action" to "إجراء الوكيل")
+    // An unlisted tool shows its own name, which says more than a generic "agent action".
+    val label = labels[name] ?: name.replace('_', ' ').trim().replaceFirstChar { it.uppercase() }.let { it to it }
     return tr(label.first, label.second)
 }
 

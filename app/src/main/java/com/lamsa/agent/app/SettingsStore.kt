@@ -343,7 +343,6 @@ class SettingsStore internal constructor(
         store.edit { it[INFERENCE_TEMPERATURE] = value.coerceIn(0.0f, 2.0f) }
     }
 
-    /** Inference max output tokens (256..65536, default 4096). */
     /** 4096 was the old default and cut agent replies and tool calls in half, so a stored 4096 counts as unset. */
     val inferenceMaxTokens: Flow<Int> = store.data.map { prefs ->
         (prefs[INFERENCE_MAX_TOKENS]?.takeUnless { it == 4096 } ?: DEFAULT_MAX_TOKENS).coerceIn(256, 65_536)
