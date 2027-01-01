@@ -20,7 +20,7 @@ class OnDeviceRuntimeTest {
     fun markInstalledThenSkipsReinstall() {
         val (runtime, root) = newRuntime()
         assertFalse(runtime.isInstalled("python3"))
-        assertEquals(RuntimeBootstrap.plans().size, 6)
+        assertEquals(RuntimeBootstrap.plans().size, 5)
 
         val binary = File(root, "bin/python3").apply { parentFile.mkdirs(); writeText("elf") }
         val outcome = runtime.ensureInstalled("python3", version = "3.12", path = binary.absolutePath) { null }
@@ -46,9 +46,9 @@ class OnDeviceRuntimeTest {
     @Test
     fun installedRequiresBinaryOnDisk() {
         val (runtime, root) = newRuntime()
-        val binary = File(root, "bin/yt-dlp").apply { parentFile.mkdirs(); writeText("x") }
-        runtime.markInstalled("yt-dlp", path = binary.absolutePath)
-        assertTrue(runtime.isInstalled("yt-dlp"))
+        val binary = File(root, "bin/ffmpeg").apply { parentFile.mkdirs(); writeText("x") }
+        runtime.markInstalled("ffmpeg", path = binary.absolutePath)
+        assertTrue(runtime.isInstalled("ffmpeg"))
         binary.delete()
         assertFalse(runtime.isInstalled("yt-dlp"))
     }
@@ -59,20 +59,19 @@ class OnDeviceRuntimeTest {
         val file = File(root, "media/song.mp3").apply { parentFile.mkdirs(); writeText("audio") }
         runtime.recordMedia(
             MediaEntry(
-                url = "https://youtu.be/dQw4w9WgXcQ",
-                videoId = "dQw4w9WgXcQ",
+                url = "https://cdn.example.com/song.mp3",
+                videoId = "",
                 title = "song.mp3",
                 localPath = file.absolutePath,
                 sizeBytes = 5L,
                 downloadedAt = 1L,
             ),
         )
-        assertNotNull(runtime.findMedia(url = "https://youtu.be/dQw4w9WgXcQ"))
-        assertNotNull(runtime.findMedia(videoId = "dQw4w9WgXcQ"))
+        assertNotNull(runtime.findMedia(url = "https://cdn.example.com/song.mp3"))
         assertNull(runtime.findMedia(url = "https://example.com/other.mp3"))
 
         file.delete()
-        assertNull(runtime.findMedia(url = "https://youtu.be/dQw4w9WgXcQ"))
+        assertNull(runtime.findMedia(url = "https://cdn.example.com/song.mp3"))
     }
 
     @Test
@@ -111,18 +110,17 @@ class OnDeviceRuntimeTest {
     }
 
     @Test
-    fun bootstrapRecordsBundledToolsWithoutSpawning() {
+    fun bootstrapOnlyRecordsBundledConverterAndDoesNotOfferPageExtractors() {
         val (runtime, root) = newRuntime()
         val terminal = SandboxTerminal()
         val result = RuntimeBootstrap.bootstrap(terminal, root, runtime, listOf("yt-dlp", "ffmpeg", "python3"))
-        assertEquals(OnDeviceRuntime.RESULT_INSTALLED, result["yt-dlp"])
+        assertFalse(RuntimeBootstrap.plans().containsKey("yt-dlp"))
         assertEquals(OnDeviceRuntime.RESULT_INSTALLED, result["ffmpeg"])
-        assertTrue(runtime.isInstalled("yt-dlp"))
         assertTrue(runtime.isInstalled("ffmpeg"))
         // A non-bundled tool without a device binary is reported, never silently cached.
         assertFalse(result["python3"] == OnDeviceRuntime.RESULT_CACHED)
 
-        val again = RuntimeBootstrap.bootstrap(terminal, root, runtime, listOf("yt-dlp"))
-        assertEquals(OnDeviceRuntime.RESULT_CACHED, again["yt-dlp"])
+        val again = RuntimeBootstrap.bootstrap(terminal, root, runtime, listOf("ffmpeg"))
+        assertEquals(OnDeviceRuntime.RESULT_CACHED, again["ffmpeg"])
     }
 }

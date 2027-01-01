@@ -66,6 +66,16 @@ class StitchToolsAndDiffTest {
         val summary = exec.execute(SovereignToolCall("summarize_device_context"))
         assertTrue(summary.success)
         assertTrue(summary.output.contains("Tracked files:"))
+
+        // Folder summary is read-only unless a write is explicitly requested.
+        val folderRead = exec.execute(SovereignToolCall("summarize_folder", mapOf("path" to ".", "limit" to "5")))
+        assertTrue(folderRead.success)
+        assertTrue(folderRead.output.contains("Largest files"))
+        assertFalse(folderRead.output.contains("SUMMARY_FILE"))
+        val folderWrite = exec.execute(SovereignToolCall("summarize_folder", mapOf("path" to ".", "write" to "true")))
+        assertTrue(folderWrite.success)
+        assertTrue(folderWrite.output.contains("SUMMARY_FILE:"))
+        assertTrue(root.walkTopDown().any { it.name.startsWith("folder-summary-") && it.extension == "md" })
     }
 
     @Test fun slashSkillsExpandToRealLlmDirectivesAndInspectArchives() = runBlocking {

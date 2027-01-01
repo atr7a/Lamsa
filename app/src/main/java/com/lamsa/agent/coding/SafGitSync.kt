@@ -37,7 +37,7 @@ data class SafSyncReport(
 /**
  * Zero-dependency shadow checkpoint & one-tap Rewind manager for internal POSIX workspaces.
  * Stores immutable file snapshots inside `.lamsa-checkpoints/<id>/` so Rewind works reliably
- * on Android even before offline PRoot/Git binaries are installed.
+ * on Android even when no external Git binary is available.
  */
 class ShadowCheckpointManager(
     private val workspaceManager: PosixWorkspaceManager,

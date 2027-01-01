@@ -119,6 +119,7 @@ fun StitchPocketOsScreen(
             workspaceRoot = workspaceRoot,
             workspaceManager = workspaceManager,
             http = AppGraph.http,
+            appContext = context.applicationContext,
             phoneActionHandler = { action, target, payload ->
                 executeOfficialPhoneIntent(context, action, target, payload)
             },

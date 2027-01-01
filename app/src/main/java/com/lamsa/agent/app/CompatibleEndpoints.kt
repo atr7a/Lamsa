@@ -14,6 +14,7 @@ object CompatibleEndpoints {
     val PRESETS = listOf(
         // 10 live-verified permanent free-tier OpenAI-compatible APIs (Pollinations works with zero API key)
         Preset("Pollinations (Free)", "https://text.pollinations.ai/openai/", needsKey = false),
+        Preset("FreeLLMAPI", "https://freellmapi.co/v1/", needsKey = false),
         Preset("OpenRouter", "https://openrouter.ai/api/v1/"),
         Preset("Groq", "https://api.groq.com/openai/v1/"),
         Preset("NVIDIA NIM", "https://integrate.api.nvidia.com/v1/"),

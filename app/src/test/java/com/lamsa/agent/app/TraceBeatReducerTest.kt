@@ -50,6 +50,14 @@ class TraceBeatReducerTest {
             ToolExecutionStatusClassifier.classify("terminal_run", "exit=0 timedOut=false cancelled=false (4ms)\nstdout:\nDECLINED by user\nstderr:"),
         )
     }
+
+    @Test
+    fun emptyToolOutputNeverLooksSuccessful() {
+        assertEquals(
+            ToolBadgeStatus.FAILED,
+            ToolExecutionStatusClassifier.classify("workspace_write", " \n "),
+        )
+    }
     @Test
     fun duplicateCallIdUpdatesTheExistingBeat() {
         val running = TraceBeat.Call("call-1", "workspace_list", "{}", ms = 0, ok = false)

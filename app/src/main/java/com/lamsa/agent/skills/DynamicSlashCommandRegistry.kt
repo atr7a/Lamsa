@@ -130,7 +130,7 @@ class DynamicSlashCommandRegistry(
                 command = "/download",
                 title = "Media & URL Downloader",
                 description = "Download video, audio, or files safely into Lamsa Downloads.",
-                instructions = "Use `download_media` (for YouTube/social/audio extraction) or `download_url` (for direct files). Respect filename sanitization, size caps, and capability gates.",
+                instructions = "Use `download_url` only for direct files. Never extract or download media from YouTube or social pages. Respect filename sanitization, size caps, and capability gates.",
                 badgeColorHex = 0xFF059669L,
             ),
             SlashCommandEntry(

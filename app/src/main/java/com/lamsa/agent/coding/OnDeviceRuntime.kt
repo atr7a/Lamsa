@@ -7,9 +7,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * WP-8 hidden on-device runtime (`filesDir/runtime/`, iTermux-style): a lightweight, on-demand
- * CLI bootstrap that installs well-known tools (python3, yt-dlp, ffmpeg, 7z, curl, git) into the
- * app's private storage and never repeats work:
+ * WP-8 on-device runtime state (`filesDir/runtime/`): tracks tools already available to the
+ * controlled terminal and never downloads or installs a new runtime after app installation:
  * - installed binaries are tracked in `installed_tools.json`
  * - downloaded media are tracked in `media_index.json` so a URL or video id is fetched only once.
  */
@@ -128,8 +127,8 @@ class OnDeviceRuntime(private val root: File) {
             }
         }
 
-        /** Tools the bundled runtimes already provide (youtubedl-android ships yt-dlp + FFmpeg). */
-        val BUNDLED_TOOLS = setOf("yt-dlp", "ffmpeg")
+        /** FFmpeg is bundled for local conversions; no extractor or environment installer is shipped. */
+        val BUNDLED_TOOLS = setOf("ffmpeg")
 
         fun forContext(context: Context): OnDeviceRuntime =
             OnDeviceRuntime(File(context.applicationContext.filesDir, "runtime"))
@@ -154,11 +153,6 @@ object RuntimeBootstrap {
         "python3" to ToolPlan(
             name = "python3",
             versionCommand = "python3 --version",
-            installSteps = emptyList(),
-        ),
-        "yt-dlp" to ToolPlan(
-            name = "yt-dlp",
-            versionCommand = "yt-dlp --version",
             installSteps = emptyList(),
         ),
         "ffmpeg" to ToolPlan(

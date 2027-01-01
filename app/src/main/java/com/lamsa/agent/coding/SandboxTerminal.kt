@@ -228,7 +228,7 @@ class SandboxTerminal(
         val SAFE_ALLOWLIST = setOf(
             "ls", "pwd", "cat", "head", "tail", "wc", "grep", "find", "echo", "diff",
             "stat", "file", "which", "git", "python3", "python", "gradle", "./gradlew", "java", "kotlinc",
-            "yt-dlp", "ffmpeg", "7z", "7za",
+            "ffmpeg", "7z", "7za",
         )
 
         private val GIT_MUTATING_SUBCOMMANDS = setOf("push", "reset", "clean", "rebase", "force", "remote")

@@ -15,21 +15,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.jsoup.Jsoup
-import java.net.URI
 
 /**
- * First-party video discovery & direct stream extractor for Lamsa's inline VideoCard player.
+ * First-party video discovery for Lamsa's inline VideoCard player.
  * - `videos_find`: lists videos from Android MediaStore (`content://media/external/video/media/<id>`)
  *   so the agent can immediately embed and play them inside chat via `show_card(kind="video")`.
- * - `extract_video_stream`: inspects a web page or direct media link for playable `.mp4`/`.m3u8`/`.webm`
- *   stream URLs (`<video>`, `<source>`, `og:video`) to play inside the in-chat video card.
+ * - `extract_video_stream`: accepts direct media URLs only. Page URLs are not inspected for hidden streams.
  */
 class VideosTool(
     private val context: Context?,
-    private val http: OkHttpClient = OkHttpClient(),
 ) : ToolModule {
 
     override val specs: List<ToolSpec> = listOf(
@@ -45,7 +39,7 @@ class VideosTool(
         ),
         ToolSpec(
             name = TOOL_EXTRACT,
-            description = "Inspect a direct media link or web video page URL and extract a playable direct video stream URL (.mp4/.m3u8/.webm) for show_card(kind='video').",
+            description = "Accept a direct media URL for show_card(kind='video'). Video page URLs are not extracted; use the official platform player.",
             parameters = schema(
                 required = listOf("url"),
                 props = mapOf("url" to prop("string", "HTTP/HTTPS video URL or webpage URL")),
@@ -122,56 +116,20 @@ class VideosTool(
         if (isDirectMediaUrl(url)) {
             return@withContext ToolResult("OK: Direct playable stream -> $url", null, null, null)
         }
-        runCatching {
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
-                .get()
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext ToolResult("ERROR: HTTP ${resp.code} while inspecting $url", null, null, null)
-                }
-                val contentType = resp.header("Content-Type").orEmpty().lowercase()
-                if (contentType.startsWith("video/") || contentType.contains("mpegurl")) {
-                    return@withContext ToolResult("OK: Direct playable stream -> ${resp.request.url}", null, null, null)
-                }
-                val html = resp.body?.string().orEmpty().take(256_000)
-                val extracted = extractStreamUrlFromHtml(html, resp.request.url.toString())
-                if (extracted != null) {
-                    ToolResult("OK: Extracted stream URL -> $extracted (use show_card with kind='video', uri='$extracted', source_url='$url')", null, null, null)
-                } else {
-                    ToolResult("OK: No direct .mp4/.m3u8 stream exposed in static HTML for $url (page may use DRM or JS-only player).", null, null, null)
-                }
-            }
-        }.getOrElse { e ->
-            ToolResult("ERROR: extract_video_stream failed: ${e.message ?: e.javaClass.simpleName}", null, null, null)
-        }
+        ToolResult(
+            "ERROR: This is a video page, not a direct media file. No stream extractor is available; nothing was downloaded.",
+            null,
+            null,
+            null,
+        )
     }
 
     companion object {
         const val TOOL_FIND = "videos_find"
         const val TOOL_EXTRACT = "extract_video_stream"
-        private val STREAM_REGEX = Regex("""https?://[^\s"'<>]+?\.(?:mp4|m3u8|webm)(?:\?[^\s"'<>]*)?""", RegexOption.IGNORE_CASE)
-
         fun isDirectMediaUrl(url: String): Boolean {
             val clean = url.substringBefore('?').substringBefore('#').lowercase()
             return clean.endsWith(".mp4") || clean.endsWith(".m3u8") || clean.endsWith(".webm") || clean.endsWith(".mkv")
-        }
-
-        fun extractStreamUrlFromHtml(html: String, baseUrl: String): String? {
-            if (html.isBlank()) return null
-            val doc = Jsoup.parse(html, baseUrl)
-            val ogVideo = doc.selectFirst("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")
-                ?.attr("abs:content")?.takeIf { it.startsWith("http") }
-            if (ogVideo != null && isDirectMediaUrl(ogVideo)) return ogVideo
-            val videoSrc = doc.selectFirst("video[src]")?.attr("abs:src")?.takeIf { it.startsWith("http") }
-            if (videoSrc != null) return videoSrc
-            val sourceSrc = doc.selectFirst("video source[src], source[src]")?.attr("abs:src")?.takeIf { it.startsWith("http") }
-            if (sourceSrc != null) return sourceSrc
-            val regexHit = STREAM_REGEX.find(html)?.value
-            if (regexHit != null) return runCatching { URI(baseUrl).resolve(regexHit).toString() }.getOrDefault(regexHit)
-            return ogVideo
         }
     }
 }

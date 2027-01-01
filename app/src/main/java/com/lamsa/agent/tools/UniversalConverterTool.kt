@@ -30,7 +30,7 @@ import java.util.zip.ZipOutputStream
  * WP-9 universal on-device converter & archive engine.
  *
  * [DocumentConverter] and [ArchiveEngine] are pure JVM (fully unit-tested); [ImageConverter] uses
- * Android graphics and [ConversionToolModule] routes media work through the WP-8 on-demand ffmpeg
+ * Android graphics and [ConversionToolModule] routes media work through the bundled ffmpeg
  * runtime. Paths may be absolute (`/storage/emulated/0/Download/...`) or workspace-relative, and
  * Arabic filenames work everywhere because all IO is UTF-8.
  */
@@ -540,7 +540,7 @@ class ConversionToolModule(
         ToolSpec(
             name = TOOL_CONVERT,
             description = "Convert a file between formats: documents (txt/md/html/pdf/docx/xlsx/csv/epub), " +
-                "images (png/jpg/webp with optional resize/crop/target-KB compression) and media via on-demand ffmpeg.",
+                "images (png/jpg/webp with optional resize/crop/target-KB compression) and media via bundled ffmpeg.",
             parameters = ToolSchema.obj(
                 properties = mapOf(
                     "path" to ToolSchema.str("Absolute path or workspace-relative path of the source file."),
@@ -620,10 +620,10 @@ class ConversionToolModule(
         )
     }
 
-    /** Media conversion chains through the WP-8 on-demand ffmpeg (never re-installs). */
+    /** Media conversion uses only a preinstalled or APK-bundled ffmpeg binary. */
     private fun mediaConvert(source: File, to: String): File {
         val ffmpeg = findBinary("ffmpeg")
-            ?: throw IOException("ffmpeg is not available: enable the hidden runtime (WP-8) or install it, then retry.")
+            ?: throw IOException("Bundled ffmpeg is unavailable; Lamsa does not download media runtimes after installation.")
         val target = File(source.parentFile, source.nameWithoutExtension + "." + to.trim().lowercase().removePrefix("."))
         val pb = ProcessBuilder(ffmpeg.absolutePath, "-y", "-i", source.absolutePath, target.absolutePath)
             .redirectErrorStream(true)

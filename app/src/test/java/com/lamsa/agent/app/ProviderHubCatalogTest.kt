@@ -17,6 +17,7 @@ class ProviderHubCatalogTest {
     @Test
     fun requestedProviderPresetsArePresent() {
         val urls = CompatibleEndpoints.PRESETS.associate { it.name to it.baseUrl }
+        assertEquals("https://freellmapi.co/v1/", urls["FreeLLMAPI"])
         assertEquals("https://crowllm.com/v1/", urls["CrowLLM"])
         assertEquals("https://api.experientiallabs.ai/v1/", urls["Experiential Labs"])
         assertNotNull(urls["Fireworks AI"])

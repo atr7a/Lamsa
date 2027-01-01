@@ -1188,7 +1188,7 @@ class ToolExecutor(
             "inspect_app_activities", "search_installed_apps", "app_inspect",
             // Reading files, projects and code.
             "read_file", "list_dir", "list_files", "search_files", "search_code", "file_tree", "file_info",
-            "read_document", "file_workbench_regex_search", "file_workbench_duplicates",
+            "read_document", "summarize_folder", "file_workbench_regex_search", "file_workbench_duplicates",
             "workspace_list", "workspace_read", "workspace_search", "workspace_projects",
             "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown", "git_status", "git_diff",
             // The user's own data, read only.

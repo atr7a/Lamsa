@@ -85,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamsa.agent.BuildConfig
 import com.lamsa.agent.core.AnswerLength
-import com.lamsa.agent.tools.MediaDownloadTool
 import com.lamsa.agent.core.Personalization
 import com.lamsa.agent.app.AuthMode
 import com.lamsa.agent.app.ReasoningEffort
@@ -202,15 +201,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var permissions by remember { mutableStateOf(Permissions.check(context)) }
-    var mediaEngineStatus by remember { mutableStateOf(tr("Checking media engine…", "جارٍ فحص محرك الوسائط…")) }
-    var ytDlpAvailable by remember { mutableStateOf(false) }
-    var updatingMediaEngine by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
         permissions = Permissions.check(context)
-        mediaEngineStatus = withContext(Dispatchers.IO) {
-            ytDlpAvailable = MediaDownloadTool.ytDlpAvailable()
-            MediaDownloadTool.engineStatus(context)
-        }
     }
     LaunchedEffect(context) {
         PhoneUseAccessibilityService.connected.collect {
@@ -494,32 +486,16 @@ fun SettingsScreen(
 
             Section(tr("Media engine", "محرك الوسائط"))
             Group {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr("yt-dlp extractor", "محرك استخراج الوسائط"), fontSize = 15.sp, color = c.text)
-                        Text(mediaEngineStatus, fontSize = 11.5.sp, lineHeight = 16.sp, color = c.textSub)
-                    }
-                    TextButton(
-                        enabled = !updatingMediaEngine && ytDlpAvailable,
-                        onClick = {
-                            updatingMediaEngine = true
-                            scope.launch {
-                                try {
-                                    val outcome = withContext(Dispatchers.IO) { MediaDownloadTool.checkOrUpdateYtDlp(context) }
-                                    mediaEngineStatus = withContext(Dispatchers.IO) { MediaDownloadTool.engineStatus(context) }
-                                    Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
-                                } finally {
-                                    updatingMediaEngine = false
-                                }
-                            }
-                        },
-                    ) {
-                        Text(if (updatingMediaEngine) tr("Updating…", "جارٍ التحديث…") else tr("Update yt-dlp", "تحديث yt-dlp"))
-                    }
-                }
+                Text(
+                    tr(
+                        "Direct file URLs only. Page links are never extracted or downloaded.",
+                        "تنزيل الروابط المباشرة فقط؛ لا تُستخرج صفحات الفيديو ولا تُنزّل.",
+                    ),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = c.textSub,
+                )
             }
             }
 

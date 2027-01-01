@@ -2,6 +2,9 @@ package com.lamsa.agent.ui.cards
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +66,9 @@ fun VideoCardView(
 ) {
     val c = pu
     val context = LocalContext.current
+    val youtubeEmbedUrl = remember(card.uri, card.sourceUrl) {
+        youtubeEmbedUrl(card.sourceUrl ?: card.uri)
+    }
     val player = remember(card.uri) { ExoPlayer.Builder(context).build() }
     var isPlaying by remember(card.uri) { mutableStateOf(false) }
     var isLooping by remember(card.uri) { mutableStateOf(false) }
@@ -103,8 +109,10 @@ fun VideoCardView(
 
     LaunchedEffect(player, card.uri) {
         errorMsg = null
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
-        player.prepare()
+        if (youtubeEmbedUrl == null) {
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
+            player.prepare()
+        }
     }
 
     LaunchedEffect(isPlaying, isSeeking, player) {
@@ -148,6 +156,9 @@ fun VideoCardView(
 
         Spacer(Modifier.height(8.dp))
 
+        if (youtubeEmbedUrl != null) {
+            YoutubeEmbedPlayer(youtubeEmbedUrl)
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -269,9 +280,10 @@ fun VideoCardView(
                 }
             }
         }
+        }
     }
 
-    if (fullScreen) {
+    if (fullScreen && youtubeEmbedUrl == null) {
         Dialog(
             onDismissRequest = { fullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -314,6 +326,61 @@ fun VideoCardView(
             }
         }
     }
+}
+
+@Composable
+private fun YoutubeEmbedPlayer(embedUrl: String) {
+    val context = LocalContext.current
+    val webView = remember(embedUrl) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.safeBrowsingEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val host = request.url.host.orEmpty()
+                    return host != "youtube-nocookie.com" &&
+                        host != "www.youtube-nocookie.com" &&
+                        host != "youtube.com" &&
+                        !host.endsWith(".youtube.com")
+                }
+            }
+            loadUrl(embedUrl)
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    }
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(12.dp)),
+    )
+}
+
+internal fun youtubeEmbedUrl(raw: String): String? {
+    val source = Uri.parse(raw)
+    val host = source.host?.lowercase() ?: return null
+    val id = when {
+        host == "youtu.be" -> source.lastPathSegment
+        (host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com") &&
+            source.path == "/watch" -> source.getQueryParameter("v")
+        else -> null
+    }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return null
+    return Uri.Builder()
+        .scheme("https")
+        .authority("www.youtube-nocookie.com")
+        .appendPath("embed")
+        .appendPath(id)
+        .appendQueryParameter("playsinline", "1")
+        .build()
+        .toString()
 }
 
 @Composable

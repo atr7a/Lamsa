@@ -21,10 +21,6 @@
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
 
-# youtubedl-android is accessed reflectively by MediaDownloadTool.
--keep class com.yausername.youtubedl_android.** { *; }
--keep class com.yausername.ffmpeg.** { *; }
-
 # TDLib resolves these classes, fields and native methods by name from C++. Shrinking or renaming
 # them aborts the whole process the first time Telegram storage is used.
 -keep class org.drinkless.tdlib.** { *; }

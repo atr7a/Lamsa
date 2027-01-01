@@ -323,6 +323,7 @@ class LamsaLiveLlmPlanner(
                 .put(tool("phone_control", "Trigger official Android intents (open_app, open_settings, compose_sms).", mapOf("action" to "Action name", "target" to "Package or recipient", "payload" to "Optional message body"), listOf("action", "target")))
                 .put(tool("analyze_game", "Inspect exact Accessibility/OCR UI bounds and return grounded tap centers.", mapOf("target" to "Optional button/text label to locate")))
                 .put(tool("list_workspace_files", "List all tracked files in the active workspace.", emptyMap()))
+                .put(tool("summarize_folder", "Read-only inspect a workspace folder and list its largest files. Set write=true only after Plan is approved to create folder-summary-*.md.", mapOf("path" to "Folder path", "limit" to "Maximum number of largest files", "write" to "true to create a summary file after execution")))
                 .put(tool("find_media_files", "Find photos and media files in the workspace.", mapOf("query" to "Optional filename filter")))
                 .put(tool("inspect_archive", "Inspect entries and DEX/Manifest metadata inside an APK or JAR.", mapOf("path" to "Relative archive path"), listOf("path")))
                 .put(tool("summarize_device_context", "Summarize current workspace status, indexed files, and symbols.", emptyMap()))

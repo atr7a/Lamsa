@@ -71,6 +71,7 @@ object ToolExecutionStatusClassifier {
             firstLine.equals("rejected by user", ignoreCase = true)) return ToolBadgeStatus.DECLINED
         if (firstLine.startsWith("BLOCKED:", ignoreCase = true)) return ToolBadgeStatus.BLOCKED
         if (firstLine.startsWith("ERROR:", ignoreCase = true)) return ToolBadgeStatus.FAILED
+        if (firstLine.isBlank()) return ToolBadgeStatus.FAILED
         if (toolName == "terminal_run") {
             val header = terminalHeader.matchEntire(firstLine) ?: return ToolBadgeStatus.FAILED
             val code = header.groupValues[1].toIntOrNull() ?: return ToolBadgeStatus.FAILED

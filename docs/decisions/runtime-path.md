@@ -15,15 +15,13 @@ real terminal sessions, and an honest size/developer story — without pretendin
 
 Combinable paths, in this order:
 
-- **Path A — native libs in `jniLibs/`**: binaries that ship inside the APK land in
-  `applicationInfo.nativeLibraryDir`, which is exec-allowed. The youtubedl-android runtime already
-  provides `yt-dlp` + `ffmpeg` this way. New bundled tools must be packaged as prebuilt `.so` files
-  under `app/src/main/jniLibs/<abi>/lib*.so`.
-- **Path C — privileged delegation**: Termux `RUN_COMMAND` intent (Termux:API) or Shizuku `rish`
-  for heavy runtimes (python3, git) when the user has Termux/Shizuku installed. Lamsa delegates the
-  exec, never claims ownership of the tool.
+- **Path A — native libs in `jniLibs/`**: any future binary shipped in the APK must land in
+  `applicationInfo.nativeLibraryDir`, which is exec-allowed. Additions require a reviewed size and
+  license check; no environment or agent is downloaded after installation.
+- **Path C — privileged delegation**: Shizuku `rish` may be used for an explicitly enabled command
+  when the user has installed and authorized Shizuku. Lamsa does not use PRoot or Termux.
 
-Companions: **A+C** (A for bundled binaries, C for user-installed runtimes).
+Companions: **A+C** (A only for reviewed APK-native binaries, C only for user-authorized Shizuku).
 
 **Explicitly rejected**: downloading executables into `filesDir/bin` and exec'ing them (blocked by
 W^X), and shipping full python/node/git inside the APK (unacceptable APK-size impact for §21's

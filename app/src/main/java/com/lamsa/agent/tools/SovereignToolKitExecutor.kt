@@ -1,5 +1,6 @@
 package com.lamsa.agent.tools
 
+import android.content.Context
 import com.lamsa.agent.core.SovereignToolCall
 import com.lamsa.agent.core.SovereignToolDispatcher
 import com.lamsa.agent.core.SovereignToolOutput
@@ -63,6 +64,7 @@ class SovereignToolKitExecutor(
     private val deviceAndContextTool: DeviceAndContextTool? = null,
     private val routineEngineTool: RoutineEngineTool? = null,
     private val shizukuPowerTool: ShizukuPowerTool? = null,
+    private val appContext: Context? = null,
 ) : SovereignToolDispatcher {
 
     private val codingTools = CodingTools(workspaceRoot)
@@ -164,6 +166,46 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = listing)
                 }
 
+                "summarize_folder" -> {
+                    val relativePath = call.arguments["path"].orEmpty().ifBlank { "." }
+                    val writeSummary = call.arguments["write"].equals("true", ignoreCase = true)
+                    val limit = (call.arguments["limit"]?.toIntOrNull() ?: 20).coerceIn(1, 100)
+                    val root = workspaceRoot.canonicalFile
+                    val target = File(root, relativePath).canonicalFile
+                    if (!target.path.startsWith(root.path + File.separator) && target != root) {
+                        SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder is outside the active workspace.")
+                    } else if (!target.isDirectory) {
+                        SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder not found: $relativePath")
+                    } else {
+                        val files = target.walkTopDown()
+                            .onEnter { dir -> !dir.name.startsWith('.') }
+                            .filter { it.isFile }
+                            .filter { it.canonicalPath.startsWith(root.path) }
+                            .sortedByDescending { it.length() }
+                            .take(limit)
+                            .toList()
+                        val summary = buildString {
+                            appendLine("# Folder summary")
+                            appendLine("Folder: ${target.relativeTo(root).path.takeIf { it != "." } ?: "."}")
+                            appendLine("Files: ${files.size}")
+                            appendLine()
+                            appendLine("Largest files:")
+                            for ((index, file) in files.withIndex()) {
+                                val relative = file.relativeTo(root).path.replace('\\', '/')
+                                appendLine("${index + 1}. $relative (${file.length()} bytes)")
+                            }
+                        }
+                        val output = if (writeSummary) {
+                            val summaryFile = File(target, "folder-summary-${System.currentTimeMillis()}.md")
+                            summaryFile.writeText(summary, Charsets.UTF_8)
+                            "OK: $summary\nSUMMARY_FILE: ${summaryFile.relativeTo(root).path.replace('\\', '/')}"
+                        } else {
+                            "OK:\n$summary"
+                        }
+                        SovereignToolOutput(call.toolName, success = true, output = output)
+                    }
+                }
+
                 "find_media_files" -> {
                     val query = call.arguments["query"].orEmpty().trim()
                     val root = workspaceRoot.canonicalFile
@@ -205,6 +247,7 @@ class SovereignToolKitExecutor(
                 "download_media", "download_url" -> {
                     val tool = mediaDownloadTool ?: MediaDownloadTool(
                         outputDirProvider = { File(workspaceRoot, "downloads") },
+                        appContext = appContext,
                         gateProvider = { capabilityEnforcer?.gate ?: com.lamsa.agent.policy.CapabilityAccessGate.DENY_ALL },
                         http = http,
                         runtime = appRuntime,
@@ -214,9 +257,9 @@ class SovereignToolKitExecutor(
                     val audioOnly = call.arguments["audio_only"].equals("true", ignoreCase = true)
                     val quality = call.arguments["quality"]
                     val res = if (call.toolName.equals("download_media", ignoreCase = true)) {
-                        tool.downloadMedia(url, filename, audioOnly, quality)
+                        tool.downloadMediaOrQueue(url, filename, audioOnly, quality)
                     } else {
-                        tool.downloadDirectUrl(url, filename)
+                        tool.downloadDirectUrlOrQueue(url, filename)
                     }
                     SovereignToolOutput(call.toolName, success = res.ok, output = res.message)
                 }

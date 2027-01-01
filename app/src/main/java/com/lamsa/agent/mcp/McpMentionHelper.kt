@@ -183,7 +183,7 @@ object McpMentionHelper {
             McpMentionEntry(
                 handle = "@terminal",
                 title = tr("Live Terminal & Python", "الطرفية وبايثون"),
-                description = tr("Run shell commands, scripts, or Termux bridge", "تشغيل أوامر الطرفية والسكربتات وجسر Termux"),
+                description = tr("Run controlled shell commands and scripts", "تشغيل أوامر وسكربتات مضبوطة"),
                 badgeColorHex = 0xFF0F766EL,
                 connected = true,
             ),
@@ -197,7 +197,7 @@ object McpMentionHelper {
             McpMentionEntry(
                 handle = "@media",
                 title = tr("Media Downloader", "تنزيل الوسائط"),
-                description = tr("Save clean public video/audio without watermark", "حفظ الفيديو والصوت العام بدون علامة مائية"),
+                description = tr("Download direct files only; platform pages are text-only", "تنزيل الملفات المباشرة فقط؛ صفحات المنصات نصية فقط"),
                 badgeColorHex = 0xFF059669L,
                 connected = true,
             ),

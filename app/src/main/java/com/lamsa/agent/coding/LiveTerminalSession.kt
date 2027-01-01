@@ -25,7 +25,7 @@ data class TerminalSessionState(
  * and restart recovery via [RuntimeStateStore] (`stopped / needs recovery`, no auto-re-run).
  *
  * Note: This executes commands via `ProcessBuilder` and is intentionally not advertised
- * as a full interactive PTY. For full PTY or elevated workloads, delegate to Termux/Shizuku.
+ * as a full interactive PTY. Elevated workloads require explicit Shizuku authorization.
  */
 class LiveTerminalSession(
     private val maxDisplayLines: Int = 500,

@@ -127,8 +127,8 @@ object AndroidSovereignToolBridges {
         ),
         VideosTool(
             context = context.applicationContext,
-            http = http,
         ),
+        PublicLinkInspectionTool(http = http),
         CodingPowerTools(
             workspaceRoot = workspaceDir,
             http = http,

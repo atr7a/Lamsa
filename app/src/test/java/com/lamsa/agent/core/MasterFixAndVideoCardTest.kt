@@ -5,6 +5,10 @@ import com.lamsa.agent.cards.CardParse
 import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.tools.RoutineEngineTool
 import com.lamsa.agent.tools.VideosTool
+import com.lamsa.agent.ui.cards.youtubeEmbedUrl
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -56,9 +60,32 @@ class MasterFixAndVideoCardTest {
     }
 
     @Test
-    fun videosToolExtractsDirectMp4FromHtml() {
-        val html = """<html><body><video><source src="/streams/movie.mp4" type="video/mp4"></video></body></html>"""
-        val url = VideosTool.extractStreamUrlFromHtml(html, "https://movies.example.com/watch/1")
-        assertEquals("https://movies.example.com/streams/movie.mp4", url)
+    fun videoPageIsReportedAsAnErrorRatherThanAnExtractedFile() = runTest {
+        val context = object : ToolContext {
+            override val screen = null
+            override suspend fun settled(head: String, afterTool: String?, launched: String?) =
+                ToolResult(head, null, null, null)
+        }
+        val result = VideosTool(context = null).run(
+            VideosTool.TOOL_EXTRACT,
+            buildJsonObject { put("url", "https://www.youtube.com/watch?v=abcdefghijk") },
+            context,
+        )
+
+        assertTrue(result.output.startsWith("ERROR:"))
+        assertTrue(result.output.contains("No stream extractor"))
+    }
+
+    @Test
+    fun youtubeLinksUseOfficialEmbedAndRejectLookalikeHosts() {
+        assertEquals(
+            "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
+            youtubeEmbedUrl("https://youtu.be/abcdefghijk"),
+        )
+        assertEquals(
+            "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
+            youtubeEmbedUrl("https://www.youtube.com/watch?v=abcdefghijk"),
+        )
+        assertEquals(null, youtubeEmbedUrl("https://youtube.com.example.org/watch?v=abcdefghijk"))
     }
 }

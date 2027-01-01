@@ -15,8 +15,8 @@ android {
         applicationId = "com.lamsa.mobile"
         minSdk = 30
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.4.0"
+        versionCode = 22
+        versionName = "0.4.1"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -129,8 +129,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
-    implementation(libs.youtubedl.library)
-    implementation(libs.youtubedl.ffmpeg)
+    implementation(libs.ffmpeg.bundle)
     implementation(libs.anthropic.java)
     implementation(libs.kotlin.reflect)
     implementation("dev.rikka.shizuku:api:13.1.5")
