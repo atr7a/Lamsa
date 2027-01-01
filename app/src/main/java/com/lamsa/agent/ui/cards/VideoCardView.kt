@@ -365,33 +365,7 @@ private fun YoutubeEmbedPlayer(embedUrl: String) {
 }
 
 internal fun youtubeEmbedUrl(raw: String): String? {
-    val source = raw.trim()
-    if (!source.startsWith("https://", ignoreCase = true)) return null
-    val location = source.substring(8).substringBefore('#')
-    val authority = location.substringBefore('/').substringBefore('?')
-    val host = authority.lowercase().removePrefix("www.").removePrefix("m.")
-    val pathAndQuery = location.substring(authority.length)
-    val path = pathAndQuery.substringBefore('?').ifBlank { "/" }
-    val query = pathAndQuery.substringAfter('?', "").substringBefore('#')
-    val id = when {
-        host == "youtu.be" -> path.trim('/').takeIf { it.isNotBlank() && "/" !in it }
-        host == "youtube.com" && path == "/watch" ->
-            query.split('&')
-                .map { it.split('=', limit = 2) }
-                .firstOrNull { it.firstOrNull() == "v" }
-                ?.getOrNull(1)
-        else -> null
-    }?.takeIf { id ->
-        id.length == 11 && id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
-    } ?: return null
-    return Uri.Builder()
-        .scheme("https")
-        .authority("www.youtube-nocookie.com")
-        .appendPath("embed")
-        .appendPath(id)
-        .appendQueryParameter("playsinline", "1")
-        .build()
-        .toString()
+    return YoutubeUrlParser.embedUrl(raw)
 }
 
 @Composable

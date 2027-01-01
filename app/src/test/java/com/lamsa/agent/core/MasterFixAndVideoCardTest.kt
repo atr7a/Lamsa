@@ -5,7 +5,7 @@ import com.lamsa.agent.cards.CardParse
 import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.tools.RoutineEngineTool
 import com.lamsa.agent.tools.VideosTool
-import com.lamsa.agent.ui.cards.youtubeEmbedUrl
+import com.lamsa.agent.ui.cards.YoutubeUrlParser
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -80,12 +80,12 @@ class MasterFixAndVideoCardTest {
     fun youtubeLinksUseOfficialEmbedAndRejectLookalikeHosts() {
         assertEquals(
             "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
-            youtubeEmbedUrl("https://youtu.be/abcdefghijk"),
+            YoutubeUrlParser.embedUrl("https://youtu.be/abcdefghijk"),
         )
         assertEquals(
             "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
-            youtubeEmbedUrl("https://www.youtube.com/watch?v=abcdefghijk"),
+            YoutubeUrlParser.embedUrl("https://www.youtube.com/watch?v=abcdefghijk"),
         )
-        assertEquals(null, youtubeEmbedUrl("https://youtube.com.example.org/watch?v=abcdefghijk"))
+        assertEquals(null, YoutubeUrlParser.embedUrl("https://youtube.com.example.org/watch?v=abcdefghijk"))
     }
 }
