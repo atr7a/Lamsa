@@ -2,7 +2,7 @@
 
 Required for every official Android release. Stop if a gate fails.
 
-Last published baseline: `v0.2.7`, `versionCode` 17, package `com.lamsa.mobile`., package `com.lamsa.mobile`.
+Last published baseline: `v0.4.2`, `versionCode` 23, package `com.lamsa.mobile`.
 
 ## Identity
 
@@ -22,4 +22,8 @@ Last published baseline: `v0.2.7`, `versionCode` 17, package `com.lamsa.mobile`.
 
 ## Record
 
-Note the version, signing result, release URL, checksum of the permanent download, and whether the in-place update test was run.
+Latest release: `v0.4.2` (`versionCode` 23); permanent certificate verified; in-place update test not run on a physical device.
+
+- Release: https://github.com/atr7a/Lamsa/releases/tag/v0.4.2
+- APK SHA-256: `7ee1f9a2c9af00de6cf245a0271088baf2bc20a228da9534cd2297c6974ed4d5`
+- APK size: 54,416,458 bytes
