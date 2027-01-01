@@ -31,7 +31,12 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 /** The model provider; [COMPATIBLE] is any OpenAI-compatible server at a base URL (see [CompatibleEndpoints]). */
 enum class AuthMode { CHATGPT, API_KEY, CLAUDE, GROK, GEMINI, COMPATIBLE }
 
-enum class ReasoningEffort { LOW, MEDIUM, HIGH }
+enum class ReasoningEffort {
+    LOW, MEDIUM, HIGH, MAX;
+
+    /** The value sent to providers; clients step "xhigh" down to "high" where a model does not take it. */
+    val wire: String get() = if (this == MAX) "xhigh" else name.lowercase()
+}
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -85,7 +90,7 @@ class SettingsStore internal constructor(
     /** Fast mode (priority tier); on until the user turns it off. */
     val fastMode: Flow<Boolean> = store.data.map { it[FAST_MODE] ?: DEFAULT_FAST_MODE }
     val reasoningEffort: Flow<ReasoningEffort> = store.data.map { prefs ->
-        prefs[REASONING]?.let { s -> ReasoningEffort.entries.firstOrNull { it.name == s } } ?: ReasoningEffort.MEDIUM
+        prefs[REASONING]?.let { s -> ReasoningEffort.entries.firstOrNull { it.name == s } } ?: ReasoningEffort.MAX
     }
 
     /** The model-hosted web search tool; on by default. */
@@ -874,7 +879,7 @@ class SettingsStore internal constructor(
         private val OLLAMA_KEEP_ALIVE = stringPreferencesKey("ollama_keep_alive")
         private val INFERENCE_TEMPERATURE = floatPreferencesKey("inference_temperature")
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
-        private const val DEFAULT_MAX_TOKENS = 16_000
+        private const val DEFAULT_MAX_TOKENS = 64_000
         private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
         private val TELEGRAM_API_ID = intPreferencesKey("telegram_api_id")

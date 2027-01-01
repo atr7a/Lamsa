@@ -375,6 +375,11 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+        <!-- Long downloads run in WorkManager's foreground service; Android 14+ needs its type declared. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 
 </manifest>

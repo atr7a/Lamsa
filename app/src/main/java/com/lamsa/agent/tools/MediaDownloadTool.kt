@@ -182,6 +182,7 @@ class MediaDownloadTool(
     suspend fun downloadDirectUrl(
         url: String,
         preferredFileName: String? = null,
+        onProgress: ((received: Long, total: Long) -> Unit)? = null,
     ): MediaDownloadOutcome = withContext(Dispatchers.IO) {
         val gateCheck = gateProvider().check(ExtendedCapability.MEDIA_DOWNLOAD)
         if (gateCheck is CapabilityGateResult.Denied) {
@@ -255,6 +256,8 @@ class MediaDownloadTool(
                     message = "Empty response body.",
                 )
                 var total = 0L
+                var lastReport = 0L
+                val expected = body.contentLength()
                 val buf = ByteArray(16 * 1024)
                 try {
                     body.byteStream().use { input ->
@@ -267,6 +270,11 @@ class MediaDownloadTool(
                                     throw IOException("SIZE_CAP_EXCEEDED")
                                 }
                                 output.write(buf, 0, read)
+                                val now = System.currentTimeMillis()
+                                if (onProgress != null && now - lastReport >= 500) {
+                                    lastReport = now
+                                    onProgress(total, expected)
+                                }
                             }
                             output.flush()
                         }
@@ -356,7 +364,12 @@ class MediaDownloadTool(
         if (isStreamingPlatformHost(parsed.host) && !isDirectMediaUrl(parsed)) {
             return "ERROR: This is a media page, not a direct file. Page video/audio extraction is not supported."
         }
+        val label = preferredFileName?.takeIf { it.isNotBlank() }
+            ?: parsed.pathSegments.lastOrNull()?.takeIf { it.isNotBlank() }
+            ?: parsed.host
         val request = OneTimeWorkRequestBuilder<DirectFileDownloadWorker>()
+            .addTag(DirectFileDownloadWorker.TAG)
+            .addTag(DirectFileDownloadWorker.TAG_NAME_PREFIX + label.take(120))
             .setInputData(
                 workDataOf(
                     DirectFileDownloadWorker.KEY_URL to url,

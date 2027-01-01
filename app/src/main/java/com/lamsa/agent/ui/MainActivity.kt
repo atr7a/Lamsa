@@ -541,7 +541,7 @@ private fun AppRoot(
     val model by settings.model.collectAsState(SettingsStore.DEFAULT_MODEL)
     val modelAuto by settings.modelAuto.collectAsState(true)
     val fast by settings.fastMode.collectAsState(SettingsStore.DEFAULT_FAST_MODE)
-    val effort by settings.reasoningEffort.collectAsState(ReasoningEffort.MEDIUM)
+    val effort by settings.reasoningEffort.collectAsState(ReasoningEffort.MAX)
     val authMode by settings.authMode.collectAsState(null)
     // The chosen provider's presets and, with its key, the models its own endpoint lists.
     val modelChoices by produceState(ModelChoices(), authMode, accountVersion) {

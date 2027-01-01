@@ -35,14 +35,18 @@ class DirectFileDownloadWorker(
         outDir.mkdirs()
         outDir.listFiles()
             .orEmpty()
+            // Only stale leftovers: another download may be writing its own part file right now.
             .filter { it.name.startsWith(".lamsa-") && it.name.endsWith(".part") }
+            .filter { System.currentTimeMillis() - it.lastModified() > STALE_PART_MS }
             .forEach(File::delete)
 
         setForeground(foregroundInfo(tr("Downloading file", "جارٍ تنزيل الملف")))
         val outcome = MediaDownloadTool(
             outputDirProvider = { outDir },
             gateProvider = { CapabilityAccessGate.allowAllForManualUserAction() },
-        ).downloadDirectUrl(url, preferredName)
+        ).downloadDirectUrl(url, preferredName) { received, total ->
+            setProgressAsync(workDataOf(KEY_RECEIVED to received, KEY_TOTAL to total))
+        }
         if (!outcome.ok || outcome.file == null) {
             val retryable = outcome.message.startsWith("Download error:")
             return if (retryable && runAttemptCount < MAX_RETRIES) {
@@ -165,6 +169,11 @@ class DirectFileDownloadWorker(
     private data class PublishedFile(val uri: Uri, val displayName: String)
 
     companion object {
+        const val TAG = "lamsa_download"
+        const val TAG_NAME_PREFIX = "lamsa_download_name:"
+        const val KEY_RECEIVED = "received"
+        const val KEY_TOTAL = "total"
+        private const val STALE_PART_MS = 6L * 60L * 60L * 1000L
         const val KEY_URL = "url"
         const val KEY_FILENAME = "filename"
         const val KEY_OUTPUT_DIR = "output_dir"

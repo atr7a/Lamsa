@@ -60,7 +60,7 @@ import com.lamsa.agent.ui.theme.PuSwitch
 import com.lamsa.agent.ui.theme.Segmented
 import com.lamsa.agent.ui.theme.pu
 
-val EFFORT_OPTIONS get() = listOf(ReasoningEffort.LOW to tr("Low", "منخفض"), ReasoningEffort.MEDIUM to tr("Medium", "متوسط"), ReasoningEffort.HIGH to tr("High", "مرتفع"))
+val EFFORT_OPTIONS get() = listOf(ReasoningEffort.LOW to tr("Low", "منخفض"), ReasoningEffort.MEDIUM to tr("Medium", "متوسط"), ReasoningEffort.HIGH to tr("High", "مرتفع"), ReasoningEffort.MAX to tr("Max", "الأقصى"))
 
 /** The names of these two settings, shared by this sheet and Settings so the two screens cannot drift apart. */
 val FAST_MODE_LABEL get() = tr("Fast mode", "الوضع السريع")

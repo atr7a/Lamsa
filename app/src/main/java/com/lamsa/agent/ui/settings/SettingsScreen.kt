@@ -344,9 +344,6 @@ fun SettingsScreen(
             null -> SettingsHub(
                 onOpen = { page = it },
                 scrollState = hubScroll,
-                accountLine = account.summary,
-                modelLine = modelDisplayName(model),
-                connectorsLine = connectorsSummary,
             )
             SettingsPage.MODELS ->             Column(
                 Modifier
@@ -616,6 +613,7 @@ fun SettingsScreen(
                     },
                 )
             }            }
+            SettingsPage.DOWNLOADS -> DownloadsPage(Modifier.weight(1f))
             SettingsPage.ADVANCED ->             Column(
                 Modifier
                     .weight(1f)
@@ -1666,125 +1664,34 @@ internal enum class SettingsPage(val titleEn: String) {
     CONNECTORS("Connectors & tools"),
     APPEARANCE("Appearance & language"),
     PRIVACY("Privacy & data"),
-    ADVANCED("Advanced"),
+    ADVANCED("Agent"),
+    DOWNLOADS("Downloads"),
 }
 
-/** The Settings main page: compact section cards without a search bar or summary lines (Q62, Q63). */
+/** The Settings main page: one plain list of destinations. */
 @Composable
 private fun SettingsHub(
     onOpen: (SettingsPage) -> Unit,
     scrollState: androidx.compose.foundation.ScrollState,
-    accountLine: String,
-    modelLine: String,
-    connectorsLine: String,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     val groups = listOf(
-        tr("Intelligence", "الذكاء") to listOf(SettingsPage.MODELS, SettingsPage.MEMORY),
-        tr("Device", "الجهاز") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY, SettingsPage.CONNECTORS),
-        tr("App", "التطبيق") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY, SettingsPage.ADVANCED),
+        tr("Agent", "الوكيل") to listOf(SettingsPage.MODELS, SettingsPage.ADVANCED, SettingsPage.MEMORY, SettingsPage.CONNECTORS),
+        tr("Files", "الملفات") to listOf(SettingsPage.DOWNLOADS),
+        tr("Device", "الجهاز") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY),
+        tr("App", "التطبيق") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY),
     )
-    val needle = query.trim().lowercase()
-    val visibleGroups = groups.mapNotNull { (title, pages) ->
-        val matches = pages.filter { page ->
-            val search = (page.titleEn + " " + settingsPageSummary(page) + " " + settingsPageKeywords(page)).lowercase()
-            needle.isBlank() || search.contains(needle)
-        }
-        if (matches.isEmpty()) null else title to matches
-    }
-
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val overviewShape = RoundedCornerShape(17.dp)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(overviewShape)
-                .background(pu.surface)
-                .border(1.dp, pu.line, overviewShape)
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(
-                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(pu.accentSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(PuIcons.Gear, contentDescription = null, tint = pu.accentText, modifier = Modifier.size(18.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tr("Lamsa configuration", "إعدادات لمسة"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
-                    Text(tr("Account and runtime overview", "ملخص الحساب والنموذج الحالي"), fontSize = 11.5.sp, color = pu.textSub)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(pu.line))
-            OverviewValueRow(tr("Account", "الحساب"), accountLine)
-            OverviewValueRow(tr("Active model", "النموذج النشط"), modelLine)
-            if (connectorsLine.isNotBlank()) OverviewValueRow(tr("Connections", "الاتصالات"), connectorsLine)
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(15.dp))
-                .background(pu.surface)
-                .border(1.dp, pu.line, RoundedCornerShape(15.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Icon(PuIcons.Search, contentDescription = null, tint = pu.textSub, modifier = Modifier.size(17.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 14.sp, color = pu.text),
-                cursorBrush = SolidColor(pu.accent),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(tr("Search settings, tools, privacy…", "ابحث في الإعدادات والأدوات والخصوصية…"), fontSize = 13.5.sp, color = pu.textSub)
-                    }
-                    inner()
-                },
-            )
-            if (query.isNotBlank()) {
-                Text(
-                    tr("Clear", "مسح"),
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { query = "" }
-                        .padding(horizontal = 7.dp, vertical = 4.dp),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = pu.accentText,
-                )
-            }
-        }
-        if (visibleGroups.isEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(pu.surface)
-                    .border(1.dp, pu.line, RoundedCornerShape(14.dp))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(tr("No matching settings", "لا توجد إعدادات مطابقة"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
-                Text(tr("Try a shorter term such as model, memory, privacy or phone.", "جرّب كلمة أقصر مثل النموذج أو الذاكرة أو الخصوصية أو الهاتف."), fontSize = 12.5.sp, color = pu.textSub)
-            }
-        } else {
-            for ((groupTitle, groupPages) in visibleGroups) {
-                Section(groupTitle)
-                Group {
-                    groupPages.forEachIndexed { i, page ->
-                        HubCard(page, first = i == 0, onClick = { onOpen(page) })
-                    }
+        for ((groupTitle, groupPages) in groups) {
+            Section(groupTitle)
+            Group {
+                groupPages.forEachIndexed { i, page ->
+                    HubCard(page, first = i == 0, onClick = { onOpen(page) })
                 }
             }
         }
@@ -1799,6 +1706,7 @@ private fun settingsPageSummary(page: SettingsPage): String = when (page) {
     SettingsPage.CONNECTORS -> tr("Google accounts, MCP servers and connected tools", "حسابات Google وخوادم MCP والأدوات المتصلة")
     SettingsPage.APPEARANCE -> tr("Theme, language, typography, voice and layout", "السمة واللغة والخط والصوت وتخطيط الشاشة")
     SettingsPage.PRIVACY -> tr("Data shared with models, exports and deletion", "البيانات التي تشارك مع النماذج والتصدير والحذف")
+    SettingsPage.DOWNLOADS -> tr("Files Lamsa downloaded and downloads in progress", "الملفات التي نزّلتها لمسة والتنزيلات الجارية")
     SettingsPage.ADVANCED -> tr("Autonomy, capabilities, execution policy and diagnostics", "الاستقلالية والقدرات وسياسة التنفيذ والتشخيص")
 }
 
@@ -1810,19 +1718,8 @@ private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
     SettingsPage.CONNECTORS -> "connector mcp server google drive telegram sync cloud integration"
     SettingsPage.APPEARANCE -> "theme color dark light arabic english language font rtl voice"
     SettingsPage.PRIVACY -> "privacy data export delete erase screen content"
-    SettingsPage.ADVANCED -> "advanced autonomy tools capability permissions risk execution developer"
-}
-
-@Composable
-private fun OverviewValueRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(label, Modifier.width(84.dp), fontSize = 11.5.sp, color = pu.textSub)
-        Text(value.ifBlank { tr("Not configured", "غير مهيأ") }, Modifier.weight(1f), fontSize = 12.sp, color = pu.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
+    SettingsPage.DOWNLOADS -> "download saved files library"
+    SettingsPage.ADVANCED -> "advanced agent autonomy tools capability permissions risk execution developer"
 }
 
 @Composable
@@ -1833,10 +1730,11 @@ private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
         SettingsPage.MEMORY -> PuIcons.Lines
         SettingsPage.PHONE -> PuIcons.Phone
         SettingsPage.NOTIFY -> PuIcons.Calendar
-        SettingsPage.CONNECTORS -> PuIcons.Folder
+        SettingsPage.CONNECTORS -> PuIcons.Card
         SettingsPage.APPEARANCE -> PuIcons.Sun
         SettingsPage.PRIVACY -> PuIcons.Shield
         SettingsPage.ADVANCED -> PuIcons.Step
+        SettingsPage.DOWNLOADS -> PuIcons.Folder
     }
     val shape = RoundedCornerShape(16.dp)
     Row(

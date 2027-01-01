@@ -70,9 +70,10 @@ class OpenAiResponsesClient(
         var verbosity = options.verbosity?.takeIf { verbosityKey() !in noVerbosity }
         var carry = verbosityKey() !in noReasoningCarry
         var droppedCarry = false
+        var effort = options.effort
         while (true) {
             try {
-                val turn = send(body(instructions, input, tools, verbosity, carry), onTextDelta, onSearch, onThinkingDelta)
+                val turn = send(body(instructions, input, tools, verbosity, carry, effort), onTextDelta, onSearch, onThinkingDelta)
                 // Remembered only once the request without it went through: a 400 that merely mentioned it (and
                 // fails anyway) must not turn reasoning carry off for every later run.
                 if (droppedCarry) noReasoningCarry += verbosityKey()
@@ -93,6 +94,7 @@ class OpenAiResponsesClient(
                     throw ModelException(400, PLAN_UNSUPPORTED, code = e.code, retryable = false)
                 }
                 when {
+                    effort == "xhigh" && e.message.orEmpty().contains("effort", ignoreCase = true) -> effort = "high"
                     verbosity != null && rejectsVerbosity(e.message) -> {
                         noVerbosity += verbosityKey()
                         verbosity = null
@@ -122,6 +124,7 @@ class OpenAiResponsesClient(
         tools: List<ToolSpec>,
         verbosity: String?,
         carryReasoning: Boolean,
+        effort: String,
     ): String =
         buildJsonObject {
             put("model", options.model)
@@ -149,7 +152,7 @@ class OpenAiResponsesClient(
             // Lets update_plan and data lookups go along with an action; the agent loop runs at most one phone action per turn.
             if (!off("parallel_tool_calls")) put("parallel_tool_calls", true)
             if (!off("reasoning")) put("reasoning", buildJsonObject {
-                put("effort", options.effort)
+                put("effort", effort)
                 if (!off("reasoning_summary")) put("summary", "auto")
             })
             if (!off("prompt_cache_key")) options.promptCacheKey?.let { put("prompt_cache_key", it) }

@@ -470,7 +470,7 @@ private fun CompatibleServerFields(
     val ollamaNumCtx by settings.ollamaNumCtx.collectAsState(8192)
     val ollamaKeepAlive by settings.ollamaKeepAlive.collectAsState("10m")
     val infTemp by settings.inferenceTemperature.collectAsState(0.2f)
-    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(16_000)
+    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(64_000)
     var numCtxText by rememberSaveable(ollamaNumCtx) { mutableStateOf(ollamaNumCtx.toString()) }
     var keepAliveText by rememberSaveable(ollamaKeepAlive) { mutableStateOf(ollamaKeepAlive) }
     var tempText by rememberSaveable(infTemp) { mutableStateOf(infTemp.toString()) }
@@ -484,7 +484,7 @@ private fun CompatibleServerFields(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("Max Tokens", "الحد الأقصى للتوكنز (Max Tokens)"), fontSize = 11.sp, color = c.textSub)
-            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "16000", secret = false)
+            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "64000", secret = false)
         }
     }
 

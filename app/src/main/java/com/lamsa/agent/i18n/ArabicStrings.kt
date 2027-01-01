@@ -173,6 +173,8 @@ internal object ArabicStrings {
         "Appearance & language" to "المظهر واللغة",
         "Privacy & data" to "الخصوصية والبيانات",
         "Advanced" to "متقدم",
+        "Agent" to "الوكيل",
+        "Downloads" to "التنزيلات",
         "Intelligence" to "الذكاء",
         "Device" to "الجهاز",
         "App" to "التطبيق",

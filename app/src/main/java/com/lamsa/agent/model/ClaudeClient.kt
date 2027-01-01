@@ -219,7 +219,7 @@ class ClaudeClient(
             .messages(messages.map { mapper.readValue(it.toString(), MessageParam::class.java) })
             .cacheControl(cache)
         if (modelKey() !in noThinking) builder.thinking(ThinkingConfigAdaptive.builder().build())
-        if (modelKey() !in noEffort) builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.of(options.effort)).build())
+        if (modelKey() !in noEffort) builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.of(if (options.effort == "xhigh") "max" else options.effort)).build())
         tools.forEachIndexed { i, spec ->
             val last = i == tools.lastIndex && !options.webSearch
             builder.addTool(
@@ -435,7 +435,7 @@ class ClaudeClient(
         val MODELS = listOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1")
 
         /** Thinking counts toward it; Opus 5.5 thinks on every request. */
-        private const val MAX_TOKENS = 32_000L
+        private const val MAX_TOKENS = 64_000L
         private const val MAX_CONTINUATIONS = 3
         private const val ERROR_BODY_LIMIT = 500
 

@@ -633,7 +633,7 @@ class AgentRunner(
                 settings.fastMode.first(),
                 if (turnKind == TurnKind.CHAT) "minimal" else {
                     modelProfile?.effort?.takeIf { it.isNotBlank() }
-                        ?: settings.reasoningEffort.first().name.lowercase()
+                        ?: settings.reasoningEffort.first().wire
                 },
                 webSearch = webSearch,
                 promptCacheKey = "lamsa-conversation-$id",

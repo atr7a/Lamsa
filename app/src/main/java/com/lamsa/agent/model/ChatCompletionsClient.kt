@@ -76,19 +76,27 @@ class ChatCompletionsClient(
         onThinkingDelta: (String) -> Unit,
     ): ModelTurn {
         var effort = options.effort.takeIf { effortKey() !in noEffort }
+            ?.let { if (it == "xhigh" && effortKey() in noXhigh) "high" else it }
         while (true) {
             try {
                 return send(body(instructions, input, tools, effort), onTextDelta, onThinkingDelta)
             } catch (e: ModelException) {
                 when {
+                    // "xhigh" is not universal: step down to "high" before giving the parameter up.
+                    e.status == 400 && effort == "xhigh" && rejectsEffort(e.message) -> {
+                        noXhigh += effortKey()
+                        effort = "high"
+                    }
                     // Some models take no reasoning_effort: drop it for the rest of the session and try again.
                     e.status == 400 && effort != null && rejectsEffort(e.message) -> {
                         noEffort += effortKey()
                         effort = null
                     }
                     // Some models cap output below the configured budget: let the provider pick its own limit.
-                    e.status == 400 && effortKey() !in noMaxTokens && options.maxTokens != null &&
-                        e.message.orEmpty().contains("max_tokens", ignoreCase = true) -> noMaxTokens += effortKey()
+                    // Free tiers also answer 413 when the requested output alone exceeds their tokens-per-minute.
+                    effortKey() !in noMaxTokens && options.maxTokens != null &&
+                        (e.status == 413 || e.status == 400 && (e.message.orEmpty().contains("max_tokens", ignoreCase = true) ||
+                            e.message.orEmpty().contains("max_completion_tokens", ignoreCase = true))) -> noMaxTokens += effortKey()
                     else -> throw e
                 }
             }
@@ -413,6 +421,9 @@ class ChatCompletionsClient(
 
         /** baseUrl|model pairs that rejected reasoning_effort; it is not sent to them again this session. */
         private val noEffort: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** baseUrl|model pairs that take reasoning_effort but not "xhigh". */
+        private val noXhigh: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         /** baseUrl|model pairs that rejected the configured max_tokens. */
         private val noMaxTokens: MutableSet<String> = ConcurrentHashMap.newKeySet()
