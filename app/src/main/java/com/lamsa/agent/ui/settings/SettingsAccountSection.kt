@@ -381,6 +381,16 @@ private fun CompatibleServerFields(
     var revealKey by rememberSaveable { mutableStateOf(false) }
     val savedProviders by settings.compatibleProviders.collectAsState(emptyList())
 
+    fun openExternal(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     LaunchedEffect(Unit) {
         val savedUrl = settings.compatibleBaseUrl.first()
         urlText = savedUrl
@@ -447,23 +457,25 @@ private fun CompatibleServerFields(
     }
     Text(
         tr(
-            "FreeLLMAPI is a self-hosted router, not a hosted inference API. Browse its live provider and model catalog.",
-            "FreeLLMAPI موجّه تستضيفه بنفسك وليس واجهة استدلال مستضافة. تصفّح فهرس المزوّدين والنماذج المباشر.",
+            "FreeLLMAPI is self-hosted, not a hosted inference API. Its current catalog lists 34 free providers and 635 endpoints; availability can change.",
+            "FreeLLMAPI موجّه تستضيفه بنفسك وليس واجهة استدلال مستضافة. يعرض فهرسه الحالي 34 مزوّداً مجانياً و635 نقطة نهاية، وقد تتغير الإتاحة.",
         ),
         Modifier
             .fillMaxWidth()
-            .clickable {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.lamsa.agent.app.CompatibleEndpoints.FREELLMAPI_CATALOG_URL)))
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
-                } catch (e: SecurityException) {
-                    Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
-                }
-            }
+            .clickable { openExternal(com.lamsa.agent.app.CompatibleEndpoints.FREELLMAPI_CATALOG_URL) }
             .padding(vertical = 6.dp),
         fontSize = 12.sp,
         lineHeight = 17.sp,
+        color = c.accentText,
+        textDecoration = TextDecoration.Underline,
+    )
+    Text(
+        tr("Provider API definitions · source", "تعريفات واجهات المزوّدين · المصدر"),
+        Modifier
+            .fillMaxWidth()
+            .clickable { openExternal(com.lamsa.agent.app.CompatibleEndpoints.FREELLMAPI_PROVIDER_SOURCE_URL) }
+            .padding(vertical = 6.dp),
+        fontSize = 12.sp,
         color = c.accentText,
         textDecoration = TextDecoration.Underline,
     )

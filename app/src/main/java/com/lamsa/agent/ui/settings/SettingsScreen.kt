@@ -313,17 +313,7 @@ fun SettingsScreen(
         return
     }
 
-    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val modelsScroll = rememberScrollState()
-    val memoryScroll = rememberScrollState()
-    val phoneScroll = rememberScrollState()
-    val notifyScroll = rememberScrollState()
-    val connectorsScroll = rememberScrollState()
-    val appearanceScroll = rememberScrollState()
-    val privacyScroll = rememberScrollState()
-    val advancedScroll = rememberScrollState()
-    val hubScroll = rememberScrollState()
-    if (page != null) BackHandler { page = null }
+    val settingsScroll = rememberScrollState()
 
     Column(
         modifier
@@ -335,20 +325,21 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(PuIcons.Back, tr("Back"), onClick = { if (page != null) page = null else onBack() })
-            Text(if (page != null) tr(page!!.titleEn) else tr("Settings"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
+            IconBtn(PuIcons.Back, tr("Back"), onClick = onBack)
+            Text(tr("Settings"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
             Spacer(Modifier.width(44.dp))
         }
 
-        when (page) {
-            null -> SettingsHub(
-                onOpen = { page = it },
-                scrollState = hubScroll,
-            )
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(settingsScroll),
+        ) {
+            for (page in SettingsPage.values()) {
+                when (page) {
             SettingsPage.MODELS ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(modelsScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Row(
@@ -400,8 +391,7 @@ fun SettingsScreen(
             }
             SettingsPage.MEMORY ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(memoryScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Memory and history", "الذاكرة والسجل"))
@@ -424,8 +414,7 @@ fun SettingsScreen(
             }
             SettingsPage.PHONE ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(phoneScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Phone control", "التحكم بالهاتف"))
@@ -449,8 +438,7 @@ fun SettingsScreen(
             }
             SettingsPage.NOTIFY ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(notifyScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Notifications and routines", "الإشعارات والروتينات"))
@@ -463,8 +451,7 @@ fun SettingsScreen(
             }
             SettingsPage.CONNECTORS ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(connectorsScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Connections", "الاتصالات"))
@@ -495,12 +482,9 @@ fun SettingsScreen(
                 )
             }
             }
-
-
             SettingsPage.APPEARANCE ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(appearanceScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Display and voice", "العرض والصوت"))
@@ -515,8 +499,7 @@ fun SettingsScreen(
             }
             SettingsPage.PRIVACY ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(privacyScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Privacy", "الخصوصية"))
@@ -613,11 +596,19 @@ fun SettingsScreen(
                     },
                 )
             }            }
-            SettingsPage.DOWNLOADS -> DownloadsPage(Modifier.weight(1f))
-            SettingsPage.ADVANCED ->             Column(
+            SettingsPage.DOWNLOADS -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                ) {
+                    Section(tr("Downloads", "التنزيلات"))
+                    DownloadsPage(Modifier.fillMaxWidth().heightIn(max = 420.dp))
+                }
+            }
+            SettingsPage.AGENT ->             Column(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(advancedScroll)
+                    .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             ) {
             Section(tr("Autonomy and tools", "الاستقلالية والأدوات"))
@@ -885,6 +876,8 @@ fun SettingsScreen(
                     )
                 }
             }
+                    }
+                }
             }
         }
     }
@@ -1658,13 +1651,13 @@ private fun ProfileEditDialog(
 /** The Settings hub's pages; each opens as a subpage with its own remembered scroll position. */
 internal enum class SettingsPage(val titleEn: String) {
     MODELS("Models & providers"),
+    AGENT("Agent"),
     MEMORY("Memory & personalization"),
+    CONNECTORS("Connectors & tools"),
     PHONE("Phone control"),
     NOTIFY("Notifications and routines"),
-    CONNECTORS("Connectors & tools"),
     APPEARANCE("Appearance & language"),
     PRIVACY("Privacy & data"),
-    ADVANCED("Agent"),
     DOWNLOADS("Downloads"),
 }
 
@@ -1675,7 +1668,7 @@ private fun SettingsHub(
     scrollState: androidx.compose.foundation.ScrollState,
 ) {
     val groups = listOf(
-        tr("Agent", "الوكيل") to listOf(SettingsPage.MODELS, SettingsPage.ADVANCED, SettingsPage.MEMORY, SettingsPage.CONNECTORS),
+        tr("Agent", "الوكيل") to listOf(SettingsPage.MODELS, SettingsPage.AGENT, SettingsPage.MEMORY, SettingsPage.CONNECTORS),
         tr("Files", "الملفات") to listOf(SettingsPage.DOWNLOADS),
         tr("Device", "الجهاز") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY),
         tr("App", "التطبيق") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY),
@@ -1707,7 +1700,7 @@ private fun settingsPageSummary(page: SettingsPage): String = when (page) {
     SettingsPage.APPEARANCE -> tr("Theme, language, typography, voice and layout", "السمة واللغة والخط والصوت وتخطيط الشاشة")
     SettingsPage.PRIVACY -> tr("Data shared with models, exports and deletion", "البيانات التي تشارك مع النماذج والتصدير والحذف")
     SettingsPage.DOWNLOADS -> tr("Files Lamsa downloaded and downloads in progress", "الملفات التي نزّلتها لمسة والتنزيلات الجارية")
-    SettingsPage.ADVANCED -> tr("Autonomy, capabilities, execution policy and diagnostics", "الاستقلالية والقدرات وسياسة التنفيذ والتشخيص")
+    SettingsPage.AGENT -> tr("Autonomy, capabilities, execution policy and diagnostics", "الاستقلالية والقدرات وسياسة التنفيذ والتشخيص")
 }
 
 private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
@@ -1719,7 +1712,7 @@ private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
     SettingsPage.APPEARANCE -> "theme color dark light arabic english language font rtl voice"
     SettingsPage.PRIVACY -> "privacy data export delete erase screen content"
     SettingsPage.DOWNLOADS -> "download saved files library"
-    SettingsPage.ADVANCED -> "advanced agent autonomy tools capability permissions risk execution developer"
+    SettingsPage.AGENT -> "agent autonomy tools capability permissions risk execution developer"
 }
 
 @Composable
@@ -1733,7 +1726,7 @@ private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
         SettingsPage.CONNECTORS -> PuIcons.Card
         SettingsPage.APPEARANCE -> PuIcons.Sun
         SettingsPage.PRIVACY -> PuIcons.Shield
-        SettingsPage.ADVANCED -> PuIcons.Step
+        SettingsPage.AGENT -> PuIcons.Step
         SettingsPage.DOWNLOADS -> PuIcons.Folder
     }
     val shape = RoundedCornerShape(16.dp)

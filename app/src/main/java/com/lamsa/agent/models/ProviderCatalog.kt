@@ -32,7 +32,7 @@ object ProviderCatalog {
         ModelProviderPreset("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", supportsVision = false),
         ModelProviderPreset(
             "freellmapi",
-            "FreeLLMAPI (self-hosted router; 87 providers / 1,313 endpoints)",
+            "FreeLLMAPI (self-hosted router; 34 free providers / 635 endpoints)",
             "http://192.168.1.10:3001/v1",
             "auto",
             isLocalLan = true,

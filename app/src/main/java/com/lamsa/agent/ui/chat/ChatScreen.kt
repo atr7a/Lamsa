@@ -43,8 +43,10 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -178,10 +180,14 @@ fun ChatScreen(
     }
     var attachOpen by paneState::attachOpen
     var dictateTrigger by remember { mutableIntStateOf(0) }
+    var pendingSteerText by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     var focusRequest by remember { mutableStateOf(0) }
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0) runCatching { focus.requestFocus() }
+    }
+    LaunchedEffect(current) {
+        pendingSteerText = null
     }
 
     val showLive = live || runningHere
@@ -212,6 +218,18 @@ fun ChatScreen(
             input.text
         }
         if (t.isBlank() && pending.isEmpty()) return
+        if (runningHere && card !is ChatCard.Ask) {
+            if (pending.isNotEmpty()) {
+                Toast.makeText(
+                    context,
+                    tr("You can send photos and files when the current task finishes", "يمكنك إرسال الصور والملفات بعد انتهاء المهمة الحالية"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else if (t.isNotBlank()) {
+                pendingSteerText = t
+            }
+            return
+        }
         when {
             vm.send(t) -> {
                 onInput(TextFieldValue(""))
@@ -412,8 +430,8 @@ fun ChatScreen(
                 placeholder = when {
                     card is ChatCard.Confirm -> tr("Say here if you want it different", "اكتب هنا إذا أردت تغيير شيء")
                     card is ChatCard.Ask -> tr("You can type another answer", "يمكنك كتابة إجابة أخرى")
-                    progress && runningHere -> tr("Instruct differently", "أرسل توجيهاً مختلفاً")
-                    runningHere -> tr("You can instruct while I work", "يمكنك إرسال توجيه أثناء عملي")
+                    progress && runningHere -> tr("Send to guide the active task", "أرسل لتوجيه المهمة الحالية")
+                    runningHere -> tr("Guide the active task", "وجّه المهمة الحالية")
                     activeSlashCommand != null -> tr("Add details for ${activeSlashCommand?.command}", "أضف تفاصيل لـ ${activeSlashCommand?.command}")
                     attachOpen || pending.isNotEmpty() -> tr("Ask with the photo", "اكتب سؤالك مع المرفق")
                     home -> tr("Ask me anything", "اسألني عمّا تريد")
@@ -431,6 +449,48 @@ fun ChatScreen(
                 dictateTrigger = dictateTrigger,
             )
         }
+    }
+    pendingSteerText?.let { instruction ->
+        AlertDialog(
+            onDismissRequest = { pendingSteerText = null },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(tr("Guide the active task?", "هل تريد توجيه المهمة الحالية؟"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
+            text = {
+                Text(
+                    tr(
+                        "This will be added as an instruction to the task already running, not sent as a new chat message.",
+                        "ستُضاف هذه الرسالة كتوجيه للمهمة الجارية، ولن تُرسل كرسالة محادثة جديدة.",
+                    ),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = c.textSub,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingSteerText = null
+                    if (vm.steer(instruction)) {
+                        onInput(TextFieldValue(""))
+                        activeSlashCommand = null
+                        attachOpen = false
+                    } else {
+                        Toast.makeText(
+                            context,
+                            tr("The task has ended. Your message is still in the composer.", "انتهت المهمة؛ ما زالت رسالتك في مربع الكتابة."),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }) {
+                    Text(tr("Add instruction", "أضف التوجيه"), color = c.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSteerText = null }) {
+                    Text(tr("Keep editing", "متابعة التعديل"), color = c.text)
+                }
+            },
+        )
     }
 }
 

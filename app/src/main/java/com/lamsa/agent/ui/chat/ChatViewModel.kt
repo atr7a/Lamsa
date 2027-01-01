@@ -277,9 +277,9 @@ class ChatViewModel(
     }
 
     /**
-     * Text from the composer: answers an open question card, steers a running agent, or starts a run in
-     * the shown conversation (a new one when none is shown). Returns false when nothing took the text,
-     * so the composer can keep it. With [pending] attachments only a new run takes it (they are sent with it).
+     * Text from the composer: answers an open question card or starts a run in the shown conversation
+     * (a new one when none is shown). A running task rejects new messages; [steer] is a separate,
+     * explicit action. Returns false when nothing took the text, so the composer can keep it.
      */
     fun send(text: String): Boolean {
         val t = text.trim()
@@ -289,13 +289,9 @@ class ChatViewModel(
         val open = runner.card.value
         if (files.isNotEmpty() && (open != null || runner.running.value)) return false
         return when {
-            // Only a question of the run shown here; elsewhere the text is a steer or stays in the composer.
+            // Only a question of the run shown here; elsewhere the text stays in the composer.
             open is ChatCard.Ask && open.belongsTo(_current.value) -> runner.answer(open.id, t)
-            // Only the run shown here can be steered; text typed elsewhere stays in the composer.
-            runner.running.value -> {
-                val here = isHere(true, runner.activeConversation.value, _current.value, following.value)
-                here && runner.steer(t)
-            }
+            runner.running.value -> false
             else -> {
                 val target = _current.value
                 if (target == null) {
@@ -316,6 +312,14 @@ class ChatViewModel(
                 }
             }
         }
+    }
+
+    /** Adds text to this screen's active run only after the UI explicitly confirms steering. */
+    fun steer(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty() || attachmentDraft().files.value.isNotEmpty()) return false
+        val here = isHere(runner.running.value, runner.activeConversation.value, _current.value, following.value)
+        return here && runner.steer(t)
     }
 
     /**

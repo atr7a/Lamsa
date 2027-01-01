@@ -9,6 +9,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object CompatibleEndpoints {
     const val FREELLMAPI_CATALOG_URL = "https://freellmapi.co/models.html"
+    const val FREELLMAPI_PROVIDER_SOURCE_URL =
+        "https://github.com/Srvankit/freellmapi/blob/main/docs/en/providers/01-supported-platforms.md"
 
     /** A known server: [baseUrl] ends with a slash; [needsKey] false for zero-key public or local servers. */
     data class Preset(val name: String, val baseUrl: String, val needsKey: Boolean = true)
@@ -36,6 +38,32 @@ object CompatibleEndpoints {
         Preset("Hyperbolic", "https://api.hyperbolic.xyz/v1/"),
         Preset("Experiential Labs", "https://api.experientiallabs.ai/v1/"),
         Preset("CrowLLM", "https://crowllm.com/v1/"),
+        Preset("B.AI", "https://api.b.ai/v1/"),
+        Preset("AnyAPI", "https://api.anyapi.ai/v1/"),
+        Preset("AMD Radeon Cloud", "https://developer.amd.com.cn/radeon/api/v1/"),
+        Preset("Ollama Cloud", "https://ollama.com/v1/"),
+        Preset("Kilo Gateway", "https://api.kilo.ai/api/gateway/v1/", needsKey = false),
+        Preset("LLM7.io", "https://api.llm7.io/v1/"),
+        Preset("OpenCode Zen", "https://opencode.ai/zen/v1/"),
+        Preset("OVHcloud AI Endpoints", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/", needsKey = false),
+        Preset("Agnes AI", "https://apihub.agnes-ai.com/v1/"),
+        Preset("Reka", "https://api.reka.ai/v1/"),
+        Preset("SiliconFlow", "https://api.siliconflow.com/v1/"),
+        Preset("Routeway", "https://api.routeway.ai/v1/"),
+        Preset("BazaarLink", "https://bazaarlink.ai/api/v1/"),
+        Preset("AINative Studio", "https://api.ainative.studio/api/v1/"),
+        Preset("Aion Labs", "https://api.aionlabs.ai/v1/"),
+        Preset("Requesty", "https://router.requesty.ai/v1/"),
+        Preset("NavyAI", "https://api.navy/v1/"),
+        Preset("NaraRouter", "https://router.bynara.id/v1/"),
+        Preset("SEA-LION", "https://api.sea-lion.ai/v1/"),
+        Preset("OrcaRouter", "https://api.orcarouter.ai/v1/"),
+        Preset("UnoRouter", "https://api.unorouter.com/v1/"),
+        Preset("xKiro", "https://api.xkiro.com/v1/"),
+        Preset("Baidu Qianfan", "https://qianfan.baidubce.com/v2/"),
+        Preset("Volcengine Ark", "https://ark.cn-beijing.volces.com/api/v3/"),
+        Preset("LongCat", "https://api.longcat.chat/openai/v1/"),
+        Preset("iFlytek Spark", "https://spark-api-open.xf-yun.com/v1/"),
         Preset("Ollama", "http://localhost:11434/v1/", needsKey = false),
         Preset("LM Studio", "http://localhost:1234/v1/", needsKey = false),
     )
