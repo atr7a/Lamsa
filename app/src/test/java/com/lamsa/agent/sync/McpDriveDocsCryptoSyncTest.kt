@@ -34,6 +34,7 @@ class McpDriveDocsCryptoSyncTest {
     fun curatedMcpCatalogContainsNativeToolsRemoteEndpointsAndRealOpenSourceRecipes() {
         assertEquals(MassiveMcpCatalog.TARGET_CATALOG_SIZE, MassiveMcpCatalog.totalCount())
         assertTrue("Catalog should contain a useful set of curated entries", MassiveMcpCatalog.totalCount() >= 20)
+        assertTrue(MassiveMcpCatalog.entries.none { it.id.contains("youtube", ignoreCase = true) || it.id.contains("social", ignoreCase = true) })
         assertEquals(
             "Catalogue IDs must be unique",
             MassiveMcpCatalog.totalCount(),

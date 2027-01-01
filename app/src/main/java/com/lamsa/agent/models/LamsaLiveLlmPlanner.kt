@@ -14,7 +14,6 @@ import com.lamsa.agent.core.ToolRiskLevel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.io.IOException
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -128,7 +127,7 @@ class LamsaLiveLlmPlanner(
         val tools = buildToolsSchemaJson(readOnly = systemHints.contains(PLAN_MODE_HINT))
         val endpointUrl = buildCompletionsUrl(config.baseUrl)
 
-        val canFallback = supportsModelFallback(config.baseUrl)
+        val canFallback = supportsModelFallback(config.providerName)
         var activeModel = if (canFallback) fallback.selectActiveModel(config.modelId) else config.modelId
         var lastError = ""
 
@@ -195,8 +194,8 @@ class LamsaLiveLlmPlanner(
         return if (clean.endsWith("/chat/completions")) clean else "$clean/chat/completions"
     }
 
-    private fun supportsModelFallback(baseUrl: String): Boolean =
-        baseUrl.toHttpUrlOrNull()?.host?.equals("openrouter.ai", ignoreCase = true) == true
+    private fun supportsModelFallback(providerName: String): Boolean =
+        providerName.equals("OpenRouter", ignoreCase = true)
 
     private fun buildMessagesJson(
         goal: String,
