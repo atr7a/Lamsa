@@ -365,17 +365,22 @@ private fun YoutubeEmbedPlayer(embedUrl: String) {
 }
 
 internal fun youtubeEmbedUrl(raw: String): String? {
-    val source = runCatching { java.net.URI(raw) }.getOrNull() ?: return null
-    val host = source.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return null
+    val source = raw.trim()
+    val match = Regex("""^https://([^/?#]+)([^?#]*)?(?:\?([^#]*))?(?:#.*)?$""", RegexOption.IGNORE_CASE)
+        .matchEntire(source)
+        ?: return null
+    val host = match.groupValues[1].lowercase()
+        .removePrefix("www.")
+        .removePrefix("m.")
+    val path = match.groupValues[2].ifBlank { "/" }
+    val query = match.groupValues.getOrNull(3).orEmpty()
     val id = when {
-        host == "youtu.be" -> source.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-        host == "youtube.com" && source.path == "/watch" ->
-            source.rawQuery
-                ?.split('&')
-                ?.map { it.split('=', limit = 2) }
-                ?.firstOrNull { it.firstOrNull() == "v" }
+        host == "youtu.be" -> path.trim('/').takeIf { it.isNotBlank() && "/" !in it }
+        host == "youtube.com" && path == "/watch" ->
+            query.split('&')
+                .map { it.split('=', limit = 2) }
+                .firstOrNull { it.firstOrNull() == "v" }
                 ?.getOrNull(1)
-                ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
         else -> null
     }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return null
     return Uri.Builder()
