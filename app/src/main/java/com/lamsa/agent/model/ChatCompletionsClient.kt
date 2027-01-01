@@ -19,6 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import com.lamsa.agent.i18n.tr
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -79,10 +80,17 @@ class ChatCompletionsClient(
             try {
                 return send(body(instructions, input, tools, effort), onTextDelta, onThinkingDelta)
             } catch (e: ModelException) {
-                // Some models take no reasoning_effort: drop it for the rest of the session and try again.
-                if (e.status != 400 || effort == null || !rejectsEffort(e.message)) throw e
-                noEffort += effortKey()
-                effort = null
+                when {
+                    // Some models take no reasoning_effort: drop it for the rest of the session and try again.
+                    e.status == 400 && effort != null && rejectsEffort(e.message) -> {
+                        noEffort += effortKey()
+                        effort = null
+                    }
+                    // Some models cap output below the configured budget: let the provider pick its own limit.
+                    e.status == 400 && effortKey() !in noMaxTokens && options.maxTokens != null &&
+                        e.message.orEmpty().contains("max_tokens", ignoreCase = true) -> noMaxTokens += effortKey()
+                    else -> throw e
+                }
             }
         }
     }
@@ -96,7 +104,7 @@ class ChatCompletionsClient(
             put("stream_options", buildJsonObject { put("include_usage", true) })
             effort?.let { put("reasoning_effort", it) }
             options.temperature?.let { put("temperature", it) }
-            options.maxTokens?.takeIf { it > 0 }?.let { put("max_tokens", it) }
+            options.maxTokens?.takeIf { it > 0 && effortKey() !in noMaxTokens }?.let { put("max_tokens", it) }
         }.toString()
 
     private fun messages(instructions: String, input: List<InputItem>): JsonArray = buildJsonArray {
@@ -281,6 +289,7 @@ class ChatCompletionsClient(
         private var firstOutputNs = 0L
         var finished = false
             private set
+        private var truncated = false
 
         private fun dispatchParsed(parsed: ParsedStreamChunk) {
             if (parsed.thinkingDelta.isNotEmpty()) {
@@ -329,7 +338,8 @@ class ChatCompletionsClient(
                 }
             }
             // Some backends end with finish_reason and usage but no [DONE].
-            if (choice.string("finish_reason") != null) {
+            choice.string("finish_reason")?.let { reason ->
+                if (reason == "length" || reason == "max_tokens") truncated = true
                 dispatchParsed(streamParser.flush())
                 finished = true
             }
@@ -365,6 +375,21 @@ class ChatCompletionsClient(
                 callTurn[id] = turn
                 InputItem.FunctionCall(id, p.name!!, p.arguments.toString().ifBlank { "{}" }, p.extra)
             }
+            if (truncated) {
+                // A tool call cut in the middle must never run, and an empty cut reply is a failure, not an answer.
+                if (out.isNotEmpty() || !hasText) {
+                    throw ModelException(
+                        200, "The model hit its output limit", code = "incomplete:max_output_tokens",
+                        retryable = false, failure = ModelFailure.STOPPED_EARLY,
+                    )
+                }
+                val note = "\n\n" + tr(
+                    "(The reply was cut off at the output limit. Raise Max Tokens in the provider settings.)",
+                    "(انقطع الرد عند حد المخرجات. ارفع Max Tokens من إعدادات المزود.)",
+                )
+                text.append(note)
+                onTextDelta(note)
+            }
             return ModelTurn(
                 if (hasText) text.toString() else null, out, usage,
                 firstByteMs = ms(firstByteNs), firstOutputMs = ms(firstOutputNs),
@@ -388,6 +413,9 @@ class ChatCompletionsClient(
 
         /** baseUrl|model pairs that rejected reasoning_effort; it is not sent to them again this session. */
         private val noEffort: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** baseUrl|model pairs that rejected the configured max_tokens. */
+        private val noMaxTokens: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         /** The ids a [Endpoint] lists at `GET models`, "models/" prefix removed. Blocking. */
         fun listModels(endpoint: Endpoint, apiKey: String, http: OkHttpClient): List<String> {

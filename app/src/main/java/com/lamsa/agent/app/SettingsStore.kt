@@ -344,7 +344,10 @@ class SettingsStore internal constructor(
     }
 
     /** Inference max output tokens (256..65536, default 4096). */
-    val inferenceMaxTokens: Flow<Int> = store.data.map { (it[INFERENCE_MAX_TOKENS] ?: 4096).coerceIn(256, 65_536) }
+    /** 4096 was the old default and cut agent replies and tool calls in half, so a stored 4096 counts as unset. */
+    val inferenceMaxTokens: Flow<Int> = store.data.map { prefs ->
+        (prefs[INFERENCE_MAX_TOKENS]?.takeUnless { it == 4096 } ?: DEFAULT_MAX_TOKENS).coerceIn(256, 65_536)
+    }
 
     suspend fun setInferenceMaxTokens(value: Int) {
         store.edit { it[INFERENCE_MAX_TOKENS] = value.coerceIn(256, 65_536) }
@@ -872,6 +875,7 @@ class SettingsStore internal constructor(
         private val OLLAMA_KEEP_ALIVE = stringPreferencesKey("ollama_keep_alive")
         private val INFERENCE_TEMPERATURE = floatPreferencesKey("inference_temperature")
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
+        private const val DEFAULT_MAX_TOKENS = 16_000
         private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
         private val TELEGRAM_API_ID = intPreferencesKey("telegram_api_id")

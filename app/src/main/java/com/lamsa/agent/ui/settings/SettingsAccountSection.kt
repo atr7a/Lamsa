@@ -484,7 +484,7 @@ private fun CompatibleServerFields(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("Max Tokens", "الحد الأقصى للتوكنز (Max Tokens)"), fontSize = 11.sp, color = c.textSub)
-            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "4096", secret = false)
+            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "16000", secret = false)
         }
     }
 
