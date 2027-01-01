@@ -29,12 +29,12 @@ class WorkingCapabilitiesGroupingTest {
     }
 
     @Test
-    fun `cloud and sync group hides auto sync and holds drive`() {
+    fun `connections group hides auto sync and holds drive`() {
         val groups = WorkingCapabilitiesModel().groupedToggles(emptySet())
-        val cloud = groups.first { it.titleEn == "Cloud & sync" }
+        val connections = groups.first { it.titleEn == "Connections" }
         assertEquals(
             setOf(ExtendedCapability.GOOGLE_DRIVE_MCP),
-            cloud.toggles.map { it.capability }.toSet(),
+            connections.toggles.map { it.capability }.toSet(),
         )
     }
 
@@ -88,8 +88,8 @@ class WorkingCapabilitiesGroupingTest {
     fun `user enabled flag flows through grouping`() {
         val model = WorkingCapabilitiesModel()
         val groups = model.groupedToggles(setOf(ExtendedCapability.GOOGLE_DRIVE_MCP))
-        val cloud = groups.first { it.titleEn == "Cloud & sync" }
-        val drive = cloud.toggles.first { it.capability == ExtendedCapability.GOOGLE_DRIVE_MCP }
+        val connections = groups.first { it.titleEn == "Connections" }
+        val drive = connections.toggles.first { it.capability == ExtendedCapability.GOOGLE_DRIVE_MCP }
         assertTrue(drive.userEnabled)
     }
 }

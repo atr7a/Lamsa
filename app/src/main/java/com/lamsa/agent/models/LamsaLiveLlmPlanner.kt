@@ -5,16 +5,22 @@ import com.lamsa.agent.app.ModelProviders
 import com.lamsa.agent.app.SettingsStore
 import com.lamsa.agent.app.StitchPersistedSettings
 import com.lamsa.agent.core.ModelTurnDecision
+import com.lamsa.agent.core.PLAN_MODE_HINT
+import com.lamsa.agent.core.PLAN_READ_ONLY_TOOL_NAMES
 import com.lamsa.agent.core.SovereignModelPlanner
 import com.lamsa.agent.core.SovereignToolCall
 import com.lamsa.agent.core.SovereignToolOutput
 import com.lamsa.agent.core.ToolRiskLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import java.io.IOException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 data class LlmEndpointConfig(
@@ -119,10 +125,11 @@ class LamsaLiveLlmPlanner(
         }
 
         val messages = buildMessagesJson(goal, history, systemHints)
-        val tools = buildToolsSchemaJson()
+        val tools = buildToolsSchemaJson(readOnly = systemHints.contains(PLAN_MODE_HINT))
         val endpointUrl = buildCompletionsUrl(config.baseUrl)
 
-        var activeModel = fallback.selectActiveModel(config.modelId)
+        val canFallback = supportsModelFallback(config.baseUrl)
+        var activeModel = if (canFallback) fallback.selectActiveModel(config.modelId) else config.modelId
         var lastError = ""
 
         repeat(2) { attempt ->
@@ -150,18 +157,30 @@ class LamsaLiveLlmPlanner(
                         return parseChatCompletionResponse(bodyStr)
                     }
                     lastError = "HTTP ${resp.code}: ${extractErrorMessage(bodyStr)}"
-                    if ((resp.code == 429 || resp.code in 500..599) && attempt == 0) {
+                    if (canFallback && (resp.code == 429 || resp.code in 500..599) && attempt == 0) {
                         fallback.recordFailure(activeModel, resp.code)
-                        activeModel = fallback.selectActiveModel(config.modelId)
+                        val nextModel = fallback.selectActiveModel(config.modelId)
+                        if (nextModel == activeModel) {
+                            return ModelTurnDecision.FinalAnswer(
+                                message = "فشل الاتصال بالنموذج (${config.providerName} / $activeModel): $lastError",
+                            )
+                        }
+                        activeModel = nextModel
                     } else {
                         return ModelTurnDecision.FinalAnswer(
                             message = "فشل الاتصال بالنموذج (${config.providerName} / $activeModel): $lastError",
                         )
                     }
                 }
-            } catch (t: Throwable) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
                 return ModelTurnDecision.FinalAnswer(
-                    message = "خطأ شبكة أثناء الاتصال بـ ${config.providerName}: ${t.message}",
+                    message = "خطأ شبكة أثناء الاتصال بـ ${config.providerName}: ${e.message}",
+                )
+            } catch (e: JSONException) {
+                return ModelTurnDecision.FinalAnswer(
+                    message = "استجابة غير صالحة من ${config.providerName}: ${e.message}",
                 )
             }
         }
@@ -175,6 +194,9 @@ class LamsaLiveLlmPlanner(
         val clean = baseUrl.trim().trimEnd('/')
         return if (clean.endsWith("/chat/completions")) clean else "$clean/chat/completions"
     }
+
+    private fun supportsModelFallback(baseUrl: String): Boolean =
+        baseUrl.toHttpUrlOrNull()?.host?.equals("openrouter.ai", ignoreCase = true) == true
 
     private fun buildMessagesJson(
         goal: String,
@@ -245,7 +267,7 @@ class LamsaLiveLlmPlanner(
             val rawArgs = fn.optString("arguments", "{}")
             val argsMap = parseArgsMap(rawArgs)
             val risk = when (toolName) {
-                "edit_file", "run_command", "zip_extract", "phone_control" -> ToolRiskLevel.MUTATING_REVERSIBLE
+                "edit_file", "run_command", "zip_extract", "phone_control", "write_folder_summary" -> ToolRiskLevel.MUTATING_REVERSIBLE
                 else -> ToolRiskLevel.READ_ONLY
             }
             return ModelTurnDecision.InvokeTool(
@@ -256,7 +278,7 @@ class LamsaLiveLlmPlanner(
 
         val content = message.optString("content", "").trim()
         return ModelTurnDecision.FinalAnswer(
-            message = content.ifBlank { "(رد فارغ من النموذج)" },
+            message = content.ifBlank { "Error: the model returned no answer. Retry or choose another model." },
             thought = thought,
         )
     }
@@ -290,7 +312,7 @@ class LamsaLiveLlmPlanner(
                 "`inspect_archive`, `summarize_device_context`, `deep_research`) to inspect real data before answering. " +
                 "Never guess UI tap coordinates blindly — use `analyze_game` / UI bounds first and verify after tapping."
 
-        fun buildToolsSchemaJson(): JSONArray {
+        fun buildToolsSchemaJson(readOnly: Boolean = false): JSONArray {
             fun tool(name: String, desc: String, props: Map<String, String>, required: List<String> = emptyList()): JSONObject {
                 val propsJson = JSONObject()
                 props.forEach { (k, d) ->
@@ -313,7 +335,7 @@ class LamsaLiveLlmPlanner(
                     )
             }
 
-            return JSONArray()
+            val allTools = JSONArray()
                 .put(tool("read_file", "Read a UTF-8 file from the active workspace.", mapOf("path" to "Relative file path"), listOf("path")))
                 .put(tool("edit_file", "Patch a file by replacing an exact snippet (creates ShadowCheckpoint for Rewind).", mapOf("path" to "Relative file path", "old_text" to "Exact text to replace", "new_text" to "Replacement text"), listOf("path", "old_text", "new_text")))
                 .put(tool("search_workspace", "Search workspace files with a regex pattern.", mapOf("regex" to "Regex pattern"), listOf("regex")))
@@ -324,10 +346,20 @@ class LamsaLiveLlmPlanner(
                 .put(tool("phone_control", "Trigger official Android intents (open_app, open_settings, compose_sms).", mapOf("action" to "Action name", "target" to "Package or recipient", "payload" to "Optional message body"), listOf("action", "target")))
                 .put(tool("analyze_game", "Inspect exact Accessibility/OCR UI bounds and return grounded tap centers.", mapOf("target" to "Optional button/text label to locate")))
                 .put(tool("list_workspace_files", "List all tracked files in the active workspace.", emptyMap()))
-                .put(tool("summarize_folder", "Read-only inspect a workspace folder and list its largest files. Set write=true only after Plan is approved to create folder-summary-*.md.", mapOf("path" to "Folder path", "limit" to "Maximum number of largest files", "write" to "true to create a summary file after execution")))
+                .put(tool("summarize_folder", "Read-only inspect a workspace folder and list its largest files.", mapOf("path" to "Folder path", "limit" to "Maximum number of largest files")))
+                .put(tool("write_folder_summary", "Create a Markdown summary file for a folder and return its path. This changes the workspace.", mapOf("path" to "Folder path", "limit" to "Maximum number of largest files")))
                 .put(tool("find_media_files", "Find photos and media files in the workspace.", mapOf("query" to "Optional filename filter")))
                 .put(tool("inspect_archive", "Inspect entries and DEX/Manifest metadata inside an APK or JAR.", mapOf("path" to "Relative archive path"), listOf("path")))
                 .put(tool("summarize_device_context", "Summarize current workspace status, indexed files, and symbols.", emptyMap()))
+
+            if (!readOnly) return allTools
+            return JSONArray().apply {
+                for (index in 0 until allTools.length()) {
+                    val candidate = allTools.getJSONObject(index)
+                    val name = candidate.getJSONObject("function").getString("name")
+                    if (name in PLAN_READ_ONLY_TOOL_NAMES) put(candidate)
+                }
+            }
         }
     }
 }

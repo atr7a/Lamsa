@@ -5,7 +5,12 @@ import com.lamsa.agent.app.LiveToolBadgeEvent
 import com.lamsa.agent.app.SovereignSessionCoordinator
 import com.lamsa.agent.app.TraceBeat
 import com.lamsa.agent.app.ToolBadgeStatus
+import com.lamsa.agent.core.ModelTurnDecision
+import com.lamsa.agent.core.PLAN_READ_ONLY_TOOL_NAMES
+import com.lamsa.agent.models.LamsaLiveLlmPlanner
+import com.lamsa.agent.models.LlmEndpointConfig
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
@@ -146,6 +151,91 @@ class ThinkingAndMultiApiTest {
     }
 
     @Test
+    fun wrongProviderKeyReturnsAnErrorAndNoModelList() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(401)
+                    .setBody("""{"error":{"message":"Invalid API key"}}"""),
+            )
+
+            val result = UnifiedMultiApiEngine().fetchModels(
+                baseUrl = server.url("/v1").toString(),
+                apiKey = "wrong-key",
+            )
+
+            assertFalse(result.isSuccess)
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("HTTP 401"))
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("Invalid API key"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun openRouter429AndServerFailuresRotateToAnotherModel() = runBlocking {
+        for (status in listOf(429, 503)) {
+            val server = MockWebServer()
+            server.start()
+            try {
+                server.enqueue(
+                    MockResponse()
+                        .setResponseCode(status)
+                        .setBody("""{"error":{"message":"temporarily unavailable"}}"""),
+                )
+                server.enqueue(
+                    MockResponse()
+                        .setBody("""{"choices":[{"message":{"role":"assistant","content":"Fallback answer"}}]}"""),
+                )
+                val http = OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        val request = chain.request()
+                        chain.proceed(
+                            request.newBuilder()
+                                .url(server.url("/v1/chat/completions"))
+                                .build(),
+                        )
+                    }
+                    .build()
+                val planner = LamsaLiveLlmPlanner(
+                    config = LlmEndpointConfig(
+                        baseUrl = "https://openrouter.ai/api/v1/",
+                        apiKey = "test",
+                        modelId = "primary-model",
+                        providerName = "OpenRouter",
+                    ),
+                    http = http,
+                )
+
+                val decision = planner.nextTurn("hello", emptyList(), emptyList(), 1)
+
+                assertTrue(decision is ModelTurnDecision.FinalAnswer)
+                assertEquals("Fallback answer", (decision as ModelTurnDecision.FinalAnswer).message)
+                val primaryRequest = server.takeRequest()
+                val fallbackRequest = server.takeRequest()
+                assertTrue(primaryRequest.body.readUtf8().contains("\"model\":\"primary-model\""))
+                assertFalse(fallbackRequest.body.readUtf8().contains("\"model\":\"primary-model\""))
+            } finally {
+                server.shutdown()
+            }
+        }
+    }
+
+    @Test
+    fun planModeOmitsEveryMutatingToolButKeepsFolderInspection() {
+        val tools = LamsaLiveLlmPlanner.buildToolsSchemaJson(readOnly = true)
+        val names = (0 until tools.length()).map { index ->
+            tools.getJSONObject(index).getJSONObject("function").getString("name")
+        }
+
+        assertTrue("summarize_folder" in names)
+        assertTrue("web_search" in names)
+        assertTrue(names.all { it in PLAN_READ_ONLY_TOOL_NAMES })
+    }
+
+    @Test
     fun responsesGatewayUsesStreamedTextWhenCompletedPayloadOmitsOutput() = runBlocking {
         val server = MockWebServer()
         server.start()
@@ -211,6 +301,40 @@ class ThinkingAndMultiApiTest {
             }
             assertEquals("Structured answer", turn.text)
             assertEquals("Structured answer", deltas.toString())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun finishReasonLengthAddsAVisibleTruncationWarningToThePartialAnswer() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val body = listOf(
+                """data: {"choices":[{"delta":{"content":"Partial answer"},"finish_reason":null}]}""",
+                "",
+                """data: {"choices":[{"delta":{},"finish_reason":"length"}]}""",
+                "",
+                "data: [DONE]",
+                "",
+            ).joinToString("\n")
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(body))
+            val client = ChatCompletionsClient(
+                endpoint = ChatCompletionsClient.Endpoint(server.url("/v1/").toString(), "bad key"),
+                apiKey = "test",
+                options = ModelOptions(model = "test-model", fast = false, effort = "low"),
+                http = okhttp3.OkHttpClient(),
+            )
+            val deltas = StringBuilder()
+
+            val turn = client.next("system", listOf(InputItem.UserText("hello")), emptyList()) {
+                deltas.append(it)
+            }
+
+            assertTrue(turn.text.orEmpty().contains("Partial answer"))
+            assertTrue(turn.text.orEmpty().contains("Error: this reply is incomplete"))
+            assertTrue(deltas.toString().contains("Error: this reply is incomplete"))
         } finally {
             server.shutdown()
         }

@@ -8,13 +8,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * hosts; anything else needs https.
  */
 object CompatibleEndpoints {
+    const val FREELLMAPI_CATALOG_URL = "https://freellmapi.co/models.html"
+
     /** A known server: [baseUrl] ends with a slash; [needsKey] false for zero-key public or local servers. */
     data class Preset(val name: String, val baseUrl: String, val needsKey: Boolean = true)
 
     val PRESETS = listOf(
-        // 10 live-verified permanent free-tier OpenAI-compatible APIs (Pollinations works with zero API key)
+        // OpenAI-compatible API endpoints; availability and key requirements can change by provider.
         Preset("Pollinations (Free)", "https://text.pollinations.ai/openai/", needsKey = false),
-        Preset("FreeLLMAPI", "https://freellmapi.co/v1/", needsKey = false),
+        Preset("FreeLLMAPI (LAN router)", "http://192.168.1.10:3001/v1/", needsKey = true),
         Preset("OpenRouter", "https://openrouter.ai/api/v1/"),
         Preset("Groq", "https://api.groq.com/openai/v1/"),
         Preset("NVIDIA NIM", "https://integrate.api.nvidia.com/v1/"),

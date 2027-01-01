@@ -24,6 +24,12 @@ data class FileDiffArtifact(
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
+data class FolderSummaryArtifact(
+    val id: String,
+    val relativePath: String,
+    val contents: String,
+)
+
 enum class LamsaSlashSkill(
     val command: String,
     val titleEn: String,
@@ -69,7 +75,9 @@ class SovereignToolKitExecutor(
 
     private val codingTools = CodingTools(workspaceRoot)
     private val _artifacts = mutableListOf<FileDiffArtifact>()
+    private val _folderSummaryArtifacts = mutableListOf<FolderSummaryArtifact>()
     val diffArtifacts: List<FileDiffArtifact> get() = _artifacts.toList()
+    val folderSummaryArtifacts: List<FolderSummaryArtifact> get() = _folderSummaryArtifacts.toList()
     @Volatile private var activeCommandProcess: Process? = null
 
     private val allowedCommandPrefixes = setOf(
@@ -119,7 +127,13 @@ class SovereignToolKitExecutor(
 
                 "web_search" -> {
                     val query = call.arguments["query"].orEmpty()
-                    SovereignToolOutput(call.toolName, success = true, output = performWebSearch(query))
+                    val output = performWebSearch(query)
+                    SovereignToolOutput(
+                        call.toolName,
+                        success = !output.startsWith("Web search HTTP") && output.isNotBlank(),
+                        output = output,
+                        browseEvents = listOfNotNull(query.takeIf { it.isNotBlank() }),
+                    )
                 }
 
                 "deep_research" -> {
@@ -132,10 +146,12 @@ class SovereignToolKitExecutor(
                     val browsed = queries.mapIndexed { index, q ->
                         "BROWSE ${index + 1}: $q\n" + performWebSearch(q)
                     }
+                    val searchFailed = browsed.any { it.substringAfter('\n').startsWith("Web search HTTP") }
                     SovereignToolOutput(
                         call.toolName,
-                        success = browsed.size >= 3 && browsed.none { it.contains("Web search HTTP") },
+                        success = browsed.size >= 2 && !searchFailed,
                         output = browsed.joinToString("\n\n"),
+                        browseEvents = queries,
                     )
                 }
 
@@ -185,11 +201,10 @@ class SovereignToolKitExecutor(
 
                 "summarize_folder" -> {
                     val relativePath = call.arguments["path"].orEmpty().ifBlank { "." }
-                    val writeSummary = call.arguments["write"].equals("true", ignoreCase = true)
                     val limit = (call.arguments["limit"]?.toIntOrNull() ?: 20).coerceIn(1, 100)
                     val root = workspaceRoot.canonicalFile
                     val target = File(root, relativePath).canonicalFile
-                    if (!target.path.startsWith(root.path + File.separator) && target != root) {
+                    if (!isWithin(root, target)) {
                         SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder is outside the active workspace.")
                     } else if (!target.isDirectory) {
                         SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder not found: $relativePath")
@@ -197,29 +212,47 @@ class SovereignToolKitExecutor(
                         val files = target.walkTopDown()
                             .onEnter { dir -> !dir.name.startsWith('.') }
                             .filter { it.isFile }
-                            .filter { it.canonicalPath.startsWith(root.path) }
+                            .filter { isWithin(root, it.canonicalFile) }
                             .sortedByDescending { it.length() }
                             .take(limit)
                             .toList()
-                        val summary = buildString {
-                            appendLine("# Folder summary")
-                            appendLine("Folder: ${target.relativeTo(root).path.takeIf { it != "." } ?: "."}")
-                            appendLine("Files: ${files.size}")
-                            appendLine()
-                            appendLine("Largest files:")
-                            for ((index, file) in files.withIndex()) {
-                                val relative = file.relativeTo(root).path.replace('\\', '/')
-                                appendLine("${index + 1}. $relative (${file.length()} bytes)")
-                            }
-                        }
-                        val output = if (writeSummary) {
-                            val summaryFile = File(target, "folder-summary-${System.currentTimeMillis()}.md")
-                            summaryFile.writeText(summary, Charsets.UTF_8)
-                            "OK: $summary\nSUMMARY_FILE: ${summaryFile.relativeTo(root).path.replace('\\', '/')}"
-                        } else {
-                            "OK:\n$summary"
-                        }
-                        SovereignToolOutput(call.toolName, success = true, output = output)
+                        SovereignToolOutput(call.toolName, success = true, output = "OK:\n${renderFolderSummary(root, target, files)}")
+                    }
+                }
+
+                "write_folder_summary" -> {
+                    val relativePath = call.arguments["path"].orEmpty().ifBlank { "." }
+                    val limit = (call.arguments["limit"]?.toIntOrNull() ?: 20).coerceIn(1, 100)
+                    val root = workspaceRoot.canonicalFile
+                    val target = File(root, relativePath).canonicalFile
+                    if (!isWithin(root, target)) {
+                        SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder is outside the active workspace.")
+                    } else if (!target.isDirectory) {
+                        SovereignToolOutput(call.toolName, success = false, output = "ERROR: folder not found: $relativePath")
+                    } else {
+                        val files = target.walkTopDown()
+                            .onEnter { dir -> !dir.name.startsWith('.') }
+                            .filter { it.isFile && isWithin(root, it.canonicalFile) }
+                            .sortedByDescending { it.length() }
+                            .take(limit)
+                            .toList()
+                        val summary = renderFolderSummary(root, target, files)
+                        val name = "folder-summary-${java.util.UUID.randomUUID()}.md"
+                        val summaryFile = File(target, name)
+                        summaryFile.writeText(summary, Charsets.UTF_8)
+                        val summaryPath = summaryFile.relativeTo(root).path.replace('\\', '/')
+                        _folderSummaryArtifacts.add(
+                            FolderSummaryArtifact(
+                                id = "summary-${_folderSummaryArtifacts.size + 1}",
+                                relativePath = summaryPath,
+                                contents = summary,
+                            ),
+                        )
+                        SovereignToolOutput(
+                            call.toolName,
+                            success = true,
+                            output = "OK: wrote folder summary to $summaryPath\nSUMMARY_FILE: $summaryPath",
+                        )
                     }
                 }
 
@@ -234,6 +267,7 @@ class SovereignToolKitExecutor(
                     } else {
                         found.joinToString("\n") { "${it.relativeTo(root).path} (${it.length()} B)" }
                     }
+
                     SovereignToolOutput(call.toolName, success = true, output = out)
                 }
 
@@ -406,6 +440,21 @@ class SovereignToolKitExecutor(
             }
         } catch (t: Throwable) {
             SovereignToolOutput(call.toolName, success = false, output = "Tool error (${call.toolName}): ${t.message}")
+        }
+    }
+
+    private fun isWithin(root: File, candidate: File): Boolean =
+        candidate.path == root.path || candidate.path.startsWith(root.path + File.separator)
+
+    private fun renderFolderSummary(root: File, target: File, files: List<File>): String = buildString {
+        appendLine("# Folder summary")
+        appendLine("Folder: ${target.relativeTo(root).path.takeIf { it != "." } ?: "."}")
+        appendLine("Files: ${files.size}")
+        appendLine()
+        appendLine("Largest files:")
+        for ((index, file) in files.withIndex()) {
+            val relative = file.relativeTo(root).path.replace('\\', '/')
+            appendLine("${index + 1}. $relative (${file.length()} bytes)")
         }
     }
 

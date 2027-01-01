@@ -46,6 +46,24 @@ class PlanModeGateTest {
     }
 
     @Test
+    fun planModeBlocksFolderSummaryFileCreation() = runBlocking {
+        val module = PlanCountingModule("write_folder_summary")
+        val executor = ToolExecutor(
+            FakeDeviceController(listOf(com.lamsa.agent.screen.ScreenSnapshot("com.lamsa.mobile", 1080, 2400, emptyList()))),
+            FakeUserGate(),
+            extraModules = listOf(module),
+            agentMode = { AgentMode.PLAN },
+        )
+
+        val result = executor.execute(call("write_folder_summary"), current = null)
+
+        assertTrue(result.output.startsWith("BLOCKED:"))
+        assertEquals(0, module.runs)
+        assertTrue("summarize_folder" in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("write_folder_summary" !in ToolExecutor.PLAN_READ_ONLY)
+    }
+
+    @Test
     fun planModeAllowsWhitelistedReadOnlyTools() = runBlocking {
         val module = PlanCountingModule("search_code")
         val executor = ToolExecutor(

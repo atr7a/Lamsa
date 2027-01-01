@@ -392,8 +392,8 @@ class ChatCompletionsClient(
                     )
                 }
                 val note = "\n\n" + tr(
-                    "(The reply was cut off at the output limit. Raise Max Tokens in the provider settings.)",
-                    "(انقطع الرد عند حد المخرجات. ارفع Max Tokens من إعدادات المزود.)",
+                    "Error: this reply is incomplete because the model reached the output-token limit. Raise Max Tokens in provider settings.",
+                    "خطأ: هذا الرد غير مكتمل لأن النموذج بلغ حد رموز المخرجات. ارفع Max Tokens من إعدادات المزوّد.",
                 )
                 text.append(note)
                 onTextDelta(note)

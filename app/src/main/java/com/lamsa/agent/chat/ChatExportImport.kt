@@ -29,8 +29,15 @@ object ChatExportImport {
 
     fun parse(fileName: String, input: InputStream): ParsedExport {
         val name = fileName.substringAfterLast('/').ifBlank { "chat-export" }
-        if (name.endsWith(".zip", true)) return parseZip(input)
-        val bytes = readLimited(input, MAX_FILE)
+        val buffered = input.buffered()
+        buffered.mark(4)
+        val signature = ByteArray(4)
+        val signatureLength = buffered.read(signature)
+        buffered.reset()
+        val isZip = name.endsWith(".zip", true) ||
+            (signatureLength == 4 && signature.contentEquals(byteArrayOf(0x50, 0x4b, 0x03, 0x04)))
+        if (isZip) return parseZip(buffered)
+        val bytes = readLimited(buffered, MAX_FILE)
         return parseOne(name, String(bytes, StandardCharsets.UTF_8))
             ?: throw IllegalArgumentException("No supported chat export was found in '$name'.")
     }

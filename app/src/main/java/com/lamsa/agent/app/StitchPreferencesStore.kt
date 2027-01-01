@@ -6,7 +6,7 @@ import com.lamsa.agent.core.SovereignExecutionMode
 
 /**
  * Persistent settings store for Lamsa Stitch UI backed by SharedPreferences.
- * Persists Flow/Ask mode, Dark/Light theme, selected SAF workspace, and custom API settings
+ * Persists Flow/Plan/Ask mode, Dark/Light theme, selected SAF workspace, and custom API settings
  * reliably across app restarts.
  */
 data class StitchPersistedSettings(

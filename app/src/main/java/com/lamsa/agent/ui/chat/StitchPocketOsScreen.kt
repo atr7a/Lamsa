@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -74,6 +75,7 @@ import com.lamsa.agent.memory.PersistentChatMemoryStore
 import com.lamsa.agent.models.LamsaLiveLlmPlanner
 import com.lamsa.agent.models.LlmEndpointConfig
 import com.lamsa.agent.tools.FileDiffArtifact
+import com.lamsa.agent.tools.FolderSummaryArtifact
 import com.lamsa.agent.tools.LamsaSlashSkill
 import com.lamsa.agent.tools.SovereignToolKitExecutor
 import com.lamsa.agent.ui.theme.LamsaGeometricMark
@@ -93,6 +95,7 @@ private data class StitchChatItem(
     val text: String,
     val traceSummary: String = "",
     val diffArtifact: FileDiffArtifact? = null,
+    val folderSummaryArtifact: FolderSummaryArtifact? = null,
     val rewound: Boolean = false,
     val traceEvents: List<LoopTraceEvent> = emptyList(),
     val executionStopReason: LoopStopReason? = null,
@@ -136,6 +139,7 @@ fun StitchPocketOsScreen(
     var stopReason by remember { mutableStateOf<LoopStopReason?>(null) }
     val liveTraceEvents = remember { mutableStateListOf<LoopTraceEvent>() }
     var activeDiffDialog by remember { mutableStateOf<FileDiffArtifact?>(null) }
+    var activeSummaryDialog by remember { mutableStateOf<FolderSummaryArtifact?>(null) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
     // Persistent Settings Dialog Fields
@@ -187,7 +191,15 @@ fun StitchPocketOsScreen(
 
     fun submitPrompt(raw: String) {
         val text = raw.trim()
-        if (text.isEmpty() || isRunning) return
+        if (text.isEmpty()) return
+        if (isRunning) {
+            Toast.makeText(
+                context,
+                if (isArabic) "المهمة ما زالت تعمل. أوقفها أو انتظر قبل إرسال طلب جديد." else "A task is still running. Stop it or wait before sending another request.",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         messages.add(StitchChatItem("u-${System.currentTimeMillis()}", fromUser = true, text = text))
         inputText = ""
         isRunning = true
@@ -210,6 +222,7 @@ fun StitchPocketOsScreen(
                     }
 
                     val priorArtifactsCount = toolExecutor.diffArtifacts.size
+                    val priorSummaryCount = toolExecutor.folderSummaryArtifacts.size
                     val memorySummary = memoryStore.buildCompactedMemorySummary(recentKeepCount = 6)
                     val planner = LamsaLiveLlmPlanner(
                         config = config,
@@ -243,8 +256,11 @@ fun StitchPocketOsScreen(
                     } else {
                         null
                     }
+                    val newSummaryArtifact = toolExecutor.folderSummaryArtifacts
+                        .drop(priorSummaryCount)
+                        .lastOrNull()
                     val toolSteps = result.trace
-                        .filter { it.phase == "tool" || it.phase == "doom_loop" }
+                        .filter { it.phase == "tool" || it.phase == "doom_loop" || it.phase == "browse" }
                         .joinToString("\n") {
                             "• ${humanLoopDetail(it.phase, it.detail, isArabic)}"
                         }
@@ -267,6 +283,7 @@ fun StitchPocketOsScreen(
                         text = result.finalMessage,
                         traceSummary = toolSteps,
                         diffArtifact = newArtifact,
+                        folderSummaryArtifact = newSummaryArtifact,
                         traceEvents = result.trace,
                         executionStopReason = result.stopReason,
                     )
@@ -328,7 +345,11 @@ fun StitchPocketOsScreen(
 
                     StitchNavigationDrawerContent(
                         activeWorkspaceName = activeProjectName,
-                        autonomyModeLabel = if (indexedSummary.isNotBlank()) "${executionMode.name} · $indexedSummary" else "${executionMode.name} Mode",
+                        autonomyModeLabel = if (indexedSummary.isNotBlank()) {
+                            "${executionModeLabel(executionMode, isArabic)} · $indexedSummary"
+                        } else {
+                            "${executionModeLabel(executionMode, isArabic)} mode"
+                        },
                         selectedDestination = selectedDrawerDest,
                         onSelectDestination = { dest ->
                             selectedDrawerDest = dest
@@ -391,7 +412,7 @@ fun StitchPocketOsScreen(
                     border = BorderStroke(1.dp, colors.outline),
                     modifier = Modifier.clickable {
                         val next = if (executionMode == SovereignExecutionMode.FLOW) {
-                            SovereignExecutionMode.ASK
+                            SovereignExecutionMode.PLAN
                         } else {
                             SovereignExecutionMode.FLOW
                         }
@@ -400,7 +421,12 @@ fun StitchPocketOsScreen(
                     },
                 ) {
                     Text(
-                        text = if (executionMode == SovereignExecutionMode.FLOW) "● Flow" else "○ Ask",
+                        text = when (executionMode) {
+                            SovereignExecutionMode.FLOW -> if (isArabic) "● تنفيذ" else "● Build"
+                            SovereignExecutionMode.PLAN -> if (isArabic) "○ تخطيط" else "○ Plan"
+                            SovereignExecutionMode.ASK -> if (isArabic) "○ اسأل" else "○ Ask"
+                            SovereignExecutionMode.SANDBOX -> if (isArabic) "● عزل" else "● Sandbox"
+                        },
                         color = colors.primary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -483,6 +509,7 @@ fun StitchPocketOsScreen(
                                             fontSize = 11.sp,
                                         )
                                     }
+
                                     TextButton(
                                         onClick = {
                                             if (toolExecutor.rewindArtifact(artifact.checkpointId)) {
@@ -493,6 +520,31 @@ fun StitchPocketOsScreen(
                                     ) {
                                         Text(if (isArabic) "تراجع (Rewind)" else "Rewind", color = colors.primary)
                                     }
+                                }
+                            }
+                        }
+                        item.folderSummaryArtifact?.let { summary ->
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.surfaceVariant,
+                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSummaryDialog = summary },
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text(
+                                        text = if (isArabic) "ملخص المجلد · ${summary.relativePath}" else "Folder summary · ${summary.relativePath}",
+                                        color = colors.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                    Text(
+                                        text = if (isArabic) "اضغط لفتح الملف داخل لمسة" else "Tap to open in Lamsa",
+                                        color = colors.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                    )
                                 }
                             }
                         }
@@ -667,6 +719,30 @@ fun StitchPocketOsScreen(
             },
         )
     }
+    val summaryDialog = activeSummaryDialog
+    if (summaryDialog != null) {
+        AlertDialog(
+            onDismissRequest = { activeSummaryDialog = null },
+            title = { Text(summaryDialog.relativePath, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    text = summaryDialog.contents,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { activeSummaryDialog = null }) {
+                    Text(if (isArabic) "إغلاق" else "Close")
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -700,6 +776,7 @@ private fun StitchLiveExecutionCard(
         when (stopReason) {
             LoopStopReason.DOOM_LOOP_HALTED,
             LoopStopReason.MAX_STEPS_REACHED,
+            LoopStopReason.FAILED,
             LoopStopReason.USER_DENIED -> expanded = true
             LoopStopReason.CANCELLED,
             LoopStopReason.COMPLETED -> expanded = false
@@ -707,9 +784,6 @@ private fun StitchLiveExecutionCard(
         }
     }
 
-    val activeCount = events.count { event ->
-        event.phase == "tool_running" && events.none { it.step == event.step && it.phase == "tool" }
-    }
     val statusColor = when {
         isRunning -> accent
         stopReason == LoopStopReason.COMPLETED -> success
@@ -722,101 +796,40 @@ private fun StitchLiveExecutionCard(
         stopReason == LoopStopReason.CANCELLED -> if (arabic) "تم الإيقاف" else "Stopped"
         stopReason == LoopStopReason.COMPLETED -> if (arabic) "اكتملت المهمة" else "Task completed"
         stopReason == LoopStopReason.USER_DENIED -> if (arabic) "بانتظار الموافقة" else "Awaiting approval"
-        stopReason == LoopStopReason.DOOM_LOOP_HALTED || stopReason == LoopStopReason.MAX_STEPS_REACHED ->
+        stopReason == LoopStopReason.FAILED || stopReason == LoopStopReason.DOOM_LOOP_HALTED || stopReason == LoopStopReason.MAX_STEPS_REACHED ->
             if (arabic) "تعذر إكمال المهمة" else "Execution failed"
         else -> if (arabic) "حالة التنفيذ" else "Execution status"
     }
     val elapsed = ((now - startedAt).coerceAtLeast(0L) / 1000.0)
-    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
-        Modifier.fillMaxWidth()
-            .clip(cardShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        colors.surface,
-                        colors.surface.copy(alpha = 0.97f),
-                        accent.copy(alpha = 0.085f),
-                    )
-                )
-            )
-            .border(1.dp, accent.copy(alpha = 0.38f), cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
-                    .background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("✦", color = accent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            }
+            Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    if (arabic) "التفكير المباشر" else "Live thinking",
+                    statusText,
                     color = colors.onSurface,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (arabic) "متابعة نشاط الوكيل والأدوات" else "Agent and tool activity",
+                    if (arabic) {
+                        "${events.size} أحداث · ${String.format(java.util.Locale.US, "%.1f", elapsed)}ث"
+                    } else {
+                        "${events.size} events · ${String.format(java.util.Locale.US, "%.1f", elapsed)}s"
+                    },
                     color = colors.onSurfaceVariant,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                 )
-            }
-            Box(
-                Modifier.clip(CircleShape).background(statusColor.copy(alpha = 0.14f))
-                    .border(1.dp, statusColor.copy(alpha = 0.38f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            ) {
-                Text(statusText, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(if (expanded) "⌃" else "⌄", color = colors.onSurfaceVariant, fontSize = 16.sp)
-        }
-
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(colors.surfaceVariant.copy(alpha = 0.62f))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (arabic) "الوقت المنقضي" else "ELAPSED", color = colors.onSurfaceVariant, fontSize = 9.sp)
-                Text(
-                    String.format(java.util.Locale.US, "%02d:%02d", elapsed.toInt() / 60, elapsed.toInt() % 60),
-                    color = colors.onSurface,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (arabic) "المهام النشطة" else "ACTIVE TASKS", color = colors.onSurfaceVariant, fontSize = 9.sp)
-                Text(
-                    activeCount.toString(),
-                    color = if (activeCount > 0) accent else colors.onSurface,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (arabic) "الأحداث" else "EVENTS", color = colors.onSurfaceVariant, fontSize = 9.sp)
-                Text(
-                    events.size.toString(),
-                    color = colors.onSurface,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                )
-            }
         }
 
         if (isRunning) {
@@ -921,12 +934,17 @@ private fun StitchLiveExecutionCard(
 }
 
 private fun humanLoopDetail(phase: String, detail: String, arabic: Boolean): String {
+    if (phase == "browse") {
+        return if (arabic) "تصفح الويب · $detail" else "Browse web · $detail"
+    }
     if (phase == "tool_running" || phase == "tool") {
         val name = detail.substringBefore(':').trim().substringAfterLast("__")
         val readable = when (name) {
+            "summarize_folder" -> if (arabic) "فحص المجلد" else "Inspect folder"
             "run_command" -> if (arabic) "تشغيل أمر طرفية" else "Run terminal command"
             "read_file" -> if (arabic) "قراءة ملف" else "Read file"
             "edit_file" -> if (arabic) "تعديل ملف" else "Edit file"
+            "write_folder_summary" -> if (arabic) "حفظ ملخص المجلد" else "Write folder summary"
             "search_workspace" -> if (arabic) "البحث في المشروع" else "Search project"
             "web_search" -> if (arabic) "البحث على الويب" else "Search the web"
             "list_workspace_files" -> if (arabic) "عرض ملفات المشروع" else "List project files"
@@ -938,12 +956,20 @@ private fun humanLoopDetail(phase: String, detail: String, arabic: Boolean): Str
     return detail
 }
 
+private fun executionModeLabel(mode: SovereignExecutionMode, arabic: Boolean): String = when (mode) {
+    SovereignExecutionMode.FLOW -> if (arabic) "تنفيذ" else "Build"
+    SovereignExecutionMode.PLAN -> if (arabic) "تخطيط" else "Plan"
+    SovereignExecutionMode.ASK -> if (arabic) "اسأل" else "Ask"
+    SovereignExecutionMode.SANDBOX -> if (arabic) "عزل" else "Sandbox"
+}
+
 private fun humanLoopPhase(phase: String, arabic: Boolean): String = when (phase) {
     "thought" -> if (arabic) "ملخص التقدم" else "Progress summary"
     "approval" -> if (arabic) "بانتظار الموافقة" else "Approval"
     "checkpoint" -> if (arabic) "نقطة استعادة" else "Checkpoint"
     "tool_running" -> if (arabic) "تنفيذ الأداة" else "Running tool"
     "tool" -> if (arabic) "نتيجة الأداة" else "Tool result"
+    "browse" -> if (arabic) "تصفح الويب" else "Browse web"
     "blocked" -> if (arabic) "موقوف" else "Blocked"
     "doom_loop" -> if (arabic) "تعذر التكرار" else "Repeated action halted"
     "cancelled" -> if (arabic) "أُلغيت العملية" else "Operation cancelled"

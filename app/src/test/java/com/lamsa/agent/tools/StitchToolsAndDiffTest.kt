@@ -67,15 +67,22 @@ class StitchToolsAndDiffTest {
         assertTrue(summary.success)
         assertTrue(summary.output.contains("Tracked files:"))
 
-        // Folder summary is read-only unless a write is explicitly requested.
-        val folderRead = exec.execute(SovereignToolCall("summarize_folder", mapOf("path" to ".", "limit" to "5")))
+        // A read-only inspection ignores legacy write flags; writing has a separate tool.
+        val filesBeforeSummary = root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).path }.toSet()
+        val folderRead = exec.execute(
+            SovereignToolCall("summarize_folder", mapOf("path" to ".", "limit" to "5", "write" to "true")),
+        )
         assertTrue(folderRead.success)
         assertTrue(folderRead.output.contains("Largest files"))
         assertFalse(folderRead.output.contains("SUMMARY_FILE"))
-        val folderWrite = exec.execute(SovereignToolCall("summarize_folder", mapOf("path" to ".", "write" to "true")))
+        assertEquals(filesBeforeSummary, root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).path }.toSet())
+
+        val folderWrite = exec.execute(SovereignToolCall("write_folder_summary", mapOf("path" to ".", "limit" to "5")))
         assertTrue(folderWrite.success)
         assertTrue(folderWrite.output.contains("SUMMARY_FILE:"))
         assertTrue(root.walkTopDown().any { it.name.startsWith("folder-summary-") && it.extension == "md" })
+        assertTrue(exec.folderSummaryArtifacts.single().contents.contains("Largest files"))
+        assertTrue(exec.folderSummaryArtifacts.single().relativePath in folderWrite.output)
     }
 
     @Test fun slashSkillsExpandToRealLlmDirectivesAndInspectArchives() = runBlocking {

@@ -123,4 +123,78 @@ class SovereignLoopTest {
         assertEquals(LoopStopReason.DOOM_LOOP_HALTED, result.stopReason)
         assertTrue(result.trace.any { it.phase == "doom_loop" })
     }
+
+    @Test
+    fun deepResearchEmitsEachBrowseBeforeTheFinalAnswer() = runBlocking {
+        val loop = SovereignLoop(
+            planner = SovereignModelPlanner { _, _, _, step ->
+                if (step == 1) {
+                    ModelTurnDecision.InvokeTool(
+                        SovereignToolCall(
+                            toolName = "deep_research",
+                            arguments = mapOf("query" to "topic"),
+                        ),
+                    )
+                } else {
+                    ModelTurnDecision.FinalAnswer("Research complete.")
+                }
+            },
+            dispatcher = SovereignToolDispatcher {
+                SovereignToolOutput(
+                    toolName = "deep_research",
+                    success = true,
+                    output = "three search results",
+                    browseEvents = listOf("topic", "topic official documentation", "topic current sources"),
+                )
+            },
+        )
+
+        val trace = loop.run("Research topic", SovereignExecutionMode.FLOW).trace
+
+        assertEquals(3, trace.count { it.phase == "browse" })
+        assertTrue(trace.indexOfLast { it.phase == "browse" } < trace.indexOfFirst { it.phase == "complete" })
+    }
+
+    @Test
+    fun blankFinalAnswerIsFailedRatherThanMarkedComplete() = runBlocking {
+        val loop = SovereignLoop(
+            planner = SovereignModelPlanner { _, _, _, _ -> ModelTurnDecision.FinalAnswer("") },
+            dispatcher = SovereignToolDispatcher { error("No tool should run") },
+        )
+
+        val result = loop.run("answer", SovereignExecutionMode.FLOW)
+
+        assertEquals(LoopStopReason.FAILED, result.stopReason)
+        assertTrue(result.finalMessage.isNotBlank())
+        assertTrue(result.trace.any { it.phase == "failed" })
+        assertTrue(result.trace.none { it.phase == "complete" })
+    }
+
+    @Test
+    fun planModeBlocksMutatingCallsAndProvidesReadOnlyGuidance() = runBlocking {
+        var sawBlockedResult = false
+        var sawPlanHint = false
+        val loop = SovereignLoop(
+            planner = SovereignModelPlanner { _, history, hints, step ->
+                sawPlanHint = hints.contains(PLAN_MODE_HINT)
+                if (step == 1) {
+                    ModelTurnDecision.InvokeTool(
+                        SovereignToolCall("edit_file"),
+                    )
+                } else {
+                    sawBlockedResult = history.lastOrNull()?.output?.startsWith("BLOCKED:") == true
+                    ModelTurnDecision.FinalAnswer("Read-only plan.")
+                }
+            },
+            dispatcher = SovereignToolDispatcher { error("Plan mode must never dispatch a write") },
+        )
+
+        val result = loop.run("inspect project", SovereignExecutionMode.PLAN)
+
+        assertEquals(LoopStopReason.COMPLETED, result.stopReason)
+        assertTrue(sawPlanHint)
+        assertTrue(sawBlockedResult)
+        assertTrue(result.trace.any { it.phase == "blocked" })
+        assertTrue(result.trace.none { it.phase == "tool_running" })
+    }
 }

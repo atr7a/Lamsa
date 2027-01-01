@@ -534,16 +534,6 @@ object MassiveMcpCatalog {
             sourceRepository = "https://github.com/microsoft/playwright-mcp", selfHostedOnly = true, icon = "🎭",
         ),
         McpCatalogEntry(
-            id = "host_youtube_transcript",
-            name = "YouTube Transcript MCP",
-            description = "Extracts video captions/transcripts where available; it does not download or bypass DRM.",
-            endpointUrl = null, transport = McpTransportKind.REMOTE_STREAMABLE_HTTP,
-            category = McpCatalogCategory.MEDIA_CREATIVE, requiresAuth = false, autoEnabled = false,
-            keywords = listOf("youtube", "transcript", "captions", "subtitle", "ترجمة", "يوتيوب"),
-            sampleTools = listOf("get_transcript"), sourceRepository = "https://github.com/kimtaeyoon83/mcp-server-youtube-transcript",
-            selfHostedOnly = true, icon = "▶️",
-        ),
-        McpCatalogEntry(
             id = "host_brave_search",
             name = "Brave Search MCP",
             description = "Web search server. Self-hosting requires a Brave Search API key and outbound network access.",

@@ -65,7 +65,7 @@ class WorkingCapabilitiesModel(
     companion object {
         /** Each capability must appear exactly once here — see WorkingCapabilitiesGroupingTest. */
         val GROUPS: List<Pair<String, List<ExtendedCapability>>> = listOf(
-            "Cloud & sync" to listOf(
+            "Connections" to listOf(
                 ExtendedCapability.GOOGLE_DRIVE_MCP,
             ),
             "Telegram Vault" to listOf(

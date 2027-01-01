@@ -78,6 +78,22 @@ class ChatExportImportTest {
     }
 
     @Test
+    fun detectsZipContentWhenTheDocumentProviderOmitsTheFileName() {
+        val entry = """[{"id":"gpt-one","title":"ChatGPT test","current_node":"b","mapping":{"a":{"id":"a","parent":null,"message":{"author":{"role":"user"},"create_time":1700000000,"content":{"parts":["question"]}}},"b":{"id":"b","parent":"a","message":{"author":{"role":"assistant"},"create_time":1700000001,"content":{"parts":["answer"]}}}}}]"""
+        val bytes = ByteArrayOutputStream().also { output ->
+            ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry("conversations.json"))
+                zip.write(entry.toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
+
+        val parsed = ChatExportImport.parse("chat-export", ByteArrayInputStream(bytes))
+
+        assertEquals("ChatGPT test", parsed.conversations.single().title)
+    }
+
+    @Test
     fun rejectsUnknownJsonInsteadOfImportingGarbage() {
         val error = runCatching { ChatExportImport.parseText("unknown.json", """{"not":"a chat"}""") }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)

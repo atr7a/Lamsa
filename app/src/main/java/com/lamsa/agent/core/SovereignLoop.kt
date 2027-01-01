@@ -7,12 +7,28 @@ package com.lamsa.agent.core
  * - [FLOW]: Default smart autonomy — auto-executes read, search, edit, build, and test loops
  *   with pre-turn checkpoints, pausing only for [ToolRiskLevel.HIGH] actions.
  * - [SANDBOX]: Autonomous execution confined to an ephemeral/isolated sandbox.
+ * - [PLAN]: Read-only inspection and research with all mutation tools blocked.
  */
 enum class SovereignExecutionMode {
     ASK,
     FLOW,
     SANDBOX,
+    PLAN,
 }
+
+const val PLAN_MODE_HINT = "PLAN MODE: inspect and search only; never edit, create, delete, or run commands."
+val PLAN_READ_ONLY_TOOL_NAMES = setOf(
+    "read_file",
+    "search_workspace",
+    "web_search",
+    "deep_research",
+    "analyze_game",
+    "list_workspace_files",
+    "summarize_folder",
+    "find_media_files",
+    "inspect_archive",
+    "summarize_device_context",
+)
 
 enum class ToolRiskLevel {
     READ_ONLY,
@@ -31,6 +47,7 @@ data class SovereignToolOutput(
     val toolName: String,
     val success: Boolean,
     val output: String,
+    val browseEvents: List<String> = emptyList(),
     val compacted: Boolean = false,
     val stdout: String? = null,
     val stderr: String? = null,
@@ -61,6 +78,7 @@ data class LoopTraceEvent(
 
 enum class LoopStopReason {
     COMPLETED,
+    FAILED,
     MAX_STEPS_REACHED,
     DOOM_LOOP_HALTED,
     USER_DENIED,
@@ -126,6 +144,7 @@ class SovereignLoop(
         val hints = mutableListOf<String>()
         val checkpoints = mutableListOf<String>()
         val trace = mutableListOf<LoopTraceEvent>()
+        if (mode == SovereignExecutionMode.PLAN) hints.add(PLAN_MODE_HINT)
         var doomPivotCount = 0
         fun emitTrace(step: Int, phase: String, detail: String) {
             val event = LoopTraceEvent(step, phase, detail, clock())
@@ -148,6 +167,16 @@ class SovereignLoop(
 
             when (decision) {
                 is ModelTurnDecision.FinalAnswer -> {
+                    if (decision.message.isBlank()) {
+                        emitTrace(step, "failed", "The model returned no output; task not marked complete.")
+                        return SovereignLoopResult(
+                            stopReason = LoopStopReason.FAILED,
+                            finalMessage = "The model returned no output. Please retry.",
+                            stepsExecuted = step,
+                            checkpointIds = checkpoints.toList(),
+                            trace = trace.toList(),
+                        )
+                    }
                     if (decision.thought.isNotBlank()) {
                         emitTrace(step, "thought", decision.thought)
                     }
@@ -165,6 +194,20 @@ class SovereignLoop(
                     val call = decision.call
                     if (decision.thought.isNotBlank()) {
                         emitTrace(step, "thought", decision.thought)
+                    }
+
+                    if (
+                        mode == SovereignExecutionMode.PLAN &&
+                        (call.riskLevel != ToolRiskLevel.READ_ONLY || call.toolName !in PLAN_READ_ONLY_TOOL_NAMES)
+                    ) {
+                        val blocked = SovereignToolOutput(
+                            toolName = call.toolName,
+                            success = false,
+                            output = "BLOCKED: plan mode is read-only — switch to Build to run this action.",
+                        )
+                        history.add(blocked)
+                        emitTrace(step, "blocked", "${call.toolName}: plan mode is read-only")
+                        continue
                     }
 
                     val normalizedArgs = normalizeArgs(call.arguments)
@@ -223,6 +266,9 @@ class SovereignLoop(
 
                     emitTrace(step, "tool_running", "${call.toolName}")
                     val rawResult = dispatcher.execute(call)
+                    rawResult.browseEvents.forEach { query ->
+                        emitTrace(step, "browse", query)
+                    }
                     val compaction = DeepResearchOrchestrator.compactToolOutput(
                         raw = rawResult.output,
                         maxChars = maxToolOutputChars,
@@ -259,6 +305,7 @@ class SovereignLoop(
         SovereignExecutionMode.ASK -> risk != ToolRiskLevel.READ_ONLY
         SovereignExecutionMode.FLOW -> risk == ToolRiskLevel.HIGH
         SovereignExecutionMode.SANDBOX -> false
+        SovereignExecutionMode.PLAN -> false
     }
 
     private fun normalizeArgs(args: Map<String, String>): String =

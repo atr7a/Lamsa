@@ -101,13 +101,20 @@ object MemoryLabels {
             else -> {
                 val day = Instant.ofEpochMilli(m.createdAt).atZone(zone).toLocalDate()
                 if (day == today) {
-                    m.origin?.takeIf { it.isNotBlank() }?.let { tr("From ‘$it’ chat today") } ?: tr("From a chat today")
+                    m.origin?.takeIf { it.isNotBlank() }?.let { tr("From ‘$it’ chat today", "من محادثة «$it» اليوم") }
+                        ?: tr("From a chat today")
                 } else {
-                    tr("From a chat on ${day.monthValue}/${day.dayOfMonth}")
+                    tr(
+                        "From a chat on ${day.monthValue}/${day.dayOfMonth}",
+                        "من محادثة بتاريخ ${day.monthValue}/${day.dayOfMonth}",
+                    )
                 }
             }
         }
-        val extra = listOfNotNull(m.date?.takeIf { it.isNotBlank() }, m.due?.takeIf { it.isNotBlank() }?.let { tr("Due $it") })
+        val extra = listOfNotNull(
+            m.date?.takeIf { it.isNotBlank() },
+            m.due?.takeIf { it.isNotBlank() }?.let { tr("Due $it", "موعده $it") },
+        )
         return (listOf(m.kind.label) + extra + where).joinToString(" · ")
     }
 
@@ -185,7 +192,11 @@ fun MemoryScreen(
         act {
             store.delete(m.id)
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(tr("Deleted · ${m.text}"), actionLabel = tr("Undo"), duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(
+                tr("Deleted · ${m.text}", "حُذف · ${m.text}"),
+                actionLabel = tr("Undo"),
+                duration = SnackbarDuration.Short,
+            )
             if (result == SnackbarResult.ActionPerformed) store.restore(m)
         }
     }
@@ -250,7 +261,7 @@ fun MemoryScreen(
                     Text(
                         when {
                             memories.isEmpty() -> tr("Nothing remembered yet. Tell me in a chat or add something yourself.")
-                            query.isNotBlank() -> tr("No memories match ‘$query’.")
+                            query.isNotBlank() -> tr("No memories match ‘$query’.", "لا تطابق أي ذكريات «$query».")
                             else -> tr("No memories in this category yet.")
                         },
                         Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -309,11 +320,11 @@ private fun Header(count: Int, newThisWeek: Int, memoryOn: Boolean, wide: Boolea
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Memories "), fontSize = 13.sp, color = c.textSub)
                     Text("$count", style = MonoStyle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.text)
-                    Text(tr(" · $newThisWeek new this week"), fontSize = 13.sp, color = c.textSub)
+                    Text(tr(" · $newThisWeek new this week", " · جديد هذا الأسبوع"), fontSize = 13.sp, color = c.textSub)
                 }
             } else {
                 Text("$count", style = MonoStyle, fontSize = 30.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp, color = c.text)
-                Text(tr("Memories · $newThisWeek new this week"), fontSize = 13.sp, color = c.textSub)
+                Text(tr("Memories · $newThisWeek new this week", "الذكريات · $newThisWeek جديدة هذا الأسبوع"), fontSize = 13.sp, color = c.textSub)
             }
         }
         SmallButton(if (memoryOn) tr("Turn memory off") else tr("Turn memory on"), primary = false) { onMemoryOn(!memoryOn) }

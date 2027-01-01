@@ -18,7 +18,8 @@ class ProviderHubCatalogTest {
     @Test
     fun requestedProviderPresetsArePresent() {
         val urls = CompatibleEndpoints.PRESETS.associate { it.name to it.baseUrl }
-        assertEquals("https://freellmapi.co/v1/", urls["FreeLLMAPI"])
+        assertEquals("http://192.168.1.10:3001/v1/", urls["FreeLLMAPI (LAN router)"])
+        assertEquals("https://freellmapi.co/models.html", CompatibleEndpoints.FREELLMAPI_CATALOG_URL)
         assertEquals("https://crowllm.com/v1/", urls["CrowLLM"])
         assertEquals("https://api.experientiallabs.ai/v1/", urls["Experiential Labs"])
         assertNotNull(urls["Fireworks AI"])
@@ -29,6 +30,7 @@ class ProviderHubCatalogTest {
     fun modelHubIncludesFreeAggregatorAndMajorGateways() {
         val ids = ProviderCatalog.presets.associateBy { it.id }
         assertNotNull(ids["freellmapi"])
+        assertTrue(ids.getValue("freellmapi").baseUrl.startsWith("http://192.168.1.10:3001/"))
         assertNotNull(ids["openrouter"])
         assertNotNull(ids["groq"])
         assertNotNull(ids["cerebras"])

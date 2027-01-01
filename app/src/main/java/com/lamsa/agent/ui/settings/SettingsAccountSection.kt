@@ -369,11 +369,13 @@ private fun CompatibleServerFields(
     onAccountChanged: () -> Unit,
 ) {
     val c = pu
+    val context = LocalContext.current
     var urlText by rememberSaveable { mutableStateOf(account.compatibleBaseUrl) }
     var keyText by rememberSaveable { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf<String?>(null) }
     var probeStatus by remember { mutableStateOf<String?>(null) }
+    var probeFailed by remember { mutableStateOf(false) }
     var fetchedModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var probing by remember { mutableStateOf(false) }
     var revealKey by rememberSaveable { mutableStateOf(false) }
@@ -443,6 +445,28 @@ private fun CompatibleServerFields(
             )
         }
     }
+    Text(
+        tr(
+            "FreeLLMAPI is a self-hosted router, not a hosted inference API. Browse its live provider and model catalog.",
+            "FreeLLMAPI موجّه تستضيفه بنفسك وليس واجهة استدلال مستضافة. تصفّح فهرس المزوّدين والنماذج المباشر.",
+        ),
+        Modifier
+            .fillMaxWidth()
+            .clickable {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.lamsa.agent.app.CompatibleEndpoints.FREELLMAPI_CATALOG_URL)))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
+                } catch (e: SecurityException) {
+                    Toast.makeText(context, tr("Couldn't open the browser"), Toast.LENGTH_SHORT).show()
+                }
+            }
+            .padding(vertical = 6.dp),
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        color = c.accentText,
+        textDecoration = TextDecoration.Underline,
+    )
 
     CompatibleField(urlText, { urlText = it; saved = false; urlError = null }, "https://…/v1", secret = false)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -524,6 +548,7 @@ private fun CompatibleServerFields(
                 if (!probing && urlText.isNotBlank()) {
                     probing = true
                     probeStatus = null
+                    probeFailed = false
                     scope.launch {
                         val isOllama = urlText.contains("11434") || urlText.contains("ollama", ignoreCase = true)
                         val proto = if (isOllama) {
@@ -534,6 +559,7 @@ private fun CompatibleServerFields(
                         apiEngine.fetchModels(urlText.trim(), keyText.trim(), proto).fold(
                             onSuccess = { list ->
                                 fetchedModels = list
+                                probeFailed = false
                                 probeStatus = if (list.isEmpty()) {
                                     tr("No models returned from endpoint.", "لم يُعثر على نماذج من هذا الخادم.")
                                 } else {
@@ -545,6 +571,7 @@ private fun CompatibleServerFields(
                             },
                             onFailure = { err ->
                                 fetchedModels = emptyList()
+                                probeFailed = true
                                 probeStatus = tr("Fetch failed: ${err.message}", "فشل الجلب: ${err.message}")
                             },
                         )
@@ -609,7 +636,7 @@ private fun CompatibleServerFields(
     }
 
     probeStatus?.let {
-        Text(it, fontSize = 12.sp, lineHeight = 17.sp, color = c.textSub)
+        Text(it, fontSize = 12.sp, lineHeight = 17.sp, color = if (probeFailed) c.danger else c.textSub)
     }
     if (account.compatibleBaseUrl.isNotBlank() && !account.hasModel) {
         Text(

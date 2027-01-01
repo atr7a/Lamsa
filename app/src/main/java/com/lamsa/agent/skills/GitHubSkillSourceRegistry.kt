@@ -784,7 +784,6 @@ object GitHubSkillSourceRegistry {
             Triple("kubernetes-manifest-lint", "DevOps", "Resource limits, probes, and least-privilege RBAC for pods"),
             Triple("terraform-plan-reviewer", "DevOps", "Spot destructive drift and IAM wildcards before apply"),
             Triple("backup-disaster-recovery", "DevOps", "Verify encrypted 3-2-1 backups and periodic restore drills"),
-            Triple("youtube-research-notes", "Automation", "Summarize downloaded transcripts and timestamped study chapters"),
             Triple("media-batch-organizer", "Automation", "Rename and sort media folders safely with dry-run previews"),
             Triple("google-drive-organizer", "Automation", "Audit Drive folder trees, deduplicate exports, and manage Lamsa Backups"),
             Triple("web-research-synthesizer", "Automation", "Cross-check multiple web sources and cite verifiable domains"),
