@@ -365,12 +365,17 @@ private fun YoutubeEmbedPlayer(embedUrl: String) {
 }
 
 internal fun youtubeEmbedUrl(raw: String): String? {
-    val source = Uri.parse(raw)
-    val host = source.host?.lowercase() ?: return null
+    val source = runCatching { java.net.URI(raw) }.getOrNull() ?: return null
+    val host = source.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return null
     val id = when {
-        host == "youtu.be" -> source.lastPathSegment
-        (host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com") &&
-            source.path == "/watch" -> source.getQueryParameter("v")
+        host == "youtu.be" -> source.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        host == "youtube.com" && source.path == "/watch" ->
+            source.rawQuery
+                ?.split('&')
+                ?.map { it.split('=', limit = 2) }
+                ?.firstOrNull { it.firstOrNull() == "v" }
+                ?.getOrNull(1)
+                ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
         else -> null
     }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return null
     return Uri.Builder()
