@@ -1197,6 +1197,7 @@ class ToolExecutor(
             "photos_find", "videos_find",
             // Talking, planning and ending the run.
             "ask_user", "update_plan", "show_card", "finish", "skill_load", "delegate",
+            "deep_research", "web_search", "webfetch",
         )
 
         private val READ_WORDS = setOf("get", "list", "search", "read", "fetch", "find", "query", "describe", "view")

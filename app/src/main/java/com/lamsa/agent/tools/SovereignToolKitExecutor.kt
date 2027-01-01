@@ -122,6 +122,23 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = performWebSearch(query))
                 }
 
+                "deep_research" -> {
+                    val query = call.arguments["query"].orEmpty()
+                    val queries = listOf(
+                        query,
+                        "$query official documentation",
+                        "$query current sources and date",
+                    ).filter { it.isNotBlank() }.distinct()
+                    val browsed = queries.mapIndexed { index, q ->
+                        "BROWSE ${index + 1}: $q\n" + performWebSearch(q)
+                    }
+                    SovereignToolOutput(
+                        call.toolName,
+                        success = browsed.size >= 3 && browsed.none { it.contains("Web search HTTP") },
+                        output = browsed.joinToString("\n\n"),
+                    )
+                }
+
                 "zip_extract" -> {
                     val archivePath = call.arguments["path"].orEmpty()
                     val destDir = call.arguments["dest"].orEmpty().ifBlank { "extracted" }

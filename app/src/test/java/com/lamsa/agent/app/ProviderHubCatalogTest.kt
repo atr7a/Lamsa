@@ -1,6 +1,7 @@
 package com.lamsa.agent.app
 
 import com.lamsa.agent.mcp.MassiveMcpCatalog
+import com.lamsa.agent.models.ProviderCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -22,6 +23,17 @@ class ProviderHubCatalogTest {
         assertEquals("https://api.experientiallabs.ai/v1/", urls["Experiential Labs"])
         assertNotNull(urls["Fireworks AI"])
         assertNotNull(urls["DeepInfra"])
+    }
+
+    @Test
+    fun modelHubIncludesFreeAggregatorAndMajorGateways() {
+        val ids = ProviderCatalog.presets.associateBy { it.id }
+        assertNotNull(ids["freellmapi"])
+        assertNotNull(ids["openrouter"])
+        assertNotNull(ids["groq"])
+        assertNotNull(ids["cerebras"])
+        assertNotNull(ids["github_models"])
+        assertTrue(ProviderCatalog.presets.size >= 25)
     }
 
     @Test

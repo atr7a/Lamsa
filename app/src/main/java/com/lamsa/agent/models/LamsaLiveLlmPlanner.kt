@@ -287,7 +287,7 @@ class LamsaLiveLlmPlanner(
                 "Respond in the user's language (Arabic or English). " +
                 "Always use your real tools (`read_file`, `edit_file`, `search_workspace`, `run_command`, `web_search`, " +
                 "`zip_extract`, `phone_control`, `analyze_game`, `list_workspace_files`, `find_media_files`, " +
-                "`inspect_archive`, `summarize_device_context`) to inspect real data before answering. " +
+                "`inspect_archive`, `summarize_device_context`, `deep_research`) to inspect real data before answering. " +
                 "Never guess UI tap coordinates blindly — use `analyze_game` / UI bounds first and verify after tapping."
 
         fun buildToolsSchemaJson(): JSONArray {
@@ -319,6 +319,7 @@ class LamsaLiveLlmPlanner(
                 .put(tool("search_workspace", "Search workspace files with a regex pattern.", mapOf("regex" to "Regex pattern"), listOf("regex")))
                 .put(tool("run_command", "Run a safe allowlisted shell command inside workspace.", mapOf("cmd" to "Command string"), listOf("cmd")))
                 .put(tool("web_search", "Search the live web via DuckDuckGo API.", mapOf("query" to "Search query"), listOf("query")))
+                .put(tool("deep_research", "Perform multiple independent live web searches before answering, covering the main topic, official sources, and current facts.", mapOf("query" to "Research topic"), listOf("query")))
                 .put(tool("zip_extract", "Safely extract a ZIP archive inside the workspace.", mapOf("path" to "Relative ZIP path", "dest" to "Destination subfolder"), listOf("path")))
                 .put(tool("phone_control", "Trigger official Android intents (open_app, open_settings, compose_sms).", mapOf("action" to "Action name", "target" to "Package or recipient", "payload" to "Optional message body"), listOf("action", "target")))
                 .put(tool("analyze_game", "Inspect exact Accessibility/OCR UI bounds and return grounded tap centers.", mapOf("target" to "Optional button/text label to locate")))
