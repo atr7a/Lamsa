@@ -307,9 +307,6 @@
             </intent-filter>
         </service>
         <service
-            android:name=".entry.QuickButtonService"
-            android:exported="false" />
-        <service
             android:name=".voice.live.LiveVoiceService"
             android:exported="false"
             android:foregroundServiceType="microphone" />

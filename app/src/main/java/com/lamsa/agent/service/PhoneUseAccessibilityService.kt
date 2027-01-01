@@ -1,7 +1,6 @@
 package com.lamsa.agent.service
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 
 import android.content.BroadcastReceiver
@@ -63,7 +62,6 @@ class PhoneUseAccessibilityService : AccessibilityService() {
             .onFailure { Log.w(TAG, "routineWatcher failed on connect", it) }
             .getOrNull()
         runCatching { refreshIgnoredWindows() }
-        runCatching { registerAccessibilityButton() }
         connections.incrementAndGet()
     }
 
@@ -71,28 +69,6 @@ class PhoneUseAccessibilityService : AccessibilityService() {
      * The on-screen accessibility button opens the quick-ask sheet (signed, pre-fill only, sends nothing).
      * The button itself is opt-in: the user turns it on from the accessibility button chooser.
      */
-    private var accessibilityButtonCallback: AccessibilityButtonController.AccessibilityButtonCallback? = null
-
-    private fun registerAccessibilityButton() {
-        accessibilityButtonCallback?.let { cb ->
-            runCatching { getAccessibilityButtonController().unregisterAccessibilityButtonCallback(cb) }
-        }
-        val cb = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-            override fun onClicked(controller: AccessibilityButtonController) {
-                runCatching {
-                    val intent = com.lamsa.agent.widget.WidgetLinks.quickAsk(
-                        this@PhoneUseAccessibilityService,
-                        com.lamsa.agent.widget.QuickAskMode.ASK,
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
-                }.onFailure { Log.w(TAG, "accessibility button launch failed", it) }
-            }
-
-            override fun onAvailabilityChanged(controller: AccessibilityButtonController, available: Boolean) = Unit
-        }
-        accessibilityButtonCallback = cb
-        runCatching { getAccessibilityButtonController().registerAccessibilityButtonCallback(cb) }
-    }
 
     /**
      * Replaces the overlay with a new one made on this service as it is connected now (its window token comes
@@ -181,10 +157,6 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
-        accessibilityButtonCallback?.let { cb ->
-            runCatching { getAccessibilityButtonController().unregisterAccessibilityButtonCallback(cb) }
-        }
-        accessibilityButtonCallback = null
         clear()
         return super.onUnbind(intent)
     }

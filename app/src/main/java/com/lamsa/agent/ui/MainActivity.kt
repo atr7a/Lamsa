@@ -174,7 +174,6 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) screenRequest = screenOf(intent)
         if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent) ?: sharedLinkPromptOf(intent)
         com.lamsa.agent.entry.AppShortcuts.push(this)
-        com.lamsa.agent.entry.QuickButtonService.ensureStarted(this)
         setContent {
             val loaded by AppGraph.themeMode.collectAsState()
             val fontSizeLoaded by AppGraph.fontSize.collectAsState()

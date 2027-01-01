@@ -66,9 +66,6 @@ fun VideoCardView(
 ) {
     val c = pu
     val context = LocalContext.current
-    val youtubeEmbedUrl = remember(card.uri, card.sourceUrl) {
-        youtubeEmbedUrl(card.sourceUrl ?: card.uri)
-    }
     val player = remember(card.uri) { ExoPlayer.Builder(context).build() }
     var isPlaying by remember(card.uri) { mutableStateOf(false) }
     var isLooping by remember(card.uri) { mutableStateOf(false) }
@@ -326,46 +323,6 @@ fun VideoCardView(
             }
         }
     }
-}
-
-@Composable
-private fun YoutubeEmbedPlayer(embedUrl: String) {
-    val context = LocalContext.current
-    val webView = remember(embedUrl) {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.safeBrowsingEnabled = true
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val host = request.url.host.orEmpty()
-                    return host != "youtube-nocookie.com" &&
-                        host != "www.youtube-nocookie.com" &&
-                        host != "youtube.com" &&
-                        !host.endsWith(".youtube.com")
-                }
-            }
-            loadUrl(embedUrl)
-        }
-    }
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.loadUrl("about:blank")
-            webView.destroy()
-        }
-    }
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(12.dp)),
-    )
-}
-
-internal fun youtubeEmbedUrl(raw: String): String? {
-    return YoutubeUrlParser.embedUrl(raw)
 }
 
 @Composable
