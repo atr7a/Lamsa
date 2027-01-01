@@ -59,6 +59,51 @@ class CodingTools(private val workspaceRoot: File) {
         return "UPDATED $path\n--- old\n-$oldText\n+++ new\n+$newText"
     }
 
+    fun readFileStandard(path: String, offset: Int = 0, limit: Int = 2_000): String {
+        val file = resolveSafe(path)
+        require(file.exists() && file.isFile) { "File not found: $path" }
+        val maxLines = limit.coerceIn(1, 2_000)
+        val maxBytes = 50 * 1024
+        val truncationMarker = "… truncated at 2000 lines / 50 KiB …"
+        val maxContentBytes = maxBytes - truncationMarker.toByteArray(Charsets.UTF_8).size
+        val output = StringBuilder()
+        var lineNumber = offset
+        var usedBytes = 0
+        var truncated = false
+        file.inputStream().bufferedReader(Charsets.UTF_8).use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                lineNumber++
+                if (lineNumber <= offset) continue
+                if (lineNumber - offset > maxLines) {
+                    truncated = true
+                    break
+                }
+                val rendered = "$lineNumber: $line\n"
+                val bytes = rendered.toByteArray(Charsets.UTF_8).size
+                if (usedBytes + bytes > maxContentBytes) {
+                    truncated = true
+                    break
+                }
+                output.append(rendered)
+                usedBytes += bytes
+            }
+        }
+        if (output.isEmpty()) return "OK: $path is empty or the requested range is outside the file"
+        if (truncated) output.append(truncationMarker)
+        return output.toString()
+    }
+
+    fun listStandard(path: String): String {
+        val dir = resolveSafe(path)
+        require(dir.exists() && dir.isDirectory) { "Directory not found: $path" }
+        val entries = dir.listFiles().orEmpty().sortedBy { it.name }
+        if (entries.isEmpty()) return "OK: directory is empty"
+        return entries.joinToString("\n") { entry ->
+            if (entry.isDirectory) "${entry.name}/ (directory)" else "${entry.name} (${entry.length()} B)"
+        }
+    }
+
     @LamsaTool(name = "list_files", description = "List files and directories under a relative path inside the workspace.")
     fun listFiles(@LamsaParam("Relative directory path") path: String = "."): List<String> {
         val dir = resolveSafe(path)

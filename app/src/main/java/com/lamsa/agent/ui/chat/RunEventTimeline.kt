@@ -1,5 +1,6 @@
 package com.lamsa.agent.ui.chat
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,14 +35,18 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +59,10 @@ import com.lamsa.agent.core.RunEventStatus
 import com.lamsa.agent.core.groupRunEvents
 import com.lamsa.agent.core.normalizeRunEvents
 import com.lamsa.agent.core.runEventFailureCount
+import com.lamsa.agent.files.AttachmentStore
 import com.lamsa.agent.ui.theme.PuIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RunEventTimelineCard(
@@ -67,7 +75,9 @@ fun RunEventTimelineCard(
 ) {
     val normalized = remember(events) { normalizeRunEvents(events) }
     val visible = remember(normalized) {
-        normalized.filter { it.status == RunEventStatus.RUNNING || !it.output.isNullOrBlank() }
+        normalized.filter {
+            it.status == RunEventStatus.RUNNING || !it.output.isNullOrBlank() || it.status == RunEventStatus.FAILED
+        }
     }
     val failureCount = remember(normalized) { runEventFailureCount(normalized) }
     if (!isRunning && failureCount == 0 && (normalized.isEmpty() || visible.isEmpty())) return
@@ -161,11 +171,7 @@ fun RunEventTimelineCard(
         }
         if (normalized.size > 1) {
             Text(
-                text = if (arabic) {
-                    "استُخدمت $toolCount أدوات، قُرئت $pageCount صفحات، و$otherCount خطوات إضافية"
-                } else {
-                    "Used $toolCount tools, read $pageCount pages, and $otherCount additional steps"
-                },
+                text = runEventSummaryText(toolCount, pageCount, otherCount, arabic),
                 color = colors.onSurfaceVariant,
                 fontSize = 10.sp,
             )
@@ -324,12 +330,16 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
                             )
                         }
                     }
-                    if (expandedId == event.id && !event.output.isNullOrBlank()) {
-                        Surface(shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            SelectionContainer {
-                                Text(event.output, color = colors.onSurface, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
-                            }
-                        }
+                    if (runEventMcpUnavailable(event)) {
+                        Text(
+                            text = "MCP unavailable: ${runEventConnectorName(event)}",
+                            color = colors.error,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    if (expandedId == event.id) {
+                        RunEventRequestResponse(event, arabic)
                     }
                     if (event.links.isNotEmpty()) {
                         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,6 +358,73 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
             }
         }
     }
+}
+
+@Composable
+private fun RunEventRequestResponse(event: RunEvent, arabic: Boolean) {
+    val imagePath = runEventLocalImagePath(event)
+    if (imagePath != null) {
+        RunEventImageThumbnail(imagePath)
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RunEventMonospaceBlock(
+            label = "Request",
+            value = event.request ?: event.subtitle ?: if (arabic) "لا توجد معطيات مسجلة" else "No request recorded",
+        )
+        RunEventMonospaceBlock(
+            label = "Response",
+            value = event.output ?: runEventStatusLabel(event.status, arabic),
+        )
+    }
+}
+
+@Composable
+private fun RunEventMonospaceBlock(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, color = colors.primary, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            SelectionContainer {
+                Text(value, color = colors.onSurface, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunEventImageThumbnail(path: String) {
+    val context = LocalContext.current
+    val file = ChatLinks.resolve(path, ChatLinks.allowedRoots(context)) ?: return
+    val px = with(LocalDensity.current) { 96.dp.roundToPx() }
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.absolutePath, px) {
+        value = withContext(Dispatchers.IO) { AttachmentStore.thumbnail(file.absolutePath, px)?.asImageBitmap() }
+    }
+    val image = bitmap ?: return
+    Image(
+        bitmap = image,
+        contentDescription = file.name,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(96.dp).clip(RoundedCornerShape(10.dp)),
+    )
+}
+
+internal fun runEventLocalImagePath(event: RunEvent): String? {
+    val text = listOfNotNull(event.request, event.subtitle, event.output).joinToString("\n")
+    val pattern = Regex("(?:FILE:\\s*|path=)(/[^\\s]+\\.(?:png|jpe?g|webp))", RegexOption.IGNORE_CASE)
+    return pattern.find(text)?.groupValues?.get(1)
+}
+
+internal fun runEventMcpUnavailable(event: RunEvent): Boolean {
+    if (event.kind != RunEventKind.MCP || event.status != RunEventStatus.FAILED) return false
+    val text = listOfNotNull(event.output, event.subtitle).joinToString("\n")
+    return Regex("unavailable|not connected|not available|unknown tool|removed|timed out|connection failed", RegexOption.IGNORE_CASE)
+        .containsMatchIn(text)
+}
+
+internal fun runEventConnectorName(event: RunEvent): String {
+    val text = listOfNotNull(event.id, event.request, event.subtitle, event.title).joinToString(" ")
+    val connector = Regex("mcp__([A-Za-z0-9_]+?)__").find(text)?.groupValues?.get(1)
+    return connector?.ifBlank { null } ?: event.subtitle?.take(80) ?: "unknown"
 }
 
 @Composable
@@ -390,20 +467,31 @@ private fun runEventIcon(kind: RunEventKind): ImageVector = when (kind) {
     RunEventKind.DOWNLOAD -> PuIcons.File
 }
 
-private fun runEventGroupLabel(group: com.lamsa.agent.core.RunEventGroup, arabic: Boolean): String {
+internal fun runEventGroupLabel(group: com.lamsa.agent.core.RunEventGroup, arabic: Boolean): String {
     val count = group.events.size
     return when (group.kind) {
-        RunEventKind.SEARCH -> if (arabic) "تمت $count عمليات بحث" else "Searched $count times"
-        RunEventKind.BROWSE -> if (arabic) "تصفّح $count صفحات" else "Read $count pages"
-        RunEventKind.COMMAND -> if (arabic) "تم تشغيل $count أوامر" else "Ran $count commands"
-        RunEventKind.FILE -> if (arabic) "$count خطوات ملف" else "$count file steps"
-        RunEventKind.MCP -> if (arabic) "موصل MCP · $count أدوات" else "MCP connector · $count tools"
+        RunEventKind.SEARCH -> if (arabic) arabicCount(count, "عملية بحث واحدة", "عمليات بحث") else "Searched $count times"
+        RunEventKind.BROWSE -> if (arabic) "قرأت ${arabicCount(count, "صفحة واحدة", "صفحات")}" else "Read $count pages"
+        RunEventKind.COMMAND -> if (arabic) "تم تشغيل ${arabicCount(count, "أمر واحد", "أوامر")}" else "Ran $count commands"
+        RunEventKind.FILE -> if (arabic) "${arabicCount(count, "خطوة ملف واحدة", "خطوات ملف")}" else "$count file steps"
+        RunEventKind.MCP -> if (arabic) "موصل MCP · ${arabicCount(count, "أداة واحدة", "أدوات")}" else "MCP connector · $count tools"
         RunEventKind.MEMORY -> if (arabic) "$count تحديثات ذاكرة" else "$count memory updates"
-        RunEventKind.TASK -> if (arabic) "$count مهام" else "$count tasks"
+        RunEventKind.TASK -> if (arabic) arabicCount(count, "مهمة واحدة", "مهام") else "$count tasks"
         RunEventKind.REASON -> if (arabic) "$count تحديثات تفكير" else "$count reasoning updates"
         RunEventKind.MEDIA -> if (arabic) "$count روابط عامة" else "$count public links"
         RunEventKind.DOWNLOAD -> if (arabic) "$count تنزيلات" else "$count downloads"
     }
+}
+
+private fun arabicCount(count: Int, singular: String, plural: String): String =
+    if (count == 1) singular else "$count $plural"
+
+internal fun runEventSummaryText(tools: Int, pages: Int, other: Int, arabic: Boolean): String {
+    if (!arabic) return "Used $tools tools, read $pages pages, and $other additional steps"
+    val toolText = arabicCount(tools, "أداة واحدة", "أدوات")
+    val pageText = arabicCount(pages, "صفحة واحدة", "صفحات")
+    val stepText = arabicCount(other, "خطوة إضافية واحدة", "خطوات إضافية")
+    return "استُخدمت $toolText، وقرأت $pageText، و$stepText"
 }
 
 private fun runEventStatusLabel(status: RunEventStatus, arabic: Boolean): String = when (status) {

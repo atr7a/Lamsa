@@ -282,6 +282,19 @@ class SovereignSessionCoordinator(
                 phaseLabel = "",
                 finishedAtMs = if (s.startedAtMs > 0L) now else s.finishedAtMs,
                 completionStatus = completionStatus,
+                traceBeats = s.traceBeats.map { beat ->
+                    if (beat is TraceBeat.Call && beat.status == ToolBadgeStatus.RUNNING) {
+                        val cancelled = completionStatus == RunCompletionStatus.CANCELLED
+                        beat.copy(
+                            status = if (cancelled) ToolBadgeStatus.CANCELLED else ToolBadgeStatus.FAILED,
+                            output = beat.output.ifBlank {
+                                beat.detailText.ifBlank { "Run ended before the tool returned." }
+                            },
+                        )
+                    } else {
+                        beat
+                    }
+                },
             )
         }
         if (runId == null || abortHookRunId == runId) {
@@ -298,7 +311,12 @@ class SovereignSessionCoordinator(
             state.copy(
                 traceBeats = state.traceBeats.map { beat ->
                     if (beat is TraceBeat.Call && beat.status == ToolBadgeStatus.RUNNING) {
-                        beat.copy(status = ToolBadgeStatus.CANCELLED)
+                        beat.copy(
+                            status = ToolBadgeStatus.CANCELLED,
+                            output = beat.output.ifBlank {
+                                beat.detailText.ifBlank { "Run stopped before the tool returned." }
+                            },
+                        )
                     } else {
                         beat
                     }

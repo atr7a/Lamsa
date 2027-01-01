@@ -23,6 +23,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.hypot
 
 data class ToolResult(
@@ -102,6 +104,8 @@ class ToolExecutor(
     private val capabilityResolver: com.lamsa.agent.core.CapabilityResolver? = null,
     /** U3 Plan/Build: in Plan every tool outside [PLAN_READ_ONLY] is refused before it runs. */
     private val agentMode: () -> com.lamsa.agent.app.AgentMode = { com.lamsa.agent.app.AgentMode.BUILD },
+    /** Observes completed calls for local session memory without affecting the tool result. */
+    private val observationCapture: (suspend (toolName: String, arguments: Map<String, String>, output: String, success: Boolean) -> Unit)? = null,
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
@@ -291,7 +295,7 @@ class ToolExecutor(
      */
     suspend fun execute(call: InputItem.FunctionCall, current: CompressedScreen?, fromHelper: Boolean = false): ToolResult {
         helperCall = fromHelper
-        return try {
+        val result = try {
             executeInner(call, current).let {
                 // Any output but the user's own answer, a memory tool's echo or the user's own contacts and alarms is text the user did not write.
                 if (call.name !in userText) markThirdParty()
@@ -300,7 +304,27 @@ class ToolExecutor(
         } finally {
             helperCall = false
         }
+        try {
+            observationCapture?.invoke(
+                call.name,
+                observationArguments(call.argumentsJson),
+                result.output,
+                !result.output.startsWith("ERROR") && !result.output.startsWith("BLOCKED"),
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Memory is optional; a database failure must not change an already completed tool result.
+        }
+        return result
     }
+
+    private fun observationArguments(json: String): Map<String, String> = runCatching {
+        val objectValue = Json.parseToJsonElement(json) as? JsonObject ?: return emptyMap()
+        objectValue.mapValues { (_, value) ->
+            value.jsonPrimitive.contentOrNull ?: value.toString()
+        }
+    }.getOrDefault(emptyMap())
 
     private suspend fun executeInner(call: InputItem.FunctionCall, current: CompressedScreen?): ToolResult =
         try {
@@ -1187,7 +1211,7 @@ class ToolExecutor(
             "device_context", "device_status", "battery_status", "get_location", "get_weather", "next_alarm",
             "inspect_app_activities", "search_installed_apps", "app_inspect",
             // Reading files, projects and code.
-            "read_file", "list_dir", "list_files", "search_files", "search_code", "file_tree", "file_info",
+            "read", "read_file", "list", "list_dir", "list_files", "search_files", "search_code", "file_tree", "file_info",
             "read_document", "summarize_folder", "file_workbench_regex_search", "file_workbench_duplicates",
             "workspace_list", "workspace_read", "workspace_search", "workspace_projects",
             "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown", "git_status", "git_diff",
@@ -1196,8 +1220,9 @@ class ToolExecutor(
             "gdrive_list_files", "gdrive_read_file", "sms_search", "find_contact", "notifications_recent",
             "photos_find", "videos_find",
             // Talking, planning and ending the run.
-            "ask_user", "update_plan", "show_card", "finish", "skill_load",
-            "deep_research", "web_search", "webfetch", "youtube_inspect", "social_inspect",
+            "ask_user", "question", "clarify", "update_plan", "show_card", "finish", "skill_load", "skill",
+            "memory", "session_search", "mem_search", "mem_timeline", "mem_get", "mem_summary", "last30days",
+            "deep_research", "web_search", "websearch", "webfetch", "youtube_inspect", "social_inspect",
         )
 
         private val READ_WORDS = setOf(

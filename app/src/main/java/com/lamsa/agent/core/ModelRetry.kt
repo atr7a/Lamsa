@@ -17,8 +17,8 @@ import kotlin.random.Random
  *   model ended early are never retried: the same request cannot succeed now.
  */
 internal object ModelRetry {
-    const val NETWORK_RETRIES = 2
-    const val RATE_RETRIES = 4
+    const val NETWORK_RETRIES = 1
+    const val RATE_RETRIES = 1
     const val BASE_MS = 1000L
     const val MAX_WAIT_MS = 30_000L
 

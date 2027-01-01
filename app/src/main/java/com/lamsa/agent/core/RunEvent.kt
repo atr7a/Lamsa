@@ -34,23 +34,24 @@ data class RunEvent(
     val timestampMs: Long,
     val step: Int = 0,
     val phase: String = "",
+    val request: String? = null,
 )
 
 fun runEventKindForTool(toolName: String): RunEventKind {
     val name = toolName.trim().lowercase()
     return when {
         name.startsWith("mcp__") || name.contains("mcp") -> RunEventKind.MCP
-        name in setOf("web_search", "deep_research") -> RunEventKind.SEARCH
+        name in setOf("web_search", "websearch", "deep_research", "last30days") -> RunEventKind.SEARCH
         name in setOf("youtube_inspect", "social_inspect") -> RunEventKind.MEDIA
-        name in setOf("webfetch", "open_uri") -> RunEventKind.BROWSE
+        name in setOf("webfetch", "code_web_fetch_markdown", "open_uri") -> RunEventKind.BROWSE
         name.startsWith("download_") -> RunEventKind.DOWNLOAD
         name in setOf("run_command", "terminal_run") || name.startsWith("git_") -> RunEventKind.COMMAND
-        name in setOf("remember", "forget", "recall") || name.contains("memory") -> RunEventKind.MEMORY
+        name in setOf("remember", "forget", "recall", "session_search") || name.contains("memory") || name.startsWith("mem_") -> RunEventKind.MEMORY
         name in setOf("delegate", "subagent", "delegate_task", "update_plan", "finish", "show_card") -> RunEventKind.TASK
         name.startsWith("workspace_") || name in setOf(
-            "read_file", "edit_file", "write_file", "write_folder_summary", "search_workspace",
-            "list_workspace_files", "summarize_folder", "find_media_files", "inspect_archive",
-            "list_files", "read_file", "search_code", "glob", "grep", "apply_patch",
+            "read", "read_file", "edit", "edit_file", "write", "write_file", "write_folder_summary", "search_workspace",
+            "list", "list_dir", "list_workspace_files", "summarize_folder", "find_media_files", "inspect_archive",
+            "list_files", "search_code", "glob", "grep", "apply_patch", "todowrite", "code_todo_tracker",
         ) -> RunEventKind.FILE
         else -> RunEventKind.TASK
     }
@@ -96,14 +97,29 @@ data class RunEventGroup(
 fun normalizeRunEvents(events: List<RunEvent>): List<RunEvent> {
     val positions = LinkedHashMap<String, Int>()
     val normalized = mutableListOf<RunEvent>()
-    for (event in events) {
-        val existing = positions[event.id]
+    for ((index, event) in events.withIndex()) {
+        val id = event.id.ifBlank { "event-$index" }
+        val positioned = if (id == event.id) event else event.copy(id = id)
+        val existing = positions[id]
         if (existing == null) {
-            positions[event.id] = normalized.size
-            normalized += event
-        } else {
-            normalized[existing] = event
+            positions[id] = normalized.size
+            normalized += positioned
+            continue
         }
+        val current = normalized[existing]
+        val merged = when {
+            current.status == RunEventStatus.RUNNING && positioned.status != RunEventStatus.RUNNING -> positioned
+            current.status != RunEventStatus.RUNNING && positioned.status == RunEventStatus.RUNNING -> current
+            else -> positioned
+        }
+        normalized[existing] = merged.copy(
+            step = if (merged.step != 0) merged.step else current.step,
+            timestampMs = maxOf(merged.timestampMs, current.timestampMs),
+            request = merged.request ?: current.request,
+            output = merged.output ?: current.output,
+            links = (merged.links + current.links).distinct(),
+            domains = (merged.domains + current.domains).distinct(),
+        )
     }
     return normalized
 }

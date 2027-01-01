@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Stabilized agent execution, provider failures, repeated-tool protection, and timeline event merging.
+- Added local SQLite/FTS5 decision memory with progressive retrieval and session summaries.
+- Added keyless last-30-days public-source search with ranked, deduplicated results and explicit source errors.
+- Improved the existing execution timeline with request/response details and safe local image previews.
+
 ## 0.4.0
 
 - Lamsa writes first (opt-in): an hourly check of new notifications and the next day's calendar, sent as a notification and to your Telegram bot.

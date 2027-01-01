@@ -30,7 +30,7 @@ class ChatDbSchemaMigrationTest {
                 }
             }
             assertTrue("workspace_id" in columns)
-            assertEquals(13, ChatDbSchema.VERSION)
+            assertEquals(14, ChatDbSchema.VERSION)
         }
     }
 

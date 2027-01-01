@@ -182,6 +182,7 @@ object ChatLinks {
         val sizeBytes: Long,
         /** First lines of a text file, or null for binary types (no fake preview). */
         val preview: String?,
+        val htmlContent: String? = null,
     )
 
     /**
@@ -207,7 +208,12 @@ object ChatLinks {
                 }
             }.getOrNull()?.ifEmpty { null }?.take(600)
         } else null
-        return FileMeta(resolved.path, resolved.name, mime, resolved.length(), preview)
+        val htmlContent = if (mime == "text/html") {
+            runCatching { resolved.readText(Charsets.UTF_8).take(2 * 1024 * 1024) }.getOrNull()
+        } else {
+            null
+        }
+        return FileMeta(resolved.path, resolved.name, mime, resolved.length(), preview, htmlContent)
     }
 
     /** Human-readable size; the unit symbols are language-neutral. */

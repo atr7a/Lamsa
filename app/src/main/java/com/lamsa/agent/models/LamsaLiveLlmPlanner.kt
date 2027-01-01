@@ -178,6 +178,12 @@ class LamsaLiveLlmPlanner(
                 http.newCall(reqBuilder.build()).execute().use { resp ->
                     val bodyStr = resp.body?.string().orEmpty()
                     if (resp.isSuccessful) {
+                        val providerError = runCatching { JSONObject(bodyStr).optJSONObject("error") }.getOrNull()
+                        if (providerError != null) {
+                            return ModelTurnDecision.FinalAnswer(
+                                message = "فشل الاتصال بالنموذج (${config.providerName} / $activeModel): HTTP 200: ${providerError.optString("message", providerError.toString())}",
+                            )
+                        }
                         return parseChatCompletionResponse(bodyStr)
                     }
                     lastError = "HTTP ${resp.code}: ${extractErrorMessage(bodyStr)}"
@@ -200,17 +206,17 @@ class LamsaLiveLlmPlanner(
                 throw e
             } catch (e: IOException) {
                 return ModelTurnDecision.FinalAnswer(
-                    message = "خطأ شبكة أثناء الاتصال بـ ${config.providerName}: ${e.message}",
+                    message = "خطأ شبكة أثناء الاتصال بـ ${config.providerName} / $activeModel: ${e.message}",
                 )
             } catch (e: JSONException) {
                 return ModelTurnDecision.FinalAnswer(
-                    message = "استجابة غير صالحة من ${config.providerName}: ${e.message}",
+                    message = "استجابة غير صالحة من ${config.providerName} / $activeModel: ${e.message}",
                 )
             }
         }
 
         return ModelTurnDecision.FinalAnswer(
-            message = "تعذر الحصول على رد من النموذج بعد المحاولة الاحتياطية: $lastError",
+            message = "تعذر الحصول على رد من ${config.providerName} / $activeModel بعد محاولتين: $lastError",
         )
     }
 
@@ -290,9 +296,15 @@ class LamsaLiveLlmPlanner(
             val toolName = fn.getString("name")
             val rawArgs = fn.optString("arguments", "{}")
             val argsMap = parseArgsMap(rawArgs)
-            val risk = when (toolName) {
-                "edit_file", "write_file", "apply_patch", "code_patch_edit", "run_command", "zip_extract", "phone_control", "write_folder_summary" -> ToolRiskLevel.MUTATING_REVERSIBLE
-                else -> ToolRiskLevel.READ_ONLY
+            val risk = if (toolName == "memory" &&
+                (argsMap["action"] ?: "read").trim().lowercase() !in setOf("read", "list")
+            ) {
+                ToolRiskLevel.MUTATING_REVERSIBLE
+            } else {
+                when (toolName) {
+                    "edit", "edit_file", "write", "write_file", "apply_patch", "code_patch_edit", "run_command", "zip_extract", "phone_control", "write_folder_summary", "todowrite" -> ToolRiskLevel.MUTATING_REVERSIBLE
+                    else -> ToolRiskLevel.READ_ONLY
+                }
             }
             return ModelTurnDecision.InvokeTool(
                 call = SovereignToolCall(toolName = toolName, arguments = argsMap, riskLevel = risk),
@@ -331,9 +343,9 @@ class LamsaLiveLlmPlanner(
         const val DEFAULT_SYSTEM_PROMPT =
             "You are Lamsa (لمسة), an autonomous native Android Pocket OS & Coding Agent. " +
                 "Respond in the user's language (Arabic or English). " +
-                "Always use your real tools (`read_file`, `edit_file`, `search_workspace`, `run_command`, `web_search`, " +
-                "`zip_extract`, `phone_control`, `analyze_game`, `list_workspace_files`, `find_media_files`, " +
-                "`inspect_archive`, `summarize_device_context`, `deep_research`) to inspect real data before answering. " +
+                "Always use your real tools (`read`, `list`, `glob`, `grep`, `write`, `edit`, `apply_patch`, " +
+                "`websearch`, `webfetch`, `last30days`, `todowrite`, `memory`, `session_search`, `skill`, `task`) to inspect real data before answering. " +
+                "Legacy tool names remain compatible aliases; never invent a tool or claim an action without its real output. " +
                 "Never guess UI tap coordinates blindly — use `analyze_game` / UI bounds first and verify after tapping."
 
         fun buildToolsSchemaJson(readOnly: Boolean = false, includeSubagent: Boolean = true): JSONArray {
@@ -360,17 +372,33 @@ class LamsaLiveLlmPlanner(
             }
 
             val allTools = JSONArray()
+                .put(tool("read", "Read numbered workspace lines with offset and a 2000-line/50-KiB limit.", mapOf("path" to "Relative file path", "offset" to "Zero-based first line", "limit" to "Maximum lines"), listOf("path")))
                 .put(tool("read_file", "Read a UTF-8 file from the active workspace, optionally by line range.", mapOf("path" to "Relative file path", "start_line" to "Optional first line (1-based)", "end_line" to "Optional last line"), listOf("path")))
                 .put(tool("view", "Read a file or an inclusive line range without modifying it.", mapOf("path" to "Relative file path", "start_line" to "Optional first line", "end_line" to "Optional last line"), listOf("path")))
+                .put(tool("list", "List directory entries with real file sizes.", mapOf("path" to "Relative directory path"), emptyList()))
                 .put(tool("list_dir", "List files and directories inside the active workspace.", mapOf("path" to "Relative directory path"), emptyList()))
+                .put(tool("edit", "Replace an exact snippet in an existing workspace file.", mapOf("path" to "Relative file path", "oldString" to "Exact text to replace", "newString" to "Replacement text"), listOf("path", "oldString", "newString")))
                 .put(tool("edit_file", "Patch a file by replacing an exact snippet (creates ShadowCheckpoint for Rewind).", mapOf("path" to "Relative file path", "old_text" to "Exact text to replace", "new_text" to "Replacement text"), listOf("path", "old_text", "new_text")))
+                .put(tool("write", "Create or replace a workspace text file and its parent directories.", mapOf("path" to "Relative file path", "content" to "Complete UTF-8 file content"), listOf("path", "content")))
                 .put(tool("write_file", "Create or replace a workspace text file with a checkpoint and diff card.", mapOf("path" to "Relative file path", "content" to "Complete UTF-8 file content"), listOf("path", "content")))
                 .put(tool("apply_patch", "Apply a unified diff containing one or more workspace file changes.", mapOf("patch" to "Unified diff text"), listOf("patch")))
                 .put(tool("search_workspace", "Search workspace files with a regex pattern.", mapOf("regex" to "Regex pattern"), listOf("regex")))
                 .put(tool("glob", "Find workspace files matching a glob such as **/*.kt.", mapOf("pattern" to "Glob pattern", "limit" to "Maximum results"), listOf("pattern")))
                 .put(tool("grep", "Search workspace contents with Regex and line numbers.", mapOf("pattern" to "Regex pattern", "subpath" to "Optional subdirectory", "extension" to "Optional extension"), listOf("pattern")))
+                .put(tool("todowrite", "Create or update the session checklist.", mapOf("action" to "list, add, start, done, or clear", "title" to "Task title", "id" to "Task id"), listOf("action")))
+                .put(tool("question", "Ask the user one specific clarification question when blocked.", mapOf("question" to "Specific question"), listOf("question")))
+                .put(tool("memory", "Read, save, or clear local session memory.", mapOf("action" to "read, add, save, or clear", "text" to "Memory text", "limit" to "Maximum entries"), listOf("action")))
+                .put(tool("session_search", "Search previous local conversation sessions.", mapOf("query" to "Search text"), listOf("query")))
+                .put(tool("mem_search", "Search compressed local observation IDs and titles.", mapOf("query" to "FTS query", "project" to "Optional project", "type" to "decision, bugfix, discovery, or change", "limit" to "Maximum results"), listOf("query")))
+                .put(tool("mem_timeline", "Read neighboring local observations around one observation ID.", mapOf("observationId" to "Observation ID", "before" to "Neighbors before", "after" to "Neighbors after"), listOf("observationId")))
+                .put(tool("mem_get", "Read full details only for selected observation IDs.", mapOf("ids" to "Observation IDs"), listOf("ids")))
+                .put(tool("mem_summary", "Summarize this session with Request, Investigated, Learned, Completed, and Next Steps.", emptyMap()))
+                .put(tool("skill", "Load instructions for an installed skill.", mapOf("name" to "Installed skill name"), listOf("name")))
                 .put(tool("run_command", "Run a safe allowlisted shell command inside workspace.", mapOf("cmd" to "Command string"), listOf("cmd")))
-                .put(tool("web_search", "Search the live web via DuckDuckGo API.", mapOf("query" to "Search query"), listOf("query")))
+                .put(tool("websearch", "Discover public web result links only; never downloads media.", mapOf("query" to "Search query", "maxResults" to "Maximum results (1..10)"), listOf("query")))
+                .put(tool("web_search", "Search through the configured public text provider.", mapOf("query" to "Search query"), listOf("query")))
+                .put(tool("last30days", "Search keyless public sources from the last 30 days with parallel source errors and ranked deduplicated results.", mapOf("query" to "Search query", "mode" to "brief or compare"), listOf("query")))
+                .put(tool("webfetch", "Fetch one textual HTTP(S) URL as markdown, text, or html with a bounded timeout.", mapOf("url" to "Page URL", "format" to "markdown, text, or html", "timeoutSeconds" to "1..30 seconds"), listOf("url")))
                 .put(tool("deep_research", "Perform multiple independent live web searches before answering, covering the main topic, official sources, and current facts.", mapOf("query" to "Research topic"), listOf("query")))
                 .put(tool("youtube_inspect", "Read public YouTube title, channel, description, and captions as text only; never download media.", mapOf("url" to "YouTube watch or youtu.be URL"), listOf("url")))
                 .put(tool("social_inspect", "Read public Facebook, Instagram, or TikTok metadata through official oEmbed APIs only.", mapOf("url" to "Public post URL"), listOf("url")))
@@ -385,6 +413,7 @@ class LamsaLiveLlmPlanner(
                 .put(tool("summarize_device_context", "Summarize current workspace status, indexed files, and symbols.", emptyMap()))
 
             if (includeSubagent) {
+                allTools.put(tool("task", "Delegate one bounded Plan/Build task and return its real structured result.", mapOf("task" to "Subtask for the subagent"), listOf("task")))
                 allTools.put(tool("delegate_task", "Run a bounded isolated Plan/Build subagent and return its real structured result; the child inherits the current mode.", mapOf("task" to "Subtask for the subagent"), listOf("task")))
             }
 

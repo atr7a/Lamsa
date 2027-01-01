@@ -281,6 +281,13 @@ class UnifiedMultiApiEngine(
                     val data = event.data.trim()
                     if (data == "[DONE]") break
                     val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull()
+                    obj?.get("error")?.let { providerError ->
+                        throw ModelException(
+                            status = 200,
+                            message = "Provider returned error: $providerError",
+                            retryable = false,
+                        )
+                    }
                     val choice = (obj?.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject
                     val delta = (choice?.get("delta") as? JsonObject) ?: (choice?.get("message") as? JsonObject)
                     if (delta != null) {
@@ -314,7 +321,7 @@ class UnifiedMultiApiEngine(
         systemPrompt: String,
         userMessage: String,
         fallback: com.lamsa.agent.models.RuntimeModelFallback = com.lamsa.agent.models.RuntimeModelFallback(),
-        maxAttempts: Int = 3,
+        maxAttempts: Int = 2,
         reasoningEffort: String? = null,
         temperature: Float? = null,
         maxTokens: Int? = null,
@@ -422,6 +429,13 @@ class UnifiedMultiApiEngine(
                 val trimmed = line.trim()
                 if (trimmed.isEmpty()) continue
                 val obj = runCatching { json.parseToJsonElement(trimmed).jsonObject }.getOrNull() ?: continue
+                obj["error"]?.let { providerError ->
+                    throw ModelException(
+                        status = 200,
+                        message = "Provider returned error: $providerError",
+                        retryable = false,
+                    )
+                }
                 val msg = obj["message"] as? JsonObject
                 if (msg != null) {
                     val thinking = (msg["thinking"] as? JsonPrimitive)?.contentOrNull
@@ -458,7 +472,10 @@ class UnifiedMultiApiEngine(
             call.execute().use { resp ->
                 if (!resp.isSuccessful) {
                     val err = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
-                    throw ModelException(resp.code, err.take(300).ifBlank { "HTTP ${resp.code}" })
+                    throw ModelException(
+                        status = resp.code,
+                        message = "HTTP ${resp.code}: ${err.take(300).ifBlank { "empty response body" }}",
+                    )
                 }
                 reader(resp)
             }

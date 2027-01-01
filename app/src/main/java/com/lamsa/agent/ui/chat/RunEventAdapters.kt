@@ -19,21 +19,26 @@ fun stepLogsToRunEvents(steps: List<StepLog>): List<RunEvent> = steps.mapIndexed
     val kind = if (step.toolName.isBlank()) RunEventKind.TASK else runEventKindForTool(step.toolName)
     val status = when (step.state) {
         StepState.RUNNING, StepState.PENDING -> RunEventStatus.RUNNING
-        StepState.SUCCESS -> RunEventStatus.OK
+        StepState.SUCCESS -> if (step.output.isNullOrBlank()) RunEventStatus.FAILED else RunEventStatus.OK
         StepState.WARNING, StepState.FAILED, StepState.CANCELLED, StepState.DECLINED -> RunEventStatus.FAILED
     }
     RunEvent(
-        id = "step-${step.startedAtMs ?: index}-${step.toolName.ifBlank { index.toString() }}",
+        id = step.id.ifBlank { "step-${step.startedAtMs ?: index}-${step.toolName.ifBlank { index.toString() }}" },
         kind = kind,
         title = runEventTitle(kind, step.toolName),
         subtitle = step.text,
         status = status,
-        output = step.output,
+        output = when {
+            step.state == StepState.RUNNING || step.state == StepState.PENDING -> null
+            !step.output.isNullOrBlank() -> step.output
+            else -> "No output returned."
+        },
         domains = step.domains,
         links = step.links,
         timestampMs = step.startedAtMs ?: step.endedAtMs ?: 0L,
         step = index + 1,
         phase = "step",
+        request = step.text,
     )
 }
 
@@ -75,7 +80,7 @@ fun sessionStateToRunEvents(session: SovereignSessionState): List<RunEvent> {
                     beat.detailText.isNotBlank() -> beat.detailText
                     else -> null
                 }
-                val links = runEventLinks(output, beat.args, beat.detailRef?.path)
+                val links = runEventLinks(beat.args, beat.detailRef?.path)
                 events += RunEvent(
                     id = "badge-${beat.id}",
                     kind = kind,
@@ -85,12 +90,17 @@ fun sessionStateToRunEvents(session: SovereignSessionState): List<RunEvent> {
                         beat.args.ifBlank { null },
                     ).joinToString(" · "),
                     status = status,
-                    output = output,
+                    output = if (status == RunEventStatus.RUNNING) null else output ?: "No output returned.",
                     domains = runEventDomains(links),
                     links = links,
                     timestampMs = beat.timestampMs,
                     step = index + 1,
                     phase = "tool",
+                    request = listOfNotNull(
+                        beat.args.ifBlank { null },
+                        beat.detailRef?.path,
+                        beat.detailRef?.command,
+                    ).joinToString("\n").ifBlank { null },
                 )
             }
         }

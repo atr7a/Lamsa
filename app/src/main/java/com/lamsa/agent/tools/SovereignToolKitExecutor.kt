@@ -9,10 +9,8 @@ import com.lamsa.agent.workspace.PosixWorkspaceManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.io.File
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -74,6 +72,10 @@ class SovereignToolKitExecutor(
     private val workspaceRoot: File,
     val workspaceManager: PosixWorkspaceManager = PosixWorkspaceManager(workspaceRoot),
     private val http: OkHttpClient = OkHttpClient(),
+    private val webSearchProvider: WebSearchProvider? = DuckDuckGoWebSearchProvider(http),
+    private val memoryStore: com.lamsa.agent.memory.PersistentChatMemoryStore? = null,
+    private val sqliteMemory: com.lamsa.agent.memory.MemoryStore? = null,
+    private val conversationSearch: com.lamsa.agent.chat.ConversationSearch? = null,
     private val phoneActionHandler: ((action: String, target: String, payload: String) -> String)? = null,
     private val uiNodesProvider: (() -> List<VisionGroundingEngine.UiNodeBounds>)? = null,
     private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
@@ -95,6 +97,8 @@ class SovereignToolKitExecutor(
     private val appContext: Context? = null,
     private var connectorTools: com.lamsa.agent.core.ConnectorTools? = null,
     private var connectorGate: com.lamsa.agent.core.UserGate = DenyConnectorGate,
+    private val last30DaysEngine: Last30DaysSearchEngine? = Last30DaysSearchEngine(http),
+    private val observationToolModule: com.lamsa.agent.memory.ObservationToolModule? = null,
 ) : SovereignToolDispatcher {
 
     private val codingTools = CodingTools(workspaceRoot)
@@ -104,6 +108,9 @@ class SovereignToolKitExecutor(
     private val _artifacts = mutableListOf<FileDiffArtifact>()
     private val _folderSummaryArtifacts = mutableListOf<FolderSummaryArtifact>()
     private val _fileArtifacts = mutableListOf<WorkspaceFileArtifact>()
+    private val pendingObservations = java.util.Collections.synchronizedList(
+        mutableListOf<com.lamsa.agent.memory.ToolObservationEvent>(),
+    )
     val diffArtifacts: List<FileDiffArtifact> get() = _artifacts.toList()
     val folderSummaryArtifacts: List<FolderSummaryArtifact> get() = _folderSummaryArtifacts.toList()
     val fileArtifacts: List<WorkspaceFileArtifact> get() = _fileArtifacts.toList()
@@ -119,8 +126,21 @@ class SovereignToolKitExecutor(
         if (gateVerdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
             return SovereignToolOutput(call.toolName, success = false, output = gateVerdict.reason)
         }
-        return try {
+        if (call.toolName.trim().lowercase() in setOf("web_search", "websearch", "deep_research") && webSearchProvider == null &&
+            !Last30DaysSearchEngine.hasExplicitLast30DaysIntent(call.arguments["query"].orEmpty())
+        ) {
+            return SovereignToolOutput(call.toolName, success = false, output = "ERROR: $WEB_SEARCH_PROVIDER_MISSING")
+        }
+        val result = try {
             when (call.toolName.trim().lowercase()) {
+                "read" -> {
+                    val path = call.arguments["path"].orEmpty()
+                    val offset = (call.arguments["offset"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+                    val limit = (call.arguments["limit"]?.toIntOrNull() ?: 2_000).coerceIn(1, 2_000)
+                    val output = codingTools.readFileStandard(path, offset, limit)
+                    SovereignToolOutput(call.toolName, success = !output.startsWith("ERROR:"), output = output)
+                }
+
                 "read_file", "view" -> {
                     val path = call.arguments["path"].orEmpty()
                     val start = (call.arguments["start_line"] ?: call.arguments["start"])?.toIntOrNull() ?: 1
@@ -129,13 +149,17 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = output)
                 }
 
-                "list_dir", "ls" -> {
+                "list", "list_dir", "ls" -> {
                     val path = call.arguments["path"].orEmpty().ifBlank { "." }
-                    val output = codingTools.listFiles(path).joinToString("\n")
+                    val output = if (call.toolName.equals("list", ignoreCase = true)) {
+                        codingTools.listStandard(path)
+                    } else {
+                        codingTools.listFiles(path).joinToString("\n")
+                    }
                     SovereignToolOutput(call.toolName, success = true, output = output.ifBlank { "OK: directory is empty" })
                 }
 
-                "glob", "grep", "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown" -> {
+                "glob", "grep", "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown", "webfetch" -> {
                     val mapped = when (call.toolName.trim().lowercase()) {
                         "glob" -> call.copy(
                             toolName = CodingPowerTools.TOOL_GLOB,
@@ -150,10 +174,16 @@ class SovereignToolKitExecutor(
                     dispatchToolModule(codingPowerTools, mapped)
                 }
 
+                "todowrite" -> dispatchToolModule(
+                    codingPowerTools,
+                    call.copy(toolName = CodingPowerTools.TOOL_TODO),
+                )
+
                 "apply_patch" -> {
                     val cpId = "cp-${System.currentTimeMillis()}"
                     workspaceManager.createShadowCheckpoint(cpId)
-                    val patch = call.arguments["patch"] ?: call.arguments["diff"] ?: call.arguments["patch_text"].orEmpty()
+                    val patch = call.arguments["patch"] ?: call.arguments["diff"] ?: call.arguments["patch_text"]
+                        ?: call.arguments["patchText"].orEmpty()
                     val result = WorkspacePatchTool(workspaceRoot).apply(patch)
                     result.changes.forEach { change ->
                         _artifacts.add(
@@ -173,13 +203,14 @@ class SovereignToolKitExecutor(
                     )
                 }
 
-                "write_file" -> {
+                "write", "write_file" -> {
                     val path = call.arguments["path"].orEmpty()
                     val content = call.arguments["content"].orEmpty()
                     val cpId = "cp-${System.currentTimeMillis()}"
                     workspaceManager.createShadowCheckpoint(cpId)
                     val oldText = runCatching { codingTools.readFile(path) }.getOrDefault("")
                     val summary = codingTools.writeFile(path, content)
+                    val file = File(workspaceRoot.canonicalFile, path).canonicalFile
                     _artifacts.add(
                         FileDiffArtifact(
                             id = "diff-${_artifacts.size + 1}",
@@ -189,26 +220,30 @@ class SovereignToolKitExecutor(
                             checkpointId = cpId,
                         ),
                     )
-                    SovereignToolOutput(call.toolName, success = true, output = "$summary\ncheckpoint=$cpId\nFILE: $path")
+                    recordFileArtifact(path, file)
+                    SovereignToolOutput(call.toolName, success = true, output = "$summary\ncheckpoint=$cpId\nFILE: ${file.absolutePath}")
                 }
 
-                "edit_file" -> {
+                "edit", "edit_file" -> {
                     val path = call.arguments["path"].orEmpty()
-                    val oldText = call.arguments["old_text"] ?: call.arguments["old_string"] ?: call.arguments["old"].orEmpty()
-                    val newText = call.arguments["new_text"] ?: call.arguments["new_string"] ?: call.arguments["new"].orEmpty()
+                    val oldText = call.arguments["oldString"] ?: call.arguments["old_text"] ?: call.arguments["old_string"] ?: call.arguments["old"].orEmpty()
+                    val newText = call.arguments["newString"] ?: call.arguments["new_text"] ?: call.arguments["new_string"] ?: call.arguments["new"].orEmpty()
                     val cpId = "cp-${System.currentTimeMillis()}"
                     workspaceManager.createShadowCheckpoint(cpId)
+                    val file = File(workspaceRoot.canonicalFile, path).canonicalFile
+                    val oldContent = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
                     val diffSummary = codingTools.editFile(path, oldText, newText)
                     _artifacts.add(
                         FileDiffArtifact(
                             id = "diff-${_artifacts.size + 1}",
                             relativePath = path,
-                            oldText = oldText,
-                            newText = newText,
+                            oldText = oldContent,
+                            newText = file.readText(Charsets.UTF_8),
                             checkpointId = cpId,
                         ),
                     )
-                    SovereignToolOutput(call.toolName, success = true, output = "$diffSummary\ncheckpoint=$cpId\nFILE: $path")
+                    recordFileArtifact(path, file)
+                    SovereignToolOutput(call.toolName, success = true, output = "$diffSummary\ncheckpoint=$cpId\nFILE: ${file.absolutePath}")
                 }
 
                 "search_workspace" -> {
@@ -218,37 +253,55 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = true, output = out)
                 }
 
+                "question", "clarify" -> {
+                    val question = call.arguments["question"] ?: call.arguments["query"] ?: "What would you like me to clarify?"
+                    SovereignToolOutput(call.toolName, success = true, output = "QUESTION: $question")
+                }
+
+                "mem_search", "mem_timeline", "mem_get", "mem_summary" -> observationToolModule?.let { module ->
+                    dispatchToolModule(module, call)
+                } ?: SovereignToolOutput(call.toolName, false, "ERROR: Observation memory is not available.")
+
+                "memory" -> memoryTool(call)
+                "session_search" -> sessionSearchTool(call)
+                "skill" -> skillTool(call)
+
                 "run_command" -> runSandboxedCommand(call.arguments["cmd"].orEmpty())
 
-                "web_search" -> {
-                    val query = call.arguments["query"].orEmpty()
-                    val output = performWebSearch(query)
-                    SovereignToolOutput(
-                        call.toolName,
-                        success = !output.startsWith("Web search HTTP") && output.isNotBlank(),
-                        output = output,
-                        browseEvents = listOfNotNull(query.takeIf { it.isNotBlank() }),
-                        browseOutputs = listOf(output),
-                    )
-                }
+                "last30days" -> last30DaysTool(call)
+
+                "web_search", "websearch" -> webSearchTool(call)
 
                 "deep_research" -> {
                     val query = call.arguments["query"].orEmpty()
                     val searchResults = com.lamsa.agent.core.DeepResearchOrchestrator.research(
                         query = query,
                         search = { performWebSearch(it) },
-                    )
+                    ).toMutableList()
+                    val explicitRecent = Last30DaysSearchEngine.hasExplicitLast30DaysIntent(query)
+                    val publicProviderFailed = webSearchProvider is DuckDuckGoWebSearchProvider &&
+                        searchResults.all { it.second.startsWith("ERROR:") || it.second.contains("No instant results") }
+                    val recent = if ((explicitRecent || publicProviderFailed) && last30DaysEngine != null) {
+                        last30DaysEngine.search(query)
+                    } else {
+                        null
+                    }
+                    if (recent != null) {
+                        searchResults += "$query last 30 days" to recent.output
+                    }
                     val browsed = searchResults.map { (searchQuery, searchOutput) ->
-                        val primary = fetchPrimaryPage(searchOutput)
+                        val primary = if (searchOutput.startsWith("ERROR:")) null else fetchPrimaryPage(searchOutput)
                         DeepResearchBrowse(
                             query = searchQuery,
                             url = primary?.first ?: searchQuery,
                             searchOutput = searchOutput,
-                            pageOutput = primary?.second ?: searchOutput,
+                            pageOutput = primary?.second
+                                ?: if (searchOutput.startsWith("ERROR:")) searchOutput
+                                else "ERROR: Primary page could not be fetched from the search result.",
                         )
                     }
-                    val searchFailed = browsed.any {
-                        it.searchOutput.startsWith("Web search HTTP") || it.pageOutput.startsWith("ERROR:")
+                    val searchFailed = recent?.success != true && browsed.any {
+                        it.searchOutput.startsWith("ERROR:") || it.pageOutput.startsWith("ERROR:")
                     }
                     val primarySources = browsed.count { it.url.startsWith("http://") || it.url.startsWith("https://") }
                     SovereignToolOutput(
@@ -259,6 +312,10 @@ class SovereignToolKitExecutor(
                         }.joinToString("\n\n"),
                         browseEvents = browsed.map { it.url },
                         browseOutputs = browsed.map { it.pageOutput },
+                        sourceLinks = (browsed.mapNotNull { item ->
+                            item.url.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                        } + recent?.items?.map { it.url }.orEmpty()).distinct(),
+                        runEvents = recent?.events.orEmpty(),
                     )
                 }
 
@@ -458,15 +515,8 @@ class SovereignToolKitExecutor(
                         "Path escapes workspace root: $path"
                     }
                     val created = tool.createDocument(target, content, title)
-                    _fileArtifacts.add(
-                        WorkspaceFileArtifact(
-                            id = "file-${_fileArtifacts.size + 1}",
-                            relativePath = path,
-                            contents = runCatching { created.readText(Charsets.UTF_8) }
-                                .getOrDefault("Created ${created.name} (${created.length()} bytes)"),
-                        ),
-                    )
-                    SovereignToolOutput(call.toolName, success = true, output = "OK: Created ${created.name} (${created.length()} bytes)\nFILE: $path")
+                    recordFileArtifact(path, created)
+                    SovereignToolOutput(call.toolName, success = true, output = "OK: Created ${created.name} (${created.length()} bytes)\nFILE: ${created.absolutePath}")
                 }
 
                 "resolve_restricted_path", "open_local_file" -> {
@@ -570,9 +620,118 @@ class SovereignToolKitExecutor(
                     }
                 }
             }
+        } catch (t: kotlinx.coroutines.CancellationException) {
+            throw t
         } catch (t: Throwable) {
-            SovereignToolOutput(call.toolName, success = false, output = "Tool error (${call.toolName}): ${t.message}")
+            SovereignToolOutput(
+                call.toolName,
+                success = false,
+                output = "Tool error (${call.toolName}) (${errorKind(t)}): ${errorDetail(t)}",
+            )
         }
+        if (observationToolModule != null && !call.toolName.startsWith("mem_", ignoreCase = true)) {
+            synchronized(pendingObservations) {
+                pendingObservations += com.lamsa.agent.memory.ToolObservationEvent(
+                    tool = call.toolName,
+                    arguments = call.arguments,
+                    output = result.output,
+                    success = result.success,
+                )
+            }
+        }
+        return result
+    }
+
+    suspend fun flushObservations() {
+        val module = observationToolModule ?: return
+        val events = synchronized(pendingObservations) { pendingObservations.toList() }
+        if (events.isEmpty()) return
+        synchronized(pendingObservations) { pendingObservations.clear() }
+        module.captureBatch(events)
+    }
+
+    private fun memoryTool(call: SovereignToolCall): SovereignToolOutput {
+        val store = memoryStore
+            ?: return SovereignToolOutput(call.toolName, false, "ERROR: Memory storage is not available.")
+        val action = (call.arguments["action"] ?: "read").trim().lowercase()
+        return try {
+            when (action) {
+                "read", "list" -> {
+                    val limit = (call.arguments["limit"]?.toIntOrNull() ?: 20).coerceIn(1, 100)
+                    val memories = store.loadAll(500).filter { it.role == "memory" }.takeLast(limit)
+                    val output = if (memories.isEmpty()) {
+                        "OK: No saved memories."
+                    } else {
+                        memories.joinToString("\n") { "- ${it.content}" }
+                    }
+                    SovereignToolOutput(call.toolName, true, output)
+                }
+                "add", "save", "write" -> {
+                    val text = (call.arguments["text"] ?: call.arguments["content"]).orEmpty().trim()
+                    if (text.isEmpty()) return SovereignToolOutput(call.toolName, false, "ERROR: text is required to save memory.")
+                    store.append(com.lamsa.agent.memory.PersistentChatMemoryStore.MemoryTurn("memory", text))
+                    SovereignToolOutput(call.toolName, true, "OK: Saved memory.")
+                }
+                "clear" -> {
+                    store.clear()
+                    SovereignToolOutput(call.toolName, true, "OK: Cleared session memory.")
+                }
+                else -> SovereignToolOutput(call.toolName, false, "ERROR: Unknown memory action '$action'.")
+            }
+        } catch (error: Exception) {
+            SovereignToolOutput(call.toolName, false, "ERROR: Memory failed (${errorKind(error)}): ${errorDetail(error)}")
+        }
+    }
+
+    private fun sessionSearchTool(call: SovereignToolCall): SovereignToolOutput {
+        val store = memoryStore
+            ?: return SovereignToolOutput(call.toolName, false, "ERROR: Session search is not available.")
+        val query = (call.arguments["query"] ?: call.arguments["q"]).orEmpty().trim()
+        if (query.isEmpty()) return SovereignToolOutput(call.toolName, false, "ERROR: query is required.")
+        val hits = store.loadAll(500).filter {
+            it.content.contains(query, ignoreCase = true) || it.trace.contains(query, ignoreCase = true)
+        }.takeLast(20)
+        val output = if (hits.isEmpty()) {
+            "OK: No matching sessions."
+        } else {
+            hits.joinToString("\n") { "${it.role}: ${it.content.take(300)}" }
+        }
+        return SovereignToolOutput(call.toolName, true, output)
+    }
+
+    private fun skillTool(call: SovereignToolCall): SovereignToolOutput {
+        val context = appContext
+            ?: return SovereignToolOutput(call.toolName, false, "ERROR: Skill storage requires an app context.")
+        val name = (call.arguments["name"] ?: call.arguments["skill"]).orEmpty().trim().removePrefix("/")
+        if (name.isEmpty()) return SovereignToolOutput(call.toolName, false, "ERROR: name is required.")
+        return try {
+            val vault = com.lamsa.agent.skills.GitHubSkillSourceRegistry.vaultDir(context.filesDir)
+            val skill = com.lamsa.agent.skills.SkillLoader.mergedCatalog(listOf(vault), 200)
+                .firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: return SovereignToolOutput(call.toolName, false, "ERROR: no installed skill named $name")
+            if (skill.name.lowercase() in com.lamsa.agent.skills.SkillSwitches.off(context)) {
+                return SovereignToolOutput(call.toolName, false, "ERROR: the user turned this skill off")
+            }
+            SovereignToolOutput(
+                call.toolName,
+                true,
+                "SKILL ${skill.name}\n\n${skill.instructions.take(24_000)}",
+            )
+        } catch (error: Exception) {
+            SovereignToolOutput(call.toolName, false, "ERROR: Skill load failed (${errorKind(error)}): ${errorDetail(error)}")
+        }
+    }
+
+    private fun recordFileArtifact(relativePath: String, file: File) {
+        val contents = runCatching { file.readText(Charsets.UTF_8) }
+            .getOrDefault("Created ${file.name} (${file.length()} bytes)")
+        val existing = _fileArtifacts.indexOfFirst { it.relativePath == relativePath }
+        val artifact = WorkspaceFileArtifact(
+            id = if (existing >= 0) _fileArtifacts[existing].id else "file-${_fileArtifacts.size + 1}",
+            relativePath = relativePath,
+            contents = contents,
+        )
+        if (existing >= 0) _fileArtifacts[existing] = artifact else _fileArtifacts.add(artifact)
     }
 
     private fun isWithin(root: File, candidate: File): Boolean =
@@ -596,7 +755,8 @@ class SovereignToolKitExecutor(
     ): SovereignToolOutput {
         val argsJson = kotlinx.serialization.json.buildJsonObject {
             call.arguments.forEach { (k, v) ->
-                put(k, kotlinx.serialization.json.JsonPrimitive(v))
+                val parsed = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(v) }.getOrNull()
+                put(k, parsed ?: kotlinx.serialization.json.JsonPrimitive(v))
             }
         }
         val dummyContext = object : com.lamsa.agent.core.ToolContext {
@@ -605,14 +765,19 @@ class SovereignToolKitExecutor(
                 com.lamsa.agent.core.ToolResult(head, null, null, null)
         }
         val result = module.run(call.toolName.trim().lowercase(), argsJson, dummyContext)
-        val ok = !result.output.startsWith("BLOCKED") && !result.output.startsWith("ERROR")
-        return SovereignToolOutput(call.toolName, success = ok, output = result.output)
+        val ok = result.output.isNotBlank() && !result.output.startsWith("BLOCKED") && !result.output.startsWith("ERROR")
+        val sourceLinks = if (call.toolName.equals("webfetch", true) ||
+            call.toolName.equals(CodingPowerTools.TOOL_WEB_FETCH, true)
+        ) {
+            listOfNotNull(call.arguments["url"]?.takeIf { it.startsWith("http://") || it.startsWith("https://") })
+        } else {
+            emptyList()
+        }
+        return SovereignToolOutput(call.toolName, success = ok, output = result.output, sourceLinks = sourceLinks)
     }
 
     private fun fetchPrimaryPage(searchOutput: String): Pair<String, String>? {
-        val candidate = Regex("https?://[^\\s)\\]]+", RegexOption.IGNORE_CASE)
-            .findAll(searchOutput)
-            .map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }
+        val candidate = webSearchSourceLinks(searchOutput)
             .firstOrNull { link ->
                 val url = link.toHttpUrlOrNull() ?: return@firstOrNull false
                 val host = url.host.lowercase()
@@ -650,39 +815,57 @@ class SovereignToolKitExecutor(
         }.getOrNull()?.let { it }
     }
 
-    /** Real live web search via DuckDuckGo Instant Answer JSON API. */
-    fun performWebSearch(query: String, apiBaseUrl: String = "https://api.duckduckgo.com/"): String {
-        if (query.isBlank()) return "Empty search query."
-        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val url = "${apiBaseUrl.trimEnd('/')}/?q=$encoded&format=json&no_html=1&skip_disambig=1"
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "LamsaPocketOS/2.0 (Android)")
-            .get()
-            .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return "Web search HTTP ${resp.code}"
-            val body = resp.body?.string().orEmpty()
-            val json = JSONObject(body)
-            val lines = mutableListOf<String>()
-            val heading = json.optString("Heading")
-            val abstractText = json.optString("AbstractText")
-            val abstractUrl = json.optString("AbstractURL")
-            if (abstractText.isNotBlank()) {
-                lines.add("$heading: $abstractText ($abstractUrl)")
-            }
-            val related = json.optJSONArray("RelatedTopics")
-            if (related != null) {
-                for (i in 0 until minOf(related.length(), 6)) {
-                    val item = related.optJSONObject(i) ?: continue
-                    val text = item.optString("Text")
-                    val firstUrl = item.optString("FirstURL")
-                    if (text.isNotBlank()) lines.add("• $text — $firstUrl")
-                }
-            }
-            return if (lines.isEmpty()) "No instant results for '$query'." else lines.joinToString("\n")
-        }
+    private suspend fun last30DaysTool(call: SovereignToolCall): SovereignToolOutput {
+        val query = call.arguments["query"].orEmpty()
+        val mode = call.arguments["mode"]?.takeIf { it == "brief" || it == "compare" } ?: "brief"
+        val engine = last30DaysEngine
+            ?: return SovereignToolOutput(call.toolName, false, "ERROR: Last-30-days search is not available.")
+        val outcome = engine.search(query, mode)
+        return SovereignToolOutput(
+            toolName = call.toolName,
+            success = outcome.success,
+            output = outcome.output,
+            sourceLinks = outcome.items.map { it.url }.distinct(),
+            runEvents = outcome.events,
+        )
     }
+
+    private suspend fun webSearchTool(call: SovereignToolCall): SovereignToolOutput {
+        val query = call.arguments["query"].orEmpty()
+        val maxResults = (call.arguments["maxResults"]?.toIntOrNull()
+            ?: call.arguments["max_results"]?.toIntOrNull() ?: 6).coerceIn(1, 10)
+        val primary = performWebSearch(query, maxResults = maxResults)
+        val explicitRecent = Last30DaysSearchEngine.hasExplicitLast30DaysIntent(query)
+        val publicProviderFallback = webSearchProvider is DuckDuckGoWebSearchProvider &&
+            (primary.startsWith("ERROR:") || primary.contains("No instant results"))
+        val recent = if ((explicitRecent || publicProviderFallback) && last30DaysEngine != null) {
+            last30DaysEngine.search(query)
+        } else {
+            null
+        }
+        val output = when {
+            recent != null && primary.startsWith("ERROR:") -> "${recent.output}\nPRIMARY: $primary"
+            recent != null -> "$primary\n${recent.output}"
+            else -> primary
+        }.ifBlank { "ERROR: Web search returned no output." }
+        val failed = recent?.success != true && (output.startsWith("ERROR:") || output.isBlank())
+        val links = (if (failed) emptyList() else webSearchSourceLinks(primary)) +
+            recent?.items?.map { it.url }.orEmpty()
+        return SovereignToolOutput(
+            toolName = call.toolName,
+            success = !failed,
+            output = output,
+            sourceLinks = links.distinct(),
+            runEvents = recent?.events.orEmpty(),
+        )
+    }
+
+    fun performWebSearch(
+        query: String,
+        apiBaseUrl: String = "https://api.duckduckgo.com/",
+        maxResults: Int = 6,
+    ): String = webSearchProvider?.search(query, maxResults, apiBaseUrl)
+        ?: "ERROR: $WEB_SEARCH_PROVIDER_MISSING"
 
     /** Safe ZIP extraction with Zip-Slip path traversal protection. */
     fun extractZipSafely(relativeArchivePath: String, relativeDestDir: String): String {

@@ -6,7 +6,7 @@ package com.lamsa.agent.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 13
+    const val VERSION = 14
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -179,8 +179,24 @@ object ChatDbSchema {
         "INSERT INTO memories_fts5(rowid, text, kind) SELECT id, text, kind FROM memories",
     )
 
+    private val v14: List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS observations (" +
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, project TEXT NOT NULL, " +
+            "type TEXT NOT NULL, title TEXT NOT NULL, facts TEXT NOT NULL, files TEXT NOT NULL, created_at INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS idx_observations_project ON observations(project, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_observations_session ON observations(session_id, created_at)",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS observations_fts USING fts5(title, facts, files, content='observations', content_rowid='id')",
+        "CREATE TRIGGER IF NOT EXISTS observations_fts_ai AFTER INSERT ON observations BEGIN " +
+            "INSERT INTO observations_fts(rowid, title, facts, files) VALUES (new.id, new.title, new.facts, new.files); END",
+        "CREATE TRIGGER IF NOT EXISTS observations_fts_ad AFTER DELETE ON observations BEGIN " +
+            "INSERT INTO observations_fts(observations_fts, rowid, title, facts, files) VALUES ('delete', old.id, old.title, old.facts, old.files); END",
+        "CREATE TRIGGER IF NOT EXISTS observations_fts_au AFTER UPDATE OF title, facts, files ON observations BEGIN " +
+            "INSERT INTO observations_fts(observations_fts, rowid, title, facts, files) VALUES ('delete', old.id, old.title, old.facts, old.files); " +
+            "INSERT INTO observations_fts(rowid, title, facts, files) VALUES (new.id, new.title, new.facts, new.files); END",
+    )
+
     /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12 + v13
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12 + v13 + v14
 
     /**
      * leaves them, then rebuilds the file so freed pages holding old text are gone. Run outside a transaction.
@@ -190,6 +206,7 @@ object ChatDbSchema {
         "INSERT INTO memories_fts(memories_fts) VALUES('optimize')",
         "INSERT INTO memories_fts5(memories_fts5) VALUES('optimize')",
         "INSERT INTO library_files_fts(library_files_fts) VALUES('optimize')",
+        "INSERT INTO observations_fts(observations_fts) VALUES('optimize')",
         "VACUUM",
     )
 
@@ -208,12 +225,13 @@ object ChatDbSchema {
         11 to v11,
         12 to v12,
         13 to v13,
+        14 to v14,
     )
 
     /** True when [sql] requires the optional SQLite FTS5 module or references FTS5 virtual tables. */
     fun isFts5Statement(sql: String): Boolean {
         val lower = sql.lowercase()
-        return lower.contains("fts5") || lower.contains("library_files_fts")
+        return lower.contains("fts5") || lower.contains("library_files_fts") || lower.contains("observations_fts")
     }
 
     /** Compact statements filtered safely when the device SQLite build lacks FTS5. */

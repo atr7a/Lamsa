@@ -17,8 +17,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.jsoup.Jsoup
 import java.io.File
 
 @Serializable
@@ -67,6 +65,9 @@ class CodingPowerTools(
                 props = mapOf(
                     "pattern" to prop("string", "Regex pattern to search for"),
                     "subpath" to prop("string", "Optional relative subdirectory inside workspace"),
+                    "path" to prop("string", "Optional relative search directory"),
+                    "include" to prop("string", "Optional extension or filename filter"),
+                    "literal" to prop("boolean", "Treat pattern as literal text instead of regex"),
                     "extension" to prop("string", "Optional file extension filter without dot (e.g. kt, java, py, md)"),
                     "context_lines" to prop("integer", "Lines of context before/after match (0..5, default 1)"),
                     "max_matches" to prop("integer", "Maximum matches to return (1..80, default 30)"),
@@ -80,6 +81,7 @@ class CodingPowerTools(
                 required = listOf("pattern"),
                 props = mapOf(
                     "pattern" to prop("string", "Glob pattern such as **/*.kt or *.md"),
+                    "path" to prop("string", "Optional relative search directory"),
                     "limit" to prop("integer", "Max files to return (1..100, default 40)"),
                 ),
             ),
@@ -111,6 +113,8 @@ class CodingPowerTools(
                 required = listOf("url"),
                 props = mapOf(
                     "url" to prop("string", "HTTP or HTTPS URL to fetch"),
+                    "format" to prop("string", "markdown, text, or html (default markdown)"),
+                    "timeoutSeconds" to prop("integer", "Request timeout from 1 to 30 seconds (default 15)"),
                     "max_chars" to prop("integer", "Maximum characters to return (500..16000, default 6000)"),
                 ),
             ),
@@ -126,13 +130,15 @@ class CodingPowerTools(
         )
         TOOL_GREP -> grepCode(
             pattern = args["pattern"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            subpath = args["subpath"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
-            extension = args["extension"]?.jsonPrimitive?.contentOrNull?.trim()?.removePrefix(".").orEmpty(),
+            subpath = (args["subpath"] ?: args["path"])?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+            extension = (args["extension"] ?: args["include"])?.jsonPrimitive?.contentOrNull?.trim()?.removePrefix(".").orEmpty(),
+            literal = args["literal"]?.jsonPrimitive?.booleanOrNull == true,
             contextLines = (args["context_lines"]?.jsonPrimitive?.intOrNull ?: 1).coerceIn(0, 5),
             maxMatches = (args["max_matches"]?.jsonPrimitive?.intOrNull ?: 30).coerceIn(1, 80),
         )
         TOOL_GLOB -> globFiles(
             pattern = args["pattern"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+            subpath = args["path"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
             limit = (args["limit"]?.jsonPrimitive?.intOrNull ?: 40).coerceIn(1, 100),
         )
         TOOL_OUTLINE -> outlineFile(
@@ -143,8 +149,11 @@ class CodingPowerTools(
             title = args["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
             id = args["id"]?.jsonPrimitive?.intOrNull,
         )
-        TOOL_WEB_FETCH -> webFetchMarkdown(
+        TOOL_WEB_FETCH, TOOL_WEB_FETCH_STANDARD -> webFetchMarkdown(
             url = args["url"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+            format = args["format"]?.jsonPrimitive?.contentOrNull ?: "markdown",
+            timeoutSeconds = (args["timeoutSeconds"]?.jsonPrimitive?.intOrNull
+                ?: args["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 15).coerceIn(1, 30),
             maxChars = (args["max_chars"]?.jsonPrimitive?.intOrNull ?: 6000).coerceIn(500, 16_000),
         )
         else -> ToolResult("ERROR: unknown coding power tool '$name'", null, null, null)
@@ -203,12 +212,13 @@ class CodingPowerTools(
         pattern: String,
         subpath: String,
         extension: String,
+        literal: Boolean,
         contextLines: Int,
         maxMatches: Int,
     ): ToolResult = withContext(Dispatchers.IO) {
         runCatching {
             if (pattern.isBlank()) return@withContext ToolResult("ERROR: pattern is required.", null, null, null)
-            val regex = Regex(pattern)
+            val regex = if (literal) Regex(Regex.escape(pattern)) else Regex(pattern)
             val baseDir = if (subpath.isBlank()) workspaceRoot.canonicalFile else resolveSafe(subpath)
             if (!baseDir.exists()) return@withContext ToolResult("ERROR: directory not found: $subpath", null, null, null)
             val rootPath = workspaceRoot.canonicalFile.path
@@ -244,13 +254,14 @@ class CodingPowerTools(
         }
     }
 
-    private suspend fun globFiles(pattern: String, limit: Int): ToolResult = withContext(Dispatchers.IO) {
+    private suspend fun globFiles(pattern: String, subpath: String, limit: Int): ToolResult = withContext(Dispatchers.IO) {
         runCatching {
             if (pattern.isBlank()) return@withContext ToolResult("ERROR: pattern is required.", null, null, null)
             val regex = globToRegex(pattern)
-            val root = workspaceRoot.canonicalFile
+            val workspace = workspaceRoot.canonicalFile
+            val root = if (subpath.isBlank()) workspace else resolveSafe(subpath)
             if (!root.exists()) return@withContext ToolResult("OK: Workspace is empty.", null, null, null)
-            val rootPath = root.path
+            val rootPath = workspace.path
             val matched = root.walkTopDown()
                 .onEnter { dir -> dir.name !in IGNORED_DIRS }
                 .filter { it.isFile }
@@ -333,36 +344,19 @@ class CodingPowerTools(
         }
     }
 
-    private suspend fun webFetchMarkdown(url: String, maxChars: Int): ToolResult = withContext(Dispatchers.IO) {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            return@withContext ToolResult("ERROR: url must start with http:// or https://", null, null, null)
-        }
-        runCatching {
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
-                .get()
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext ToolResult("ERROR: HTTP ${resp.code} fetching $url", null, null, null)
-                }
-                val body = resp.body?.string().orEmpty()
-                val contentType = resp.header("Content-Type").orEmpty().lowercase()
-                val cleaned = if (contentType.contains("html") || body.trimStart().startsWith("<")) {
-                    val doc = Jsoup.parse(body, url)
-                    doc.select("script, style, nav, footer, noscript, iframe").remove()
-                    val title = doc.title().trim()
-                    val text = doc.body()?.text().orEmpty()
-                    if (title.isNotEmpty()) "# $title\n\n$text" else text
-                } else {
-                    body
-                }
-                ToolResult("OK: Fetched $url (${cleaned.length} chars):\n${cleaned.take(maxChars)}", null, null, null)
-            }
-        }.getOrElse { e ->
-            ToolResult("ERROR: code_web_fetch_markdown failed: ${e.message}", null, null, null)
-        }
+    private suspend fun webFetchMarkdown(
+        url: String,
+        format: String,
+        timeoutSeconds: Int,
+        maxChars: Int,
+    ): ToolResult {
+        val outcome = WebFetchTool(http).fetch(
+            url = url,
+            format = format,
+            timeoutSeconds = timeoutSeconds,
+            maxChars = maxChars,
+        )
+        return ToolResult(outcome.output, null, null, null)
     }
 
     companion object {
@@ -372,6 +366,7 @@ class CodingPowerTools(
         const val TOOL_OUTLINE = "code_outline"
         const val TOOL_TODO = "code_todo_tracker"
         const val TOOL_WEB_FETCH = "code_web_fetch_markdown"
+        const val TOOL_WEB_FETCH_STANDARD = "webfetch"
 
         private const val MAX_GREP_FILE_BYTES = 1_500_000L
         private val IGNORED_DIRS = setOf(".git", "build", ".gradle", "node_modules", ".idea", "target")

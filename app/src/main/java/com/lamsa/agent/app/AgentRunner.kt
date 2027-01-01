@@ -163,6 +163,7 @@ class AgentRunner(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val runSlot = RunSlot()
     private val runGeneration = RunGeneration()
+    private val observationContextSessions = mutableSetOf<String>()
     @Volatile private var activeRunId = 0L
     val running: StateFlow<Boolean> = runSlot.running
 
@@ -620,6 +621,43 @@ class AgentRunner(
             if (activeWorkspace != null) {
                 com.lamsa.agent.workspace.WorkspaceRegistry.promptBlock(activeWorkspace)?.let { instructions += "\n\n$it" }
             }
+            val observationProject = activeWorkspace?.name ?: "default"
+            val observationSession = "conversation-$id"
+            val observationRepository = if (turnKind == TurnKind.WORK) {
+                runCatching {
+                    com.lamsa.agent.memory.AndroidObservationRepository(
+                        com.lamsa.agent.chat.ChatDb.get(context).writable,
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+            val observationService = observationRepository?.let {
+                com.lamsa.agent.memory.ObservationService(
+                    repository = it,
+                    projectProvider = { observationProject },
+                    sessionProvider = { observationSession },
+                    requestProvider = { message.text },
+                )
+            }
+            val observationEvents = Collections.synchronizedList(mutableListOf<com.lamsa.agent.memory.ToolObservationEvent>())
+            val observationModule = observationRepository?.let { repository ->
+                observationService?.let { service ->
+                    com.lamsa.agent.memory.ObservationToolModule(repository, service)
+                }
+            }
+            if (observationService != null && turnKind == TurnKind.WORK) {
+                val sessionKey = "$id:${activeWorkspace?.id ?: "default"}"
+                val shouldInject = synchronized(observationContextSessions) { observationContextSessions.add(sessionKey) }
+                if (shouldInject) {
+                    try {
+                        val recent = observationService.recentIndex(observationProject)
+                        instructions += "\n\nRecent project decisions (use IDs with mem_get only when needed):\n$recent"
+                    } catch (error: Exception) {
+                        Log.w(TAG, "reading observation context failed", error)
+                    }
+                }
+            }
             if (turnKind == TurnKind.WORK && AppGraph.agentMode.value == AgentMode.PLAN) {
                 instructions += "\n\n" + AgentPrompt.PLAN_MODE
             }
@@ -718,7 +756,7 @@ class AgentRunner(
                 canInstall = source != Source.ROUTINE && !suggested,
             )
             val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(
-                sovereignModules + driveModule + telegramModule + extensionsModule,
+                sovereignModules + driveModule + telegramModule + extensionsModule + listOfNotNull(observationModule),
             )
             val startMode = AppGraph.agentMode.value
             val loop = AgentLoop(
@@ -749,10 +787,17 @@ class AgentRunner(
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
                     capabilityEnforcer = capabilityEnforcer,
-                    extraModules = sovereignModules + driveModule + telegramModule + extensionsModule,
+                    extraModules = sovereignModules + driveModule + telegramModule + extensionsModule + listOfNotNull(observationModule),
                     permissionMode = permissionMode,
                     capabilityResolver = capabilityResolver,
                     agentMode = { AppGraph.agentMode.value },
+                    observationCapture = observationService?.let { service ->
+                        { toolName: String, arguments: Map<String, String>, output: String, success: Boolean ->
+                            synchronized(observationEvents) {
+                                observationEvents += com.lamsa.agent.memory.ToolObservationEvent(toolName, arguments, output, success)
+                            }
+                        }
+                    },
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).
@@ -792,7 +837,8 @@ class AgentRunner(
             var traceStarted = false
             val preparationMs = (System.nanoTime() - runPreparationStartedNanos) / 1_000_000L
             Log.i(TAG, "timing run=$runId prepare=${preparationMs}ms mode=${turnKind.name.lowercase()}")
-            loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
+            try {
+                loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 if (event == AgentEvent.DeviceUse) {
                     if (!runGeneration.dispatch(runId) { st.deviceUsed = true }) return@collect
                     if (!runGeneration.isCurrent(runId) || !engage()) {
@@ -930,6 +976,21 @@ class AgentRunner(
                         )
                     }
                 }
+                }
+            } finally {
+                if (observationService != null) {
+                    try {
+                        withContext(NonCancellable) {
+                            val events = synchronized(observationEvents) { observationEvents.toList() }
+                            observationService.captureBatch(events)
+                            observationService.sessionSummary(message.text)
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w(TAG, "saving observation session failed", error)
+                    }
+                }
             }
         } catch (e: NoServiceException) {
             finishing = true
@@ -976,8 +1037,9 @@ class AgentRunner(
         badge: LiveToolBadgeEvent? = null,
     ) {
         synchronized(list) {
-            val links = com.lamsa.agent.core.runEventLinks(badge?.output, badge?.args, line)
+            val links = com.lamsa.agent.core.runEventLinks(badge?.args, line)
             list += StepLog(
+                id = badge?.id ?: "step-${System.currentTimeMillis()}-${list.size}",
                 text = line,
                 state = state,
                 startedAtMs = if (state == StepState.RUNNING) System.currentTimeMillis() else null,
@@ -1000,7 +1062,7 @@ class AgentRunner(
             val index = list.indexOfLast { it.state == StepState.RUNNING }
             if (index >= 0) {
                 val step = list[index]
-                val links = com.lamsa.agent.core.runEventLinks(badge?.output, badge?.args, step.text)
+                val links = com.lamsa.agent.core.runEventLinks(badge?.args, step.text)
                 val fallbackOutput = if (state == StepState.FAILED || state == StepState.WARNING || state == StepState.DECLINED) {
                     badge?.detail?.ifBlank { "Tool failed without an error message." }
                 } else {

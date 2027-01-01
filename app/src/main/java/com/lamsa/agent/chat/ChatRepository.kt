@@ -138,6 +138,7 @@ object StepsCodec {
                     .put("output", step.output ?: org.json.JSONObject.NULL)
                     .put("source", step.source ?: org.json.JSONObject.NULL)
                     .put("toolName", step.toolName)
+                    .put("id", step.id)
                     .put("domains", org.json.JSONArray(step.domains))
                     .put("links", org.json.JSONArray(step.links)),
             )
@@ -165,6 +166,7 @@ object StepsCodec {
                                 output = item.optString("output").takeIf { item.has("output") && !item.isNull("output") },
                                 source = item.optString("source").takeIf { item.has("source") && !item.isNull("source") },
                                 toolName = item.optString("toolName", ""),
+                                id = item.optString("id", ""),
                                 domains = jsonStringList(item.optJSONArray("domains")),
                                 links = jsonStringList(item.optJSONArray("links")),
                             ),

@@ -124,20 +124,40 @@ fun StitchPocketOsScreen(
     val workspaceRoot = remember { File(context.filesDir, "lamsa_workspace").apply { mkdirs() } }
     val memoryStore = remember { PersistentChatMemoryStore(File(context.filesDir, "lamsa_chat_memory.jsonl")) }
     val workspaceManager = remember(workspaceRoot) { PosixWorkspaceManager(workspaceRoot) }
+    var activeProjectName by remember { mutableStateOf(initialPrefs.activeProjectName) }
+    var observationContextProject by remember { mutableStateOf<String?>(null) }
+    val observationRepository = remember {
+        com.lamsa.agent.memory.AndroidObservationRepository(
+            com.lamsa.agent.chat.ChatDb.get(context).writable,
+        )
+    }
+    val observationService = remember {
+        com.lamsa.agent.memory.ObservationService(
+            repository = observationRepository,
+            projectProvider = { activeProjectName.ifBlank { "default" } },
+            sessionProvider = { "stitch-session" },
+        )
+    }
 
-    val toolExecutor = remember(workspaceRoot) {
+    val toolExecutor = remember(workspaceRoot, observationRepository, observationService) {
         SovereignToolKitExecutor(
             workspaceRoot = workspaceRoot,
             workspaceManager = workspaceManager,
             http = AppGraph.http,
+            memoryStore = memoryStore,
+            sqliteMemory = AppGraph.memories,
+            conversationSearch = com.lamsa.agent.chat.SqliteConversationSearch(context),
             appContext = context.applicationContext,
             phoneActionHandler = { action, target, payload ->
                 executeOfficialPhoneIntent(context, action, target, payload)
             },
+            observationToolModule = com.lamsa.agent.memory.ObservationToolModule(
+                observationRepository,
+                observationService,
+            ),
         )
     }
 
-    var activeProjectName by remember { mutableStateOf(initialPrefs.activeProjectName) }
     var indexedSummary by remember { mutableStateOf("") }
     var executionMode by remember { mutableStateOf(initialPrefs.executionMode) }
     var selectedDrawerDest by remember { mutableStateOf<StitchDrawerDestination?>(StitchDrawerDestination.PROJECTS) }
@@ -240,7 +260,19 @@ fun StitchPocketOsScreen(
                     val priorArtifactsCount = toolExecutor.diffArtifacts.size
                     val priorSummaryCount = toolExecutor.folderSummaryArtifacts.size
                     val priorFileCount = toolExecutor.fileArtifacts.size
-                    val memorySummary = memoryStore.buildCompactedMemorySummary(recentKeepCount = 6)
+                    val recentObservations = if (observationContextProject != activeProjectName) {
+                        try {
+                            observationService.recentIndex(activeProjectName).also {
+                                observationContextProject = activeProjectName
+                            }
+                        } catch (_: Exception) {
+                            ""
+                        }
+                    } else {
+                        ""
+                    }
+                    val memorySummary = memoryStore.buildCompactedMemorySummary(recentKeepCount = 6) +
+                        if (recentObservations.isBlank()) "" else "\n\nRecent project decisions:\n$recentObservations"
                     val planner = LamsaLiveLlmPlanner(
                         config = config,
                         http = AppGraph.http,
@@ -276,7 +308,7 @@ fun StitchPocketOsScreen(
                         planner = planner,
                         dispatcher = toolExecutor,
                         approvalGate = SovereignApprovalGate { _, mode -> mode == SovereignExecutionMode.FLOW },
-                        maxSteps = 40,
+                        maxSteps = 12,
                         subagentRunner = subagentRunner,
                     )
 
@@ -285,7 +317,11 @@ fun StitchPocketOsScreen(
                         goal = expandedGoal,
                         mode = executionMode,
                         onTraceEvent = { event ->
-                            scope.launch(Dispatchers.Main) { liveTraceEvents.add(event) }
+                            scope.launch(Dispatchers.Main) {
+                                val eventId = event.runEvent?.id
+                                val existing = liveTraceEvents.indexOfFirst { it.runEvent?.id == eventId }
+                                if (existing >= 0) liveTraceEvents[existing] = event else liveTraceEvents.add(event)
+                            }
                         },
                         isCancelled = { cancelRequested },
                     )
@@ -329,6 +365,10 @@ fun StitchPocketOsScreen(
                     ),
                 )
             } finally {
+                try {
+                    toolExecutor.flushObservations()
+                } catch (_: Exception) {
+                }
                 isRunning = false
             }
         }
@@ -795,16 +835,23 @@ fun StitchPocketOsScreen(
             onDismissRequest = { activeSummaryDialog = null },
             title = { Text(summaryDialog.relativePath, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) },
             text = {
-                Text(
-                    text = summaryDialog.contents,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                if (summaryDialog.relativePath.endsWith(".html", ignoreCase = true)) {
+                    HtmlFileViewer(
+                        html = summaryDialog.contents,
+                        modifier = Modifier.fillMaxWidth().height(420.dp),
+                    )
+                } else {
+                    Text(
+                        text = summaryDialog.contents,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { activeSummaryDialog = null }) {

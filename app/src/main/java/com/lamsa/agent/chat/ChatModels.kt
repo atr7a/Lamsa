@@ -27,6 +27,7 @@ data class StepLog(
     val toolName: String = "",
     val domains: List<String> = emptyList(),
     val links: List<String> = emptyList(),
+    val id: String = "",
 )
 
 /** A memory as a reply shows it: its id (to open or undo it) and its text at the time. */
