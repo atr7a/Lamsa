@@ -5,7 +5,6 @@ import com.lamsa.agent.cards.CardParse
 import com.lamsa.agent.cards.VideoCard
 import com.lamsa.agent.tools.RoutineEngineTool
 import com.lamsa.agent.tools.VideosTool
-import com.lamsa.agent.ui.cards.YoutubeUrlParser
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -68,24 +67,11 @@ class MasterFixAndVideoCardTest {
         }
         val result = VideosTool(context = null).run(
             VideosTool.TOOL_EXTRACT,
-            buildJsonObject { put("url", "https://www.youtube.com/watch?v=abcdefghijk") },
+            buildJsonObject { put("url", "https://video.example.com/watch?v=abc") },
             context,
         )
 
         assertTrue(result.output.startsWith("ERROR:"))
         assertTrue(result.output.contains("No stream extractor"))
-    }
-
-    @Test
-    fun youtubeLinksUseOfficialEmbedAndRejectLookalikeHosts() {
-        assertEquals(
-            "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
-            YoutubeUrlParser.embedUrl("https://youtu.be/abcdefghijk"),
-        )
-        assertEquals(
-            "https://www.youtube-nocookie.com/embed/abcdefghijk?playsinline=1",
-            YoutubeUrlParser.embedUrl("https://www.youtube.com/watch?v=abcdefghijk"),
-        )
-        assertEquals(null, YoutubeUrlParser.embedUrl("https://youtube.com.example.org/watch?v=abcdefghijk"))
     }
 }

@@ -66,11 +66,6 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * The on-screen accessibility button opens the quick-ask sheet (signed, pre-fill only, sends nothing).
-     * The button itself is opt-in: the user turns it on from the accessibility button chooser.
-     */
-
-    /**
      * Replaces the overlay with a new one made on this service as it is connected now (its window token comes
      * from the current connection). Main thread.
      */

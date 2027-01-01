@@ -2,9 +2,6 @@ package com.lamsa.agent.ui.cards
 
 import android.content.Intent
 import android.net.Uri
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,10 +103,8 @@ fun VideoCardView(
 
     LaunchedEffect(player, card.uri) {
         errorMsg = null
-        if (youtubeEmbedUrl == null) {
-            player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
-            player.prepare()
-        }
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
+        player.prepare()
     }
 
     LaunchedEffect(isPlaying, isSeeking, player) {
@@ -153,9 +148,6 @@ fun VideoCardView(
 
         Spacer(Modifier.height(8.dp))
 
-        if (youtubeEmbedUrl != null) {
-            YoutubeEmbedPlayer(youtubeEmbedUrl)
-        } else {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -277,10 +269,9 @@ fun VideoCardView(
                 }
             }
         }
-        }
     }
 
-    if (fullScreen && youtubeEmbedUrl == null) {
+    if (fullScreen) {
         Dialog(
             onDismissRequest = { fullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
