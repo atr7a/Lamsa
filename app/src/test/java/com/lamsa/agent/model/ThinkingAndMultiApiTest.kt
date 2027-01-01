@@ -232,6 +232,8 @@ class ThinkingAndMultiApiTest {
 
         assertTrue("summarize_folder" in names)
         assertTrue("web_search" in names)
+        assertTrue("youtube_inspect" in names)
+        assertTrue("social_inspect" in names)
         assertTrue(names.all { it in PLAN_READ_ONLY_TOOL_NAMES })
     }
 

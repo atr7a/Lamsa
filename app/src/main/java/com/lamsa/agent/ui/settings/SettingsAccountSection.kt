@@ -457,8 +457,8 @@ private fun CompatibleServerFields(
     }
     Text(
         tr(
-            "FreeLLMAPI is self-hosted, not a hosted inference API. Its current catalog lists 34 free providers and 635 endpoints; availability can change.",
-            "FreeLLMAPI موجّه تستضيفه بنفسك وليس واجهة استدلال مستضافة. يعرض فهرسه الحالي 34 مزوّداً مجانياً و635 نقطة نهاية، وقد تتغير الإتاحة.",
+            "FreeLLMAPI is self-hosted, not a hosted inference API. Use the official live catalog for current provider names, URLs, and availability; counts can change.",
+            "FreeLLMAPI موجّه تستضيفه بنفسك وليس واجهة استدلال مستضافة. استخدم الفهرس الرسمي المباشر لأسماء المزوّدين وروابطهم وإتاحتهم الحالية؛ الأعداد قد تتغير.",
         ),
         Modifier
             .fillMaxWidth()
@@ -506,7 +506,7 @@ private fun CompatibleServerFields(
     val ollamaNumCtx by settings.ollamaNumCtx.collectAsState(8192)
     val ollamaKeepAlive by settings.ollamaKeepAlive.collectAsState("10m")
     val infTemp by settings.inferenceTemperature.collectAsState(0.2f)
-    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(64_000)
+    val infMaxTokens by settings.inferenceMaxTokens.collectAsState(0)
     var numCtxText by rememberSaveable(ollamaNumCtx) { mutableStateOf(ollamaNumCtx.toString()) }
     var keepAliveText by rememberSaveable(ollamaKeepAlive) { mutableStateOf(ollamaKeepAlive) }
     var tempText by rememberSaveable(infTemp) { mutableStateOf(infTemp.toString()) }
@@ -519,8 +519,8 @@ private fun CompatibleServerFields(
             CompatibleField(tempText, { tempText = it; saved = false }, "0.2", secret = false)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("Max Tokens", "الحد الأقصى للتوكنز (Max Tokens)"), fontSize = 11.sp, color = c.textSub)
-            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "64000", secret = false)
+            Text(tr("Max Tokens (0 = provider default)", "الحد الأقصى للتوكنز (0 = الافتراضي للمزوّد)"), fontSize = 11.sp, color = c.textSub)
+            CompatibleField(maxTokensText, { maxTokensText = it; saved = false }, "0 = auto", secret = false)
         }
     }
 

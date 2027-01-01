@@ -22,6 +22,11 @@ data class StepLog(
     val state: StepState = StepState.PENDING,
     val startedAtMs: Long? = null,
     val endedAtMs: Long? = null,
+    val output: String? = null,
+    val source: String? = null,
+    val toolName: String = "",
+    val domains: List<String> = emptyList(),
+    val links: List<String> = emptyList(),
 )
 
 /** A memory as a reply shows it: its id (to open or undo it) and its text at the time. */

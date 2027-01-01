@@ -22,7 +22,26 @@ class CodingTools(private val workspaceRoot: File) {
     fun readFile(@LamsaParam("Relative path inside workspace") path: String): String {
         val file = resolveSafe(path)
         require(file.exists() && file.isFile) { "File not found: $path" }
-        return file.readText(Charsets.UTF_8)
+        val text = file.readText(Charsets.UTF_8)
+        return text.ifEmpty { "OK: $path is empty" }
+    }
+
+    fun readFileRange(path: String, startLine: Int = 1, endLine: Int? = null): String {
+        val file = resolveSafe(path)
+        require(file.exists() && file.isFile) { "File not found: $path" }
+        require(startLine >= 1) { "startLine must be at least 1" }
+        val lines = file.readLines(Charsets.UTF_8)
+        if (lines.isEmpty()) return "OK: $path is empty"
+        val last = (endLine ?: lines.size).coerceAtMost(lines.size)
+        require(last >= startLine) { "endLine must be greater than or equal to startLine" }
+        return lines.subList(startLine - 1, last).mapIndexed { index, line -> "${startLine + index}: $line" }.joinToString("\n")
+    }
+
+    fun writeFile(path: String, content: String): String {
+        val file = resolveSafe(path)
+        file.parentFile?.mkdirs()
+        file.writeText(content, Charsets.UTF_8)
+        return "WROTE $path (${content.length} chars)"
     }
 
     @LamsaTool(name = "edit_file", description = "Replace an exact string inside a workspace text file and return a concise diff summary.")

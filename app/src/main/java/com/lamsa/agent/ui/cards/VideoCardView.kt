@@ -2,6 +2,9 @@ package com.lamsa.agent.ui.cards
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +49,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.lamsa.agent.cards.CardAction
 import com.lamsa.agent.cards.VideoCard
+import com.lamsa.agent.cards.isDirectMediaFileUrl
+import com.lamsa.agent.cards.isOfficialYoutubePage
 import com.lamsa.agent.i18n.tr
 import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.delay
@@ -63,13 +68,23 @@ fun VideoCardView(
 ) {
     val c = pu
     val context = LocalContext.current
+    val youtubeEmbedUrl = remember(card.uri, card.sourceUrl) {
+        youtubeEmbedUrl(card.sourceUrl ?: card.uri)
+    }
+    val unsupportedPage = youtubeEmbedUrl == null &&
+        (card.uri.startsWith("http://") || card.uri.startsWith("https://")) &&
+        !isDirectMediaFileUrl(card.uri) && !isOfficialYoutubePage(card.uri)
     val player = remember(card.uri) { ExoPlayer.Builder(context).build() }
     var isPlaying by remember(card.uri) { mutableStateOf(false) }
     var isLooping by remember(card.uri) { mutableStateOf(false) }
     var isSeeking by remember(card.uri) { mutableStateOf(false) }
     var durationMs by remember(card.uri) { mutableLongStateOf(((card.durationSec ?: 0).coerceAtLeast(0) * 1000L)) }
     var positionMs by remember(card.uri) { mutableLongStateOf(0L) }
-    var errorMsg by remember(card.uri) { mutableStateOf<String?>(null) }
+    var errorMsg by remember(card.uri) {
+        mutableStateOf(
+            if (unsupportedPage) tr("This is a video page, not a direct media file. No official player is available.", "هذه صفحة فيديو وليست ملفًا مباشرًا. لا يوجد مشغل رسمي متاح.") else null,
+        )
+    }
     var fullScreen by remember(card.uri) { mutableStateOf(false) }
 
     DisposableEffect(player) {
@@ -101,10 +116,16 @@ fun VideoCardView(
         }
     }
 
-    LaunchedEffect(player, card.uri) {
-        errorMsg = null
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
-        player.prepare()
+    LaunchedEffect(player, card.uri, unsupportedPage) {
+        errorMsg = if (unsupportedPage) {
+            tr("This is a video page, not a direct media file. No official player is available.", "هذه صفحة فيديو وليست ملفًا مباشرًا. لا يوجد مشغل رسمي متاح.")
+        } else {
+            null
+        }
+        if (!unsupportedPage && youtubeEmbedUrl == null) {
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(card.uri)))
+            player.prepare()
+        }
     }
 
     LaunchedEffect(isPlaying, isSeeking, player) {
@@ -148,6 +169,9 @@ fun VideoCardView(
 
         Spacer(Modifier.height(8.dp))
 
+        if (youtubeEmbedUrl != null) {
+            YoutubeEmbedPlayer(youtubeEmbedUrl)
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -226,12 +250,14 @@ fun VideoCardView(
                     bg = c.accent,
                     fg = Color.White,
                 ) {
-                    errorMsg = null
-                    if (player.isPlaying) {
-                        player.pause()
-                    } else {
-                        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
-                        player.play()
+                    if (!unsupportedPage) {
+                        errorMsg = null
+                        if (player.isPlaying) {
+                            player.pause()
+                        } else {
+                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                            player.play()
+                        }
                     }
                 }
                 Spacer(Modifier.width(5.dp))
@@ -269,9 +295,10 @@ fun VideoCardView(
                 }
             }
         }
+        }
     }
 
-    if (fullScreen) {
+    if (fullScreen && youtubeEmbedUrl == null) {
         Dialog(
             onDismissRequest = { fullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -314,6 +341,46 @@ fun VideoCardView(
             }
         }
     }
+}
+
+@Composable
+private fun YoutubeEmbedPlayer(embedUrl: String) {
+    val context = LocalContext.current
+    val webView = remember(embedUrl) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.safeBrowsingEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val host = request.url.host.orEmpty()
+                    return host != "youtube-nocookie.com" &&
+                        host != "www.youtube-nocookie.com" &&
+                        host != "youtube.com" &&
+                        !host.endsWith(".youtube.com")
+                }
+            }
+            loadUrl(embedUrl)
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    }
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(12.dp)),
+    )
+}
+
+internal fun youtubeEmbedUrl(raw: String): String? {
+    return YoutubeUrlParser.embedUrl(raw)
 }
 
 @Composable

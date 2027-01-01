@@ -8,7 +8,9 @@ import com.lamsa.agent.perception.VisionGroundingEngine
 import com.lamsa.agent.workspace.PosixWorkspaceManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -29,6 +31,25 @@ data class FolderSummaryArtifact(
     val relativePath: String,
     val contents: String,
 )
+
+data class WorkspaceFileArtifact(
+    val id: String,
+    val relativePath: String,
+    val contents: String,
+)
+
+private data class DeepResearchBrowse(
+    val query: String,
+    val url: String,
+    val searchOutput: String,
+    val pageOutput: String,
+)
+
+private object DenyConnectorGate : com.lamsa.agent.core.UserGate {
+    override suspend fun confirm(category: com.lamsa.agent.risk.RiskCategory, summary: String): Boolean = false
+    override suspend fun ask(question: String, options: List<String>): String = ""
+    override suspend fun handToUser(reason: String) = Unit
+}
 
 enum class LamsaSlashSkill(
     val command: String,
@@ -58,6 +79,7 @@ class SovereignToolKitExecutor(
     private val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
     private val weatherTool: OpenMeteoWeatherTool? = null,
     private val mediaDownloadTool: MediaDownloadTool? = null,
+    private val publicLinkInspectionTool: PublicLinkInspectionTool? = null,
     /** WP-8 media index: re-download skip + recording for the lazily built download tool. */
     private val appRuntime: com.lamsa.agent.coding.OnDeviceRuntime? = null,
     private val documentTool: DocumentFormatTool? = null,
@@ -71,13 +93,20 @@ class SovereignToolKitExecutor(
     private val routineEngineTool: RoutineEngineTool? = null,
     private val shizukuPowerTool: ShizukuPowerTool? = null,
     private val appContext: Context? = null,
+    private var connectorTools: com.lamsa.agent.core.ConnectorTools? = null,
+    private var connectorGate: com.lamsa.agent.core.UserGate = DenyConnectorGate,
 ) : SovereignToolDispatcher {
 
     private val codingTools = CodingTools(workspaceRoot)
+    private val codingPowerTools = CodingPowerTools(workspaceRoot = workspaceRoot, http = http)
+    private val connectorModule: com.lamsa.agent.core.ConnectorModule?
+        get() = connectorTools?.let { com.lamsa.agent.core.ConnectorModule(it, connectorGate) }
     private val _artifacts = mutableListOf<FileDiffArtifact>()
     private val _folderSummaryArtifacts = mutableListOf<FolderSummaryArtifact>()
+    private val _fileArtifacts = mutableListOf<WorkspaceFileArtifact>()
     val diffArtifacts: List<FileDiffArtifact> get() = _artifacts.toList()
     val folderSummaryArtifacts: List<FolderSummaryArtifact> get() = _folderSummaryArtifacts.toList()
+    val fileArtifacts: List<WorkspaceFileArtifact> get() = _fileArtifacts.toList()
     @Volatile private var activeCommandProcess: Process? = null
 
     private val allowedCommandPrefixes = setOf(
@@ -92,15 +121,81 @@ class SovereignToolKitExecutor(
         }
         return try {
             when (call.toolName.trim().lowercase()) {
-                "read_file" -> {
+                "read_file", "view" -> {
                     val path = call.arguments["path"].orEmpty()
-                    SovereignToolOutput(call.toolName, success = true, output = codingTools.readFile(path))
+                    val start = (call.arguments["start_line"] ?: call.arguments["start"])?.toIntOrNull() ?: 1
+                    val end = (call.arguments["end_line"] ?: call.arguments["end"])?.toIntOrNull()
+                    val output = if (start == 1 && end == null) codingTools.readFile(path) else codingTools.readFileRange(path, start, end)
+                    SovereignToolOutput(call.toolName, success = true, output = output)
+                }
+
+                "list_dir", "ls" -> {
+                    val path = call.arguments["path"].orEmpty().ifBlank { "." }
+                    val output = codingTools.listFiles(path).joinToString("\n")
+                    SovereignToolOutput(call.toolName, success = true, output = output.ifBlank { "OK: directory is empty" })
+                }
+
+                "glob", "grep", "code_glob", "code_grep_ast", "code_outline", "code_web_fetch_markdown" -> {
+                    val mapped = when (call.toolName.trim().lowercase()) {
+                        "glob" -> call.copy(
+                            toolName = CodingPowerTools.TOOL_GLOB,
+                            arguments = call.arguments + mapOf("pattern" to (call.arguments["pattern"] ?: call.arguments["glob"]).orEmpty()),
+                        )
+                        "grep" -> call.copy(
+                            toolName = CodingPowerTools.TOOL_GREP,
+                            arguments = call.arguments + mapOf("pattern" to (call.arguments["pattern"] ?: call.arguments["regex"] ?: call.arguments["query"]).orEmpty()),
+                        )
+                        else -> call
+                    }
+                    dispatchToolModule(codingPowerTools, mapped)
+                }
+
+                "apply_patch" -> {
+                    val cpId = "cp-${System.currentTimeMillis()}"
+                    workspaceManager.createShadowCheckpoint(cpId)
+                    val patch = call.arguments["patch"] ?: call.arguments["diff"] ?: call.arguments["patch_text"].orEmpty()
+                    val result = WorkspacePatchTool(workspaceRoot).apply(patch)
+                    result.changes.forEach { change ->
+                        _artifacts.add(
+                            FileDiffArtifact(
+                                id = "diff-${_artifacts.size + 1}",
+                                relativePath = change.relativePath,
+                                oldText = change.oldText,
+                                newText = change.newText,
+                                checkpointId = cpId,
+                            ),
+                        )
+                    }
+                    SovereignToolOutput(
+                        call.toolName,
+                        success = true,
+                        output = "${result.summary}\ncheckpoint=$cpId\npatch_sha256=${result.sha256}\n${result.changes.joinToString("\n") { "FILE: ${it.relativePath}" }}",
+                    )
+                }
+
+                "write_file" -> {
+                    val path = call.arguments["path"].orEmpty()
+                    val content = call.arguments["content"].orEmpty()
+                    val cpId = "cp-${System.currentTimeMillis()}"
+                    workspaceManager.createShadowCheckpoint(cpId)
+                    val oldText = runCatching { codingTools.readFile(path) }.getOrDefault("")
+                    val summary = codingTools.writeFile(path, content)
+                    _artifacts.add(
+                        FileDiffArtifact(
+                            id = "diff-${_artifacts.size + 1}",
+                            relativePath = path,
+                            oldText = oldText,
+                            newText = content,
+                            checkpointId = cpId,
+                        ),
+                    )
+                    SovereignToolOutput(call.toolName, success = true, output = "$summary\ncheckpoint=$cpId\nFILE: $path")
                 }
 
                 "edit_file" -> {
                     val path = call.arguments["path"].orEmpty()
-                    val oldText = call.arguments["old_text"] ?: call.arguments["old"].orEmpty()
-                    val newText = call.arguments["new_text"] ?: call.arguments["new"].orEmpty()
+                    val oldText = call.arguments["old_text"] ?: call.arguments["old_string"] ?: call.arguments["old"].orEmpty()
+                    val newText = call.arguments["new_text"] ?: call.arguments["new_string"] ?: call.arguments["new"].orEmpty()
                     val cpId = "cp-${System.currentTimeMillis()}"
                     workspaceManager.createShadowCheckpoint(cpId)
                     val diffSummary = codingTools.editFile(path, oldText, newText)
@@ -113,7 +208,7 @@ class SovereignToolKitExecutor(
                             checkpointId = cpId,
                         ),
                     )
-                    SovereignToolOutput(call.toolName, success = true, output = "$diffSummary\ncheckpoint=$cpId")
+                    SovereignToolOutput(call.toolName, success = true, output = "$diffSummary\ncheckpoint=$cpId\nFILE: $path")
                 }
 
                 "search_workspace" -> {
@@ -133,25 +228,37 @@ class SovereignToolKitExecutor(
                         success = !output.startsWith("Web search HTTP") && output.isNotBlank(),
                         output = output,
                         browseEvents = listOfNotNull(query.takeIf { it.isNotBlank() }),
+                        browseOutputs = listOf(output),
                     )
                 }
 
                 "deep_research" -> {
                     val query = call.arguments["query"].orEmpty()
-                    val queries = listOf(
-                        query,
-                        "$query official documentation",
-                        "$query current sources and date",
-                    ).filter { it.isNotBlank() }.distinct()
-                    val browsed = queries.mapIndexed { index, q ->
-                        "BROWSE ${index + 1}: $q\n" + performWebSearch(q)
+                    val searchResults = com.lamsa.agent.core.DeepResearchOrchestrator.research(
+                        query = query,
+                        search = { performWebSearch(it) },
+                    )
+                    val browsed = searchResults.map { (searchQuery, searchOutput) ->
+                        val primary = fetchPrimaryPage(searchOutput)
+                        DeepResearchBrowse(
+                            query = searchQuery,
+                            url = primary?.first ?: searchQuery,
+                            searchOutput = searchOutput,
+                            pageOutput = primary?.second ?: searchOutput,
+                        )
                     }
-                    val searchFailed = browsed.any { it.substringAfter('\n').startsWith("Web search HTTP") }
+                    val searchFailed = browsed.any {
+                        it.searchOutput.startsWith("Web search HTTP") || it.pageOutput.startsWith("ERROR:")
+                    }
+                    val primarySources = browsed.count { it.url.startsWith("http://") || it.url.startsWith("https://") }
                     SovereignToolOutput(
                         call.toolName,
-                        success = browsed.size >= 2 && !searchFailed,
-                        output = browsed.joinToString("\n\n"),
-                        browseEvents = queries,
+                        success = browsed.size >= 2 && primarySources >= 2 && !searchFailed,
+                        output = browsed.mapIndexed { index, item ->
+                            "BROWSE ${index + 1}: ${item.url}\nSEARCH: ${item.searchOutput}\nPAGE: ${item.pageOutput}"
+                        }.joinToString("\n\n"),
+                        browseEvents = browsed.map { it.url },
+                        browseOutputs = browsed.map { it.pageOutput },
                     )
                 }
 
@@ -295,6 +402,16 @@ class SovereignToolKitExecutor(
                     SovereignToolOutput(call.toolName, success = out.startsWith("OK:"), output = out)
                 }
 
+                "youtube_inspect", "social_inspect" -> {
+                    val tool = publicLinkInspectionTool ?: PublicLinkInspectionTool(http = http)
+                    val output = tool.inspect(call.toolName.trim().lowercase(), call.arguments["url"].orEmpty())
+                    SovereignToolOutput(
+                        call.toolName,
+                        success = !output.startsWith("ERROR:"),
+                        output = output,
+                    )
+                }
+
                 "download_media", "download_url" -> {
                     val tool = mediaDownloadTool ?: MediaDownloadTool(
                         outputDirProvider = { File(workspaceRoot, "downloads") },
@@ -341,7 +458,15 @@ class SovereignToolKitExecutor(
                         "Path escapes workspace root: $path"
                     }
                     val created = tool.createDocument(target, content, title)
-                    SovereignToolOutput(call.toolName, success = true, output = "OK: Created ${created.name} (${created.length()} bytes)")
+                    _fileArtifacts.add(
+                        WorkspaceFileArtifact(
+                            id = "file-${_fileArtifacts.size + 1}",
+                            relativePath = path,
+                            contents = runCatching { created.readText(Charsets.UTF_8) }
+                                .getOrDefault("Created ${created.name} (${created.length()} bytes)"),
+                        ),
+                    )
+                    SovereignToolOutput(call.toolName, success = true, output = "OK: Created ${created.name} (${created.length()} bytes)\nFILE: $path")
                 }
 
                 "resolve_restricted_path", "open_local_file" -> {
@@ -436,7 +561,14 @@ class SovereignToolKitExecutor(
                     dispatchToolModule(tool, call)
                 }
 
-                else -> SovereignToolOutput(call.toolName, success = false, output = "Unknown tool '${call.toolName}'.")
+                else -> {
+                    val connectors = connectorModule
+                    if (connectors?.handles(call.toolName) == true) {
+                        dispatchToolModule(connectors, call)
+                    } else {
+                        SovereignToolOutput(call.toolName, success = false, output = "Unknown tool '${call.toolName}'.")
+                    }
+                }
             }
         } catch (t: Throwable) {
             SovereignToolOutput(call.toolName, success = false, output = "Tool error (${call.toolName}): ${t.message}")
@@ -475,6 +607,47 @@ class SovereignToolKitExecutor(
         val result = module.run(call.toolName.trim().lowercase(), argsJson, dummyContext)
         val ok = !result.output.startsWith("BLOCKED") && !result.output.startsWith("ERROR")
         return SovereignToolOutput(call.toolName, success = ok, output = result.output)
+    }
+
+    private fun fetchPrimaryPage(searchOutput: String): Pair<String, String>? {
+        val candidate = Regex("https?://[^\\s)\\]]+", RegexOption.IGNORE_CASE)
+            .findAll(searchOutput)
+            .map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }
+            .firstOrNull { link ->
+                val url = link.toHttpUrlOrNull() ?: return@firstOrNull false
+                val host = url.host.lowercase()
+                !MediaDownloadTool.isStreamingPlatformHost(host) && !link.lowercase().endsWith(".mp4") &&
+                    !link.lowercase().endsWith(".mp3") && !link.lowercase().endsWith(".m3u8")
+            } ?: return null
+        val url = candidate.toHttpUrlOrNull() ?: return null
+        return runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "LamsaPocketOS/2.0 (public text research)")
+                .get()
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@runCatching null
+                val finalUrl = response.request.url
+                if (MediaDownloadTool.isStreamingPlatformHost(finalUrl.host) ||
+                    finalUrl.encodedPath.lowercase().endsWith(".mp4") ||
+                    finalUrl.encodedPath.lowercase().endsWith(".mp3") ||
+                    finalUrl.encodedPath.lowercase().endsWith(".m3u8")
+                ) return@runCatching null
+                val body = response.body?.string().orEmpty()
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if (contentType.startsWith("video/") || contentType.startsWith("audio/")) return@runCatching null
+                val text = if (contentType.contains("html") || body.trimStart().startsWith("<")) {
+                    Jsoup.parse(body, finalUrl.toString()).let { document ->
+                        document.select("script, style, nav, footer, noscript, iframe").remove()
+                        document.title().ifBlank { null }?.let { "# $it\n\n" }.orEmpty() + document.body().text()
+                    }
+                } else {
+                    body
+                }
+                finalUrl.toString() to text.trim().take(12_000)
+            }
+        }.getOrNull()?.let { it }
     }
 
     /** Real live web search via DuckDuckGo Instant Answer JSON API. */
@@ -628,6 +801,11 @@ class SovereignToolKitExecutor(
     }
 
     fun rewindArtifact(checkpointId: String): Boolean = workspaceManager.rewindToCheckpoint(checkpointId)
+
+    fun setConnectorTools(tools: com.lamsa.agent.core.ConnectorTools?, gate: com.lamsa.agent.core.UserGate = DenyConnectorGate) {
+        connectorTools = tools
+        connectorGate = gate
+    }
 
     fun inspectArchiveStatic(relativePath: String, maxEntries: Int = 30): String {
         val target = File(workspaceRoot.canonicalFile, relativePath).canonicalFile

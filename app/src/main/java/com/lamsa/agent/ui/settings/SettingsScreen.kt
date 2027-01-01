@@ -314,6 +314,8 @@ fun SettingsScreen(
     }
 
     val settingsScroll = rememberScrollState()
+    var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = selectedPage != null) { selectedPage = null }
 
     Column(
         modifier
@@ -325,8 +327,21 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(PuIcons.Back, tr("Back"), onClick = onBack)
-            Text(tr("Settings"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
+            IconBtn(
+                PuIcons.Back,
+                tr("Back"),
+                onClick = {
+                    if (selectedPage == null) onBack() else selectedPage = null
+                },
+            )
+            Text(
+                selectedPage?.let { tr(it.titleEn) } ?: tr("Settings"),
+                Modifier.weight(1f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.text,
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.width(44.dp))
         }
 
@@ -335,8 +350,38 @@ fun SettingsScreen(
                 .weight(1f)
                 .verticalScroll(settingsScroll),
         ) {
-            for (page in SettingsPage.values()) {
-                when (page) {
+            val activePage = selectedPage
+            if (activePage == null) {
+                SettingsHub(
+                    onOpen = { page ->
+                        selectedPage = page
+                        scope.launch { settingsScroll.scrollTo(0) }
+                    },
+                )
+            } else {
+                for (page in listOf(activePage)) {
+                    when (page) {
+            SettingsPage.ACCOUNT -> Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+                AccountCard(settings, http, account, scope = scope, onAccountChanged = onAccountChanged, onOpenUsage = onOpenUsage)
+                Section(tr("Connected services", "الخدمات المتصلة"))
+                Group {
+                    SubRow(
+                        tr("Sync and backup", "المزامنة والنسخ الاحتياطي"),
+                        autoSyncTarget,
+                        onClick = onOpenConnectors,
+                        first = true,
+                    )
+                    SubRow(
+                        tr("MCP and connected tools", "خوادم MCP والأدوات المتصلة"),
+                        connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google، Notion، خوادم MCP") },
+                        onClick = onOpenConnectors,
+                    )
+                }
+            }
             SettingsPage.MODELS ->             Column(
                 Modifier
                     .fillMaxWidth()
@@ -359,7 +404,12 @@ fun SettingsScreen(
                 )
             }
 
-            AccountCard(settings, http, account, scope = scope, onAccountChanged = onAccountChanged, onOpenUsage = onOpenUsage)
+            SubRow(
+                tr("Account and API keys", "الحساب ومفاتيح API"),
+                account.summary,
+                onClick = { selectedPage = SettingsPage.ACCOUNT },
+                first = true,
+            )
 
             Section("AI")
             Group {
@@ -576,26 +626,46 @@ fun SettingsScreen(
                 }
             }
 
-
-            Section(tr("About", "حول"))
-            Group {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tr("Version", "الإصدار"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
-                    Text(BuildConfig.VERSION_NAME, style = MonoStyle, fontSize = 13.5.sp, color = c.textSub)
+            }
+            SettingsPage.ABOUT -> Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+                Section(tr("About & Updates", "حول لمسة والتحديثات"))
+                Group {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(tr("Version", "الإصدار"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
+                        Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MonoStyle, fontSize = 13.5.sp, color = c.textSub)
+                    }
+                    LinkRow(
+                        tr("GitHub Releases", "إصدارات GitHub"),
+                        "atr7a/Lamsa",
+                        onClick = {
+                            if (!AboutLinks.open(context, "https://github.com/atr7a/Lamsa/releases")) {
+                                Toast.makeText(context, tr("No app can open this"), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    LinkRow(
+                        tr("Official Website"),
+                        "lamsa-agent.cv",
+                        onClick = {
+                            if (!AboutLinks.open(context, AboutLinks.OFFICIAL_WEBSITE)) {
+                                Toast.makeText(context, tr("No app can open this"), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    SubRow(
+                        tr("Open-source licenses", "تراخيص المصادر المفتوحة"),
+                        tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"),
+                        onClick = { licensesOpen = true },
+                    )
                 }
-                LinkRow(
-                    tr("Official Website"),
-                    "lamsa-agent.cv",
-                    onClick = {
-                        if (!AboutLinks.open(context, AboutLinks.OFFICIAL_WEBSITE)) {
-                            Toast.makeText(context, tr("No app can open this"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-            }            }
+            }
             SettingsPage.DOWNLOADS -> {
                 Column(
                     Modifier
@@ -804,16 +874,6 @@ fun SettingsScreen(
             }
             }
 
-            Section(tr("Legal", "قانوني"))
-            Group {
-                SubRow(
-                    tr("Open-source licenses", "تراخيص المصادر المفتوحة"),
-                    tr("Libraries bundled in this app", "المكتبات المدمجة في التطبيق"),
-                    onClick = { licensesOpen = true },
-                    first = true,
-                )
-            }
-
             Section(tr("Shizuku power layer", "طبقة قوة Shizuku"))
             Group {
                 SwitchRow(
@@ -877,6 +937,7 @@ fun SettingsScreen(
                 }
             }
                     }
+                }
                 }
             }
         }
@@ -1628,7 +1689,7 @@ private fun ProfileEditDialog(
                                     baseUrl = baseUrl.trim(),
                                     temperature = temperature.trim().toFloatOrNull()?.coerceIn(0f, 2f),
                                     effort = effort.takeIf { it.isNotBlank() },
-                                    maxTokens = maxTokens.trim().toIntOrNull()?.coerceIn(256, 65_536),
+                                    maxTokens = maxTokens.trim().toIntOrNull()?.let { if (it in 1..255) 256 else it.coerceAtLeast(0) },
                                     systemPrompt = systemPrompt.trim(),
                                 ),
                                 apiKey.takeIf { it.isNotBlank() },
@@ -1650,7 +1711,8 @@ private fun ProfileEditDialog(
 
 /** The Settings hub's pages; each opens as a subpage with its own remembered scroll position. */
 internal enum class SettingsPage(val titleEn: String) {
-    MODELS("Models & providers"),
+    ACCOUNT("Account & Connected Services"),
+    MODELS("AI Providers & Models"),
     AGENT("Agent"),
     MEMORY("Memory & personalization"),
     CONNECTORS("Connectors & tools"),
@@ -1658,25 +1720,28 @@ internal enum class SettingsPage(val titleEn: String) {
     NOTIFY("Notifications and routines"),
     APPEARANCE("Appearance & language"),
     PRIVACY("Privacy & data"),
-    DOWNLOADS("Downloads"),
+    DOWNLOADS("Downloads & Storage"),
+    ABOUT("About & Updates"),
 }
 
 /** The Settings main page: one plain list of destinations. */
 @Composable
 private fun SettingsHub(
     onOpen: (SettingsPage) -> Unit,
-    scrollState: androidx.compose.foundation.ScrollState,
 ) {
     val groups = listOf(
-        tr("Agent", "الوكيل") to listOf(SettingsPage.MODELS, SettingsPage.AGENT, SettingsPage.MEMORY, SettingsPage.CONNECTORS),
-        tr("Files", "الملفات") to listOf(SettingsPage.DOWNLOADS),
-        tr("Device", "الجهاز") to listOf(SettingsPage.PHONE, SettingsPage.NOTIFY),
-        tr("App", "التطبيق") to listOf(SettingsPage.APPEARANCE, SettingsPage.PRIVACY),
+        tr("Account & Connected Services", "الحساب والخدمات المتصلة") to listOf(SettingsPage.ACCOUNT),
+        tr("AI Providers & Models", "المزوّدون والنماذج") to listOf(SettingsPage.MODELS),
+        tr("Personalization & Memory", "التخصيص والذاكرة") to listOf(SettingsPage.MEMORY, SettingsPage.PRIVACY),
+        tr("Skills & MCP Connectors", "المهارات والموصّلات") to listOf(SettingsPage.CONNECTORS),
+        tr("Agent Behavior & Permissions", "سلوك الوكيل والصلاحيات") to listOf(SettingsPage.AGENT, SettingsPage.PHONE, SettingsPage.NOTIFY),
+        tr("Downloads & Storage", "التنزيلات والتخزين") to listOf(SettingsPage.DOWNLOADS),
+        tr("Appearance & Language", "المظهر واللغة") to listOf(SettingsPage.APPEARANCE),
+        tr("About & Updates", "حول لمسة والتحديثات") to listOf(SettingsPage.ABOUT),
     )
     Column(
         Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
+            .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1692,6 +1757,8 @@ private fun SettingsHub(
 }
 
 private fun settingsPageSummary(page: SettingsPage): String = when (page) {
+    SettingsPage.ACCOUNT -> tr("Profile, API keys, sync and connected services", "الملف الشخصي ومفاتيح API والمزامنة والخدمات المتصلة")
+    SettingsPage.ABOUT -> tr("Version, updates, licenses and official links", "الإصدار والتحديثات والتراخيص والروابط الرسمية")
     SettingsPage.MODELS -> tr("Models, providers, reasoning, web search and response style", "النماذج ومزوّدو الخدمة والتفكير والبحث وأسلوب الرد")
     SettingsPage.MEMORY -> tr("Saved context, personalization and conversation retention", "السياق المحفوظ والتخصيص والاحتفاظ بالمحادثات")
     SettingsPage.PHONE -> tr("Permissions, accessibility and safe device actions", "الأذونات وإمكانية الوصول وتنفيذ إجراءات الهاتف بأمان")
@@ -1704,6 +1771,8 @@ private fun settingsPageSummary(page: SettingsPage): String = when (page) {
 }
 
 private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
+    SettingsPage.ACCOUNT -> "account profile api key sync backup connectors services"
+    SettingsPage.ABOUT -> "about version updates releases licenses github diagnostics"
     SettingsPage.MODELS -> "ai model provider api key token openai gemini claude grok reasoning temperature"
     SettingsPage.MEMORY -> "memory history remember personalization context forget retention"
     SettingsPage.PHONE -> "phone accessibility permission shizuku control device automation"
@@ -1719,6 +1788,8 @@ private fun settingsPageKeywords(page: SettingsPage): String = when (page) {
 private fun HubCard(page: SettingsPage, first: Boolean, onClick: () -> Unit) {
     val c = pu
     val icon = when (page) {
+        SettingsPage.ACCOUNT -> PuIcons.Shield
+        SettingsPage.ABOUT -> PuIcons.Question
         SettingsPage.MODELS -> PuIcons.Card
         SettingsPage.MEMORY -> PuIcons.Lines
         SettingsPage.PHONE -> PuIcons.Phone

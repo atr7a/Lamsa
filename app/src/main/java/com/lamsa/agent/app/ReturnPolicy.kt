@@ -37,7 +37,8 @@ object ReturnPolicy {
 
 
     fun fallbackText(summary: String?): String {
-        val line = summary?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: tr("Done")
+        val line = summary?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        if (line == null) return tr("Task ended without a text response", "انتهت المهمة دون نص")
         val short = if (line.length > FALLBACK_MAX_CHARS) line.take(FALLBACK_MAX_CHARS - 1).trimEnd() + "…" else line
         return tr("Task finished · $short")
     }

@@ -3,6 +3,7 @@ package com.lamsa.agent.cards
 import com.lamsa.agent.understand.ParcelStage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.net.URI
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -317,7 +318,29 @@ private val PHOTO_URI = Regex(
 
 fun isPhotoUri(uri: String): Boolean = PHOTO_URI.matches(uri)
 
-/** An inline playable video card (local gallery content:// URI or direct http(s):// stream URL). */
+fun isOfficialYoutubePage(raw: String): Boolean {
+    val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return false
+    if (uri.scheme != "https") return false
+    val host = uri.host?.lowercase().orEmpty()
+    val id = when {
+        host == "youtu.be" -> uri.path.trim('/').takeIf { it.isNotEmpty() && '/' !in it }
+        host in setOf("youtube.com", "www.youtube.com", "m.youtube.com") && uri.path == "/watch" ->
+            uri.query.orEmpty().split('&').map { it.split('=', limit = 2) }
+                .firstOrNull { it.firstOrNull() == "v" }?.getOrNull(1)
+        else -> null
+    } ?: return false
+    return id.length == 11 && id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+}
+
+fun isDirectMediaFileUrl(raw: String): Boolean {
+    val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return false
+    if (uri.scheme != "https" && uri.scheme != "http") return false
+    val path = uri.path.lowercase()
+    return listOf("mp4", "webm", "mkv", "mov", "m4v", "3gp", "avi", "mp3", "wav", "m4a", "aac", "ogg")
+        .any { path.endsWith(".$it") }
+}
+
+/** An inline playable video card (local media, a direct media file, or an official YouTube page). */
 @Serializable
 @SerialName("video")
 data class VideoCard(
@@ -330,8 +353,10 @@ data class VideoCard(
     override fun validate(): String? {
         if (title.isBlank()) return "title is empty"
         val u = uri.trim()
-        val ok = u.startsWith("content://") || u.startsWith("https://") || u.startsWith("http://") || u.startsWith("file://")
-        if (!ok) return "uri must be content://, file://, or http(s)://"
+        val local = u.startsWith("content://") || u.startsWith("file://")
+        if (!local && !isOfficialYoutubePage(u) && !isDirectMediaFileUrl(u)) {
+            return "uri must be local media, a direct media file URL, or an official YouTube watch URL; other video pages are not supported"
+        }
         if (durationSec != null && durationSec < 0) return "duration_sec must be >= 0"
         return null
     }

@@ -1183,7 +1183,7 @@ class ToolExecutor(
         /** U3: tools allowed while the agent is in Plan mode (look, read, search — nothing that acts). */
         val PLAN_READ_ONLY = setOf(
             // Looking and navigating.
-            "get_screen", "screenshot", "wait", "scroll", "open_app", "open_uri", "press_key", "list_apps",
+            "get_screen", "screenshot", "wait", "list_apps",
             "device_context", "device_status", "battery_status", "get_location", "get_weather", "next_alarm",
             "inspect_app_activities", "search_installed_apps", "app_inspect",
             // Reading files, projects and code.
@@ -1196,18 +1196,26 @@ class ToolExecutor(
             "gdrive_list_files", "gdrive_read_file", "sms_search", "find_contact", "notifications_recent",
             "photos_find", "videos_find",
             // Talking, planning and ending the run.
-            "ask_user", "update_plan", "show_card", "finish", "skill_load", "delegate",
-            "deep_research", "web_search", "webfetch",
+            "ask_user", "update_plan", "show_card", "finish", "skill_load",
+            "deep_research", "web_search", "webfetch", "youtube_inspect", "social_inspect",
         )
 
-        private val READ_WORDS = setOf("get", "list", "search", "read", "fetch", "find", "query", "describe", "view")
+        private val READ_WORDS = setOf(
+            "get", "list", "search", "read", "fetch", "find", "query", "describe", "view",
+            "diagnostics", "document", "definition", "references", "hover", "symbols", "outline",
+        )
+
+        private val MUTATION_WORDS = setOf(
+            "write", "delete", "update", "create", "send", "pay", "execute", "edit", "patch", "remove", "insert",
+        )
 
         /** Whether plan mode lets [tool] run: the list above, and connector tools whose name says they only read. */
         fun planAllows(tool: String): Boolean {
             if (tool in PLAN_READ_ONLY) return true
             if (!tool.startsWith("mcp__")) return false
             val words = tool.substringAfterLast("__").lowercase().split('_', '-')
-            return words.firstOrNull() in READ_WORDS
+            if (words.any { it in MUTATION_WORDS }) return false
+            return words.any { it in READ_WORDS }
         }
 
         private const val PROTECTED_RETRY_MS = 400L

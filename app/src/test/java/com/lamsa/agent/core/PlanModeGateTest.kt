@@ -60,7 +60,14 @@ class PlanModeGateTest {
         assertTrue(result.output.startsWith("BLOCKED:"))
         assertEquals(0, module.runs)
         assertTrue("summarize_folder" in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("youtube_inspect" in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("social_inspect" in ToolExecutor.PLAN_READ_ONLY)
         assertTrue("write_folder_summary" !in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("open_app" !in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("open_uri" !in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("press_key" !in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("scroll" !in ToolExecutor.PLAN_READ_ONLY)
+        assertTrue("delegate" !in ToolExecutor.PLAN_READ_ONLY)
     }
 
     @Test

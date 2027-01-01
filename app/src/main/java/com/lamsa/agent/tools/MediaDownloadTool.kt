@@ -201,11 +201,15 @@ class MediaDownloadTool(
         }
         val outDir = outputDirProvider().apply { mkdirs() }
         cachedOutcome(url)?.let { return@withContext it }
-        val req = Request.Builder()
+        val partial = partialFile(outDir, url)
+        val resumedBytes = if (partial.isFile) partial.length() else 0L
+        var baseBytes = resumedBytes
+        val requestBuilder = Request.Builder()
             .url(parsed)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
             .get()
-            .build()
+        if (resumedBytes > 0L) requestBuilder.header("Range", "bytes=$resumedBytes-")
+        val req = requestBuilder.build()
         try {
             http.newCall(req).execute().use { resp ->
                 val finalUrl = resp.request.url
@@ -215,8 +219,22 @@ class MediaDownloadTool(
                         message = "Download failed with HTTP ${resp.code} at $finalUrl.",
                     )
                 }
+                if (resp.code == 206 && resumedBytes == 0L) {
+                    return@withContext MediaDownloadOutcome(ok = false, message = "Download failed: unexpected partial response.")
+                }
+                val append = resumedBytes > 0L && resp.code == 206
+                if (append) {
+                    val rangeStart = Regex("bytes (\\d+)-").find(resp.header("Content-Range").orEmpty())
+                        ?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    if (rangeStart != resumedBytes) {
+                        return@withContext MediaDownloadOutcome(ok = false, message = "Download failed: server returned the wrong resume range.")
+                    }
+                } else if (resumedBytes > 0L) {
+                    partial.delete()
+                    baseBytes = 0L
+                }
                 val contentLength = resp.header("Content-Length")?.toLongOrNull()
-                if (contentLength != null && contentLength > maxSizeBytes) {
+                if (contentLength != null && baseBytes + contentLength > maxSizeBytes) {
                     return@withContext MediaDownloadOutcome(
                         ok = false,
                         message = "Download refused: remote file ($contentLength bytes) exceeds safety cap of $maxSizeBytes bytes.",
@@ -250,18 +268,18 @@ class MediaDownloadTool(
                     ?: "download${extensionForMime(mimeType)}"
                 val safeName = sanitizeFilename(rawName, fallbackExt = extensionForMime(mimeType))
                 val target = resolveUniqueFile(outDir, safeName)
-                val partial = File(outDir, ".lamsa-${java.util.UUID.randomUUID()}.part")
                 val body = resp.body ?: return@withContext MediaDownloadOutcome(
                     ok = false,
                     message = "Empty response body.",
                 )
-                var total = 0L
+                var total = baseBytes
                 var lastReport = 0L
-                val expected = body.contentLength()
+                val bodyLength = body.contentLength()
+                val expected = if (bodyLength >= 0L) baseBytes + bodyLength else -1L
                 val buf = ByteArray(16 * 1024)
                 try {
                     body.byteStream().use { input ->
-                        FileOutputStream(partial).use { output ->
+                        FileOutputStream(partial, append).use { output ->
                             while (true) {
                                 val read = input.read(buf)
                                 if (read == -1) break
@@ -279,9 +297,10 @@ class MediaDownloadTool(
                             output.flush()
                         }
                     }
+                    if (expected >= 0L && total != expected) throw IOException("INCOMPLETE_DOWNLOAD")
                 } catch (e: IOException) {
-                    partial.delete()
                     if (e.message == "SIZE_CAP_EXCEEDED") {
+                        partial.delete()
                         return@withContext MediaDownloadOutcome(
                             ok = false,
                             message = "Download aborted: stream exceeded safety cap of $maxSizeBytes bytes.",
@@ -290,7 +309,6 @@ class MediaDownloadTool(
                     throw e
                 }
                 if (!partial.renameTo(target)) {
-                    partial.delete()
                     return@withContext MediaDownloadOutcome(
                         ok = false,
                         message = "Download failed: could not finalize ${target.name}.",
@@ -316,6 +334,14 @@ class MediaDownloadTool(
                 message = "Download error: ${e.message ?: e.javaClass.simpleName}",
             )
         }
+    }
+
+    private fun partialFile(outDir: File, url: String): File {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray(Charsets.UTF_8))
+            .take(16)
+            .joinToString("") { "%02x".format(it) }
+        return File(outDir, ".lamsa-$digest.part")
     }
 
     /**

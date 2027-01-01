@@ -14,7 +14,8 @@ class PosixWorkspaceManager(private val workspaceRoot: File) {
     )
 
     private val defaultIgnoredDirs = setOf(".git", ".gradle", "build", "node_modules", ".idea", "target")
-    private val checkpoints = mutableMapOf<String, Map<String, String>>()
+    private data class Checkpoint(val files: Map<String, String>, val paths: Set<String>)
+    private val checkpoints = mutableMapOf<String, Checkpoint>()
 
     fun loadIgnorePatterns(): List<String> {
         val ignoreFile = File(workspaceRoot, ".lamsaignore")
@@ -70,17 +71,22 @@ class PosixWorkspaceManager(private val workspaceRoot: File) {
     /** Create an in-memory shadow checkpoint for instant rewind if a code edit breaks tests. */
     fun createShadowCheckpoint(id: String): Int {
         val root = workspaceRoot.canonicalFile
-        val snapshot = listTrackedFiles()
+        val tracked = listTrackedFiles()
+        val snapshot = tracked
             .filter { it.length() <= 512_000 }
             .associate { it.relativeTo(root).path.replace('\\', '/') to it.readText(Charsets.UTF_8) }
-        checkpoints[id] = snapshot
+        checkpoints[id] = Checkpoint(snapshot, tracked.map { it.relativeTo(root).path.replace('\\', '/') }.toSet())
         return snapshot.size
     }
 
     fun rewindToCheckpoint(id: String): Boolean {
-        val snapshot = checkpoints[id] ?: return false
+        val checkpoint = checkpoints[id] ?: return false
         val root = workspaceRoot.canonicalFile
-        snapshot.forEach { (rel, content) ->
+        listTrackedFiles().forEach { file ->
+            val relative = file.relativeTo(root).path.replace('\\', '/')
+            if (relative !in checkpoint.paths) file.delete()
+        }
+        checkpoint.files.forEach { (rel, content) ->
             val target = File(root, rel)
             target.parentFile?.mkdirs()
             target.writeText(content, Charsets.UTF_8)

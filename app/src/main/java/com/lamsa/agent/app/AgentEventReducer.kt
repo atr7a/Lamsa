@@ -28,7 +28,11 @@ fun reduce(state: AgentUiState, event: AgentEvent): AgentUiState = when (event) 
     is AgentEvent.ToolBadge -> withLine(state.copy(phase = AgentPhase.ACTING), "${event.badge.source}: ${event.badge.toolName}")
     AgentEvent.TextReset -> state
     AgentEvent.DeviceUse -> state
-    is AgentEvent.Finished -> withLine(state.copy(phase = AgentPhase.IDLE, card = null), tr("Done: ${event.summary}"))
+    is AgentEvent.Finished -> if (event.summary.isBlank()) {
+        state.copy(phase = AgentPhase.IDLE, card = null)
+    } else {
+        withLine(state.copy(phase = AgentPhase.IDLE, card = null), tr("Done: ${event.summary}"))
+    }
     is AgentEvent.Failed -> withLine(state.copy(phase = AgentPhase.IDLE, card = null), tr("Failed: ${event.message}"))
     AgentEvent.Cancelled -> withLine(state.copy(phase = AgentPhase.IDLE, card = null), tr("Stopped"))
 }

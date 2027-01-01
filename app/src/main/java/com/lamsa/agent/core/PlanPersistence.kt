@@ -20,13 +20,14 @@ object PlanPersistence {
         taskLedger: TaskLedger,
         ledgerStore: TaskLedgerStore?,
         availableTools: Collection<String> = emptyList(),
+        persistToDisk: Boolean = true,
     ): Int {
         if (goal.isBlank()) return 0
         if (taskLedger.subtasksSnapshot().isNotEmpty()) return 0
         val steps = PlannerAgent.buildPlan(goal, availableTools)
         if (steps.isEmpty()) return 0
         taskLedger.setSubtasks(steps.map { it.description to it.expectedPostCondition })
-        ledgerStore?.let { runCatching { it.save(taskLedger) } }
+        if (persistToDisk) ledgerStore?.let { runCatching { it.save(taskLedger) } }
         return steps.size
     }
 }

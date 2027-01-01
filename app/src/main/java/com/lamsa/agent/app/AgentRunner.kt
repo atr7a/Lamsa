@@ -368,7 +368,7 @@ class AgentRunner(
             "low",
             webSearch = settings.webSearch.first(),
             temperature = settings.inferenceTemperature.first(),
-            maxTokens = settings.inferenceMaxTokens.first(),
+            maxTokens = settings.inferenceMaxTokens.first().takeIf { it > 0 },
         )
         return backend.client(options, client).next(instructions, history, emptyList()).text
     }
@@ -639,7 +639,7 @@ class AgentRunner(
                 promptCacheKey = "lamsa-conversation-$id",
                 verbosity = personalization.length.verbosity,
                 temperature = modelProfile?.temperature ?: settings.inferenceTemperature.first(),
-                maxTokens = modelProfile?.maxTokens ?: settings.inferenceMaxTokens.first(),
+                maxTokens = modelProfile?.maxTokens ?: settings.inferenceMaxTokens.first().takeIf { it > 0 },
             )
             val model = backend.client(options, http)
             // Empty-reply fallback (WP-2): when the chosen model keeps replying empty after its nudges, the run
@@ -720,6 +720,7 @@ class AgentRunner(
             val capabilityResolver = com.lamsa.agent.core.CapabilityResolver.forModules(
                 sovereignModules + driveModule + telegramModule + extensionsModule,
             )
+            val startMode = AppGraph.agentMode.value
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
@@ -761,7 +762,7 @@ class AgentRunner(
                 queue,
                 instructions = instructions,
                 taskLedger = taskLedger,
-                ledgerStore = ledgerStore,
+                ledgerStore = if (startMode == AgentMode.PLAN) null else ledgerStore,
                 onTimings = { Log.i(TAG, "timing ${it.format()}") },
                 helperModel = helperModel,
                 appTips = if (policy.appTips) {
@@ -788,7 +789,6 @@ class AgentRunner(
             steps = st.runSteps
             steering = queue
             // Captured before the run: a mode switch mid-run must not change how its end is treated.
-            val startMode = AppGraph.agentMode.value
             var traceStarted = false
             val preparationMs = (System.nanoTime() - runPreparationStartedNanos) / 1_000_000L
             Log.i(TAG, "timing run=$runId prepare=${preparationMs}ms mode=${turnKind.name.lowercase()}")
@@ -836,6 +836,7 @@ class AgentRunner(
                                             st.runSteps,
                                             event.badge.detail.ifBlank { event.badge.toolName },
                                             StepState.RUNNING,
+                                            event.badge,
                                         )
                                         sessionCoordinator.setPhase(
                                             tr("Running ${toolActivityLabel(event.badge.toolName)}…", "جارٍ تشغيل ${toolActivityLabel(event.badge.toolName)}…"),
@@ -852,6 +853,7 @@ class AgentRunner(
                                                 ToolBadgeStatus.DECLINED -> StepState.DECLINED
                                                 ToolBadgeStatus.RUNNING -> StepState.RUNNING
                                             },
+                                            event.badge,
                                         )
                                     }
                                 }
@@ -894,11 +896,17 @@ class AgentRunner(
                                 Log.i(TAG, "step=${event.step} in=${event.inputTokens} cached=${event.cachedTokens} out=${event.outputTokens} ms=${event.millis}")
                             is AgentEvent.Finished -> {
                                 finishing = true
-                                st.reply = com.lamsa.agent.policy.UntrustedDataEnvelope
-                                    .sanitizeAssistantOutput(WebSearch.stripMarks(event.summary))
-                                st.outcome = RunOutcome.FINISHED
-                                st.stayInApp = event.stayInApp
-                                persistPlan = startMode == AgentMode.PLAN
+                                if (event.summary.isBlank()) {
+                                    st.reply = tr("The model returned no output. Please retry.", "لم يُرجع النموذج أي نص. حاول مرة أخرى.")
+                                    st.failureCode = com.lamsa.agent.core.EMPTY_REPLY_CODE
+                                    st.outcome = RunOutcome.FAILED
+                                } else {
+                                    st.reply = com.lamsa.agent.policy.UntrustedDataEnvelope
+                                        .sanitizeAssistantOutput(WebSearch.stripMarks(event.summary))
+                                    st.outcome = RunOutcome.FINISHED
+                                    st.stayInApp = event.stayInApp
+                                    persistPlan = startMode == AgentMode.PLAN
+                                }
                             }
                             is AgentEvent.Failed -> {
                                 finishing = true
@@ -918,6 +926,7 @@ class AgentRunner(
                             taskLedger = taskLedger,
                             ledgerStore = ledgerStore,
                             availableTools = st.runExecutor?.specs?.map { it.name }.orEmpty(),
+                            persistToDisk = false,
                         )
                     }
                 }
@@ -964,23 +973,53 @@ class AgentRunner(
         list: MutableList<StepLog>,
         line: String,
         state: StepState = StepState.RUNNING,
+        badge: LiveToolBadgeEvent? = null,
     ) {
         synchronized(list) {
+            val links = com.lamsa.agent.core.runEventLinks(badge?.output, badge?.args, line)
             list += StepLog(
                 text = line,
                 state = state,
                 startedAtMs = if (state == StepState.RUNNING) System.currentTimeMillis() else null,
+                output = badge?.output,
+                source = badge?.source,
+                toolName = badge?.toolName.orEmpty(),
+                domains = com.lamsa.agent.core.runEventDomains(links),
+                links = links,
             )
             _liveSteps.value = list.toList()
         }
     }
 
-    private fun updateStepState(list: MutableList<StepLog>, state: StepState) {
+    private fun updateStepState(
+        list: MutableList<StepLog>,
+        state: StepState,
+        badge: LiveToolBadgeEvent? = null,
+    ) {
         synchronized(list) {
             val index = list.indexOfLast { it.state == StepState.RUNNING }
             if (index >= 0) {
                 val step = list[index]
-                list[index] = step.copy(state = state, endedAtMs = System.currentTimeMillis())
+                val links = com.lamsa.agent.core.runEventLinks(badge?.output, badge?.args, step.text)
+                val fallbackOutput = if (state == StepState.FAILED || state == StepState.WARNING || state == StepState.DECLINED) {
+                    badge?.detail?.ifBlank { "Tool failed without an error message." }
+                } else {
+                    null
+                }
+                list[index] = step.copy(
+                    state = state,
+                    endedAtMs = System.currentTimeMillis(),
+                    output = when {
+                        badge == null -> step.output
+                        badge.output.isNotBlank() -> badge.output
+                        fallbackOutput != null -> fallbackOutput
+                        else -> step.output
+                    },
+                    source = badge?.source ?: step.source,
+                    toolName = badge?.toolName?.ifBlank { step.toolName } ?: step.toolName,
+                    domains = com.lamsa.agent.core.runEventDomains(links).ifEmpty { step.domains },
+                    links = links.ifEmpty { step.links },
+                )
                 _liveSteps.value = list.toList()
             }
         }

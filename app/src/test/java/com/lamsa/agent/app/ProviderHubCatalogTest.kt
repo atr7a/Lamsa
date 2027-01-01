@@ -47,7 +47,7 @@ class ProviderHubCatalogTest {
         assertNotNull(ids["github_models"])
         assertTrue(ProviderCatalog.presets.size >= 25)
         assertEquals(
-            "FreeLLMAPI (self-hosted router; 34 free providers / 635 endpoints)",
+            "FreeLLMAPI (self-hosted router; live official catalog)",
             ids.getValue("freellmapi").displayName,
         )
     }

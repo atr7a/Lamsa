@@ -108,6 +108,7 @@ class UnifiedMultiApiEngine(
                     throw IOException("HTTP ${resp.code}: ${body.take(240)}")
                 }
                 val root = json.parseToJsonElement(body).jsonObject
+                root["error"]?.let { throw IOException("Provider error: $it") }
                 val modelsArr = (root["models"] as? JsonArray) ?: (root["data"] as? JsonArray) ?: return@use emptyList()
                 modelsArr.mapNotNull { el ->
                     val obj = el as? JsonObject ?: return@mapNotNull null
@@ -179,6 +180,16 @@ class UnifiedMultiApiEngine(
                         statusCode = resp.code,
                         toolCallingSupported = false,
                         message = "HTTP ${resp.code}: ${body.take(200)}",
+                    )
+                }
+                val error = runCatching { json.parseToJsonElement(body).jsonObject["error"] }.getOrNull()
+                if (error != null) {
+                    return@withContext ConnectionProbeResult(
+                        ok = false,
+                        latencyMs = latency,
+                        statusCode = resp.code,
+                        toolCallingSupported = false,
+                        message = "HTTP ${resp.code}: $error",
                     )
                 }
                 val hasTools = body.contains("\"tool_calls\"") && body.contains("\"ping_probe\"")

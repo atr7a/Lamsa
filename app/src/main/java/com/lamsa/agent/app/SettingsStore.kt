@@ -348,13 +348,15 @@ class SettingsStore internal constructor(
         store.edit { it[INFERENCE_TEMPERATURE] = value.coerceIn(0.0f, 2.0f) }
     }
 
-    /** 4096 was the old default and cut agent replies and tool calls in half, so a stored 4096 counts as unset. */
+    /** Zero means the active provider's default; 4096 was the old artificial default and counts as unset. */
     val inferenceMaxTokens: Flow<Int> = store.data.map { prefs ->
-        (prefs[INFERENCE_MAX_TOKENS]?.takeUnless { it == 4096 } ?: DEFAULT_MAX_TOKENS).coerceIn(256, 65_536)
+        (prefs[INFERENCE_MAX_TOKENS]?.takeUnless { it == 4096 } ?: DEFAULT_MAX_TOKENS).let { value ->
+            if (value in 1..255) 256 else value
+        }
     }
 
     suspend fun setInferenceMaxTokens(value: Int) {
-        store.edit { it[INFERENCE_MAX_TOKENS] = value.coerceIn(256, 65_536) }
+        store.edit { it[INFERENCE_MAX_TOKENS] = if (value in 1..255) 256 else value.coerceAtLeast(0) }
     }
 
     // ---- WP-6: per-provider and per-model saved profiles ---------------------------------------
@@ -879,7 +881,7 @@ class SettingsStore internal constructor(
         private val OLLAMA_KEEP_ALIVE = stringPreferencesKey("ollama_keep_alive")
         private val INFERENCE_TEMPERATURE = floatPreferencesKey("inference_temperature")
         private val INFERENCE_MAX_TOKENS = intPreferencesKey("inference_max_tokens")
-        private const val DEFAULT_MAX_TOKENS = 64_000
+        private const val DEFAULT_MAX_TOKENS = 0
         private val MODEL_PROFILES = stringPreferencesKey("model_profiles")
         private val AUTO_SYNC_TARGET = stringPreferencesKey("auto_sync_target")
         private val TELEGRAM_API_ID = intPreferencesKey("telegram_api_id")

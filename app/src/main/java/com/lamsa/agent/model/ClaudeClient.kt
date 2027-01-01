@@ -214,7 +214,7 @@ class ClaudeClient(
         val cache = CacheControlEphemeral.builder().build()
         val builder = MessageCreateParams.builder()
             .model(options.model)
-            .maxTokens(MAX_TOKENS)
+            .maxTokens(options.maxTokens?.takeIf { it > 0 }?.toLong() ?: MAX_TOKENS)
             .systemOfTextBlockParams(listOf(TextBlockParam.builder().text(instructions).cacheControl(cache).build()))
             .messages(messages.map { mapper.readValue(it.toString(), MessageParam::class.java) })
             .cacheControl(cache)

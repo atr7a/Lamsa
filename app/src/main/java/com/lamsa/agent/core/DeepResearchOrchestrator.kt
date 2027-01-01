@@ -12,6 +12,23 @@ object DeepResearchOrchestrator {
         val retainedLines: Int,
     )
 
+    fun research(
+        query: String,
+        search: (String) -> String,
+        onBrowse: (query: String, output: String) -> Unit = { _, _ -> },
+    ): List<Pair<String, String>> {
+        val queries = listOf(
+            query,
+            "$query official documentation",
+            "$query current sources and date",
+        ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return queries.map { q ->
+            val output = search(q)
+            onBrowse(q, output)
+            q to output
+        }
+    }
+
     fun compactToolOutput(raw: String, maxChars: Int = 2_400): CompactionResult {
         if (raw.length <= maxChars) {
             return CompactionResult(raw, raw.length, raw.lines().size)

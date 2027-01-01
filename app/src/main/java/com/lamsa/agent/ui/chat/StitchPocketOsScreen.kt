@@ -69,6 +69,8 @@ import com.lamsa.agent.app.StitchPreferencesStore
 import com.lamsa.agent.core.SovereignApprovalGate
 import com.lamsa.agent.core.SovereignExecutionMode
 import com.lamsa.agent.core.SovereignLoop
+import com.lamsa.agent.core.SovereignSubagentResult
+import com.lamsa.agent.core.SovereignSubagentRunner
 import com.lamsa.agent.core.LoopStopReason
 import com.lamsa.agent.core.LoopTraceEvent
 import com.lamsa.agent.i18n.Lang
@@ -77,14 +79,17 @@ import com.lamsa.agent.models.LamsaLiveLlmPlanner
 import com.lamsa.agent.models.LlmEndpointConfig
 import com.lamsa.agent.tools.FileDiffArtifact
 import com.lamsa.agent.tools.FolderSummaryArtifact
+import com.lamsa.agent.tools.WorkspaceFileArtifact
 import com.lamsa.agent.tools.LamsaSlashSkill
 import com.lamsa.agent.tools.SovereignToolKitExecutor
 import com.lamsa.agent.ui.theme.LamsaGeometricMark
 import com.lamsa.agent.workspace.PosixWorkspaceManager
 import com.lamsa.agent.workspace.SafGitSync
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import java.io.File
 import androidx.compose.ui.res.stringResource
@@ -96,7 +101,9 @@ private data class StitchChatItem(
     val text: String,
     val traceSummary: String = "",
     val diffArtifact: FileDiffArtifact? = null,
+    val additionalDiffArtifacts: List<FileDiffArtifact> = emptyList(),
     val folderSummaryArtifact: FolderSummaryArtifact? = null,
+    val fileArtifacts: List<WorkspaceFileArtifact> = emptyList(),
     val rewound: Boolean = false,
     val traceEvents: List<LoopTraceEvent> = emptyList(),
     val executionStopReason: LoopStopReason? = null,
@@ -222,23 +229,55 @@ fun StitchPocketOsScreen(
                         )
                     }
 
+                    val connectorTools = try {
+                        withTimeoutOrNull(3_000L) { AppGraph.connectors.forRun() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    toolExecutor.setConnectorTools(connectorTools)
                     val priorArtifactsCount = toolExecutor.diffArtifacts.size
                     val priorSummaryCount = toolExecutor.folderSummaryArtifacts.size
+                    val priorFileCount = toolExecutor.fileArtifacts.size
                     val memorySummary = memoryStore.buildCompactedMemorySummary(recentKeepCount = 6)
                     val planner = LamsaLiveLlmPlanner(
                         config = config,
                         http = AppGraph.http,
                         longTermMemorySummary = memorySummary,
+                        additionalTools = connectorTools?.specs.orEmpty(),
                     )
                     messages.dropLast(1).takeLast(6).forEach { m ->
                         planner.appendPriorTurn(if (m.fromUser) "user" else "assistant", m.text)
                     }
 
+                    val subagentRunner = SovereignSubagentRunner { task, mode ->
+                        val childPlanner = LamsaLiveLlmPlanner(
+                            config = config,
+                            http = AppGraph.http,
+                            longTermMemorySummary = memorySummary,
+                            allowSubagents = false,
+                            additionalTools = connectorTools?.specs.orEmpty(),
+                        )
+                        val childLoop = SovereignLoop(
+                            planner = childPlanner,
+                            dispatcher = toolExecutor,
+                            approvalGate = SovereignApprovalGate { _, childMode -> childMode == SovereignExecutionMode.FLOW },
+                            maxSteps = 12,
+                        )
+                        val childResult = childLoop.run(goal = task, mode = mode)
+                        SovereignSubagentResult(
+                            output = childResult.finalMessage,
+                            success = childResult.stopReason == LoopStopReason.COMPLETED && childResult.finalMessage.isNotBlank(),
+                            events = childResult.events,
+                        )
+                    }
                     val loop = SovereignLoop(
                         planner = planner,
                         dispatcher = toolExecutor,
                         approvalGate = SovereignApprovalGate { _, mode -> mode == SovereignExecutionMode.FLOW },
-                        maxSteps = 10,
+                        maxSteps = 40,
+                        subagentRunner = subagentRunner,
                     )
 
                     val expandedGoal = toolExecutor.expandSlashSkillPrompt(text)
@@ -252,27 +291,15 @@ fun StitchPocketOsScreen(
                     )
                     stopReason = result.stopReason
 
-                    val newArtifact = if (toolExecutor.diffArtifacts.size > priorArtifactsCount) {
-                        toolExecutor.diffArtifacts.last()
-                    } else {
-                        null
-                    }
+                    val newDiffArtifacts = toolExecutor.diffArtifacts.drop(priorArtifactsCount)
                     val newSummaryArtifact = toolExecutor.folderSummaryArtifacts
                         .drop(priorSummaryCount)
                         .lastOrNull()
-                    val toolSteps = result.trace
-                        .filter { it.phase == "tool" || it.phase == "doom_loop" || it.phase == "browse" }
-                        .joinToString("\n") {
-                            "• ${humanLoopDetail(it.phase, it.detail, isArabic)}"
-                        }
-                        .let { trace ->
-                            val status = when (result.stopReason) {
-                                LoopStopReason.CANCELLED -> if (isArabic) "أُوقفت" else "Cancelled"
-                                LoopStopReason.COMPLETED -> if (isArabic) "اكتملت" else "Completed"
-                                LoopStopReason.USER_DENIED -> if (isArabic) "تحتاج موافقة" else "Approval required"
-                                else -> if (isArabic) "فشلت" else "Failed"
-                            }
-                            if (trace.isBlank()) "• $status" else "$trace\n• $status"
+                    val newFileArtifacts = toolExecutor.fileArtifacts.drop(priorFileCount)
+                    val toolSteps = result.events
+                        .filter { it.status != com.lamsa.agent.core.RunEventStatus.RUNNING && !it.output.isNullOrBlank() }
+                        .joinToString("\n") { event ->
+                            "• ${event.title}: ${event.output?.take(160).orEmpty()}"
                         }
 
                     memoryStore.append(
@@ -283,8 +310,10 @@ fun StitchPocketOsScreen(
                         fromUser = false,
                         text = result.finalMessage,
                         traceSummary = toolSteps,
-                        diffArtifact = newArtifact,
+                        diffArtifact = newDiffArtifacts.lastOrNull(),
+                        additionalDiffArtifacts = newDiffArtifacts.dropLast(1),
                         folderSummaryArtifact = newSummaryArtifact,
+                        fileArtifacts = newFileArtifacts,
                         traceEvents = result.trace,
                         executionStopReason = result.stopReason,
                     )
@@ -457,7 +486,7 @@ fun StitchPocketOsScreen(
                             ),
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                if (item.traceSummary.isNotBlank()) {
+                                if (item.traceSummary.isNotBlank() && item.traceEvents.isEmpty()) {
                                     Text(
                                         text = item.traceSummary,
                                         color = colors.onSurfaceVariant,
@@ -472,8 +501,8 @@ fun StitchPocketOsScreen(
 
                         if (!item.fromUser && item.traceEvents.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
-                            StitchLiveExecutionCard(
-                                events = item.traceEvents,
+                            RunEventTimelineCard(
+                                events = item.traceEvents.mapNotNull { it.runEvent },
                                 isRunning = false,
                                 stopReason = item.executionStopReason,
                                 arabic = isArabic,
@@ -524,6 +553,46 @@ fun StitchPocketOsScreen(
                                 }
                             }
                         }
+                        item.additionalDiffArtifacts.forEach { artifact ->
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.surfaceVariant,
+                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth().clickable { activeDiffDialog = artifact },
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text(
+                                        text = if (isArabic) "تعديل ${artifact.relativePath}" else "Edited ${artifact.relativePath}",
+                                        color = colors.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                    Text(if (isArabic) "اضغط لعرض Diff" else "Tap to inspect Diff", color = colors.onSurfaceVariant, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        item.fileArtifacts.forEach { file ->
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.surfaceVariant,
+                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    activeSummaryDialog = FolderSummaryArtifact(file.id, file.relativePath, file.contents)
+                                },
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text(
+                                        text = if (isArabic) "ملف ${file.relativePath}" else "File ${file.relativePath}",
+                                        color = colors.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                    Text(if (isArabic) "اضغط لفتح الملف داخل التطبيق" else "Tap to open inside Lamsa", color = colors.onSurfaceVariant, fontSize = 11.sp)
+                                }
+                            }
+                        }
                         item.folderSummaryArtifact?.let { summary ->
                             Spacer(Modifier.height(6.dp))
                             Surface(
@@ -554,8 +623,8 @@ fun StitchPocketOsScreen(
 
                 if (isRunning) {
                     item(key = "thinking_indicator") {
-                        StitchLiveExecutionCard(
-                            events = liveTraceEvents,
+                        RunEventTimelineCard(
+                            events = liveTraceEvents.mapNotNull { it.runEvent },
                             isRunning = isRunning,
                             stopReason = stopReason,
                             arabic = isArabic,

@@ -133,7 +133,7 @@ object AppGraph {
             settings.themeMode
                 .catch { e ->
                     android.util.Log.w("AppGraph", "reading the theme failed", e)
-                    emit(ThemeMode.SYSTEM)
+                    if (theme.value == null) emit(ThemeMode.SYSTEM)
                 }
                 .collect { theme.value = it }
         }

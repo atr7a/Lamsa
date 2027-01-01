@@ -118,7 +118,7 @@ private val cardSchema = buildJsonObject {
             "dest{name, lat?, lng?}. " +
             "event: title, start (ISO 8601), end (ISO 8601), location?, reminder_min?, conflicts[{title, start, end}]. " +
             "photos: title, uris[1-60] (content:// URIs), filters?[{label, uris[] (subset of uris)}]. " +
-            "video: title, uri (local content:// video URI from videos_find or direct http(s):// .mp4/.m3u8 stream URL), subtitle?, duration_sec?, source_url?. " +
+            "video: title, uri (local content:// video URI, a direct http(s) media-file URL, or an official YouTube watch/youtu.be URL for the official embedded player), subtitle?, duration_sec?, source_url?. Video pages without an official player are not supported. " +
             "results: title, items[1-10]{title, subtitle?, meta?, url?}, sources[{title, url}]. " +
             "draft: channel: sms|email|note, to?, subject?, body. " +
             "digest: groups[{label, tone: urgent|money|info|muted, items[{who?, text, at?, action?}]}]. " +
@@ -129,7 +129,7 @@ private val cardSchema = buildJsonObject {
     putJsonObject("properties") {
         put("kind", enumProp("Card type.", listOf("places", "route", "event", "photos", "video", "results", "draft", "digest", "stat", "parcel")))
         put("title", str())
-        put("uri", str("Video content:// URI or direct http(s):// video stream URL."))
+        put("uri", str("Local video URI, direct media-file URL, or official YouTube watch/youtu.be URL."))
         put("subtitle", str())
         put("duration_sec", buildJsonObject { put("type", "integer") })
         put("source_url", str())

@@ -289,7 +289,21 @@ private fun AssistantMessage(
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (m.steps.isNotEmpty()) StepsPanel(m.steps)
+        if (m.steps.isNotEmpty()) {
+            if (m.steps.any { it.output != null || it.toolName.isNotBlank() }) {
+                RunEventTimelineCard(
+                    events = stepLogsToRunEvents(m.steps),
+                    stopReason = if (m.steps.any { it.state == StepState.FAILED || it.state == StepState.WARNING || it.state == StepState.DECLINED }) {
+                        com.lamsa.agent.core.LoopStopReason.FAILED
+                    } else {
+                        com.lamsa.agent.core.LoopStopReason.COMPLETED
+                    },
+                    arabic = com.lamsa.agent.i18n.Lang.arabic,
+                )
+            } else {
+                StepsPanel(m.steps)
+            }
+        }
         m.extras.checkpointId?.takeIf { it.isNotBlank() }?.let { cpId ->
             CheckpointUndoBar(
                 checkpointId = cpId,
@@ -804,17 +818,22 @@ private fun LiveAnswer(
     onStop: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (sessionState.isActive || sessionState.traceBeats.isNotEmpty()) {
-            val showRawToolOutput by AppGraph.settings.showRawToolOutput.collectAsState(initial = false)
-            LiveThinkingTraceCard(
-                session = sessionState,
+        if (sessionState.isActive || sessionState.traceBeats.isNotEmpty() || steps.isNotEmpty()) {
+            val events = if (sessionState.traceBeats.isNotEmpty()) {
+                sessionStateToRunEvents(sessionState)
+            } else {
+                stepLogsToRunEvents(steps)
+            }
+            RunEventTimelineCard(
+                events = events,
+                isRunning = sessionState.isActive,
+                stopReason = sessionStopReason(sessionState),
+                arabic = com.lamsa.agent.i18n.Lang.arabic,
                 onStop = onStop,
-                steps = steps,
-                showRawToolOutput = showRawToolOutput,
             )
         }
         if (streaming.isNotBlank()) MarkdownText(ToolCallLeakSanitizer.stripLeakedCalls(Markdown.withoutOpenLink(streaming)), Modifier.fillMaxWidth(), color = pu.text2)
-        if (streaming.isBlank() && sessionState.isActive) ThinkingDots(tr("Thinking", "يفكر…"))
+        if (streaming.isBlank() && sessionState.isActive) WorkingDots(tr("Working", "جارٍ العمل…"))
     }
 }
 
@@ -830,7 +849,7 @@ fun AgentDot(color: Color = pu.agentDot) {
 }
 
 @Composable
-fun ThinkingDots(label: String = tr("Thinking", "يفكر…")) {
+fun WorkingDots(label: String = tr("Working", "جارٍ العمل…")) {
     val t = rememberInfiniteTransition(label = "thinking")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.5.sp, color = pu.textSub)

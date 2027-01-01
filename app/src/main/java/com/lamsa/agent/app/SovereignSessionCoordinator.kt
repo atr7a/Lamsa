@@ -39,6 +39,7 @@ data class LiveToolBadgeEvent(
     val exitCode: Int? = null,
     val cancelled: Boolean = false,
     val timedOut: Boolean = false,
+    val output: String = "",
 )
 
 data class ExecutionDetail(
@@ -98,6 +99,9 @@ sealed class TraceBeat {
             ok -> ToolBadgeStatus.SUCCEEDED
             else -> ToolBadgeStatus.FAILED
         },
+        val output: String = "",
+        val source: String = "",
+        val detailText: String = "",
     ) : TraceBeat()
 }
 
@@ -253,6 +257,9 @@ class SovereignSessionCoordinator(
                 status = event.status,
                 detailRef = event.detailRef,
                 timestampMs = event.timestampMs,
+                output = event.output,
+                source = event.source,
+                detailText = event.detail,
             )
             s.copy(traceBeats = TraceBeatReducer.upsertCall(s.traceBeats, call))
         }

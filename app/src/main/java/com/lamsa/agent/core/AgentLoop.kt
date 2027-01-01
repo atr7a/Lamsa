@@ -545,6 +545,7 @@ class AgentLoop(
                                 },
                                 detail = description,
                                 durationMs = (System.currentTimeMillis() - helperStartedAt).coerceAtLeast(1L),
+                                output = Helper.output(r),
                             ),
                         ),
                     )
@@ -611,6 +612,7 @@ class AgentLoop(
                             exitCode = execution.exitCode,
                             cancelled = execution.cancelled,
                             timedOut = execution.timedOut,
+                            output = result.output,
                         ),
                     ),
                 )

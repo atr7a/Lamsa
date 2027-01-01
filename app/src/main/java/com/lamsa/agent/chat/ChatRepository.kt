@@ -134,7 +134,12 @@ object StepsCodec {
                     .put("text", step.text)
                     .put("state", step.state.name)
                     .put("startedAtMs", step.startedAtMs ?: org.json.JSONObject.NULL)
-                    .put("endedAtMs", step.endedAtMs ?: org.json.JSONObject.NULL),
+                    .put("endedAtMs", step.endedAtMs ?: org.json.JSONObject.NULL)
+                    .put("output", step.output ?: org.json.JSONObject.NULL)
+                    .put("source", step.source ?: org.json.JSONObject.NULL)
+                    .put("toolName", step.toolName)
+                    .put("domains", org.json.JSONArray(step.domains))
+                    .put("links", org.json.JSONArray(step.links)),
             )
         }
         return array.toString()
@@ -157,6 +162,11 @@ object StepsCodec {
                                 state = state,
                                 startedAtMs = item.optLong("startedAtMs").takeIf { item.has("startedAtMs") && !item.isNull("startedAtMs") },
                                 endedAtMs = item.optLong("endedAtMs").takeIf { item.has("endedAtMs") && !item.isNull("endedAtMs") },
+                                output = item.optString("output").takeIf { item.has("output") && !item.isNull("output") },
+                                source = item.optString("source").takeIf { item.has("source") && !item.isNull("source") },
+                                toolName = item.optString("toolName", ""),
+                                domains = jsonStringList(item.optJSONArray("domains")),
+                                links = jsonStringList(item.optJSONArray("links")),
                             ),
                         )
                     }
@@ -164,6 +174,16 @@ object StepsCodec {
             }
         } catch (e: Exception) {
             runCatching { Json.decodeFromString(serializer, raw).map { StepLog(it) } }.getOrDefault(emptyList())
+        }
+    }
+
+    private fun jsonStringList(array: org.json.JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index).takeIf { it.isNotBlank() }
+                if (value != null) add(value)
+            }
         }
     }
 }
