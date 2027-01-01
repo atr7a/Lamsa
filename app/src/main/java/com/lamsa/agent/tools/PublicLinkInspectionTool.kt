@@ -43,7 +43,7 @@ class PublicLinkInspectionTool(
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
         val rawUrl = args["url"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        if (rawUrl.isBlank()) return error("url is required")
+        if (rawUrl.isBlank()) return ToolResult(error("url is required"), null, null, null)
         val output = withContext(Dispatchers.IO) {
             when (name) {
                 TOOL_YOUTUBE -> inspectYoutube(rawUrl)
