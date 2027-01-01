@@ -5,7 +5,7 @@ import com.lamsa.agent.chat.Attachment
 import com.lamsa.agent.chat.InMemoryChatRepository
 import com.lamsa.agent.chat.StepLog
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,11 +14,11 @@ import org.junit.Test
 
 class ChatViewModelSteeringTest {
     @Test
-    fun normalSendNeverSteersAndExplicitSteerTargetsOnlyTheShownRun() = runBlocking {
+    fun normalSendNeverSteersAndExplicitSteerTargetsOnlyTheShownRun() = runTest {
         val repo = InMemoryChatRepository()
         val conversation = repo.createConversation("Active")
         val runner = FakeChatRunner(conversation + 1)
-        val viewModel = ChatViewModel(repo, runner, this)
+        val viewModel = ChatViewModel(repo, runner, backgroundScope)
         viewModel.select(conversation)
 
         assertFalse(viewModel.send("new request"))
