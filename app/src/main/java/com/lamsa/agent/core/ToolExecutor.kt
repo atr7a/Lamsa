@@ -378,7 +378,7 @@ class ToolExecutor(
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
         val result = module.run(call.name, args, CallContext(current))
         if (result.output.startsWith("ERROR")) {
-            capabilityResolver?.recordFailure(call.name, result.output)
+            capabilityResolver?.noteError(call.name, result.output)
         } else {
             capabilityResolver?.recordSuccess(call.name)
         }

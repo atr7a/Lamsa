@@ -140,7 +140,17 @@ class CapabilityResolver(
         }
     }
 
-    /** Records a failed execution; the capability stays blocked until a success clears it. */
+    /**
+     * Notes an ordinary tool error (a 404, a missing file) for diagnostics without blocking anything:
+     * one bad URL must not take every tool of the module away from the run.
+     */
+    fun noteError(toolName: String, reason: String) = synchronized(lock) {
+        val id = toolsToCapability[toolName] ?: return@synchronized
+        lastFailure[id] = clock()
+        lastFailureReason[id] = reason.take(MAX_REASON_CHARS)
+    }
+
+    /** Marks a capability as broken; it stays blocked until a success clears it. */
     fun recordFailure(toolName: String, reason: String) = synchronized(lock) {
         val id = toolsToCapability[toolName] ?: return@synchronized
         lastFailure[id] = clock()

@@ -89,7 +89,7 @@ class CapabilityResolverGateTest {
     }
 
     @Test
-    fun aFailedRunIsRecordedAndBlocksEveryLaterCallOfThatTool() = runBlocking {
+    fun aFailedRunIsRecordedButDoesNotBlockLaterCalls() = runBlocking {
         val module = CountingToolModule("gadget_ping")
         val resolver = CapabilityResolver(
             listOf(
@@ -106,12 +106,12 @@ class CapabilityResolverGateTest {
         val failing = executor.execute(failingCall("gadget_ping"), current = null)
         assertTrue("Expected the module's scripted ERROR, got: ${failing.output}", failing.output.startsWith("ERROR"))
         assertEquals(1, module.runs)
-        assertEquals(ResolverState.FAILED, resolver.resolve("gadget").state)
+        assertEquals(ResolverState.AVAILABLE, resolver.resolve("gadget").state)
         assertTrue(resolver.resolve("gadget").lastFailureReason!!.startsWith("ERROR"))
 
         val after = executor.execute(call("gadget_ping"), current = null)
-        assertTrue("A failed capability must be blocked afterwards, got: ${after.output}", after.output.startsWith("BLOCKED:"))
-        assertEquals("The module must not run again while FAILED", 1, module.runs)
+        assertEquals("OK", after.output)
+        assertEquals(2, module.runs)
     }
 
     @Test
