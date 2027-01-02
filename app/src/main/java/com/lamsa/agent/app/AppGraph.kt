@@ -96,10 +96,10 @@ object AppGraph {
     val pendingDiffs = MutableStateFlow<List<PendingDiff>>(emptyList())
     val sandboxMode = MutableStateFlow(SandboxMode.STRICT_ALLOWLIST)
 
-    /** WP-3 three-tier run permissions; defaults to fast execution with checkpoints while ConfirmPolicyGate still gates sensitive actions. */
-    val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.ALLOW_ALWAYS)
+    /** Medium is the default: project edits proceed while sensitive actions still require confirmation. */
+    val permissionMode = MutableStateFlow(com.lamsa.agent.policy.PermissionMode.GUIDED)
 
-    /** U3: Plan keeps runs read-only (see [AgentMode]); Build is the full agent. */
+    /** Chat offers no tools, Plan is read-only, and Build is the full agent. */
     val agentMode = MutableStateFlow(AgentMode.BUILD)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

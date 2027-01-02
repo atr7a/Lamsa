@@ -62,7 +62,7 @@ object UserAutonomyPolicy {
             // WP-3: under ALLOW_* a local destructive action (a file delete the task needs) skips its card;
             // external side effects, money, secrets and credentials above never do. The Ask-Always baseline
             // keeps every level's confirmation, as before WP-3.
-            return if (permissionMode != PermissionMode.ASK_ALWAYS) {
+            return if (permissionMode != PermissionMode.ASK_ALWAYS && permissionMode != PermissionMode.GUIDED) {
                 PolicyDecision.ALLOW
             } else {
                 PolicyDecision.REQUIRE_CONFIRMATION

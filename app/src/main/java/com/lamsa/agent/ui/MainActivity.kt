@@ -514,7 +514,10 @@ private fun AppRoot(
             ProactiveSystem.get(context).opened(id)
             vm.newChat()
         } else {
-            runNudgeAction(context, id, action) { vm.startCardPrompt(it) }
+            runNudgeAction(context, id, action, { vm.startCardPrompt(it) }) { conversationId ->
+                vm.select(conversationId)
+                screen = Screen.CHAT
+            }
         }
     }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -684,11 +687,8 @@ private fun AppRoot(
                 vm = vm,
                 current = owner,
                 attach = attach,
-                model = model,
-                fast = fast && authMode?.let { ModelProviders.supportsFast(it) } == true,
                 showMenuButton = showMenu,
                 onMenu = { scope.launch { drawerState.open() } },
-                onModelChip = { sheetOpen = true },
                 input = ownerDraft.value,
                 onInput = { ownerDraft.value = it },
                 onAppendSpeech = { ownerDraft.value = ownerDraft.value.appendSpeech(it) },

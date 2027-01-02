@@ -140,6 +140,14 @@ class CapabilityResolver(
         }
     }
 
+    /** Records a resource-level error without turning a later 404/403 into a capability-wide block. */
+    fun noteError(toolName: String, reason: String) = synchronized(lock) {
+        val id = toolsToCapability[toolName] ?: return@synchronized
+        lastFailure[id] = clock()
+        lastFailureReason[id] = reason.take(MAX_REASON_CHARS)
+        if (states[id] != ResolverState.FAILED) states[id] = ResolverState.DEGRADED
+    }
+
     /** Records a failed execution; the capability stays blocked until a success clears it. */
     fun recordFailure(toolName: String, reason: String) = synchronized(lock) {
         val id = toolsToCapability[toolName] ?: return@synchronized

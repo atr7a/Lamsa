@@ -25,6 +25,7 @@ data class NudgeAction(
     val lat: Double? = null,
     val lng: Double? = null,
     val place: String? = null,
+    val conversationId: Long? = null,
 ) {
     fun cardAction(): CardAction? = when {
         prompt != null -> CardAction.Prompt(prompt)
@@ -89,6 +90,6 @@ data class NudgeSettings(
         val DEFAULT_BRIEFING: LocalTime = LocalTime.of(7, 30)
         val DEFAULT_QUIET_START: LocalTime = LocalTime.of(23, 0)
         val DEFAULT_QUIET_END: LocalTime = LocalTime.of(7, 0)
-        const val DEFAULT_MAX_PER_DAY = 6
+        const val DEFAULT_MAX_PER_DAY = 3
     }
 }

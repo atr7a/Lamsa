@@ -49,7 +49,6 @@ import com.lamsa.agent.app.AppGraph
 import com.lamsa.agent.chat.ChatExportImport
 import com.lamsa.agent.models.ModelProfile
 import com.lamsa.agent.models.ModelProfiles
-import com.lamsa.agent.policy.PermissionMode
 import androidx.compose.ui.graphics.Color
 import com.lamsa.agent.policy.AutonomyLevel
 import com.lamsa.agent.policy.ExtendedCapability
@@ -335,7 +334,7 @@ fun SettingsScreen(
                 },
             )
             Text(
-                selectedPage?.let { tr(it.titleEn) } ?: tr("Settings"),
+                selectedPage?.let { settingsPageTitle(it) } ?: tr("Settings", "الإعدادات"),
                 Modifier.weight(1f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -703,19 +702,15 @@ fun SettingsScreen(
                 ) { enabled ->
                     scope.launch { settings.setAssistantToolsEnabled(enabled) }
                 }
-                SwitchRow(
-                    tr(
-                        "Auto-continue reversible local work",
-                        "المتابعة التلقائية للتغييرات المحلية القابلة للعكس",
+                ValueRow(
+                    tr("Permission level", "مستوى الصلاحيات"),
+                    label(PERMISSION_LEVEL_LABELS, permissionMode),
+                    onClick = { choice = Choice.PERMISSION },
+                    sub = tr(
+                        "Medium allows project edits; deleting, sending, paying and security changes still ask.",
+                        "المتوسط يسمح بتعديل مشروعك؛ الحذف والإرسال والدفع وتغييرات الأمان تبقى بتأكيد.",
                     ),
-                    tr(
-                        "Skips confirmation cards for file changes and deletions while this session runs; messages, payments, security and sign-in actions still ask.",
-                        "\u064a\u062a\u062e\u0637\u0649 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0623\u0643\u064a\u062f \u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0648\u0627\u0644\u062d\u0630\u0641 \u0623\u062b\u0646\u0627\u0621 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0647 \u0627\u0644\u062c\u0644\u0633\u0629\u061b \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u0648\u0627\u0644\u0623\u0645\u0646 \u0648\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u062a\u0628\u0642\u0649 \u062a\u0637\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629.",
-                    ),
-                    permissionMode != PermissionMode.ASK_ALWAYS,
-                ) { on ->
-                    AppGraph.permissionMode.value = if (on) PermissionMode.ALLOW_ALWAYS else PermissionMode.ASK_ALWAYS
-                }
+                )
             }
 
 
@@ -1049,6 +1044,16 @@ fun SettingsScreen(
                     "الوضع الموجّه يطلب التأكيد قبل التغييرات المحلية. المستقل ينفّذ التغييرات القابلة للعكس. والتحكم المتقدم يقلل الأسئلة الروتينية. تبقى التأكيدات الحساسة وأذونات Android إلزامية في جميع الأوضاع.",
                 ),
             ) { level -> scope.launch { settings.setUserAutonomyLevel(level) } }
+            Choice.PERMISSION -> ChoiceDialog(
+                tr("Permission level", "مستوى الصلاحيات"),
+                PERMISSION_LEVEL_LABELS,
+                permissionMode,
+                close,
+                note = tr(
+                    "Medium allows project edits and build/test commands. Deleting, sending, paying, installing and security changes require your approval.",
+                    "المتوسط يسمح بتعديل المشروع وأوامر البناء والاختبار. الحذف والإرسال والدفع والتثبيت وتغييرات الأمان تتطلب موافقتك.",
+                ),
+            ) { AppGraph.permissionMode.value = it }
             Choice.SCREEN -> ChoiceDialog(
                 tr("Screen content sent to the model", "محتوى الشاشة المرسل للنموذج"), SCREEN_LABELS, screenContent, close,
                 note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen.", "عند اختيار نص فقط لا تُرسل لقطات الشاشة بل النص والبنية فقط."),
@@ -1729,31 +1734,73 @@ internal enum class SettingsPage(val titleEn: String) {
 private fun SettingsHub(
     onOpen: (SettingsPage) -> Unit,
 ) {
-    val groups = listOf(
-        tr("Account & Connected Services", "الحساب والخدمات المتصلة") to listOf(SettingsPage.ACCOUNT),
-        tr("AI Providers & Models", "المزوّدون والنماذج") to listOf(SettingsPage.MODELS),
-        tr("Personalization & Memory", "التخصيص والذاكرة") to listOf(SettingsPage.MEMORY, SettingsPage.PRIVACY),
-        tr("Skills & MCP Connectors", "المهارات والموصّلات") to listOf(SettingsPage.CONNECTORS),
-        tr("Agent Behavior & Permissions", "سلوك الوكيل والصلاحيات") to listOf(SettingsPage.AGENT, SettingsPage.PHONE, SettingsPage.NOTIFY),
-        tr("Downloads & Storage", "التنزيلات والتخزين") to listOf(SettingsPage.DOWNLOADS),
-        tr("Appearance & Language", "المظهر واللغة") to listOf(SettingsPage.APPEARANCE),
-        tr("About & Updates", "حول لمسة والتحديثات") to listOf(SettingsPage.ABOUT),
+    val pages = listOf(
+        SettingsPage.MODELS,
+        SettingsPage.APPEARANCE,
+        SettingsPage.CONNECTORS,
+        SettingsPage.NOTIFY,
+        SettingsPage.AGENT,
+        SettingsPage.PHONE,
+        SettingsPage.ACCOUNT,
+        SettingsPage.ABOUT,
     )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for ((groupTitle, groupPages) in groups) {
-            Section(groupTitle)
-            Group {
-                groupPages.forEachIndexed { i, page ->
-                    HubCard(page, first = i == 0, onClick = { onOpen(page) })
-                }
-            }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)) {
+        Text(
+            tr("Settings", "الإعدادات"),
+            Modifier.padding(bottom = 18.dp),
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = pu.text,
+        )
+        pages.forEachIndexed { index, page ->
+            if (index > 0) RowDivider(false)
+            SettingsDestinationRow(page, onClick = { onOpen(page) })
         }
     }
+}
+
+@Composable
+private fun SettingsDestinationRow(page: SettingsPage, onClick: () -> Unit) {
+    val icon = when (page) {
+        SettingsPage.ACCOUNT -> PuIcons.Shield
+        SettingsPage.ABOUT -> PuIcons.Question
+        SettingsPage.MODELS -> PuIcons.Card
+        SettingsPage.MEMORY -> PuIcons.Lines
+        SettingsPage.PHONE -> PuIcons.Phone
+        SettingsPage.NOTIFY -> PuIcons.Calendar
+        SettingsPage.CONNECTORS -> PuIcons.Card
+        SettingsPage.APPEARANCE -> PuIcons.Sun
+        SettingsPage.PRIVACY -> PuIcons.Shield
+        SettingsPage.DOWNLOADS -> PuIcons.Folder
+        SettingsPage.AGENT -> PuIcons.Step
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = pu.text, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(settingsPageTitle(page), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+            Text(settingsPageSummary(page), fontSize = 12.sp, color = pu.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("›", fontSize = 20.sp, color = pu.textSub)
+    }
+}
+
+private fun settingsPageTitle(page: SettingsPage): String = when (page) {
+    SettingsPage.ACCOUNT -> tr("Account & Connected Services", "الحساب والخدمات المتصلة")
+    SettingsPage.ABOUT -> tr("About & Updates", "حول لمسة والتحديثات")
+    SettingsPage.MODELS -> tr("AI Providers & Models", "المزوّدون والنماذج")
+    SettingsPage.MEMORY -> tr("Memory & personalization", "الذاكرة والتخصيص")
+    SettingsPage.CONNECTORS -> tr("Skills & MCP Connectors", "المهارات والموصّلات")
+    SettingsPage.PHONE -> tr("Phone control", "التحكم بالهاتف")
+    SettingsPage.NOTIFY -> tr("Reminders", "التذكير")
+    SettingsPage.APPEARANCE -> tr("Appearance", "المظهر")
+    SettingsPage.PRIVACY -> tr("Privacy & data", "الخصوصية والبيانات")
+    SettingsPage.DOWNLOADS -> tr("Downloads & Storage", "التنزيلات والتخزين")
+    SettingsPage.AGENT -> tr("Security", "الأمان")
 }
 
 private fun settingsPageSummary(page: SettingsPage): String = when (page) {

@@ -63,14 +63,14 @@ fun IconBtn(
     }
 }
 
-/** Black (text-colour) filled circle, 44dp: send. */
+/** Purple filled circle, 44dp: send. */
 @Composable
 fun SendCircle(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     Box(
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (enabled) pu.primary else pu.primary.copy(alpha = 0.3f))
+            .background(if (enabled) pu.send else pu.send.copy(alpha = 0.3f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = tr("Send") },
         contentAlignment = Alignment.Center,

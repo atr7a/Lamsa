@@ -124,6 +124,15 @@ fun normalizeRunEvents(events: List<RunEvent>): List<RunEvent> {
     return normalized
 }
 
+fun closeRunEvents(events: List<RunEvent>): List<RunEvent> = normalizeRunEvents(events).map { event ->
+    if (event.status == RunEventStatus.RUNNING) {
+        event.copy(
+            status = RunEventStatus.FAILED,
+            output = event.output ?: "Execution ended before a result was returned.",
+        )
+    } else event
+}
+
 fun groupRunEvents(events: List<RunEvent>): List<RunEventGroup> {
     val groups = mutableListOf<RunEventGroup>()
     for (event in normalizeRunEvents(events)) {

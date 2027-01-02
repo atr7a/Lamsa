@@ -303,8 +303,11 @@ class AgentRunner(
             return false
         }
         val files = source.allowed(attachments)
-        if (source == Source.APP && AgentMode.PLAN == AppGraph.agentMode.value && PlanCommands.isExecute(text)) {
-            AppGraph.agentMode.value = AgentMode.BUILD
+        if (source == Source.APP) {
+            when {
+                PlanCommands.isPlan(text) -> AppGraph.agentMode.value = AgentMode.PLAN
+                AgentMode.PLAN == AppGraph.agentMode.value && PlanCommands.isExecute(text) -> AppGraph.agentMode.value = AgentMode.BUILD
+            }
         }
         val turnKind = if (source == Source.APP) TurnRouter.route(text, files.isNotEmpty()) else TurnKind.WORK
         var runId = 0L
@@ -615,7 +618,7 @@ class AgentRunner(
                 Log.w(TAG, "model profile unreadable: ${e.javaClass.simpleName}")
                 null
             }
-            val webSearch = turnKind == TurnKind.WORK && settings.webSearch.first()
+            val webSearch = turnKind == TurnKind.WORK && AppGraph.agentMode.value != AgentMode.CHAT && settings.webSearch.first()
             var instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, webSearch, skills)
             modelProfile?.systemPrompt?.trim()?.takeIf { it.isNotEmpty() }?.let { instructions += "\n\n$it" }
             if (activeWorkspace != null) {
@@ -623,7 +626,7 @@ class AgentRunner(
             }
             val observationProject = activeWorkspace?.name ?: "default"
             val observationSession = "conversation-$id"
-            val observationRepository = if (turnKind == TurnKind.WORK) {
+            val observationRepository = if (turnKind == TurnKind.WORK && AppGraph.agentMode.value != AgentMode.CHAT) {
                 runCatching {
                     com.lamsa.agent.memory.AndroidObservationRepository(
                         com.lamsa.agent.chat.ChatDb.get(context).writable,
@@ -798,6 +801,7 @@ class AgentRunner(
                             }
                         }
                     },
+                    turnIntent = if (source == Source.APP) TurnRouter.classify(text, attachments.isNotEmpty()) else com.lamsa.agent.app.TurnIntent.WORK,
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).
@@ -829,7 +833,7 @@ class AgentRunner(
                 } else {
                     null
                 },
-                toolsEnabled = turnKind == TurnKind.WORK,
+                toolsEnabled = turnKind == TurnKind.WORK && startMode != AgentMode.CHAT,
             )
             steps = st.runSteps
             steering = queue

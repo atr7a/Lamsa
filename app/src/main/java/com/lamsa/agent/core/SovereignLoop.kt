@@ -148,7 +148,7 @@ data class SovereignLoopResult(
     val checkpointIds: List<String>,
     val trace: List<LoopTraceEvent>,
 ) {
-    val events: List<RunEvent> get() = normalizeRunEvents(trace.mapNotNull { it.runEvent })
+    val events: List<RunEvent> get() = closeRunEvents(trace.mapNotNull { it.runEvent })
 }
 
 fun interface SovereignModelPlanner {
@@ -220,6 +220,8 @@ class SovereignLoop(
         var doomPivotCount = 0
         var previousCallSignature: String? = null
         var previousCallFailed = false
+        var searchRounds = 0
+        var pageFetches = 0
 
         fun emitTrace(
             step: Int,
@@ -450,6 +452,29 @@ class SovereignLoop(
                         }
                         continue
                     }
+
+                    val normalizedTool = call.toolName.trim().lowercase()
+                    val isSearch = normalizedTool in setOf("web_search", "websearch", "deep_research", "last30days")
+                    val isPageFetch = normalizedTool in setOf("webfetch", "web_fetch", "code_web_fetch_markdown", "browse", "browser")
+                    val budgetMessage = when {
+                        isSearch && searchRounds >= 2 -> "Stopped after two search rounds. Finish with the verified results or ask for a narrower query."
+                        isPageFetch && pageFetches >= 5 -> "Stopped after five page fetches. Finish with the verified results or ask for a specific page."
+                        else -> null
+                    }
+                    if (budgetMessage != null) {
+                        val blocked = SovereignToolOutput(toolName = call.toolName, success = false, output = budgetMessage)
+                        history.add(blocked)
+                        emitToolEvent(step, call, "doom_loop", RunEventStatus.FAILED, budgetMessage)
+                        return SovereignLoopResult(
+                            stopReason = LoopStopReason.DOOM_LOOP_HALTED,
+                            finalMessage = budgetMessage,
+                            stepsExecuted = step,
+                            checkpointIds = checkpoints.toList(),
+                            trace = trace.toList(),
+                        )
+                    }
+                    if (isSearch) searchRounds++
+                    if (isPageFetch) pageFetches++
 
                     if (permission == ToolPermission.ASK || requiresApproval(call.riskLevel, mode)) {
                         val approved = approvalGate.requestApproval(call, mode)

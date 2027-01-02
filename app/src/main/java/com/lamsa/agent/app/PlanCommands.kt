@@ -7,5 +7,11 @@ object PlanCommands {
         RegexOption.IGNORE_CASE,
     )
 
+    private val plan = Regex(
+        """^\s*(?:خطط\s+أول|خطط\s+اول|خطة\s+أول|خطة\s+اول|plan\s+first|plan\s+please)""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun isExecute(text: String): Boolean = text.length <= 80 && execute.containsMatchIn(text)
+    fun isPlan(text: String): Boolean = text.length <= 80 && plan.containsMatchIn(text)
 }

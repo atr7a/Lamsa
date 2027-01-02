@@ -21,6 +21,20 @@ class TurnRouterTest {
         assertEquals(TurnKind.WORK, TurnRouter.route("سلام عليكم، هل يمكنك مراجعة هذا؟", hasAttachments = true))
         assertEquals(TurnKind.WORK, TurnRouter.route("/skills"))
     }
+
+    @Test
+    fun intentDoesNotDependOnMessageLength() {
+        assertEquals(TurnIntent.CHAT, TurnRouter.classify("اشرح لي بالتفصيل كيف تعمل الذاكرة داخل التطبيق بدون أوامر"))
+        assertEquals(TurnIntent.SEARCH, TurnRouter.classify("ابحث"))
+        assertEquals(TurnIntent.SEARCH, TurnRouter.classify("ما هي أخبار آخر 30 يوماً عن Kotlin?"))
+        assertEquals(TurnIntent.BUILD, TurnRouter.classify("أنشئ ملف portfolio.html"))
+        assertEquals(TurnIntent.BUILD, TurnRouter.classify("portfolio.html"))
+        assertEquals(TurnIntent.PHONE, TurnRouter.classify("افتح تطبيق الإعدادات"))
+        assertEquals(TurnIntent.SEARCH, TurnRouter.classify("https://example.com/article"))
+        assertEquals(TurnIntent.BUILD, TurnRouter.classify("نزّل https://example.com/file.mp4"))
+        assertTrue(PlanCommands.isPlan("خطط أولًا ثم انتظر"))
+        assertTrue(PlanCommands.isPlan("plan first, then wait"))
+    }
 }
 
 class RunGenerationTest {

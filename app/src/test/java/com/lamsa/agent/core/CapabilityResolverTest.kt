@@ -92,6 +92,15 @@ class CapabilityResolverTest {
     }
 
     @Test
+    fun resourceErrorIsRecordedWithoutBlockingTheNextRequest() {
+        val resolver = CapabilityResolver(listOf(TestProbe("web", tools = setOf("webfetch"))), clock = { 1000L })
+        resolver.noteError("webfetch", "ERROR: HTTP 404")
+        assertEquals(ResolverState.DEGRADED, resolver.resolve("web").state)
+        assertEquals("ERROR: HTTP 404", resolver.resolve("web").lastFailureReason)
+        assertNull(resolver.checkTool("webfetch"))
+    }
+
+    @Test
     fun failureReasonIsTruncated() {
         val resolver = CapabilityResolver(listOf(TestProbe("t", tools = setOf("t_run"))), clock = { 5L })
         resolver.recordFailure("t_run", "x".repeat(500))

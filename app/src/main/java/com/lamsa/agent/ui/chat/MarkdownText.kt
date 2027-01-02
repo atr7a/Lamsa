@@ -69,7 +69,7 @@ fun List<MdSpan>.toAnnotated(
         )
         val url = s.url
         val path = s.path
-        val linkStyle = TextLinkStyles(style.copy(color = c.accentText, textDecoration = TextDecoration.Underline))
+        val linkStyle = TextLinkStyles(style.copy(color = c.link, textDecoration = TextDecoration.Underline))
         when {
             path != null -> {
                 // The tag only marks the span; the click goes through our listener, which shows the

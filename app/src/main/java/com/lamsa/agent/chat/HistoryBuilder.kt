@@ -11,7 +11,7 @@ import com.lamsa.agent.policy.UntrustedDataEnvelope
  */
 object HistoryBuilder {
     /** Only the last steps are kept: they show where the run ended. */
-    private const val MAX_STEPS = 10
+    private const val MAX_STEPS = 5
     private const val ELLIPSIS = "…"
     const val RECENT_ATTACHMENTS = 2
     const val PHOTO_MARK = "[photo]"
@@ -21,7 +21,7 @@ object HistoryBuilder {
     /** [loadImage] reads a stored image for the model; null (e.g. the file is gone) sends [PHOTO_MARK] instead. */
     fun build(
         messages: List<ChatMessage>,
-        maxChars: Int = 24_000,
+        maxChars: Int = 12_000,
         loadImage: (Attachment) -> InputItem.UserImage? = { null },
     ): List<InputItem> {
         val recent = messages.asReversed().filter { it.attachments.isNotEmpty() }.take(RECENT_ATTACHMENTS).map { it.id }.toSet()

@@ -237,6 +237,22 @@ class ProactiveSystem private constructor(private val app: Context) {
             estimate(ProactiveEngine.needsTravel(nowMs, events).filterNot { travel.containsKey(NudgeSources.leaveKey(it)) })
         }
         travel.keys.removeAll { k -> events.none { NudgeSources.leaveKey(it) == k } }
+        val projects = if (NudgeKind.TODO in settings.enabled) safe {
+            val result = mutableListOf<ProjectReminder>()
+            for (conversation in AppGraph.chats.conversations().first()) {
+                val latest = AppGraph.chats.messages(conversation.id).first().lastOrNull() ?: continue
+                val checkpoint = latest.extras.checkpointId?.takeIf { it.isNotBlank() } ?: continue
+                result += ProjectReminder(
+                    id = conversation.id.toString(),
+                    name = conversation.title.ifBlank { "Conversation ${conversation.id}" },
+                    conversationId = conversation.id,
+                    checkpointId = checkpoint,
+                    checkpointSummary = latest.extras.checkpointSummary,
+                    updatedAt = latest.createdAt,
+                )
+            }
+            result
+        }.orEmpty() else emptyList()
         NudgeSources(
             notifications = notifications.filter { nowMs - it.postedAt < DAY_MS },
             // A month back, for "larger than usual" at the same place.
@@ -246,6 +262,7 @@ class ProactiveSystem private constructor(private val app: Context) {
             events = events,
             memories = current.memories,
             asks = if (NudgeKind.ROUTINE in settings.enabled) current.asks else emptyList(),
+            projects = projects,
             travel = HashMap(travel),
         )
     }
@@ -358,7 +375,7 @@ class ProactiveSystem private constructor(private val app: Context) {
             .setDeleteIntent(dismissed(n.id))
             .setAutoCancel(true)
         n.actions.take(Nudge.MAX_BUTTONS).forEachIndexed { i, a ->
-            val target = if (a.cardAction() == null) dismissed(n.id) else activity(n.id, i)
+            val target = if (a.cardAction() == null && a.conversationId == null) dismissed(n.id) else activity(n.id, i)
             builder.addAction(Notification.Action.Builder(null, a.label, target).build())
         }
         if (!Notifier.post(app, TAG_NUDGE, n.id.hashCode(), builder.build())) Log.w(TAG, "nudge notification refused")

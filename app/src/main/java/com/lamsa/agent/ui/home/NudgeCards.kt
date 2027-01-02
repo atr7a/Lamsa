@@ -42,8 +42,19 @@ import java.time.ZoneId
 /**
  * Runs a nudge button, from its home card or its notification: a prompt starts a card-originated run in a new
  */
-fun runNudgeAction(context: Context, id: String, action: NudgeAction, startPrompt: (String) -> Boolean) {
+fun runNudgeAction(
+    context: Context,
+    id: String,
+    action: NudgeAction,
+    startPrompt: (String) -> Boolean,
+    openConversation: (Long) -> Unit = {},
+) {
     val system = ProactiveSystem.get(context)
+    action.conversationId?.let { conversationId ->
+        system.opened(id)
+        openConversation(conversationId)
+        return
+    }
     when (val card = action.cardAction()) {
         null -> system.ignored(id)
         is CardAction.Prompt -> if (startPrompt(card.text)) {

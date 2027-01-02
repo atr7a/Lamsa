@@ -18,6 +18,14 @@ class OpenCodeResilienceTest {
         assertNotNull(third.pivotHint)
     }
 
+    @Test fun doomLoopDetectorBlocksAlternatingFolderAndFileReads() {
+        val detector = DoomLoopDetector(maxConsecutiveRepeats = 2)
+        assertFalse(detector.recordAndEvaluate("list_dir", "{\"path\":\"/a\"}").blocked)
+        assertFalse(detector.recordAndEvaluate("workspace_read", "{\"path\":\"a.kt\"}").blocked)
+        assertFalse(detector.recordAndEvaluate("list_dir", "{\"path\":\"/a\"}").blocked)
+        assertTrue(detector.recordAndEvaluate("workspace_read", "{\"path\":\"a.kt\"}").blocked)
+    }
+
     @Test fun runtimeFallbackRotatesOn429AndRecoversAfterCooldown() {
         var now = 1_000L
         val fallback = RuntimeModelFallback(

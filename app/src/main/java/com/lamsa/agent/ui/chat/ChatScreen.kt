@@ -84,7 +84,6 @@ import com.lamsa.agent.today.TodayLoader
 import com.lamsa.agent.today.TodaySummary
 import com.lamsa.agent.today.TodayTile
 import com.lamsa.agent.ui.home.runNudgeAction
-import com.lamsa.agent.ui.theme.FastTag
 import com.lamsa.agent.ui.theme.IconBtn
 import com.lamsa.agent.ui.theme.PuIcons
 import com.lamsa.agent.ui.theme.pu
@@ -110,11 +109,8 @@ fun ChatScreen(
     vm: ChatViewModel,
     current: Long?,
     attach: AttachActions,
-    model: String,
-    fast: Boolean,
     showMenuButton: Boolean,
     onMenu: () -> Unit,
-    onModelChip: () -> Unit,
     input: TextFieldValue,
     onInput: (TextFieldValue) -> Unit,
     onAppendSpeech: (String) -> Unit,
@@ -131,7 +127,6 @@ fun ChatScreen(
     paneState: ChatPaneState = remember { ChatPaneState() },
     onOpenConnectors: () -> Unit = {},
     onOpenProjectSheet: (() -> Unit)? = null,
-    onOpenTerminal: (() -> Unit)? = null,
 ) {
     val c = pu
     val messages by vm.messages.collectAsState()
@@ -248,10 +243,7 @@ fun ChatScreen(
         if (progress) {
             ProgressHeader(onStop = { vm.stop() })
         } else {
-            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onNewChat = { vm.newChat() },
-                onLiveVoice = { com.lamsa.agent.voice.live.LiveVoiceService.start(context, current) },
-                onLiveCamera = { com.lamsa.agent.vision.live.LiveVisionService.start(context) },
-                onOpenTerminal = onOpenTerminal)
+            TopBar(showMenuButton, onMenu, onNewChat = { vm.newChat() })
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
@@ -303,7 +295,11 @@ fun ChatScreen(
                         },
                     ),
                     nudgeLog = nudgeLog,
-                    onNudgeAction = { sent, action -> runNudgeAction(context, sent.dedupeKey, action) { vm.startCardPrompt(it) } },
+                    onNudgeAction = { sent, action ->
+                        runNudgeAction(context, sent.dedupeKey, action, { vm.startCardPrompt(it) }) { conversationId ->
+                            vm.select(conversationId)
+                        }
+                    },
                     onNudgeClose = { proactive.ignored(it.dedupeKey) },
                 )
             } else {
@@ -496,51 +492,18 @@ fun ChatScreen(
 
 @Composable
 private fun TopBar(
-    model: String,
-    fast: Boolean,
     showMenuButton: Boolean,
     onMenu: () -> Unit,
-    onModelChip: () -> Unit,
     onNewChat: () -> Unit,
-    /** U3: live voice moved here from the composer row (menu: voice chat, share camera). */
-    onLiveVoice: () -> Unit = {},
-    onLiveCamera: () -> Unit = {},
-    onOpenTerminal: (() -> Unit)? = null,
 ) {
-    val c = pu
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
+        Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp)
+            .background(pu.surface.copy(alpha = 0.88f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showMenuButton) IconBtn(PuIcons.Menu, tr("Conversations", "المحادثات"), onMenu) else Spacer(Modifier.width(44.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Row(
-                Modifier
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .clickable(role = Role.Button, onClick = onModelChip)
-                    .semantics { contentDescription = tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "النموذج: ${modelDisplayName(model)}${if (fast) "، الوضع السريع" else ""}. تغيير") }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    modelChipName(model),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (fast) FastTag()
-                Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
-            }
-        }
-        if (onOpenTerminal != null) {
-            IconBtn(PuIcons.Terminal, tr("Live terminal", "الطرفية الحية"), onOpenTerminal)
-        }
-        IconBtn(PuIcons.Plus, tr("New chat", "محادثة جديدة"), onNewChat)
+        Spacer(Modifier.weight(1f))
+        IconBtn(PuIcons.Edit, tr("New chat", "محادثة جديدة"), onNewChat)
     }
 }
 

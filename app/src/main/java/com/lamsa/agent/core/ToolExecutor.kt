@@ -106,6 +106,7 @@ class ToolExecutor(
     private val agentMode: () -> com.lamsa.agent.app.AgentMode = { com.lamsa.agent.app.AgentMode.BUILD },
     /** Observes completed calls for local session memory without affecting the tool result. */
     private val observationCapture: (suspend (toolName: String, arguments: Map<String, String>, output: String, success: Boolean) -> Unit)? = null,
+    private val turnIntent: com.lamsa.agent.app.TurnIntent = com.lamsa.agent.app.TurnIntent.WORK,
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
@@ -243,6 +244,7 @@ class ToolExecutor(
             userGaveContact = ::userGaveContact,
             capabilityEnforcer = capabilityEnforcer,
             extraModules = extraModules,
+            turnIntent = turnIntent,
         ),
     )
 
@@ -365,6 +367,9 @@ class ToolExecutor(
 
     /** Routes the call to the first module that takes it, enforcing Zero-Placebo capability checks first. */
     private suspend fun dispatch(call: InputItem.FunctionCall, args: JsonObject, current: CompressedScreen?): ToolResult {
+        if (agentMode() == com.lamsa.agent.app.AgentMode.CHAT) {
+            return ToolResult(tr("Build is off. Enable it in the composer to use tools.", "Build مغلق. فعّله من حقل الكتابة لاستخدام الأدوات."), null, null, null)
+        }
         val verdict = capabilityEnforcer?.checkTool(call.name)
         if (verdict is com.lamsa.agent.policy.CapabilityGateResult.Denied) {
             return ToolResult(verdict.reason, null, null, null)
@@ -378,7 +383,11 @@ class ToolExecutor(
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
         val result = module.run(call.name, args, CallContext(current))
         if (result.output.startsWith("ERROR")) {
-            capabilityResolver?.recordFailure(call.name, result.output)
+            if (call.name in RESOURCE_ERROR_TOOLS || Regex("HTTP\\s+(404|403)\\b", RegexOption.IGNORE_CASE).containsMatchIn(result.output)) {
+                capabilityResolver?.noteError(call.name, result.output)
+            } else {
+                capabilityResolver?.recordFailure(call.name, result.output)
+            }
         } else {
             capabilityResolver?.recordSuccess(call.name)
         }
@@ -1203,6 +1212,11 @@ class ToolExecutor(
     companion object {
         /** At most this many tags on a marked screenshot; past it they hide the screen they label. */
         private const val MAX_MARKS = 120
+
+        private val RESOURCE_ERROR_TOOLS = setOf(
+            "web_search", "websearch", "webfetch", "web_fetch", "code_web_fetch_markdown", "deep_research",
+            "last30days", "youtube_inspect", "social_inspect", "browse", "browser", "open_url", "fetch_url",
+        )
 
         /** U3: tools allowed while the agent is in Plan mode (look, read, search — nothing that acts). */
         val PLAN_READ_ONLY = setOf(

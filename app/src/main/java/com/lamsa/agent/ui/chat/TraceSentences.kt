@@ -13,12 +13,14 @@ internal fun traceSentence(call: TraceBeat.Call): String {
     val name = call.tool.substringAfterLast("__").replace('-', '_').lowercase(Locale.ROOT)
     fun s(en: String, ar: String) = tr(en, ar)
     return when {
-        name == "web_search" || name == "drive_search" || name == "search_conversations" -> s("Searched", "بحثت")
-        name == "code_web_fetch_markdown" -> s("Read a web page", "قرأت صفحة")
-        name in setOf("search_files", "search_code", "code_grep_ast", "code_glob", "workspace_search") -> s("Searched the files", "بحثت في الملفات")
-        name in setOf("read_file", "workspace_read", "read_document", "code_outline", "gdrive_read_file") -> s("Read a file", "قرأت ملفاً")
-        name in setOf("list_dir", "list_files", "workspace_list", "gdrive_list_files", "file_tree") -> s("Looked through the files", "تصفحت الملفات")
-        name in setOf("workspace_write", "code_patch_edit", "create_document", "gdrive_write_file") -> s("Edited a file", "عدّلت ملفاً")
+        name in setOf("web_search", "websearch", "deep_research", "last30days", "drive_search", "search_conversations") -> s("Searched", "بحثت")
+        name in setOf("code_web_fetch_markdown", "webfetch", "web_fetch", "browse", "browser") -> s("Read a web page", "قرأت صفحة")
+        name in setOf("search_files", "search_code", "code_grep_ast", "code_glob", "workspace_search", "grep", "glob") -> s("Searched the files", "بحثت في الملفات")
+        name in setOf("read_file", "workspace_read", "read_document", "code_outline", "gdrive_read_file", "read") -> s("Read a file", "قرأت ملفاً")
+        name in setOf("list_dir", "list_files", "workspace_list", "gdrive_list_files", "file_tree", "list") -> s("Looked through the files", "تصفحت الملفات")
+        name in setOf("workspace_write", "code_patch_edit", "create_document", "gdrive_write_file", "write", "edit", "apply_patch") -> s("Edited a file", "عدّلت ملفاً")
+        name in setOf("mem_search", "mem_timeline", "mem_get", "mem_summary", "session_search") -> s("Checked project memory", "راجعت ذاكرة المشروع")
+        name in setOf("download_media", "download_url", "download_file") -> s("Downloaded a file", "نزّلت ملفاً")
         name in setOf("terminal_run", "run_command", "terminal_session_send") -> s("Ran a command", "نفّذت أمراً")
         name in setOf("get_screen", "screenshot") -> s("Looked at the screen", "نظرت إلى الشاشة")
         name in setOf("tap", "long_press") -> s("Tapped the screen", "ضغطت على الشاشة")
@@ -49,7 +51,7 @@ internal fun traceSentence(call: TraceBeat.Call): String {
 
 /** The one detail worth a second line: what was searched, which page, which file, which app. */
 internal fun traceDetail(call: TraceBeat.Call): String? {
-    if (call.status == ToolBadgeStatus.FAILED) {
+    if (call.status in setOf(ToolBadgeStatus.FAILED, ToolBadgeStatus.BLOCKED, ToolBadgeStatus.CANCELLED, ToolBadgeStatus.DECLINED)) {
         val why = call.detailRef?.stderr?.lineSequence()?.firstOrNull { it.isNotBlank() }
         return why?.removePrefix("ERROR:")?.trim()?.take(90) ?: tr("It did not work", "لم تنجح الخطوة")
     }

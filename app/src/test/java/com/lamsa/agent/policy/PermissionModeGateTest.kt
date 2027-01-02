@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * WP-3 acceptance: the three-tier run permission mode.
+ * WP-3 acceptance: the run permission modes, including the medium GUIDED default.
  * - ALLOW_THIS_TASK / ALLOW_ALWAYS skip confirmation cards for CHANGE and DELETE only.
  * - SEND, MONEY, SECURITY and CREDENTIAL work always ask, in every mode.
  * - The terminal skips allowlist/chaining confirmations under ALLOW_*, but the hard security
@@ -34,6 +34,16 @@ class PermissionModeGateTest {
         for (category in RiskCategory.entries) {
             assertFalse(allowedByPermissionMode(PermissionMode.ASK_ALWAYS, category))
         }
+    }
+
+    @Test fun guidedAllowsEditsButKeepsDeleteConfirmation() = runTest {
+        val inner = FakeUserGate()
+        val g = ConfirmPolicyGate(inner, confirmSend = { true }, permissionMode = { PermissionMode.GUIDED })
+        assertTrue(g.confirm(RiskCategory.CHANGE, "rewrite portfolio.html"))
+        assertTrue(g.confirm(RiskCategory.DELETE, "remove old files"))
+        assertEquals(1, inner.confirms.size)
+        assertTrue(allowedByPermissionMode(PermissionMode.GUIDED, RiskCategory.CHANGE))
+        assertFalse(allowedByPermissionMode(PermissionMode.GUIDED, RiskCategory.DELETE))
     }
 
     @Test fun allowAlwaysSkipsChangeAndDeleteCards() = runTest {

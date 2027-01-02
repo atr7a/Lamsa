@@ -56,11 +56,13 @@ import com.lamsa.agent.core.LoopStopReason
 import com.lamsa.agent.core.RunEvent
 import com.lamsa.agent.core.RunEventKind
 import com.lamsa.agent.core.RunEventStatus
+import com.lamsa.agent.core.closeRunEvents
 import com.lamsa.agent.core.groupRunEvents
 import com.lamsa.agent.core.normalizeRunEvents
 import com.lamsa.agent.core.runEventFailureCount
 import com.lamsa.agent.files.AttachmentStore
 import com.lamsa.agent.ui.theme.PuIcons
+import com.lamsa.agent.ui.theme.pu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -73,9 +75,11 @@ fun RunEventTimelineCard(
     onStop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val normalized = remember(events) { normalizeRunEvents(events) }
-    val visible = remember(normalized) {
-        normalized.filter {
+    val normalized = remember(events, isRunning) {
+        if (isRunning) normalizeRunEvents(events) else closeRunEvents(events)
+    }
+    val visible = remember(normalized, isRunning) {
+        if (isRunning) normalized.takeLast(1) else normalized.filter {
             it.status == RunEventStatus.RUNNING || !it.output.isNullOrBlank() || it.status == RunEventStatus.FAILED
         }
     }
@@ -108,7 +112,7 @@ fun RunEventTimelineCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (failureCount > 0) colors.error else colors.primary))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (failureCount > 0) colors.error else pu.agentDot))
             Text(
                 text = statusText,
                 color = colors.onSurface,
@@ -228,7 +232,7 @@ private fun RunEventBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface,
+        containerColor = colors.surface.copy(alpha = 0.94f),
         scrimColor = colors.scrim.copy(alpha = 0.55f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
@@ -242,7 +246,7 @@ private fun RunEventBottomSheet(
                 Text(
                     text = if (sourcesMode) {
                         if (arabic) "المصادر" else "Sources"
-                    } else if (arabic) "الخط الزمني للتنفيذ" else "Execution timeline",
+                    } else if (arabic) "الأفكار" else "Ideas",
                     color = colors.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
@@ -279,6 +283,7 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
     }
     Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
         var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+        var rawOpen by rememberSaveable { mutableStateOf(false) }
         events.forEachIndexed { index, event ->
             val last = index == events.lastIndex
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -308,7 +313,7 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     event.domains.forEach { domain ->
                                         Surface(shape = RoundedCornerShape(999.dp), color = colors.surfaceVariant) {
-                                            Text(domain, color = colors.primary, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                            Text(domain, color = pu.link, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                         }
                                     }
                                 }
@@ -339,7 +344,15 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
                         )
                     }
                     if (expandedId == event.id) {
-                        RunEventRequestResponse(event, arabic)
+                        RunEventOutput(event, arabic)
+                        TextButton(onClick = { rawOpen = !rawOpen }) {
+                            Text(
+                                if (rawOpen) if (arabic) "إخفاء السجل الخام" else "Hide raw log" else if (arabic) "عرض السجل الخام" else "Show raw log",
+                                color = colors.onSurfaceVariant,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        if (rawOpen) RunEventRequestResponse(event, arabic)
                     }
                     if (event.links.isNotEmpty()) {
                         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,7 +360,7 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
                                 val context = LocalContext.current
                                 Text(
                                     text = runCatching { java.net.URI(link).host }.getOrNull() ?: link,
-                                    color = colors.primary,
+                                    color = pu.link,
                                     fontSize = 10.sp,
                                     modifier = Modifier.clickable { ChatLinks.openUrl(context, link) },
                                 )
@@ -357,6 +370,22 @@ private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RunEventOutput(event: RunEvent, arabic: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val imagePath = runEventLocalImagePath(event)
+    if (imagePath != null) RunEventImageThumbnail(imagePath)
+    SelectionContainer {
+        Text(
+            event.output ?: runEventStatusLabel(event.status, arabic),
+            color = colors.onSurface,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
     }
 }
 
@@ -445,7 +474,7 @@ private fun RunEventSourcesContent(links: List<String>, domains: List<String>, a
                     modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { ChatLinks.openUrl(context, link) },
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(runCatching { java.net.URI(link).host }.getOrNull() ?: link, color = colors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(runCatching { java.net.URI(link).host }.getOrNull() ?: link, color = pu.link, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         Text(link, color = colors.onSurfaceVariant, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }

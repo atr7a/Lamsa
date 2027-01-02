@@ -1,6 +1,7 @@
 package com.lamsa.agent.core
 
 import android.content.Context
+import com.lamsa.agent.app.TurnIntent
 import com.lamsa.agent.files.FileTools
 import com.lamsa.agent.model.ToolSpec
 import com.lamsa.agent.screen.CompressedScreen
@@ -85,4 +86,5 @@ class ToolDeps internal constructor(
     val capabilityEnforcer: com.lamsa.agent.policy.ZeroPlaceboCapabilityEnforcer? = null,
     /** Additional sovereign tool modules (weather, media downloader, document formats, Drive MCP, restricted paths). */
     val extraModules: List<ToolModule> = emptyList(),
+    val turnIntent: TurnIntent = TurnIntent.WORK,
 )

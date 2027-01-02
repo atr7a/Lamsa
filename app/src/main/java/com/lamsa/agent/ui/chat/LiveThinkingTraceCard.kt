@@ -133,7 +133,7 @@ fun LiveThinkingTraceCard(
         )
         session.completionStatus == RunCompletionStatus.CANCELLED -> tr("Cancelled · ${doneSec}s", "أُوقف · ${doneSec}ث")
         session.completionStatus == RunCompletionStatus.FAILED -> tr("Failed · ${doneSec}s", "فشل · ${doneSec}ث")
-        else -> traceSummary(uniqueCalls) ?: tr("Thought for ${doneSec}s", "فكّرت ${doneSec}ث")
+        else -> traceSummary(uniqueCalls) ?: tr("Thought for ${doneSec}s", "فكرت لـ ${doneSec}ث")
     }
 
     val liveLine = remember(timelineBeats) {
@@ -194,15 +194,22 @@ fun LiveThinkingTraceCard(
         AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
                 Spacer(Modifier.height(6.dp))
-                if (timelineBeats.isNotEmpty()) {
-                    timelineBeats.forEachIndexed { index, beat ->
-                        val last = index == timelineBeats.lastIndex
+                Text(tr("Ideas", "الأفكار"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.text)
+                val visibleBeats = if (session.isActive) timelineBeats.takeLast(1) else timelineBeats
+                if (visibleBeats.isNotEmpty()) {
+                    visibleBeats.forEachIndexed { index, beat ->
+                        val last = index == visibleBeats.lastIndex
                         when (beat) {
                             is TraceBeat.Note -> TimelineNode(null, c.textSub, last) {
                                 TraceNoteRow("${session.runId ?: 0L}_$index", beat.text)
                             }
                             is TraceBeat.Call -> {
-                                val bad = beat.status == ToolBadgeStatus.FAILED || beat.status == ToolBadgeStatus.BLOCKED
+                                val bad = beat.status in setOf(
+                                    ToolBadgeStatus.FAILED,
+                                    ToolBadgeStatus.BLOCKED,
+                                    ToolBadgeStatus.CANCELLED,
+                                    ToolBadgeStatus.DECLINED,
+                                )
                                 TimelineNode(traceIcon(beat), if (bad) c.danger else c.accentText, last) {
                                     TraceStepRow(
                                         call = beat,

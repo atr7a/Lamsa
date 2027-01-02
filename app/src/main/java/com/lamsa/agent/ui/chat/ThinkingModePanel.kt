@@ -76,7 +76,7 @@ fun ThinkingToggleButton(
     val shape = RoundedCornerShape(20.dp)
     val bg = if (enabled) LamsaNeonColors.NeonViolet.copy(alpha = 0.25f) else LamsaNeonColors.GlassCard
     val border = if (enabled) LamsaNeonColors.NeonLavender else LamsaNeonColors.GlassBorder
-    val label = if (arabic) "✦ التفكير" else "✦ Thinking"
+    val label = if (arabic) "✦ الأفكار" else "✦ Ideas"
     Box(
         modifier = modifier
             .clip(shape)

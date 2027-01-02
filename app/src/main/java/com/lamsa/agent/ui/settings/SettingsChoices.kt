@@ -9,11 +9,12 @@ import com.lamsa.agent.app.ScreenContent
 import com.lamsa.agent.app.UnfoldedLayout
 import com.lamsa.agent.app.VoiceLanguage
 import com.lamsa.agent.policy.AutonomyLevel
+import com.lamsa.agent.policy.PermissionMode
 import com.lamsa.agent.policy.ExtendedCapability
 import com.lamsa.agent.policy.ToolCapability
 
 /** The settings that open a choice dialog. */
-enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY }
+enum class Choice { RETENTION, ASSIST, SPEED, SUMMARY, QUIET, FONT, UNFOLDED, VOICE, SCREEN, AUTONOMY, PERMISSION }
 
 val RETENTION_LABELS get() = listOf(30 to tr("30 days", "30 يوماً"), 90 to tr("90 days", "90 يوماً"), 365 to tr("1 year", "سنة واحدة"), 0 to tr("Forever", "دائماً"))
 val ASSIST_LABELS get() = listOf(AssistAction.SUGGEST to tr("Ideas for this screen", "اقتراحات لهذه الشاشة"), AssistAction.TYPE to tr("Talk right away", "تحدث مباشرة"))
@@ -54,6 +55,13 @@ val AUTONOMY_LEVEL_LABELS get() = listOf(
     AutonomyLevel.GUIDED to tr("Guided", "موجّه"),
     AutonomyLevel.AUTONOMOUS to tr("Autonomous", "مستقل"),
     AutonomyLevel.FULL_POWER_USER to tr("Full Power-User", "تحكم متقدم كامل"),
+)
+
+val PERMISSION_LEVEL_LABELS get() = listOf(
+    PermissionMode.ASK_ALWAYS to tr("Ask always", "اسأل دائمًا"),
+    PermissionMode.GUIDED to tr("Medium", "متوسط"),
+    PermissionMode.ALLOW_THIS_TASK to tr("This task", "هذه المهمة"),
+    PermissionMode.ALLOW_ALWAYS to tr("Full power", "صلاحيات كاملة"),
 )
 
 fun toolCapabilityTitle(tool: ToolCapability): String = when (tool) {

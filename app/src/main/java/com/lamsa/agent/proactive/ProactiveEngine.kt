@@ -151,6 +151,7 @@ object ProactiveEngine {
         addAll(delivery(now, sources))
         addAll(unusualPayment(now, sources))
         addAll(todo(now, sources, settings))
+        addAll(project(now, sources))
         addAll(routine(now, sources))
     }
 
@@ -310,6 +311,28 @@ object ProactiveEngine {
                 "${merchant.take(16)} $amount · usually $avg",
                 listOf(NudgeAction.prompt("See payments", "Check my recent payments")),
                 p.at, p.at + 12 * HOUR_MS, "payment:${p.id}",
+            )
+        }
+    }
+
+    private fun project(now: ZonedDateTime, s: NudgeSources): List<Nudge> {
+        val today = now.toLocalDate()
+        val nowMs = ms(now)
+        return s.projects.mapNotNull { project ->
+            val updatedDay = Instant.ofEpochMilli(project.updatedAt).atZone(now.zone).toLocalDate()
+            if (updatedDay == today || project.checkpointId.isBlank()) return@mapNotNull null
+            val checkpoint = project.checkpointSummary?.takeIf { it.isNotBlank() } ?: project.checkpointId
+            Nudge(
+                NudgeKind.TODO,
+                tr("Unfinished project · ${project.name}", "مشروع غير مكتمل · ${project.name}"),
+                tr(
+                    "${project.name} stopped at $checkpoint. Continue?",
+                    "مشروع ${project.name} وقف عند $checkpoint. أكمّله؟",
+                ),
+                listOf(NudgeAction(label = tr("Open conversation", "فتح المحادثة"), conversationId = project.conversationId)),
+                nowMs,
+                nowMs + DAY_MS,
+                "project:${project.id}:$updatedDay",
             )
         }
     }

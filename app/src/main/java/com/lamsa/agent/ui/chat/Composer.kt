@@ -111,12 +111,11 @@ fun Composer(
             .fillMaxWidth()
             .then(if (running) Modifier.shadow(3.dp, shape, ambientColor = c.text, spotColor = c.text) else Modifier)
             .clip(shape)
-            .background(c.surface)
+            .background(c.surface.copy(alpha = 0.92f))
             .border(1.dp, border, shape)
             .padding(5.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            ModeSelector(conversationId, running)
             AnimatedContent(
             targetState = listening,
             transitionSpec = {
@@ -156,6 +155,8 @@ fun Composer(
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                     }
+                    if (showMic && !running) IconBtn(PuIcons.Mic, tr("Dictation", "الإملاء"), { voice.toggle() }, iconSize = 20.dp)
+                    BuildToggle()
                     if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "إرسال التوجيه"), onSend, tint = c.text, iconSize = 20.dp)
                     if (running) StopCircle(onStop) else SendCircle(onSend, enabled = hasText || hasAttachments)
                 }
@@ -165,56 +166,19 @@ fun Composer(
     }
 }
 
-/**
- * Compact PLAN/BUILD selector inside the composer (directive §3): two small chips, no overlay, no card.
- * [AgentMode.PLAN] runs read-only at the executor layer; [AgentMode.BUILD] executes the saved plan.
- */
 @Composable
-private fun ModeSelector(conversationId: Long?, running: Boolean) {
+private fun BuildToggle() {
     val mode by AppGraph.agentMode.collectAsState(AgentMode.BUILD)
     val c = pu
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ModeChip(
-            selected = mode == AgentMode.PLAN,
-            icon = PuIcons.Route,
-            label = tr("Plan", "تخطيط"),
-            contentDescription = tr("Plan mode: read-only research and planning", "وضع التخطيط: بحث وتخطيط للقراءة فقط"),
-            onClick = { AppGraph.agentMode.value = AgentMode.PLAN },
-            selectedColor = c.accent,
-            unselectedColor = c.bg,
-        )
-        ModeChip(
-            selected = mode == AgentMode.BUILD,
-            icon = PuIcons.Bolt,
-            label = tr("Build", "تنفيذ"),
-            contentDescription = tr("Build mode: executes with tools", "وضع التنفيذ: ينفذ المهام باستخدام الأدوات"),
-            onClick = { AppGraph.agentMode.value = AgentMode.BUILD },
-            selectedColor = c.primary,
-            unselectedColor = c.bg,
-        )
-        // A plan was written in this conversation: one tap leaves plan mode and runs it.
-        if (mode == AgentMode.PLAN && conversationId != null && !running) {
-            Spacer(Modifier.weight(1f))
-            val command = tr("Execute the plan above", "نفّذ الخطة أعلاه")
-            ModeChip(
-                selected = true,
-                icon = PuIcons.Check,
-                label = tr("Execute plan", "نفّذ الخطة"),
-                contentDescription = tr("Execute the plan", "تنفيذ الخطة"),
-                onClick = {
-                    AppGraph.agentMode.value = AgentMode.BUILD
-                    AppGraph.runner.send(conversationId, command, com.lamsa.agent.app.Source.APP)
-                },
-                selectedColor = c.primary,
-                unselectedColor = c.bg,
-            )
-        }
-    }
+    ModeChip(
+        selected = mode == AgentMode.BUILD,
+        icon = PuIcons.Bolt,
+        label = "Build",
+        contentDescription = tr("Build mode: executes with tools", "وضع التنفيذ: ينفذ المهام باستخدام الأدوات"),
+        onClick = { AppGraph.agentMode.value = if (mode == AgentMode.BUILD) AgentMode.CHAT else AgentMode.BUILD },
+        selectedColor = c.primary,
+        unselectedColor = c.bg,
+    )
 }
 
 @Composable

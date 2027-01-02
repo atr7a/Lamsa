@@ -32,7 +32,25 @@ class DoomLoopDetector(private val maxConsecutiveRepeats: Int = 2) {
                     "Switch to an alternative authorized tool or finish honestly with what you already verified.",
             )
         }
+        val recent = history.takeLast(4)
+        val alternatingReads = recent.size == 4 && recent[0] == recent[2] && recent[1] == recent[3] &&
+            recent[0] != recent[1] && recent.count { isReadSignature(it) } >= 3
+        if (alternatingReads) {
+            return Verdict(
+                blocked = true,
+                repeatCount = consecutive,
+                pivotHint = "Doom-loop detected: alternating folder/file reads without progress. " +
+                    "Stop repeating the same reads and finish honestly with the verified results or ask for a new target.",
+            )
+        }
         return Verdict(blocked = false, repeatCount = consecutive)
+    }
+
+    private fun isReadSignature(signature: String): Boolean {
+        val tool = signature.substringBefore("::").lowercase()
+        return tool.contains("read") || tool.contains("list") || tool.contains("search") ||
+            tool.contains("file_info") || tool.contains("get_") || tool.contains("grep") ||
+            tool.contains("glob") || tool.contains("browse") || tool.contains("fetch")
     }
 
     fun recordAssistantText(text: String): Verdict {

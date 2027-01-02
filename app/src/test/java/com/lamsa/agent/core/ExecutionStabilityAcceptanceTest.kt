@@ -41,6 +41,14 @@ class ExecutionStabilityAcceptanceTest {
     }
 
     @Test
+    fun closingEventsTurnsAnUnfinishedRunningRowIntoAnExplicitFailure() {
+        val closed = closeRunEvents(listOf(event("call-1", RunEventStatus.RUNNING, null)))
+        assertEquals(1, closed.size)
+        assertEquals(RunEventStatus.FAILED, closed.single().status)
+        assertTrue(closed.single().output.orEmpty().contains("before a result"))
+    }
+
+    @Test
     fun sameToolFailingTwiceStopsBeforeAThirdCall() = runBlocking {
         var calls = 0
         val loop = SovereignLoop(
@@ -63,6 +71,24 @@ class ExecutionStabilityAcceptanceTest {
         assertEquals(LoopStopReason.DOOM_LOOP_HALTED, result.stopReason)
         assertTrue(result.finalMessage.contains("HTTP 503"))
         assertFalse(result.events.any { it.status == RunEventStatus.RUNNING })
+    }
+
+    @Test
+    fun searchBudgetStopsBeforeAThirdRound() = runBlocking {
+        var calls = 0
+        val loop = SovereignLoop(
+            planner = SovereignModelPlanner { _, _, _, step ->
+                ModelTurnDecision.InvokeTool(SovereignToolCall("websearch", mapOf("query" to "Kotlin $step")))
+            },
+            dispatcher = SovereignToolDispatcher { call ->
+                calls++
+                SovereignToolOutput(call.toolName, success = true, output = "result")
+            },
+        )
+        val result = loop.run("search", SovereignExecutionMode.FLOW)
+        assertEquals(2, calls)
+        assertEquals(LoopStopReason.DOOM_LOOP_HALTED, result.stopReason)
+        assertTrue(result.finalMessage.contains("two search rounds"))
     }
 
     @Test

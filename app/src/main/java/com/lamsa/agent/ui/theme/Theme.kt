@@ -75,6 +75,8 @@ data class PuColors(
     val memoryText: Color,
     /** Background of a memory the app is not sure about (unconfirmed). */
     val guessBg: Color,
+    val send: Color = primary,
+    val link: Color = accentText,
 )
 
 val LocalPu = staticCompositionLocalOf { LightPu }

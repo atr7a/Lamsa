@@ -15,6 +15,15 @@ import kotlin.math.ceil
 /** The first message the user typed in a new conversation (what they asked for), and when. */
 data class AskRecord(val text: String, val at: Long)
 
+data class ProjectReminder(
+    val id: String,
+    val name: String,
+    val conversationId: Long,
+    val checkpointId: String,
+    val checkpointSummary: String?,
+    val updatedAt: Long,
+)
+
 /** How long getting to an event's place takes, estimated from the straight-line distance. */
 data class TravelEstimate(val minutes: Int, val lat: Double, val lng: Double, val meters: Double)
 
@@ -30,6 +39,7 @@ data class NudgeSources(
     val events: List<UpcomingEvent> = emptyList(),
     val memories: List<Memory> = emptyList(),
     val asks: List<AskRecord> = emptyList(),
+    val projects: List<ProjectReminder> = emptyList(),
     val travel: Map<String, TravelEstimate> = emptyMap(),
     val nextAlarm: Long? = null,
     /** What the analysis understood of [notifications], by key; one not analysed yet is missing. */

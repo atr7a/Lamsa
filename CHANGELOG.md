@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Refined chat, composer, thoughts, and Settings presentation with neutral light surfaces and reserved purple accents.
+- Added deterministic turn intents, intent-scoped tools, alternating-read loop detection, and bounded research execution.
+- Kept raw request/response logs opt-in and closed unfinished running events with explicit failures.
+- Compacted model history and separated resource errors from capability-wide failures.
+
 ## 0.5.1
 
 - Stabilized agent execution, provider failures, repeated-tool protection, and timeline event merging.
