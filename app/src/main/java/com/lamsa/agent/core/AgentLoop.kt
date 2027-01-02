@@ -41,7 +41,8 @@ sealed interface AgentEvent {
      * The text of a turn that also made tool calls. That text has already been streamed as [TextDelta]s, so
      * consumers must not render both.
      */
-    data class Log(val text: String) : AgentEvent
+    /** [beforeTools] marks the sentence the model wrote ahead of its tool calls. */
+    data class Log(val text: String, val beforeTools: Boolean = false) : AgentEvent
 
     /**
      * A streamed fragment of the model's reply text. When a turn has both text and tool calls, the text arrives
@@ -452,7 +453,7 @@ class AgentLoop(
             // The model's own reasoning goes back in, so the next step remembers its plan and what it tried.
             input += turn.reasoning
             if (turn.text != null) {
-                emit(AgentEvent.Log(turn.text))
+                emit(AgentEvent.Log(turn.text, beforeTools = true))
                 input += InputItem.AssistantText(turn.text)
                 val textLoop = doomLoop.recordAssistantText(turn.text)
                 if (textLoop.blocked) {

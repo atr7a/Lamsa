@@ -1,5 +1,7 @@
 package com.lamsa.agent.ui.chat
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,289 +75,188 @@ fun RunEventTimelineCard(
     onStop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val normalized = remember(events) { normalizeRunEvents(events) }
-    val visible = remember(normalized) {
-        normalized.filter {
-            it.status == RunEventStatus.RUNNING || !it.output.isNullOrBlank() || it.status == RunEventStatus.FAILED
-        }
-    }
-    val failureCount = remember(normalized) { runEventFailureCount(normalized) }
-    if (!isRunning && failureCount == 0 && (normalized.isEmpty() || visible.isEmpty())) return
+    val steps = remember(events) { collapseRunSteps(normalizeRunEvents(events)) }
+    if (!isRunning && steps.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    val groups = remember(visible) { groupRunEvents(visible) }
-    val links = remember(normalized) { normalized.flatMap { it.links }.distinct() }
-    val domains = remember(normalized) { normalized.flatMap { it.domains }.distinct() }
-    val toolCount = normalized.count {
-        it.kind == RunEventKind.COMMAND || it.kind == RunEventKind.FILE ||
-            it.kind == RunEventKind.MCP || it.kind == RunEventKind.MEDIA || it.kind == RunEventKind.DOWNLOAD
-    }
-    val pageCount = normalized.count { it.kind == RunEventKind.BROWSE }
-    val otherCount = (normalized.size - toolCount - pageCount).coerceAtLeast(0)
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    var sourcesMode by rememberSaveable { mutableStateOf(false) }
-    val statusText = when {
-        isRunning -> if (arabic) "جارٍ تنفيذ الأدوات" else "Running tools"
-        stopReason == LoopStopReason.CANCELLED -> if (arabic) "تم إيقاف المهمة" else "Task stopped"
-        stopReason == LoopStopReason.COMPLETED -> if (arabic) "اكتملت المهمة" else "Task completed"
-        stopReason == LoopStopReason.USER_DENIED -> if (arabic) "بانتظار الموافقة" else "Approval required"
-        stopReason != null -> if (arabic) "تعذر إكمال المهمة" else "Execution failed"
-        else -> if (arabic) "${normalized.size} تحديثات" else "${normalized.size} updates"
-    }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable { sheetOpen = true }.padding(vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (failureCount > 0) colors.error else colors.primary))
-            Text(
-                text = statusText,
-                color = colors.onSurface,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (failureCount > 0) {
-                RunEventFailureBadge(failureCount, arabic)
-            }
-            if (links.isNotEmpty()) {
-                TextButton(onClick = {
-                    sourcesMode = true
-                    sheetOpen = true
-                }) {
-                    Text(
-                        text = if (arabic) "${domains.size} مصادر" else "${domains.size} sources",
-                        color = colors.primary,
-                        fontSize = 10.sp,
-                    )
-                }
-            }
-            Icon(
-                imageVector = PuIcons.ChevronDown,
-                contentDescription = if (arabic) "فتح الخط الزمني" else "Open timeline",
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-
-        if (groups.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.forEach { group ->
-                    val groupFailures = runEventFailureCount(group.events)
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (groupFailures > 0) colors.errorContainer else colors.surfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (groupFailures > 0) colors.error else colors.outline),
-                        modifier = Modifier.clickable { sheetOpen = true },
-                    ) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(runEventIcon(group.kind), contentDescription = null, tint = if (groupFailures > 0) colors.error else colors.primary, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(runEventGroupLabel(group, arabic), color = if (groupFailures > 0) colors.onErrorContainer else colors.onSurfaceVariant, fontSize = 10.sp)
-                            if (groupFailures > 0) {
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = if (arabic) "فشل $groupFailures" else "$groupFailures failed",
-                                    color = colors.error,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (normalized.size > 1) {
-            Text(
-                text = runEventSummaryText(toolCount, pageCount, otherCount, arabic),
-                color = colors.onSurfaceVariant,
-                fontSize = 10.sp,
-            )
-        }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (isRunning) {
+            // Live: the agent's own sentences with the work it is doing under them.
+            val hidden = (steps.size - LIVE_STEPS).coerceAtLeast(0)
+            if (hidden > 0) {
+                Text(
+                    text = if (arabic) "$hidden خطوات سابقة" else "$hidden earlier steps",
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clickable { sheetOpen = true }.padding(vertical = 4.dp),
+                )
+            }
+            steps.takeLast(LIVE_STEPS).forEach { RunStepRow(it, arabic, expandable = false) }
             TextButton(onClick = onStop, modifier = Modifier.align(Alignment.End)) {
-                Text(if (arabic) "إيقاف التنفيذ" else "Stop execution", color = colors.error, fontSize = 11.sp)
+                Text(if (arabic) "إيقاف" else "Stop", color = colors.error, fontSize = 12.sp)
+            }
+        } else {
+            // Done: one quiet line; the whole run opens on tap.
+            Row(
+                Modifier.clip(RoundedCornerShape(999.dp)).clickable { sheetOpen = true }.padding(vertical = 6.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(PuIcons.Sparkle, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                Text(runSummaryLine(steps, stopReason, arabic), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                Icon(PuIcons.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
 
     if (sheetOpen) {
-        RunEventBottomSheet(
-            events = visible,
-            links = links,
-            domains = domains,
-            arabic = arabic,
-            sourcesMode = sourcesMode,
-            onSourcesMode = { sourcesMode = it },
-            onDismiss = {
-                sheetOpen = false
-                sourcesMode = false
-            },
-        )
+        RunEventBottomSheet(steps = steps, arabic = arabic, onDismiss = { sheetOpen = false })
     }
 }
 
+private const val LIVE_STEPS = 7
+
+/**
+ * One row per step: a "running" entry is dropped once the same request shows up finished, so the
+ * list never reads "running" and "done" as two different things.
+ */
+internal fun collapseRunSteps(events: List<RunEvent>): List<RunEvent> {
+    val finished = events.filter { it.status != RunEventStatus.RUNNING }.map { runStepDetail(it) }.toSet()
+    return events.filterNot { it.status == RunEventStatus.RUNNING && runStepDetail(it) in finished }
+}
+
+/** The part of a step worth reading: the query, address or path, never raw JSON. */
+internal fun runStepDetail(event: RunEvent): String {
+    if (event.kind == RunEventKind.REASON) return event.output.orEmpty().trim()
+    val raw = (event.subtitle ?: event.request).orEmpty().trim()
+    val json = Regex("\"(?:query|url|path|command|cmd|file|regex|name)\"\\s*:\\s*\"([^\"]*)\"").find(raw)
+    return (json?.groupValues?.get(1) ?: raw.substringAfter(" · ", raw)).replace('\n', ' ').trim()
+}
+
+private fun runStepVerb(event: RunEvent, arabic: Boolean): String = when (event.kind) {
+    RunEventKind.SEARCH -> if (arabic) "بحث" else "Searching"
+    RunEventKind.BROWSE -> if (arabic) "تصفّح" else "Browsing"
+    RunEventKind.COMMAND -> if (arabic) "تشغيل" else "Running"
+    RunEventKind.FILE -> if (arabic) "ملف" else "File"
+    RunEventKind.MCP -> if (arabic) "موصل" else "Connector"
+    RunEventKind.MEMORY -> if (arabic) "الذاكرة" else "Memory"
+    RunEventKind.DOWNLOAD -> if (arabic) "تنزيل" else "Download"
+    RunEventKind.MEDIA -> if (arabic) "رابط" else "Link"
+    RunEventKind.TASK, RunEventKind.REASON -> if (arabic) "خطوة" else "Step"
+}
+
+internal fun runSummaryLine(steps: List<RunEvent>, stopReason: LoopStopReason?, arabic: Boolean): String {
+    val times = steps.map { it.timestampMs }.filter { it > 0L }
+    val seconds = if (times.size > 1) (times.max() - times.min()) / 1000 else 0L
+    val base = when {
+        seconds > 0 -> if (arabic) "عمل لمدة $seconds ث" else "Worked for ${seconds}s"
+        else -> if (arabic) "${steps.size} خطوات" else "${steps.size} steps"
+    }
+    return if (stopReason == LoopStopReason.CANCELLED) base + if (arabic) " · أُوقف" else " · stopped" else base
+}
+
 @Composable
-private fun RunEventFailureBadge(count: Int, arabic: Boolean) {
+private fun RunStepRow(event: RunEvent, arabic: Boolean, expandable: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(999.dp), color = colors.errorContainer) {
-        Text(
-            text = if (arabic) "فشل $count" else "$count failed",
-            color = colors.onErrorContainer,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+    var open by rememberSaveable(event.id) { mutableStateOf(false) }
+    val detail = runStepDetail(event)
+    val failed = event.status == RunEventStatus.FAILED
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = expandable && event.kind != RunEventKind.REASON) { open = !open }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (event.kind == RunEventKind.REASON) {
+                Box(Modifier.padding(top = 8.dp, start = 5.dp, end = 5.dp).size(5.dp).clip(CircleShape).background(colors.onSurfaceVariant))
+                Text(
+                    detail,
+                    color = colors.onSurface,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    maxLines = if (expandable) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Icon(
+                    runEventIcon(event.kind),
+                    contentDescription = null,
+                    tint = if (failed) colors.error else colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                )
+                Text(runStepVerb(event, arabic), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                Text(
+                    detail,
+                    color = colors.onSurface,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (failed) Text(if (arabic) "تعذّر" else "failed", color = colors.error, fontSize = 11.sp)
+                if (event.status == RunEventStatus.RUNNING) {
+                    CircularProgressIndicator(Modifier.padding(top = 3.dp).size(12.dp), strokeWidth = 1.5.dp)
+                }
+            }
+        }
+        if (event.domains.isNotEmpty()) {
+            val context = LocalContext.current
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 26.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                event.domains.take(6).forEach { domain ->
+                    Text(
+                        domain,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.surfaceVariant.copy(alpha = 0.7f))
+                            .clickable {
+                                ChatLinks.openUrl(context, event.links.firstOrNull { domain in it } ?: "https://$domain")
+                            }
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        if (open) {
+            if (runEventMcpUnavailable(event)) {
+                Text("MCP unavailable: ${runEventConnectorName(event)}", color = colors.error, fontSize = 11.sp)
+            }
+            RunEventRequestResponse(event, arabic)
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RunEventBottomSheet(
-    events: List<RunEvent>,
-    links: List<String>,
-    domains: List<String>,
-    arabic: Boolean,
-    sourcesMode: Boolean,
-    onSourcesMode: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun RunEventBottomSheet(steps: List<RunEvent>, arabic: Boolean, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface,
-        scrimColor = colors.scrim.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = colors.surface.copy(alpha = 0.97f),
+        scrimColor = colors.scrim.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (sourcesMode) {
-                    TextButton(onClick = { onSourcesMode(false) }) {
-                        Text(if (arabic) "الخط الزمني" else "Timeline", color = colors.primary)
-                    }
-                }
-                Text(
-                    text = if (sourcesMode) {
-                        if (arabic) "المصادر" else "Sources"
-                    } else if (arabic) "الخط الزمني للتنفيذ" else "Execution timeline",
-                    color = colors.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButtonClose(onClick = onDismiss, arabic = arabic)
-            }
-            HorizontalDivider(color = colors.outline.copy(alpha = 0.5f))
-            if (sourcesMode) {
-                RunEventSourcesContent(links, domains, arabic)
-            } else {
-                RunEventTimelineContent(events, arabic)
-            }
-        }
-    }
-}
-
-@Composable
-private fun IconButtonClose(onClick: () -> Unit, arabic: Boolean) {
-    Box(
-        Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(PuIcons.Close, contentDescription = if (arabic) "إغلاق" else "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun RunEventTimelineContent(events: List<RunEvent>, arabic: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    if (events.isEmpty()) {
-        Text(if (arabic) "لا توجد مخرجات بعد" else "No output yet", color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
-        return
-    }
-    Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-        var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-        events.forEachIndexed { index, event ->
-            val last = index == events.lastIndex
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                Column(Modifier.width(32.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.size(26.dp).clip(CircleShape).background(if (event.status == RunEventStatus.FAILED) colors.errorContainer else colors.surfaceVariant)
-                            .border(1.dp, if (event.status == RunEventStatus.FAILED) colors.error else colors.outline, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            runEventIcon(event.kind),
-                            contentDescription = null,
-                            tint = if (event.status == RunEventStatus.FAILED) colors.error else colors.primary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    if (!last) Box(Modifier.width(1.dp).weight(1f).background(colors.outline.copy(alpha = 0.6f)))
-                }
-                Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 10.dp)) {
-                    Row(Modifier.fillMaxWidth().clickable { expandedId = if (expandedId == event.id) null else event.id }, verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Text(event.title, color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            if (!event.subtitle.isNullOrBlank()) {
-                                Text(event.subtitle, color = colors.onSurfaceVariant, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (event.domains.isNotEmpty()) {
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    event.domains.forEach { domain ->
-                                        Surface(shape = RoundedCornerShape(999.dp), color = colors.surfaceVariant) {
-                                            Text(domain, color = colors.primary, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                runEventStatusLabel(event.status, arabic),
-                                color = if (event.status == RunEventStatus.FAILED) colors.error else colors.onSurfaceVariant,
-                                fontSize = 10.sp,
-                            )
-                            Icon(
-                                imageVector = if (expandedId == event.id) PuIcons.ChevronUp else PuIcons.ChevronRight,
-                                contentDescription = if (expandedId == event.id) {
-                                    if (arabic) "طي المخرج" else "Collapse output"
-                                } else if (arabic) "عرض المخرج" else "Expand output",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                    if (runEventMcpUnavailable(event)) {
-                        Text(
-                            text = "MCP unavailable: ${runEventConnectorName(event)}",
-                            color = colors.error,
-                            fontSize = 10.sp,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    if (expandedId == event.id) {
-                        RunEventRequestResponse(event, arabic)
-                    }
-                    if (event.links.isNotEmpty()) {
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            event.links.take(3).forEach { link ->
-                                val context = LocalContext.current
-                                Text(
-                                    text = runCatching { java.net.URI(link).host }.getOrNull() ?: link,
-                                    color = colors.primary,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.clickable { ChatLinks.openUrl(context, link) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        ) {
+            Text(
+                if (arabic) "الأفكار" else "Thoughts",
+                color = colors.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
+            )
+            steps.forEach { RunStepRow(it, arabic, expandable = true) }
         }
     }
 }
@@ -425,33 +326,6 @@ internal fun runEventConnectorName(event: RunEvent): String {
     val text = listOfNotNull(event.id, event.request, event.subtitle, event.title).joinToString(" ")
     val connector = Regex("mcp__([A-Za-z0-9_]+?)__").find(text)?.groupValues?.get(1)
     return connector?.ifBlank { null } ?: event.subtitle?.take(80) ?: "unknown"
-}
-
-@Composable
-private fun RunEventSourcesContent(links: List<String>, domains: List<String>, arabic: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-        if (domains.isNotEmpty()) {
-            Text(domains.joinToString(" · "), color = colors.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(bottom = 10.dp))
-        }
-        if (links.isEmpty()) {
-            Text(if (arabic) "لا توجد روابط" else "No source links", color = colors.onSurfaceVariant)
-        } else {
-            links.forEach { link ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { ChatLinks.openUrl(context, link) },
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(runCatching { java.net.URI(link).host }.getOrNull() ?: link, color = colors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        Text(link, color = colors.onSurfaceVariant, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun runEventIcon(kind: RunEventKind): ImageVector = when (kind) {
