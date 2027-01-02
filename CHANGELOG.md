@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- One failed tool call (such as a 404) no longer blocks the rest of its tool group for the run.
+- New run view: the agent's sentences with each step under them; finished runs fold into one line.
+- The agent is told to try another route after a failure, to search in parallel and to always answer.
+- Default reasoning effort is "Max" and the output limit is 64,000 tokens; cut-off replies are reported.
+- Downloads screen, simpler settings page.
+- Video-site inspection, the embedded player and the floating button are removed.
+
 ## 0.5.1
 
 - Stabilized agent execution, provider failures, repeated-tool protection, and timeline event merging.
