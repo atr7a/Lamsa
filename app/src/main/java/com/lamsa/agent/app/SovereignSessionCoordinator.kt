@@ -232,6 +232,17 @@ class SovereignSessionCoordinator(
         }
     }
 
+    /** The model's sentence ahead of its tool calls: one note, replacing its streamed reasoning tail if equal. */
+    fun addNarration(text: String, runId: Long? = null) {
+        if (text.isBlank()) return
+        _state.update { s ->
+            if (runId != null && s.runId != runId) return@update s
+            val last = s.traceBeats.lastOrNull() as? TraceBeat.Note
+            if (last != null && TraceBeatReducer.normalizeNote(last.text) == TraceBeatReducer.normalizeNote(text)) s
+            else s.copy(traceBeats = s.traceBeats + TraceBeat.Note(text))
+        }
+    }
+
     fun appendAnswer(delta: String, runId: Long? = null) {
         if (delta.isEmpty()) return
         _state.update { s ->

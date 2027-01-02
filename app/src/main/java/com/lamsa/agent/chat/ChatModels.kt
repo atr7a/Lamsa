@@ -16,6 +16,9 @@ enum class StepState {
     DECLINED,
 }
 
+/** [StepLog.toolName] of a saved sentence the agent wrote between its tool calls. */
+const val NOTE_STEP = "note"
+
 /** One real action line the agent reported while producing an assistant message. */
 data class StepLog(
     val text: String,

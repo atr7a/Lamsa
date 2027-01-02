@@ -4,6 +4,7 @@ import com.lamsa.agent.app.RunCompletionStatus
 import com.lamsa.agent.app.SovereignSessionState
 import com.lamsa.agent.app.ToolBadgeStatus
 import com.lamsa.agent.app.TraceBeat
+import com.lamsa.agent.chat.NOTE_STEP
 import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.core.LoopStopReason
@@ -16,7 +17,7 @@ import com.lamsa.agent.core.runEventDomains
 import com.lamsa.agent.core.runEventTitle
 
 fun stepLogsToRunEvents(steps: List<StepLog>): List<RunEvent> = steps.mapIndexed { index, step ->
-    val kind = if (step.toolName.isBlank()) RunEventKind.TASK else runEventKindForTool(step.toolName)
+    val kind = if (step.toolName == NOTE_STEP) RunEventKind.REASON else if (step.toolName.isBlank()) RunEventKind.TASK else runEventKindForTool(step.toolName)
     val status = when (step.state) {
         StepState.RUNNING, StepState.PENDING -> RunEventStatus.RUNNING
         StepState.SUCCESS -> if (step.output.isNullOrBlank()) RunEventStatus.FAILED else RunEventStatus.OK

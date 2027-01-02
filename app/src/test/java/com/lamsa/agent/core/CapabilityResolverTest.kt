@@ -95,7 +95,7 @@ class CapabilityResolverTest {
     fun resourceErrorIsRecordedWithoutBlockingTheNextRequest() {
         val resolver = CapabilityResolver(listOf(TestProbe("web", tools = setOf("webfetch"))), clock = { 1000L })
         resolver.noteError("webfetch", "ERROR: HTTP 404")
-        assertEquals(ResolverState.DEGRADED, resolver.resolve("web").state)
+        assertEquals(ResolverState.AVAILABLE, resolver.resolve("web").state)
         assertEquals("ERROR: HTTP 404", resolver.resolve("web").lastFailureReason)
         assertNull(resolver.checkTool("webfetch"))
     }

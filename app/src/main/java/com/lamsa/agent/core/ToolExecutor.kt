@@ -383,11 +383,7 @@ class ToolExecutor(
         val module = modules.firstOrNull { it.handles(call.name) } ?: return error("unknown tool ${call.name}")
         val result = module.run(call.name, args, CallContext(current))
         if (result.output.startsWith("ERROR")) {
-            if (call.name in RESOURCE_ERROR_TOOLS || Regex("HTTP\\s+(404|403)\\b", RegexOption.IGNORE_CASE).containsMatchIn(result.output)) {
-                capabilityResolver?.noteError(call.name, result.output)
-            } else {
-                capabilityResolver?.recordFailure(call.name, result.output)
-            }
+            capabilityResolver?.noteError(call.name, result.output)
         } else {
             capabilityResolver?.recordSuccess(call.name)
         }
@@ -1212,11 +1208,6 @@ class ToolExecutor(
     companion object {
         /** At most this many tags on a marked screenshot; past it they hide the screen they label. */
         private const val MAX_MARKS = 120
-
-        private val RESOURCE_ERROR_TOOLS = setOf(
-            "web_search", "websearch", "webfetch", "web_fetch", "code_web_fetch_markdown", "deep_research",
-            "last30days", "youtube_inspect", "social_inspect", "browse", "browser", "open_url", "fetch_url",
-        )
 
         /** U3: tools allowed while the agent is in Plan mode (look, read, search — nothing that acts). */
         val PLAN_READ_ONLY = setOf(

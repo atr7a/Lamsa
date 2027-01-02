@@ -41,6 +41,7 @@ import com.lamsa.agent.chat.ChatRepository
 import com.lamsa.agent.chat.HistoryBuilder
 import com.lamsa.agent.chat.ImageBudget
 import com.lamsa.agent.chat.MessageRole
+import com.lamsa.agent.chat.NOTE_STEP
 import com.lamsa.agent.chat.StepLog
 import com.lamsa.agent.chat.StepState
 import com.lamsa.agent.files.AndroidExifReader
@@ -929,8 +930,26 @@ class AgentRunner(
                             }
                             AgentEvent.DeviceUse -> Unit
                             is AgentEvent.Acting -> publishStep(st.runSteps, event.description)
-                            // This text was also streamed as deltas; it is kept once, as a step.
-                            is AgentEvent.Log -> Unit
+                            // A sentence before tool calls belongs to the run's trace, not to the answer bubble:
+                            // move it there as its own note and keep it with the saved steps.
+                            is AgentEvent.Log -> if (event.beforeTools && event.text.isNotBlank()) {
+                                val note = com.lamsa.agent.policy.UntrustedDataEnvelope
+                                    .sanitizeAssistantOutput(WebSearch.stripMarks(event.text)).trim()
+                                rawStream = ""
+                                _streamingText.value = ""
+                                sessionCoordinator.resetAnswerTurn(runId)
+                                if (traceStarted) sessionCoordinator.addNarration(note, runId)
+                                synchronized(st.runSteps) {
+                                    st.runSteps += StepLog(
+                                        id = "note-${System.currentTimeMillis()}-${st.runSteps.size}",
+                                        text = note,
+                                        state = StepState.SUCCESS,
+                                        startedAtMs = System.currentTimeMillis(),
+                                        output = note,
+                                        toolName = NOTE_STEP,
+                                    )
+                                }
+                            }
                             is AgentEvent.Card -> st.runCards += event.card
                             is AgentEvent.Remembered -> st.remembered += event.memory
                             is AgentEvent.Forgot -> st.forgotten += event.memory
